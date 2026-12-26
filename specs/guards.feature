@@ -33,3 +33,19 @@ Feature: Sleep guard, burnout guard and bad-day mode
   Scenario: A late-night warning appears around a study session
     Given the sleep window is active
     Then a warning shows before a session starts and while a focus block is running
+
+  Scenario: A heavy stretch suggests a rest day tomorrow
+    Given five days in a row of 9 hours or more, or a 12-hour day today
+    Then a rest day is suggested for tomorrow with a supportive reason
+    And no rest day is suggested on an ordinary day
+
+  Scenario: The owner acknowledges the rest-day suggestion
+    Given a rest day is suggested for tomorrow
+    When the owner acknowledges it
+    Then tomorrow is recorded as a rest day and acknowledging again changes nothing
+    And acknowledging with no suggestion is refused
+
+  Scenario: A rest day never becomes catch-up work
+    Given yesterday was an acknowledged rest day with a committed plan
+    Then yesterday does not count as missed and no catch-up gate is due
+    And a plan built on an acknowledged rest day adds no catch-up block

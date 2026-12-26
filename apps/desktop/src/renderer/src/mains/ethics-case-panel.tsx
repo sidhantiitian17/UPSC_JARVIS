@@ -81,6 +81,11 @@ export function EthicsCasePanel(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [remove, setRemove] = useState(false)
   const [status, setStatus] = useState('')
+  const [rubric, setRubric] = useState<{
+    criteria: { criterion: string; status: string; guidance: string }[]
+    met_range: string
+    next_step: string
+  } | null>(null)
   const [error, setError] = useState('')
   const running = useRef(false)
   const dirty =
@@ -122,6 +127,7 @@ export function EthicsCasePanel(): React.JSX.Element {
     setPermission(false)
     setRemove(false)
     setStatus('')
+    setRubric(null)
   }
   const valid =
     worksheet.prompt.trim() &&
@@ -333,6 +339,16 @@ export function EthicsCasePanel(): React.JSX.Element {
                   >
                     Save private ethics case
                   </Button>
+                  <Button
+                    disabled={!valid}
+                    onClick={() =>
+                      void run(async () => {
+                        setRubric(await api('POST', `${path}/rubric`, { case: worksheet, review }))
+                      })
+                    }
+                  >
+                    Check decision rubric
+                  </Button>
                   <Button disabled={!dirty} onClick={() => install(saved)}>
                     Discard unsaved case edits
                   </Button>
@@ -345,6 +361,21 @@ export function EthicsCasePanel(): React.JSX.Element {
                     </Button>
                   )}
                 </div>
+                {rubric && (
+                  <section aria-label="Decision rubric" className="space-y-1 text-sm">
+                    <h3 className="font-semibold">
+                      Practice decision rubric (not an official marking scheme): {rubric.met_range}
+                    </h3>
+                    <ul className="list-disc space-y-1 pl-5">
+                      {rubric.criteria.map((row) => (
+                        <li key={row.criterion}>
+                          <strong>{row.criterion}</strong>: {row.status} — {row.guidance}
+                        </li>
+                      ))}
+                    </ul>
+                    <p>Next step: {rubric.next_step}</p>
+                  </section>
+                )}
                 {remove && saved && (
                   <div className="flex flex-wrap gap-2">
                     <p className="text-sm">Delete this private case and self-checks?</p>

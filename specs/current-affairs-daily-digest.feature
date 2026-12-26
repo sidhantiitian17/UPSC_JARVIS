@@ -1,5 +1,5 @@
 Feature: A daily news digest worth 35 minutes
-  WU-P06-430..435: Built from the headlines and publisher summaries already saved on this device.
+  WU-P06-430..436: Built from the headlines and publisher summaries already saved on this device.
   No article page is opened. Rules always work; AI is asked only when the owner presses its button.
 
   Scenario: Choose the day
@@ -65,19 +65,78 @@ Feature: A daily news digest worth 35 minutes
   Scenario: A daily quiz with exact source quotes
     Given a day with enough saved text
     When I start the quiz
-    Then up to ten fill-in-the-blank questions are made from exact words of saved headlines and summaries
+    Then ten questions are made from exact words of saved headlines and summaries when the saved corpus allows it
     And no answer is sent before I submit
     When I submit
     Then every question shows the exact source sentence, its headline link and a practice score
     And the finished quiz of that day survives a restart
+
+  Scenario: A quiet day tops up to ten from older saved news
+    Given this day alone makes fewer than ten questions
+    When I start the quiz
+    Then questions from the previous seven days fill the gap first
+    And questions from the previous thirty days fill any gap that remains
+    And every question says its kind and which of those pools it came from
+    But when the whole thirty days still make fewer than ten, the quiz says plainly how many it could make
+
+  Scenario: Match a summary to its headline
+    Given saved summaries whose words clearly belong to one saved headline
+    When I start the quiz
+    Then a headline-match question shows the exact summary and offers saved headlines as options
+    And its answer is that headline, shown with the exact source after I submit
 
   Scenario: A model may only choose blanks for the quiz
     Given I ask for AI help with the quiz
     Then the model picks sentences, blanks and wrong options
     But a question is dropped unless its sentence stands word for word in the saved text and holds the blank once
     And the answer always comes from the saved text, never from the model
+    And an AI-chosen question is never labelled verified
+
+  Scenario: Group the stories like a newspaper
+    WU-P06-480. The order is Polity & Governance, Economy, International Relations, Environment, Science & Tech,
+    Social issues, Security, History & Culture, Other.
+    Given saved headlines of one day
+    When I open the digest with study AI on or off
+    Then rules put every story under exactly one newspaper topic
+    And a story without any known word is under Other
+    And the most relevant story comes first inside its topic
+
+  Scenario: Skim a story as a small snapshot
+    WU-P06-480 and WU-P06-481.
+    Given a story with a publisher summary
+    Then its card shows the headline, up to three short lines, the source and the link
+    And every line has an exact quote from the saved text behind it
+    And without a model the lines are sentences of the saved text itself, cut with "…" when they are long
+    And reasons, merged headlines and suggested topics wait behind "Details"
+    Given a story with only a headline
+    Then the card shows no lines
+
+  Scenario: Highlight keywords that are in the text
+    WU-P06-480 and WU-P06-481.
+    Given a story that names people, places, schemes, acts, bodies, figures or syllabus terms
+    Then up to twelve of them are highlighted
+    And code finds them in the saved text, so every keyword stands there letter for letter
+    And a word that only a model wrote is never highlighted
+    And it works with AI off
+
+  Scenario: Make a snapshot of an article I am reading
+    WU-P06-482. The app never opens the link itself.
+    Given I paste the text of an article from any newspaper with its https link and date
+    When I press "Make snapshot"
+    Then I get the same card: headline, up to three lines with exact quotes, keywords, source and link
+    And it stands under its newspaper topic on that date, marked as pasted by me
+    And the snapshot and the link are saved, but not the article text
+    And pasting the same link again for that date replaces its snapshot
+    And I can remove a snapshot
+
+  Scenario: Study AI for a pasted article
+    WU-P06-482.
+    Given I paste an article
+    Then no model is asked unless I tick "Let study AI write the lines"
+    And with study AI off, offline or without a model nothing is sent and exact sentences are used with the reason
+    And a line of the model is kept only with an exact quote from the article behind it
 
   Scenario: Delete it
     When I delete current affairs in the privacy panel
-    Then AI results and daily quizzes are removed too
+    Then AI results, daily quizzes and pasted snapshots are removed too
     And AI results are left out of study backups

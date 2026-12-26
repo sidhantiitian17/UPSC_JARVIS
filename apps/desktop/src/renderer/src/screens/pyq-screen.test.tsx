@@ -72,13 +72,18 @@ function setup(
     readingReceipt?: boolean
     handoffChanged?: boolean
     practiceUnscored?: boolean
+    unavailableGate?: boolean
+    sectionalAggregateError?: boolean
   } = {}
 ): ReturnType<typeof vi.fn> {
   let papers = opts.papers ?? []
+  let sectionalDone = false
   let sourceSaved = false
   let bouncerSaved = false
   let handoffReads = 0
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
+    if (req.path === '/sessions/awaiting-gate')
+      return { status: opts.unavailableGate ? 503 : 200, body: null }
     if (req.path.endsWith('/three-pass') && req.method === 'GET') return { status: 200, body: null }
     if (req.path === '/csat/sessions/current') return { status: 200, body: null }
     if (req.path === '/csat/sessions') {
@@ -199,6 +204,63 @@ function setup(
           attempt: { attempt_id: 'fixture-attempt', year: 2023, paper: 'gs-paper-1', number: 1 }
         }
       }
+    if (req.path === '/pyq/bouncers/suggestions') return { status: 200, body: [] }
+    if (req.path.startsWith('/pyq/statement-trainer?'))
+      return {
+        status: 200,
+        body: {
+          available: true,
+          reason: null,
+          label:
+            'Generated practice from your studied book and a verified PYQ — not an official UPSC question and not verified.',
+          pyq: {
+            question_id: 'PRE-2024-GS1-901',
+            year: 2024,
+            number: 9,
+            page: 3,
+            stem: 'Consider monsoon rainfall over India.'
+          },
+          statements: [
+            'The southwest monsoon brings about 78 percent of annual rainfall.',
+            'Monsoon rainfall over India is influenced by El Nino.',
+            'The retreating monsoon brings rainfall to the Tamil Nadu coast.'
+          ],
+          choices: [0, 1, 2, 3],
+          fingerprint: 'a'.repeat(64),
+          variant: Number(new URLSearchParams(req.path.split('?')[1]).get('variant') ?? 0)
+        }
+      }
+    if (req.path === '/pyq/statement-trainer/check') {
+      const chosen = (req.body as { chosen_count: number | null }).chosen_count
+      const lines = [
+        'The southwest monsoon brings about 75 percent of annual rainfall.',
+        'Monsoon rainfall over India is influenced by El Nino.',
+        'The retreating monsoon brings rainfall to the Tamil Nadu coast.'
+      ]
+      return {
+        status: 200,
+        body: {
+          outcome: chosen === null ? 'skipped' : chosen === 2 ? 'correct' : 'incorrect',
+          chosen_count: chosen,
+          correct_count: 2,
+          verdicts: lines.map((line, i) => ({
+            statement: i === 0 ? line.replace('75', '78') : line,
+            truth: i !== 0,
+            mark: null,
+            mark_correct: null,
+            source: {
+              title: 'Indian Geography',
+              page: 7,
+              chunk_id: 1,
+              book_sha256: 'b'.repeat(64),
+              line
+            }
+          })),
+          label:
+            'Generated practice from your studied book and a verified PYQ — not an official UPSC question and not verified.'
+        }
+      }
+    }
     if (req.path === '/pyq/bouncers')
       return {
         status: 200,
@@ -278,6 +340,56 @@ function setup(
           confidence_pct: (req.body as { confidence_pct?: number }).confidence_pct ?? null
         }
       }
+    if (req.path === '/pyq/sectional/aggregate') {
+      if (opts.sectionalAggregateError)
+        return { status: 500, body: { detail: 'History store unavailable.' } }
+      const totals = {
+        runs: sectionalDone ? 1 : 0,
+        scored_runs: sectionalDone ? 1 : 0,
+        invalidated_runs: 0,
+        questions: sectionalDone ? 5 : 0,
+        attempted: sectionalDone ? 1 : 0,
+        correct: sectionalDone ? 1 : 0,
+        incorrect: 0,
+        skipped: sectionalDone ? 4 : 0,
+        accuracy_pct: sectionalDone ? 100 : null,
+        total_seconds: sectionalDone ? 150 : 0,
+        avg_seconds_per_question: sectionalDone ? 30 : null
+      }
+      return {
+        status: 200,
+        body: {
+          combined: totals,
+          topics: sectionalDone
+            ? [{ topic_id: 'gs2.polity', topic_title: 'Constitution and Polity', ...totals }]
+            : [],
+          history: sectionalDone
+            ? [
+                {
+                  run_id: 'run-1',
+                  topic_id: 'gs2.polity',
+                  topic_title: 'Constitution and Polity',
+                  size: 5,
+                  rubric: 'no_penalty',
+                  status: 'finished',
+                  started_at: '2026-01-01T19:57:30.000Z',
+                  finished_at: '2026-01-01T20:00:00.000Z',
+                  duration_seconds: 150,
+                  seconds_per_question: 30,
+                  accuracy_pct: 100,
+                  result: {
+                    points_thirds: 6,
+                    max_points_thirds: 30,
+                    correct: 1,
+                    incorrect: 0,
+                    skipped: 4
+                  }
+                }
+              ]
+            : []
+        }
+      }
+    }
     if (req.path === '/pyq/sectional/topics')
       return {
         status: 200,
@@ -287,6 +399,7 @@ function setup(
       return { status: 200, body: null }
     if (req.path === '/pyq/sectional' || req.path === '/pyq/sectional/run-1/finish') {
       const done = req.path.endsWith('/finish')
+      if (done) sectionalDone = true
       return {
         status: 200,
         body: {
@@ -502,6 +615,7 @@ describe('PYQ screen', () => {
         'Practice lab & original papers',
         'Private custom mock',
         'Sectional mini-mock',
+        'Full Prelims mock',
         'Statement count trainer',
         'CSAT numeracy, reasoning & reading'
       ],
@@ -526,6 +640,25 @@ describe('PYQ screen', () => {
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+  })
+
+  it('opens the full mock from Practice and only reads the saved session on entry', async () => {
+    const api = setup()
+    const fallback = api.getMockImplementation()!
+    api.mockImplementation((req) =>
+      req.method === 'GET' && req.path === '/pyq/full-exams/current'
+        ? Promise.resolve({ status: 200, body: null })
+        : fallback(req)
+    )
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    const entry = await screen.findByRole('button', { name: 'Full Prelims mock' })
+    await user.click(entry)
+    expect(await screen.findByRole('button', { name: 'Check local paper' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start timed paper' })).toBeDisabled()
+    expect(api.mock.calls.filter(([req]) => req.path.startsWith('/pyq/full-exams'))).toEqual([
+      [expect.objectContaining({ method: 'GET', path: '/pyq/full-exams/current' })]
+    ])
   })
 
   it('offers timed practice, but no GS-only tools, for a readable CSAT question', async () => {
@@ -795,6 +928,34 @@ describe('PYQ screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /finish mini-mock/i }))
     expect(await screen.findByText(/local practice score: 2 of 10/i)).toBeInTheDocument()
     expect(screen.getByText(/owner-confirmed choice b: two/i)).toBeInTheDocument()
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByText(/1 scored mini-mock · 100% accuracy/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /constitution and polity: 100% accuracy \(1 of 1 attempted\) · 30s per question/i
+      )
+    ).toBeInTheDocument()
+    // 2026-01-01T20:00Z is 2 Jan 2026 in IST, whatever the host locale/timezone.
+    expect(screen.getByText(/2 Jan 2026 · constitution and polity/i)).toBeInTheDocument()
+  })
+
+  it('shows a sectional history empty state while the panel stays usable', async () => {
+    setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sectional mini-mock/i }))
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByText(/no finished mini-mocks yet/i)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /syllabus topic/i })).toBeInTheDocument()
+  })
+
+  it('isolates a sectional history failure from the rest of the panel', async () => {
+    setup({ papers: [paper()], sectionalAggregateError: true })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sectional mini-mock/i }))
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/sectional history is unavailable/i)
+    expect(screen.getByRole('combobox', { name: /syllabus topic/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /start mini-mock/i })).toBeInTheDocument()
   })
 
   it('uses the owner-selected Bouncer list without assigning difficulty or exposing a key', async () => {
@@ -973,26 +1134,27 @@ describe('PYQ screen', () => {
     expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
   })
 
-  it('shows original statement count premises and reveals each verdict only on first submit without writes', async () => {
+  it('serves source-bound statements, hides verdicts until submit, and shows exact source lines', async () => {
     const api = setup({ papers: [paper()] })
     render(<PyqScreen />)
     await userEvent.click(await screen.findByRole('button', { name: /statement count trainer/i }))
-    expect(screen.getByText(/fictional premises/i)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: /premises/i }).children).toHaveLength(3)
+    expect(
+      await screen.findByText(/not an official UPSC question and not verified/i)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statements/i }).children).toHaveLength(3)
-    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/match count:/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: /statement verdicts/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: '2' }))
     await userEvent.click(screen.getByRole('button', { name: /check count/i }))
-    expect(screen.getByText(/correct count:/i)).toBeInTheDocument()
+    expect(await screen.findByText(/match count: 2/i)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statement verdicts/i }).children).toHaveLength(3)
-    expect(screen.getByRole('radio', { name: '1' })).toBeDisabled()
-    expect(screen.getByRole('radio', { name: '2' })).toBeChecked()
-    await userEvent.click(screen.getByRole('button', { name: /new fictional round/i }))
-    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
-    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+    expect(screen.getAllByText(/Indian Geography, page 7/)).toHaveLength(3)
+    expect(screen.getByText(/75 percent/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /next statement round/i }))
+    expect(await screen.findByRole('button', { name: /skip/i })).toBeInTheDocument()
+    expect(api.mock.calls.some(([req]) => req.path === '/pyq/statement-trainer/check')).toBe(true)
   })
 
   it('lists papers with honest counts', async () => {
@@ -1196,7 +1358,7 @@ describe('PYQ screen', () => {
       await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
     )
     await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
-    await userEvent.click(screen.getByRole('button', { name: /find local passages/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /find local passages/i }))
     expect(await screen.findByText(source.text)).toBeInTheDocument()
     expect(screen.getByText(/lexical match, not an answer/i)).toBeInTheDocument()
     expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT' }))
@@ -1209,6 +1371,32 @@ describe('PYQ screen', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: /open page 2/i }))
     expect(await screen.findByText('Opened document 7, page 2')).toBeInTheDocument()
+  })
+
+  it('does not expose local passage reads when the startup gate lookup fails', async () => {
+    const api = setup({
+      papers: [paper()],
+      questions: [q({ status: 'verified' })],
+      unavailableGate: true
+    })
+    render(
+      <MemoryRouter initialEntries={['/pyq']}>
+        <GateProvider>
+          <PyqScreen />
+        </GateProvider>
+      </MemoryRouter>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/sessions/awaiting-gate',
+      body: undefined
+    })
+    expect(screen.queryByRole('button', { name: /find local passages/i })).not.toBeInTheDocument()
+    expect(api.mock.calls.some(([req]) => req.path.includes('/sources'))).toBe(false)
   })
 
   it('does not carry an old letter into a content edit or a no-op save', async () => {

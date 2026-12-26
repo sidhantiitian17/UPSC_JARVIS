@@ -1,7 +1,56 @@
-import { useState, type KeyboardEvent } from 'react'
-import type { NodeCoverage, SyllabusNode } from '../api/client'
+import { useEffect, useState, type KeyboardEvent } from 'react'
+import { api, type NodeCoverage, type SyllabusNode } from '../api/client'
 import { Card } from '../components/ui/card'
 import { heatStatus, type HeatStatus } from './heat-status'
+
+import { useGate } from '../gate/gate-host'
+
+export function CheckedSyllabusHeatmap({
+  tree,
+  revision
+}: {
+  tree: SyllabusNode[]
+  revision: number
+}): React.JSX.Element | null {
+  const gate = useGate()
+  if (gate.annotationsLocked || gate.privacyPending || gate.privacyUncertain) return null
+  return (
+    <CheckedHeatmap key={`${gate.privacyRevision}:${gate.gateRevision}:${revision}`} tree={tree} />
+  )
+}
+
+function CheckedHeatmap({ tree }: { tree: SyllabusNode[] }): React.JSX.Element {
+  const [rows, setRows] = useState<NodeCoverage[] | null>(null)
+  useEffect(() => {
+    let current = true
+    void api<NodeCoverage[]>('GET', '/coverage/heatmap')
+      .then((result) => {
+        if (current) setRows(Array.isArray(result) ? result : [])
+      })
+      .catch(() => {
+        if (current) setRows([])
+      })
+    return () => {
+      current = false
+    }
+  }, [])
+  if (rows === null) return <p role="status">Loading checked coverage…</p>
+  if (!rows.length) return <p role="status">Checked coverage is unavailable.</p>
+  const coverage = new Map(rows.map((row) => [row.id, row]))
+  const matching = (nodes: SyllabusNode[]): SyllabusNode[] =>
+    nodes.flatMap((node) => {
+      const row = coverage.get(node.id)
+      return row?.title === node.title && row.parent_id === node.parent_id
+        ? [{ ...node, children: matching(node.children) }]
+        : []
+    })
+  const currentTree = matching(tree)
+  return currentTree.length ? (
+    <SyllabusHeatmap tree={currentTree} coverage={coverage} />
+  ) : (
+    <p role="status">Checked coverage is unavailable.</p>
+  )
+}
 
 const STATUS = {
   green: {
@@ -108,7 +157,12 @@ export function SyllabusHeatmap({
       <section aria-label="Syllabus heatmap">
         <h2 className="text-lg font-semibold">Coverage heatmap</h2>
         <p className="mt-1 text-sm text-muted">
-          Every syllabus item, from pages you verified against your page target.
+          Historical source-checked reading compared with your saved page targets. This is not
+          mastery.
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          A parent counts each book page once across its descendants. Only its own target sets the
+          percentage. Historical tags are not revalidated when the wording of a topic changes.
         </p>
         <ul aria-label="Heatmap legend" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {Object.values(STATUS).map((s) => (
@@ -130,7 +184,7 @@ export function SyllabusHeatmap({
               <p className="text-muted">
                 {status.name} · {c?.verified_pages ?? 0} pages verified ·{' '}
                 {typeof c?.percent === 'number' ? `${c.percent}% of the target` : 'no target set'}
-                {chosen.target_pages ? ` · own target ${chosen.target_pages} pages` : ''}
+                {c?.target_pages ? ` · checked target ${c.target_pages} pages` : ''}
               </p>
             </>
           ) : (

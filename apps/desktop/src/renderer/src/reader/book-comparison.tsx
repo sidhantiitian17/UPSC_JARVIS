@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useGate } from '../gate/gate-host'
 import { recheckPassage, type CheckedPassage } from './checked-source'
 import { EvidencePacketCard } from './evidence-packet-card'
 import { SplitView } from './split-view/split-view'
@@ -22,13 +23,19 @@ const messages: Record<Exclude<Status, 'candidate'>, string> = {
   unverified: 'The current PDF edition or exact passage could not be verified.'
 }
 
-export function BookComparison({
-  docs,
-  onOpen
-}: {
+type BookComparisonProps = {
   docs: Pick<LibraryDocument, 'id' | 'title'>[]
   onOpen: (passage: CheckedPassage) => void
-}): React.JSX.Element {
+}
+
+export function BookComparison(props: BookComparisonProps): React.JSX.Element | null {
+  const { annotationsLocked, privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (annotationsLocked || privacyPending || privacyUncertain) return null
+  const identity = JSON.stringify([privacyRevision, props.docs.map(({ id, title }) => [id, title])])
+  return <ActiveBookComparison key={identity} {...props} />
+}
+
+function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.Element {
   const [selected, setSelected] = useState<number[]>([])
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<Comparison | null>(null)
@@ -158,7 +165,7 @@ export function BookComparison({
           {error}
         </p>
       )}
-      {result && (
+      {result && splitFor !== result && (
         <div className="grid gap-3 sm:grid-cols-2">
           {result.sources.map((source) => (
             <section key={source.document_id} className="min-w-0 rounded-lg border border-line p-3">
@@ -185,15 +192,28 @@ export function BookComparison({
           ))}
         </div>
       )}
+      {panes.length > 3 && (
+        <p className="text-sm text-muted">
+          Select at most three books to view the pages side by side.
+        </p>
+      )}
       {panes.length >= 2 &&
+        panes.length <= 3 &&
         (splitFor === result ? (
-          <SplitView panes={panes} onClose={() => setSplitFor(null)} />
+          <SplitView
+            panes={panes}
+            onClose={() => {
+              setSplitFor(null)
+              invalidate()
+            }}
+          />
         ) : (
           <div>
             <Button onClick={() => setSplitFor(result)}>View pages side by side</Button>
           </div>
         ))}
       {result &&
+        splitFor !== result &&
         result.sources.filter((s) => s.status === 'candidate' && s.passage).length >= 2 && (
           <EvidencePacketCard
             candidates={result.sources.flatMap((source) =>

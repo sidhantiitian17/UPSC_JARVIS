@@ -29,6 +29,7 @@ from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
 from jarvis.planner import intention, mock_calendar, start_delay, topic_day
 from jarvis.privacy.ext import Category, PrivacyExtension, load_privacy_extensions
+from jarvis.privacy.ext.weekly_test import clear_library_tests
 from jarvis.pyq import lab_journal
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
@@ -50,7 +51,7 @@ _CATEGORIES = {
     "library": {
         "title": "Library text",
         "description": "PDF titles and searchable text, paragraph annotations, and private Mains value-addition citations and notes. The count includes documents, annotations, value-addition entries and owner-mapped syllabus references. Local archive paper associations, linked CA practice source associations, and private owner-corrected scanned-page transcripts are included. The PDF files stay where you keep them.",
-        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Private scanned-page transcripts, opinion-bank source locators and local Mains archive and CA practice source associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Weekly consolidation tests containing generated recall items and their drafts are also removed. Independent PYQ cards and practice receipts remain. Private scanned-page transcripts, opinion-bank source locators and local Mains archive and CA practice source associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
@@ -74,8 +75,8 @@ _CATEGORIES = {
     },
     "review": {
         "title": "Review cards",
-        "description": "Spaced-repetition cards, review history, observed objective first-response evidence and card-generation exposure markers.",
-        "warning": "Cards for questions you got wrong will no longer come back. This also deletes their recorded delayed-retrieval evidence.",
+        "description": "Spaced-repetition cards, review history, observed objective first-response evidence, card-generation exposure markers and weekly consolidation tests with their stored practice results.",
+        "warning": "Cards for questions you got wrong will no longer come back. This also deletes their recorded delayed-retrieval evidence and every weekly consolidation test and result.",
     },
     "focus": {
         "title": "Focus Guard samples",
@@ -209,9 +210,12 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from gate_question")
     conn.execute("delete from gate_result")
     conn.execute("delete from study_session")
+    conn.execute(
+        "delete from setting where cast(key as text)='weekly_quests_badge_v1' or cast(key as text) glob 'break_glass_xp_v1:*'"
+    )
     start_delay.privacy_clear(conn)
     conn.execute(
-        "delete from setting where key like 'gate_meta:%' or key like 'session_flashcard_range_v1:%' or key = 'gate_penalty'"
+        "delete from setting where key like 'gate_meta:%' or key like 'session_flashcard_range_v1:%' or key like 'session_flashcard_range_v2:%' or key = 'gate_penalty'"
     )
     _delete_unused_recall_proofs(conn)
 
@@ -247,6 +251,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             archive_association.clear(conn)
             ca_source_binding.clear(conn)
             transcripts.clear(conn)
+            clear_library_tests(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
             conn.execute("delete from setting where key glob 'syllabus_source_ref:*'")

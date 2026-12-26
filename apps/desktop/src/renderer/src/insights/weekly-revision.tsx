@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { ConsolidationPractice } from './consolidation-practice'
+import { WeeklyTest } from './weekly-test'
 
 const localTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 type WeeklyReview = components['schemas']['WeeklyReviewOut']
@@ -177,6 +178,7 @@ export function WeeklyRevision(): React.JSX.Element {
         )}
       </section>
       <ConsolidationPractice />
+      <WeeklyTest />
     </Card>
   )
 }

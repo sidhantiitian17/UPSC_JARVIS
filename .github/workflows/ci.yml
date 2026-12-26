@@ -17,7 +17,8 @@ jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows runs take 40 to 45 minutes, so it gets more room than Linux.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 75 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +46,10 @@ jobs:
 
       - name: Workflow rules (specs/ci.feature)
         run: node tools/check-workflows.mjs
+
+      - name: Install the Telegram extra, so its adapter tests are not skipped
+        working-directory: apps/sidecar
+        run: uv sync --frozen --extra telegram
 
       - name: Lint, typecheck, unit tests (JS + Python)
         run: node scripts/verify.mjs
@@ -91,3 +96,8 @@ jobs:
       - name: Mod isolation smoke
         working-directory: apps/desktop
         run: xvfb-run -a node e2e/mods-smoke.mjs
+
+      - name: Background progress smoke
+        working-directory: apps/desktop
+        timeout-minutes: 2
+        run: xvfb-run -a node e2e/background-progress-smoke.mjs

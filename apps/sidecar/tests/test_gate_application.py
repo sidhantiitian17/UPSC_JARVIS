@@ -114,7 +114,9 @@ def test_a_checked_question_keeps_an_exact_quote_and_hides_the_key(tmp_path):
     # The second request sees the source and the options, never the key or the explanation.
     assert row["source_quote"] in model.checks[0] and "answer_index" not in model.checks[0]
     assert "settles it" not in model.checks[0]
-    assert all("STUDENT:" not in m.content for call in model.writes for m in call)
+    # M1.1: the writer sends the context pack; the blind checker stays profile-free
+    # (asserted on the full sent messages in test_context_pack_wiring).
+    assert all(any("STUDENT:" in m.content for m in call) for call in model.writes)
     assert part(client, sid) == body and len(model.writes) == 1
 
 
@@ -303,3 +305,24 @@ def test_an_online_provider_gets_passages_only_after_consent(tmp_path):
     assert not model.writes  # the scored gate itself never asks a model
     assert part(client, second)["questions"][0]["kind"] == "application"
     assert model.writes and state.conn.execute("select count(*) from llm_queue").fetchone()[0] == 0
+
+
+def test_a_failed_early_write_is_retried_once_when_the_gate_opens(tmp_path):
+    """M3.3: a transient model failure while reading must not force blanks at the gate."""
+    model = Model(error=ProviderError("unavailable", "down"))
+    client = client_with(tmp_path, model)
+    sid, pages = running_session(client, tmp_path)
+    conn = client.app.state.jarvis.conn
+    # The reader already reached the final page, so the range (and its digest)
+    # is identical before and after the end bookmark.
+    conn.execute("update document set last_page=2")
+    assert part(client, sid)["state"] == "preparing"
+    model.error = None
+    client.post(f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": pages[1][-1]["id"]})
+    client.post(f"/sessions/{sid}/gate", headers=H)
+    ready = part(client, sid)
+    assert ready["state"] == "ready"
+    assert [q["kind"] for q in ready["questions"]] == ["application"]
+    assert len(model.writes) == 1
+    # Asking again does not ask the model again.
+    assert part(client, sid) == ready and len(model.writes) == 1

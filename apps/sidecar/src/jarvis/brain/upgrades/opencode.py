@@ -13,15 +13,19 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
 
-from jarvis.llm.config import ProviderSpec
+from jarvis.llm.coach_router import CoachRoute, validate_route
+from jarvis.llm.config import ProviderSpec, is_literal_loopback_url
 
 NAME = "opencode"
 KEY_ENV = "JARVIS_MODEL_KEY"
@@ -186,14 +190,133 @@ def find() -> Path | None:
     return None
 
 
-def _spawn(argv: list[str], cwd: Path, env: Mapping[str, str], **pipes) -> subprocess.Popen:
+def isolation_problem() -> str | None:
+    """No verified isolation broker exists in this build; there is no runtime bypass."""
+    return (
+        "Verified operating-system isolation for OpenCode and generated checks is unavailable. "
+        "App change requests can be saved and reviewed, but cannot run or be applied."
+    )
+
+
+def require_isolation() -> None:
+    if problem := isolation_problem():
+        raise RunError(problem)
+
+
+MOD_DEBUG_ARGS = ("--pure", "debug", "agent", "build")
+
+
+def executable_identity(exe: Path) -> tuple[int, int, int, int]:
+    try:
+        info = exe.stat()
+        if not stat.S_ISREG(info.st_mode) or exe.name.lower() not in {
+            "opencode",
+            "opencode.exe",
+            "opencode.cmd",
+        }:
+            raise ValueError
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+    except (OSError, ValueError):
+        raise RunError("The installed OpenCode executable is not recognized.") from None
+
+
+class LocalModLaunch:
+    """Private, in-memory permit for only one temp-room mod debug/run pair.
+
+    Trusts the installed OpenCode executable's tool enforcement, not OS containment.
+    No caller-controlled argv, provider, environment or source/check authority.
+    """
+
+    def __init__(
+        self,
+        exe: Path,
+        room: Path,
+        spec: ProviderSpec,
+        model: str,
+        admit: Callable[[], None],
+        *,
+        selected_key: str | None,
+        dispatch_guard: Callable[[], AbstractContextManager],
+        check_environment: Callable[[Mapping[str, str], bool], None],
+    ):
+        local = (
+            spec.allows_local_only
+            and is_literal_loopback_url(spec.base_url)
+            and not spec.api_key_secret
+            and selected_key is None
+        )
+        remote = (
+            spec.type == "openai_compat"
+            and spec.kind == "recurring_free"
+            and spec.api_key_secret
+            and re.fullmatch(r"coach_[a-f0-9]{56}", spec.api_key_secret)
+            and selected_key
+            and re.fullmatch(r"[!-~]{1,512}", selected_key)
+        )
+        if remote:
+            try:
+                validate_route(CoachRoute(spec.base_url or "", model))
+            except ValueError:
+                raise RunError("The configured router route is unavailable.") from None
+        if not local and not remote:
+            raise RunError("Mod generation requires the owner's exact configured local model or router.")
+        if (
+            room.name != "room"
+            or not room.parent.name.startswith("jarvis-upgrade-")
+            or room.resolve() != room
+            or room.parent.parent != Path(tempfile.gettempdir()).resolve()
+        ):
+            raise RunError("Mod generation requires its own temporary room.")
+        self.exe, self.room = exe, room
+        self.identity = executable_identity(exe)
+        self.admit = admit
+        self.dispatch_guard = dispatch_guard
+        self.check_environment = check_environment
+        self.env = child_env(room.parent / "home", spec, model, selected_key)
+        for name in (*_PROXY, "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"):
+            self.env.pop(name, None)
+        self._environment = dict(self.env)
+        self.debug_env = dict(self.env) | {KEY_ENV: "not-needed"}
+        self._debug_environment = dict(self.debug_env)
+        self.checked = False
+        self.debugged = False
+
+    def allow(self, argv: list[str], cwd: Path, env: Mapping[str, str]) -> None:
+        self.admit()
+        if cwd != self.room or cwd.resolve() != cwd or executable_identity(self.exe) != self.identity:
+            raise RunError("Local mod launch evidence changed.")
+        if (
+            argv == [str(self.exe), *MOD_DEBUG_ARGS]
+            and not self.debugged
+            and dict(env) == self._debug_environment
+        ):
+            self.check_environment(env, False)
+            self.debugged = True
+        elif argv == [str(self.exe), *RUN_ARGS] and self.checked and dict(env) == self._environment:
+            self.check_environment(env, True)
+            self.checked = False
+        else:
+            raise RunError("This command is not authorized for the local mod room.")
+
+
+def _spawn(
+    argv: list[str], cwd: Path, env: Mapping[str, str], *, mod_launch: LocalModLaunch | None = None, **pipes
+) -> subprocess.Popen:
     group: dict = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
         if WINDOWS
         else {"start_new_session": True}
     )
     try:
-        return subprocess.Popen(argv, cwd=cwd, env=dict(env), **pipes, **group)
+        if mod_launch is None:
+            require_isolation()
+            return subprocess.Popen(argv, cwd=cwd, env=dict(env), **pipes, **group)
+        with mod_launch.dispatch_guard():
+            # Check and dispatch the same snapshots; a mutable caller map cannot
+            # change between admission and Popen's environment copy.
+            actual_argv, actual_env = list(argv), dict(env)
+            mod_launch.allow(actual_argv, cwd, actual_env)
+            return subprocess.Popen(actual_argv, cwd=cwd, env=actual_env, **pipes, **group)
     except OSError as error:
         raise RunError(f"{Path(argv[0]).name} could not be started ({type(error).__name__}).") from None
 
@@ -232,9 +355,20 @@ def supervise(
     stop: Callable[[], str | None],
     timeout: float,
     started: Callable[[subprocess.Popen], None] = lambda _: None,
+    mod_launch: LocalModLaunch | None = None,
 ) -> int:
     """Run to the end, or end the whole tree when `stop` gives a reason or the time is up."""
-    process = _spawn(argv, cwd, env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if reason := stop():
+        raise Stopped(reason)
+    process = _spawn(
+        argv,
+        cwd,
+        env,
+        mod_launch=mod_launch,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     started(process)
     flooded = threading.Event()
 
@@ -292,6 +426,76 @@ def _json(text: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def strict_mod_policy(report: object) -> None:
+    """Accept only this version's explicit deny-default, file-only report; unknown permissions refuse."""
+    if not isinstance(report, dict):
+        raise RunError("Local mod policy evidence unavailable.")
+    tools, rules = report.get("tools"), report.get("permission")
+    if not isinstance(tools, dict) or not tools or not isinstance(rules, list) or not rules:
+        raise RunError("Local mod policy evidence unavailable.")
+    if any(type(on) is not bool or (on and name not in FILE_TOOLS) for name, on in tools.items()):
+        raise RunError("OpenCode would still allow an unverified tool.")
+    if not tools.get("read") or not tools.get("edit"):
+        raise RunError("Local mod file tools unavailable.")
+    denied = set()
+    allowed = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or set(rule) != {"permission", "pattern", "action"}:
+            raise RunError("Local mod permission evidence malformed.")
+        name, pattern, action = rule["permission"], rule["pattern"], rule["action"]
+        if not isinstance(name, str) or not isinstance(pattern, str) or action not in ("allow", "deny"):
+            raise RunError("OpenCode would still allow an unverified permission.")
+        if action == "allow":
+            if name not in FILE_TOOLS or pattern != "*":
+                raise RunError("OpenCode would still allow an unverified permission.")
+            allowed.add(name)
+        elif pattern == "*":
+            denied.add(name)
+    if (
+        rules[0] != {"permission": "*", "pattern": "*", "action": "deny"}
+        or not {"*", "external_directory"} <= denied
+        or not {"read", "edit"} <= allowed
+    ):
+        raise RunError("OpenCode would still allow unverified file access.")
+
+
+def mod_self_check(launch: LocalModLaunch, stop: Callable[[], str | None], started: Callable) -> None:
+    output = bytearray()
+
+    def keep(line: bytes) -> None:
+        if len(output) <= 256_000:
+            output.extend(line[: 256_001 - len(output)])
+
+    code = supervise(
+        [str(launch.exe), *MOD_DEBUG_ARGS],
+        launch.room,
+        launch.debug_env,
+        on_line=keep,
+        stop=stop,
+        timeout=90,
+        started=started,
+        mod_launch=launch,
+    )
+    if code or len(output) > 256_000:
+        raise RunError("Local mod policy evidence unavailable.")
+
+    def unique(pairs: list[tuple[str, object]]) -> dict:
+        result = {}
+        for name, value in pairs:
+            if name in result:
+                raise ValueError("duplicate key")
+            result[name] = value
+        return result
+
+    try:
+        report = json.loads(output.decode("utf-8", "strict"), object_pairs_hook=unique)
+    except (ValueError, UnicodeError, RecursionError):
+        raise RunError("Local mod policy evidence malformed.") from None
+    strict_mod_policy(report)
+    launch.admit()
+    launch.checked = True
+
+
 def self_check(exe: Path, cwd: Path, env: Mapping[str, str]) -> None:
     """Ask this version which tools and paths it will allow with our settings. Refuse anything wider."""
     process = _spawn(
@@ -335,8 +539,10 @@ def run(
     timeout: float,
     on_progress: Callable[[Progress], None],
     started: Callable[[subprocess.Popen], None],
+    mod_launch: LocalModLaunch | None = None,
 ) -> Progress:
     progress = Progress()
+    unverified = threading.Event()
 
     def line(raw: bytes) -> None:
         event = _json(raw.decode("utf-8", "replace"))
@@ -345,6 +551,9 @@ def run(
         part = event.get("part") if isinstance(event.get("part"), dict) else {}
         if event.get("type") == "tool_use":
             progress.steps += 1
+            if mod_launch and (part.get("tool") not in FILE_TOOLS or progress.steps > MAX_STEPS):
+                unverified.set()
+                progress.error = "Unverified tool reported during local mod generation."
             state = part.get("state") if isinstance(part.get("state"), dict) else {}
             if re.search(r"rule which prevents|unavailable tool", str(state.get("error", ""))):
                 progress.refused += 1
@@ -356,17 +565,27 @@ def run(
             progress.error = str(data.get("message") or error.get("name") or "unknown error")[:300]
         on_progress(progress)
 
+    def check_stop() -> str | None:
+        if unverified.is_set():
+            return "Unverified tool reported during local mod generation."
+        return stop()
+
     code = supervise(
         [str(exe), *RUN_ARGS],
         cwd,
         env,
         stdin=prompt,
         on_line=line,
-        stop=stop,
+        stop=check_stop,
         timeout=timeout,
         started=started,
+        mod_launch=mod_launch,
     )
+    if unverified.is_set():
+        raise RunError("Unverified tool reported during local mod generation.")
     if progress.error:
+        if mod_launch:
+            raise RunError("The local mod generator reported an error.")
         raise RunError(f"OpenCode stopped with an error: {progress.error}")
     if code != 0:
         raise RunError(f"OpenCode ended with an error (code {code}).")

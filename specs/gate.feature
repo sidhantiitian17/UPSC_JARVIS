@@ -33,6 +33,24 @@ Feature: Recall gate question generation
     And only the questions from the pages read are scored against the pass mark
     And the gate says how each part counts
 
+  Scenario: Due cards are interleaved between scored questions, presentation only
+    Given a gate with a due-card target above zero
+    Then optional due-review slots are spread between the scored questions
+    And answering, rating or skipping one changes no gate score, XP or coverage
+    And a slot never appears before the first scored answer is shown
+
+  Scenario: Same-subject due cards fill a related shortage
+    Given fewer exact-tag due cards than the due target
+    Then due cards from earlier finished reading under the same subject fill the gap
+    And they are labelled as same-subject fill, after every exact-tag card
+    And due cards from another subject, or with no current tag, are never offered
+
+  Scenario: Application preparation retries once at the gate and labels each kind
+    Given writing application questions failed while the session was still running
+    When the gate opens over the same range
+    Then the model is asked once more before blanks fill the part
+    And every shown question is labelled application or source-text blank, not scored
+
   Scenario: Application questions need an exact quote and a passing check
     Given a study AI is allowed and wrote application questions from the range
     Then each kept question names one chunk in the range and stores an exact quote from it
@@ -87,7 +105,8 @@ Feature: Recall gate question generation
     Then no online provider receives the passage or personal study profile
     And locally sourced offline questions remain available
     When the owner has accepted online study AI
-    Then only the application part may send passages from the range, without the study profile
+    Then only the application part may send passages from the range
+    And the application question writer also sends the Brain Context Pack, while its blind checker and the scored gate stay profile-free
     And a failed request is not queued
 
   Scenario: Offline cloze preserves its exact answer span and source identity
@@ -103,3 +122,22 @@ Feature: Recall gate question generation
     Then it uses exact source-span blanks and computes answer keys locally
     And the model is not called for scored recall
     And model-written application questions stay in their own unscored part
+
+  Scenario: Questions ask for more than numbers
+    Given a reading with names, terms, reasons and numbers
+    When the gate is built
+    Then the blanks are spread over the types of answer that the text offers
+    And numbers are not asked for in most questions when other types are available
+    And the text of chapter and section headings, chapter numbers and page numbers are never asked for
+
+  Scenario: Wrong options are of the same type as the answer
+    Then every wrong option comes from the pages read and has the same type as the answer
+    And a year is offered beside years, a percentage beside percentages and a name beside names
+    And no option is shown elsewhere in the question, and none is part of another option
+
+  Scenario: One dense page gets a gate
+    Given a reading that starts and ends on one page of dense text
+    When the gate is built
+    Then it holds questions made from that page
+    And long sentences may be asked about in separate parts, never twice in the same words
+    And fewer than 10 questions are practice only, as for any short reading

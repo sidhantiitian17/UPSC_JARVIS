@@ -12,6 +12,7 @@ type Card = {
   due: string
   page: number
   answered_index: number | null
+  tier?: number
 }
 type Inventory = { scored_count: number; requested: number; cards: Card[] }
 type Reveal = {
@@ -23,7 +24,15 @@ type Reveal = {
   source_quote: string
 }
 
-export function DueSupplementsPanel({ sessionId }: { sessionId: number }): React.JSX.Element {
+export function DueSupplementsPanel({
+  sessionId,
+  slot,
+  slots
+}: {
+  sessionId: number
+  slot?: number
+  slots?: number
+}): React.JSX.Element {
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [card, setCard] = useState<Card | null>(null)
   const [reveal, setReveal] = useState<Reveal | null>(null)
@@ -77,13 +86,23 @@ export function DueSupplementsPanel({ sessionId }: { sessionId: number }): React
             !/^[0-9a-f]{64}$/.test(c.selection_digest) ||
             !Array.isArray(c.options) ||
             c.options.length !== 4 ||
-            c.options.some((o) => typeof o !== 'string')
+            c.options.some((o) => typeof o !== 'string') ||
+            (c.tier !== undefined && c.tier !== 1 && c.tier !== 2)
         )
       )
         throw new Error('Invalid due review inventory')
       setInventory(result)
     })
   }
+  const autoLoaded = useRef(false)
+  useEffect(() => {
+    if (slot !== undefined && !autoLoaded.current) {
+      autoLoaded.current = true
+      load()
+    }
+    // load is stable enough for one mount; the slot key remounts per slot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot])
   function answer(choice: number, resume = false): void {
     if (!card) return
     const selected = card
@@ -142,17 +161,22 @@ export function DueSupplementsPanel({ sessionId }: { sessionId: number }): React
       data-gate-supplement
       className="rounded-card border border-line p-3 text-sm"
     >
-      <h3 className="font-semibold">Optional related due reviews</h3>
+      <h3 className="font-semibold">
+        {slot !== undefined
+          ? `Interleaved due review · slot ${slot} of ${slots ?? slot}`
+          : 'Optional related due reviews'}
+      </h3>
       <p className="text-xs text-muted">
-        Separate FSRS review from earlier, exact source-checked reading with a matching current
-        syllabus tag. No gate score or XP. Continue the gate whenever you prefer.
+        Separate FSRS review from earlier, exact source-checked reading: exact syllabus tag first,
+        same-subject cards only fill a shortage. Optional and not scored — no gate score or XP.
+        Continue the gate whenever you prefer.
       </p>
-      {!card && !busy && <Button onClick={load}>Check related due reviews</Button>}
+      {!card && !busy && !inventory && <Button onClick={load}>Check related due reviews</Button>}
       {(inventory || card || busy) && <Button onClick={discard}>Close optional review</Button>}
       {inventory && (
         <p>
           {inventory.scored_count} current-source gate questions · {inventory.cards.length} of up to{' '}
-          {inventory.requested} related due reviews available.{' '}
+          {inventory.requested} due reviews available.{' '}
           {inventory.cards.length < inventory.requested
             ? 'Shortage: only eligible current sources are shown.'
             : ''}
@@ -169,7 +193,8 @@ export function DueSupplementsPanel({ sessionId }: { sessionId: number }): React
               setReveal(null)
             }}
           >
-            Review due card · source page {c.page}
+            {c.tier === 2 ? 'Same-subject due card (fill)' : 'Related due card'} · source page{' '}
+            {c.page}
           </Button>
         ))}
       {card && (

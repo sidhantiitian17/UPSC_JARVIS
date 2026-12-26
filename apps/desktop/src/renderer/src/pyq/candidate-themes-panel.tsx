@@ -7,6 +7,12 @@ import { Card } from '../components/ui/card'
 type Report = components['schemas']['CandidateThemesOut']
 type Question = components['schemas']['CandidateQuestionOut']
 type Ref = components['schemas']['CandidateQuestionRef']
+type Hypothesis = components['schemas']['CandidateHypothesisOut']
+const BANDS = {
+  watch: 'Watch',
+  recurring: 'Recurring',
+  strong_recurrence: 'Strong recurrence'
+} as const
 const MISTAKES = {
   conceptual: 'Conceptual',
   revision: 'Revision',
@@ -21,6 +27,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
   const [report, setReport] = useState<{ request: object; value: Report | null } | null>(null)
   const [selected, setSelected] = useState<{ node: string; ref: Ref } | null>(null)
   const [question, setQuestion] = useState<{ request: object; value: Question | null } | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, Hypothesis | 'loading' | null>>({})
   const data = report?.request === request ? report?.value : undefined
   const detail = question?.request === selected ? question?.value : undefined
   const waiting = request !== null && data === undefined
@@ -62,6 +69,18 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
   const validYear = (value: string): boolean =>
     value === '' || (/^\d{4}$/.test(value) && Number(value) >= 1900 && Number(value) <= 2100)
   const valid = validYear(from) && validYear(to) && (!from || !to || Number(from) <= Number(to))
+
+  const draftHypothesis = (nodeId: string): void => {
+    setDrafts((prev) => ({ ...prev, [nodeId]: 'loading' }))
+    void api<Hypothesis>('POST', '/pyq/candidate-themes/hypothesis', {
+      node_id: nodeId,
+      year_from: data?.year_from ?? undefined,
+      year_to: data?.year_to ?? undefined,
+      use_ai: true
+    })
+      .then((value) => setDrafts((prev) => ({ ...prev, [nodeId]: value })))
+      .catch(() => setDrafts((prev) => ({ ...prev, [nodeId]: null })))
+  }
 
   if (selected) {
     return (
@@ -268,6 +287,22 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                   {data.themes.map((theme) => (
                     <li key={theme.node_id} className="flex flex-col gap-2 py-3">
                       <h3 className="font-semibold break-words">{theme.title}</h3>
+                      <p className="text-sm">
+                        <span className="rounded-md border border-line px-2 py-1">
+                          {BANDS[theme.band]} (qualitative band, no probability)
+                        </span>
+                      </p>
+                      {!!theme.distractor_terms.length && (
+                        <p className="text-xs text-muted">
+                          Recurring distractor terms (wrong options only, unreviewed):{' '}
+                          {theme.distractor_terms
+                            .map(
+                              (row) =>
+                                `${row.term} (${row.question_count} questions, ${row.year_count} years)`
+                            )
+                            .join(' · ')}
+                        </p>
+                      )}
                       <p className="text-sm tabular-nums">
                         {theme.question_count} distinct questions across {theme.year_count} years ·
                         recent {theme.recent_question_count} across {theme.recent_year_count} years
@@ -289,6 +324,43 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                           .join(' · ')}
                         .
                       </p>
+                      <div>
+                        <Button
+                          onClick={() => draftHypothesis(theme.node_id)}
+                          disabled={drafts[theme.node_id] === 'loading'}
+                        >
+                          Draft AI hypothesis
+                        </Button>
+                        {drafts[theme.node_id] === 'loading' && (
+                          <p role="status" className="mt-2 text-sm">
+                            Drafting an unreviewed hypothesis…
+                          </p>
+                        )}
+                        {drafts[theme.node_id] === null && (
+                          <p role="alert" className="mt-2 text-sm">
+                            Could not draft a hypothesis. Refresh the sample and try again.
+                          </p>
+                        )}
+                        {drafts[theme.node_id] && drafts[theme.node_id] !== 'loading' && (
+                          <div className="mt-2 rounded-lg border border-line p-2 text-sm">
+                            <p className="font-medium">
+                              {(drafts[theme.node_id] as Hypothesis).label} ·{' '}
+                              {(drafts[theme.node_id] as Hypothesis).method === 'ai'
+                                ? `AI draft${(drafts[theme.node_id] as Hypothesis).model ? ` (${(drafts[theme.node_id] as Hypothesis).model})` : ''}`
+                                : 'template draft'}
+                              , not saved
+                            </p>
+                            <p className="mt-1">
+                              {(drafts[theme.node_id] as Hypothesis).hypothesis}
+                            </p>
+                            {(drafts[theme.node_id] as Hypothesis).notice && (
+                              <p className="mt-1 text-xs text-muted">
+                                {(drafts[theme.node_id] as Hypothesis).notice}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
                       <details className="rounded-lg border border-line p-2">
                         <summary className="cursor-pointer text-sm font-medium">
                           Recorded local questions ({theme.questions.length} shown)

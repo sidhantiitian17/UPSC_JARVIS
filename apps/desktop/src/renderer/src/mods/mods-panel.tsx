@@ -5,6 +5,9 @@ import { Card } from '../components/ui/card'
 import { ThemeDesign, ThemeSummary } from './theme-design'
 import { validTheme, sameTheme, type Theme, type ThemePatch } from './theme-design-contract'
 import { readLocale, type Locale } from '../i18n/catalogue'
+import { useLocale } from '../i18n/locale-context'
+import { MODS_MESSAGES, type ModsMessageKey } from '../i18n/screens/mods'
+import { screenText } from '../i18n/screens/types'
 
 type Profile = {
   today_priority: 'balanced' | 'plan-first' | 'review-first'
@@ -78,16 +81,18 @@ function validProposal(proposal: Proposal, state: State): boolean {
 }
 
 function ProfileTable({ value }: { value: Profile }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: ModsMessageKey): string => screenText(MODS_MESSAGES, locale, key)
   return (
     <div className="space-y-2">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">Today priority</dt>
+        <dt className="text-muted">{msg('todayPriority')}</dt>
         <dd>{value.today_priority}</dd>
-        <dt className="text-muted">Reader zoom</dt>
+        <dt className="text-muted">{msg('readerZoom')}</dt>
         <dd>{value.reader_default_zoom}</dd>
-        <dt className="text-muted">Reader density</dt>
+        <dt className="text-muted">{msg('readerDensity')}</dt>
         <dd>{value.reader_density}</dd>
-        <dt className="text-muted">Core controls language</dt>
+        <dt className="text-muted">{msg('coreLanguage')}</dt>
         <dd>{readLocale(value.locale) === 'hi' ? <span lang="hi">हिन्दी</span> : 'English'}</dd>
       </dl>
       <ThemeSummary theme={value.theme} />
@@ -99,6 +104,9 @@ export function ModsPanel({
   chatMode = false,
   initialCommand = ''
 }: { chatMode?: boolean; initialCommand?: string } = {}): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: ModsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MODS_MESSAGES, locale, key, vars)
   const [state, setState] = useState<State | null>(null)
   const [command, setCommand] = useState(initialCommand)
   const [approved, setApproved] = useState(false)
@@ -118,7 +126,7 @@ export function ModsPanel({
     try {
       await work()
     } catch {
-      setError('Could not verify this request. Refresh before trying again. No change is assumed.')
+      setError(msg('errorVerify'))
       setState(null)
     } finally {
       pending.current = false
@@ -186,9 +194,7 @@ export function ModsPanel({
         })
       } catch (failure) {
         if (failure instanceof Error && 'status' in failure && failure.status === 422) {
-          setError(
-            'Unsupported customization request. No change was made or sent to an AI provider.'
-          )
+          setError(msg('errorUnsupported'))
           return
         }
         throw failure
@@ -208,9 +214,7 @@ export function ModsPanel({
         })
       } catch (failure) {
         if (failure instanceof Error && 'status' in failure && failure.status === 422) {
-          setError(
-            'Visual design refused. Check color contrast and supported font or text size. No change was made.'
-          )
+          setError(msg('errorVisualDesign'))
           return
         }
         throw failure
@@ -219,17 +223,17 @@ export function ModsPanel({
       setState({ ...state, pending: proposal })
     })
   }
-  const proposeLocale = (locale: Locale): void => {
-    if (!state || state.pending || locale === readLocale(state.profile.locale)) return
+  const proposeLocale = (nextLocale: Locale): void => {
+    if (!state || state.pending || nextLocale === readLocale(state.profile.locale)) return
     void run(async () => {
       const proposal = await api<Proposal>('POST', '/mods/propose/patch', {
-        patch: { locale },
+        patch: { locale: nextLocale },
         expected_revision: state.revision
       })
       if (
         !validProposal(proposal, state) ||
         proposal.origin !== 'owner-local' ||
-        !sameProfile(proposal.after, { ...state.profile, locale })
+        !sameProfile(proposal.after, { ...state.profile, locale: nextLocale })
       )
         throw Error('Invalid locale proposal')
       setState({ ...state, pending: proposal })
@@ -256,16 +260,13 @@ export function ModsPanel({
     })
   }
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-3" lang={locale}>
       <h3 className="text-xl font-semibold">
-        {chatMode ? 'Customize JARVIS (local chat)' : 'Experience mods'}
+        {chatMode ? msg('headingChat') : msg('headingMods')}
       </h3>
-      <p className="text-sm text-muted">
-        Customize the study layout with supported local preferences. Commands never run scripts,
-        change study records or authorize code edits. Preview and approve each change separately.
-      </p>
+      <p className="text-sm text-muted">{msg('intro')}</p>
       <Button disabled={busy} onClick={refresh}>
-        {state ? 'Refresh experience mods' : 'Open experience mods'}
+        {state ? msg('refreshMods') : msg('openMods')}
       </Button>
       {error && (
         <>
@@ -274,7 +275,7 @@ export function ModsPanel({
           </p>
           {!state && (
             <Button disabled={busy} onClick={checkRecovery}>
-              Check recovery options
+              {msg('checkRecovery')}
             </Button>
           )}
         </>
@@ -282,14 +283,11 @@ export function ModsPanel({
       {recovery &&
         (recovery.available ? (
           <section
-            aria-label="Review recovery to defaults"
+            aria-label={msg('recoveryHeading')}
             className="space-y-3 rounded border border-line p-3"
           >
-            <h4 className="font-semibold">Review recovery to defaults</h4>
-            <p className="text-sm">
-              Previous preferences are unavailable. Recovery will replace them with these defaults
-              and discard the old undo history and pending proposal.
-            </p>
+            <h4 className="font-semibold">{msg('recoveryHeading')}</h4>
+            <p className="text-sm">{msg('recoveryBody')}</p>
             <ProfileTable value={defaults} />
             <label className="flex gap-2 text-sm">
               <input
@@ -298,41 +296,44 @@ export function ModsPanel({
                 disabled={busy}
                 onChange={(event) => setRecoveryApproved(event.currentTarget.checked)}
               />
-              I approve recovery to defaults
+              {msg('recoveryApprove')}
             </label>
             <Button disabled={busy || !recoveryApproved} onClick={recover}>
-              Recover default preferences
+              {msg('recoveryButton')}
             </Button>
           </section>
         ) : (
           <p role="status" className="text-sm">
-            No malformed preferences currently need recovery. Refresh experience mods.
+            {msg('recoveryNone')}
           </p>
         ))}
       {state && (
         <>
           <ProfileTable value={state.profile} />
           {!state.pending && (
-            <section className="space-y-2" aria-label="Core controls language">
+            <section className="space-y-2" aria-label={msg('coreLanguage')}>
               <h4 className="font-semibold">
-                Core controls language / <span lang="hi">मुख्य नियंत्रणों की भाषा</span>
+                {locale === 'hi' ? (
+                  msg('coreLanguage')
+                ) : (
+                  <>
+                    Core controls language / <span lang="hi">मुख्य नियंत्रणों की भाषा</span>
+                  </>
+                )}
               </h4>
-              <p className="text-xs text-muted">
-                Changes selected navigation and study controls only. Other screens, study content,
-                PDFs, dates and recorded evidence stay in their existing language or format.
-              </p>
+              <p className="text-xs text-muted">{msg('coreLanguageBody')}</p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={busy || readLocale(state.profile.locale) === 'en'}
                   onClick={() => proposeLocale('en')}
                 >
-                  Preview English controls
+                  {msg('previewEnglish')}
                 </Button>
                 <Button
                   disabled={busy || readLocale(state.profile.locale) === 'hi'}
                   onClick={() => proposeLocale('hi')}
                 >
-                  Preview Hindi controls <span lang="hi">(हिन्दी)</span>
+                  {msg('previewHindi')} <span lang="hi">(हिन्दी)</span>
                 </Button>
               </div>
             </section>
@@ -354,58 +355,45 @@ export function ModsPanel({
               }}
             >
               <label className="block text-sm">
-                {chatMode ? 'Your customization request' : 'Experience command'}
+                {chatMode ? msg('labelChatRequest') : msg('labelCommand')}
                 <input
                   className="block w-full rounded border border-line bg-app-bg p-2"
                   value={command}
                   onChange={(event) => setCommand(event.currentTarget.value)}
                   maxLength={80}
                   disabled={busy}
-                  placeholder={chatMode ? 'Put planning first' : '/mods today plan-first'}
+                  placeholder={chatMode ? msg('placeholderChat') : msg('placeholderCommand')}
                 />
               </label>
-              {chatMode && (
-                <p className="text-xs text-muted">
-                  Only supported local preferences can be proposed. Unsupported requests cannot run
-                  code, use AI, or modify study records. Enter a short request (80 characters max).
-                  Try “put planning first”, “make reader compact”, or “set reader zoom to 125%”.
-                </p>
-              )}
-              <p className="text-xs text-muted">
-                Commands: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125;
-                /mods density comfortable|compact; /mods theme dark|light|legacy; /mods locale
-                en|hi; /mods reset; /mods undo. Use visual design for font, text size and custom
-                colors.
-              </p>
+              {chatMode && <p className="text-xs text-muted">{msg('chatHelp')}</p>}
+              <p className="text-xs text-muted">{msg('commandHelp')}</p>
               <Button
                 type="submit"
                 disabled={
                   busy || !supportedInput || (command.trim() === '/mods undo' && !state.can_undo)
                 }
               >
-                Preview command
+                {msg('previewCommand')}
               </Button>
             </form>
           )}
           {state.pending && (
             <section
-              aria-label="Review proposed change"
+              aria-label={msg('reviewProposalHeading')}
               className="space-y-3 rounded border border-line p-3"
             >
-              <h4 className="font-semibold">Review proposed change</h4>
+              <h4 className="font-semibold">{msg('reviewProposalHeading')}</h4>
               <p className="text-sm">
-                {state.pending.origin === 'paired-agent'
-                  ? 'Suggested by your explicitly paired Antigravity agent. Approval requires a still-active pairing.'
-                  : 'Requested locally by the owner.'}
+                {state.pending.origin === 'paired-agent' ? msg('originPaired') : msg('originOwner')}
               </p>
-              <p className="text-sm">Expires: {state.pending.expires_at}</p>
+              <p className="text-sm">{msg('expiresPrefix', { when: state.pending.expires_at })}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="font-semibold text-sm">Before</p>
+                  <p className="font-semibold text-sm">{msg('before')}</p>
                   <ProfileTable value={state.pending.before} />
                 </div>
                 <div>
-                  <p className="font-semibold text-sm">After</p>
+                  <p className="font-semibold text-sm">{msg('after')}</p>
                   <ProfileTable value={state.pending.after} />
                 </div>
               </div>
@@ -416,14 +404,14 @@ export function ModsPanel({
                   disabled={busy}
                   onChange={(event) => setApproved(event.currentTarget.checked)}
                 />
-                I approve these exact experience changes
+                {msg('approveChanges')}
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={!approved || busy} onClick={() => resolve(true)}>
-                  Apply exact change
+                  {msg('applyChange')}
                 </Button>
                 <Button disabled={busy} onClick={() => resolve(false)}>
-                  Reject proposal
+                  {msg('rejectProposal')}
                 </Button>
               </div>
             </section>

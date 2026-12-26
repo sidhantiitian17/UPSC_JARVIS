@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { SociologyGroundedPanel } from './sociology-grounded-panel'
 import { detectDirective, GUIDES, type Directive } from './directive-guide'
@@ -12,6 +13,25 @@ import {
 } from './sociology-scaffold-guide'
 
 const field = 'mt-1 w-full rounded border border-line bg-surface px-3 py-2 text-sm'
+
+type ThinkerTemplate = {
+  node_id: string
+  paper: SociologyPaper
+  title: string
+  source: string
+  reviewed: boolean
+  sections: string[]
+}
+type TemplatesLoad = {
+  paper: SociologyPaper
+  templates: ThinkerTemplate[]
+  rubric_snapshot: {
+    label: string
+    revision: number
+    criteria: { id: string; title: string; weight: number; self_check: string }[]
+  }
+  note: string
+}
 
 export function SociologyAnswerScaffold({
   prompt,
@@ -33,11 +53,45 @@ export function SociologyAnswerScaffold({
   const [directive, setDirective] = useState<Directive | ''>('')
   const [notes, setNotes] = useState<Notes>(EMPTY_NOTES)
   const [approved, setApproved] = useState(false)
+  const [loaded, setLoaded] = useState<TemplatesLoad | null>(null)
+  const [templateId, setTemplateId] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const suggestion = typeof prompt === 'string' ? detectDirective(prompt).suggestion : null
   const guidance = scaffoldGuidance(directive, paper)
-  const preview = composeSociologyNotes(notes)
+  const notesPreview = composeSociologyNotes(notes)
+  const template =
+    loaded?.paper === paper
+      ? loaded.templates.find((row) => row.node_id === templateId && row.reviewed === false)
+      : undefined
+  const preview = template
+    ? notesPreview
+      ? `${template.title}\n\n${notesPreview}`
+      : template.title
+    : notesPreview
   const fits = preview.length <= Math.max(0, remaining)
-  const eligible = !disabled && !!directive && !!preview && fits
+  const eligible = !disabled && !!directive && !!notesPreview && fits
+
+  async function loadTemplates(): Promise<void> {
+    if (disabled || loading) return
+    setLoading(true)
+    setLoadError('')
+    try {
+      const body = await api<Omit<TemplatesLoad, 'paper'>>(
+        'GET',
+        `/mains/sociology/templates?paper=${paper}`
+      )
+      setLoaded({ ...body, paper })
+      setTemplateId('')
+      setApproved(false)
+    } catch {
+      setLoaded(null)
+      setTemplateId('')
+      setLoadError('Thinker templates could not load. Your notes are unchanged.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   function changeNote(key: keyof Notes, value: string): void {
     setApproved(false)
@@ -67,6 +121,8 @@ export function SociologyAnswerScaffold({
               className={field}
               onChange={(event) => {
                 setApproved(false)
+                setLoaded(null)
+                setTemplateId('')
                 setPaper(event.target.value === 'II' ? 'II' : 'I')
               }}
             >
@@ -101,6 +157,65 @@ export function SociologyAnswerScaffold({
             ? `Possible leading directive: ${suggestion}. Confirm it yourself; text matching is not semantic interpretation.`
             : 'Choose the directive manually; no clear single leading directive was detected.'}
         </p>
+        <div className="rounded border border-line p-3">
+          <Button disabled={disabled || loading} onClick={() => void loadTemplates()}>
+            Load thinker templates and rubric snapshot
+          </Button>
+          {loadError && (
+            <p role="status" className="mt-2 text-sm text-danger">
+              {loadError}
+            </p>
+          )}
+          {loaded?.paper === paper && (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs text-muted">{loaded.note}</p>
+              <label className="text-sm font-medium">
+                Thinker template (title only)
+                <select
+                  value={templateId}
+                  className={field}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    setApproved(false)
+                    setTemplateId(event.target.value)
+                  }}
+                >
+                  <option value="">No template heading</option>
+                  {loaded.templates
+                    .filter((row) => row.paper === paper && row.reviewed === false)
+                    .map((row) => (
+                      <option key={row.node_id} value={row.node_id}>
+                        {row.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {template && (
+                <ul className="list-disc pl-5 text-xs text-muted">
+                  {template.sections.map((section) => (
+                    <li key={section}>{section}</li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                <h3 className="text-sm font-semibold">
+                  {loaded.rubric_snapshot.label} · revision {loaded.rubric_snapshot.revision}
+                </h3>
+                <p className="text-xs text-muted">
+                  Self-review only, not an official marking scheme. Later rubric edits do not change
+                  this snapshot; load again to refresh it.
+                </p>
+                <ul className="mt-1 list-disc pl-5 text-xs text-muted">
+                  {loaded.rubric_snapshot.criteria.map((criterion) => (
+                    <li key={criterion.id}>
+                      {criterion.title} · {criterion.weight} — {criterion.self_check}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
         {draft !== undefined && onGroundedAppend && (
           <SociologyGroundedPanel
             key={paper}
@@ -184,9 +299,10 @@ export function SociologyAnswerScaffold({
           </div>
         </div>
         <p className="text-xs text-muted">
-          Changing any note, paper or directive clears append consent. This template does not verify
-          your factual claims or sources, save a draft or submit an answer. Save draft and Finish
-          answer remain separate owner actions. Session notes disappear when you leave the draft.
+          Changing any note, paper, directive or template clears append consent. This template does
+          not verify your factual claims or sources, save a draft or submit an answer. Save draft
+          and Finish answer remain separate owner actions. Session notes disappear when you leave
+          the draft.
         </p>
       </section>
     </details>

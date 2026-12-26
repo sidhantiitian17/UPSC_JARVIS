@@ -29,6 +29,7 @@ from jarvis.current_affairs import (
     monthly_compilation,
     notices,
     passage,
+    pasted,
     places,
     reading,
     revision,
@@ -39,6 +40,7 @@ from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
 from jarvis.db.migrate import transaction
+from jarvis.llm import policy
 from jarvis.mains import practice, question_bank
 from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.state import AppState
@@ -59,6 +61,9 @@ class CurrentAffairsSourceOut(BaseModel):
     name: str
     kind: Literal["feed", "page", "manual"]
     role: Literal["news", "bills", "notices"]
+    link_only: bool
+    headline_only: bool
+    check_every_days: int
     feed_url: HttpUrl | None
     catalogue_url: HttpUrl
     copyright_url: HttpUrl | None
@@ -333,6 +338,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
 
     @router.post("/fetch", response_model=CurrentAffairsSourcesOut)
     def check_sources(body: LiveFetchIn) -> dict:
+        if reason := state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         if not body.opt_in:
             raise HTTPException(422, "Consent required for this check.")
         if body.source_id is not None and body.source_id not in sources:
@@ -371,6 +378,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(404, "unknown current-affairs source")
         if source.role == "notices":
             raise HTTPException(422, "UPSC notices are not a headline feed.")
+        if source.link_only:
+            raise HTTPException(422, f"{source.name} is a link only: its terms do not allow saving its feed.")
         payload = await _snapshot(request)
         try:
             entries, skipped = parse_snapshot(payload, source)
@@ -404,6 +413,23 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         notice = digest_ai.improve(state, sources, body.day)
         with state.lock:
             return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    @router.post("/daily/pasted", response_model=daily.DailyDigestOut)
+    def paste_article(body: pasted.PastedIn) -> daily.DailyDigestOut:
+        checked_day(body.day)
+        try:
+            notice = pasted.make(state, sources, body)
+        except pasted.PastedError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+        with state.lock:
+            return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    @router.delete("/daily/pasted/{day}/{story_id}", response_model=daily.DailyDigestOut)
+    def remove_pasted(day: date, story_id: str) -> daily.DailyDigestOut:
+        checked_day(day)
+        with state.lock:
+            pasted.remove(state.conn, day, story_id)
+            return daily.build(state.conn, sources, day)
 
     def quiz_action(action: Callable[[], T]) -> T:
         try:

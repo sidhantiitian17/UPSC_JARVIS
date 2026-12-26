@@ -7,14 +7,20 @@ import { DatabasePanel } from './database-panel'
 import { FullCopyPanel } from './full-copy-panel'
 import { RestorePanel } from './restore-panel'
 import { useGate } from '../gate/gate-host'
+import { useLocale } from '../i18n/locale-context'
+import { PRIVACY_MESSAGES, type PrivacyMessageKey } from '../i18n/screens/privacy'
+import { screenText } from '../i18n/screens/types'
 import { FEED_KEY } from '../lecture/feed'
 import { clearPaperEditor } from '../mains/full-paper-draft-cache'
 import { clearNonGsEditor } from '../mains/non-gs-paper-draft-cache'
 import type { PrivacyDeleteRequest } from './privacy-delete-dialog'
 
 export function PrivacyPanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const tp = (key: PrivacyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PRIVACY_MESSAGES, locale, key, vars)
   const [summary, setSummary] = useState<{ revision: number; value: PrivacySummary } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [errorKey, setErrorKey] = useState<'errorUncertain' | 'errorLoad' | null>(null)
   const [retry, setRetry] = useState(0)
   const { requestPrivacyDelete, privacyRevision, privacyPending, privacyUncertain } = useGate()
   // Every admitted deletion settles at the host, even if this route remounts.
@@ -28,17 +34,13 @@ export function PrivacyPanel(): React.JSX.Element {
       .then((d) => {
         if (alive) {
           setSummary({ revision: privacyRevision, value: d })
-          setError(null)
+          setErrorKey(null)
         }
       })
       .catch(() => {
         if (alive) {
           setSummary(null)
-          setError(
-            privacyUncertain
-              ? 'Could not confirm the deletion outcome. Refresh the stored-data summary before trying again.'
-              : 'Could not load the privacy summary. Is the local service running?'
-          )
+          setErrorKey(privacyUncertain ? 'errorUncertain' : 'errorLoad')
         }
       })
     return () => {
@@ -72,10 +74,9 @@ export function PrivacyPanel(): React.JSX.Element {
     if (expected === null || !lectureStorageAvailable) return
     requestPrivacyDelete({
       id: 'local_lecture_feed',
-      title: 'local lecture list',
+      title: tp('lectureDeleteTitle'),
       count: 1,
-      warning:
-        'This removes the entire saved lecture list from this desktop profile only. Other study data and backups are unchanged, and a list kept with another study database stays with it.',
+      warning: tp('lectureDeleteWarning'),
       onConfirm: async () => {
         try {
           if (localStorage.getItem(FEED_KEY) !== expected) return false
@@ -92,31 +93,30 @@ export function PrivacyPanel(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Privacy: what is stored</h2>
-      {error && (
+      <h2 className="text-xl font-semibold">{tp('heading')}</h2>
+      {errorKey && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
-          {error}
+          {tp(errorKey)}
         </div>
       )}
       {privacyUncertain && data && (
         <p role="status" className="text-sm text-muted">
-          Deletion response was not confirmed. The stored-data summary has been refreshed; check the
-          current counts.
+          {tp('uncertainNotice')}
         </p>
       )}
-      {error && !data && !privacyPending && (
+      {errorKey && !data && !privacyPending && (
         <Button
           onClick={() => {
-            setError(null)
+            setErrorKey(null)
             setRetry((attempt) => attempt + 1)
           }}
         >
-          Retry summary
+          {tp('retrySummary')}
         </Button>
       )}
       {data && (
         <>
-          <ul aria-label="Stored data" className="flex flex-col">
+          <ul aria-label={tp('storedDataAria')} className="flex flex-col">
             {data.categories.map((c) => (
               <li
                 key={c.id}
@@ -126,11 +126,11 @@ export function PrivacyPanel(): React.JSX.Element {
                   <span className="font-semibold">{c.title}</span>
                   <span className="text-sm text-muted">{c.description}</span>
                   <span className="text-xs text-muted">
-                    {c.count} items · {c.where} {c.retention}
+                    {tp('itemMeta', { count: c.count, where: c.where, retention: c.retention })}
                   </span>
                 </div>
                 <Button
-                  aria-label={`Delete ${c.title}`}
+                  aria-label={tp('deleteAria', { title: c.title })}
                   disabled={c.count === 0}
                   onClick={() =>
                     requestPrivacyDelete({
@@ -142,23 +142,23 @@ export function PrivacyPanel(): React.JSX.Element {
                     })
                   }
                 >
-                  Delete
+                  {tp('deleteButton')}
                 </Button>
               </li>
             ))}
           </ul>
           <dl className="grid grid-cols-[8rem_1fr] gap-1 text-sm">
-            <dt className="text-muted">Data folder</dt>
+            <dt className="text-muted">{tp('dataFolder')}</dt>
             <dd>
-              <code>{data.locations.data_dir ?? 'in memory only'}</code>
+              <code>{data.locations.data_dir ?? tp('inMemoryOnly')}</code>
             </dd>
-            <dt className="text-muted">Vault folder</dt>
+            <dt className="text-muted">{tp('vaultFolder')}</dt>
             <dd>
-              <code>{data.locations.vault_path ?? 'not set'}</code>
+              <code>{data.locations.vault_path ?? tp('notSet')}</code>
             </dd>
-            <dt className="text-muted">Library folder</dt>
+            <dt className="text-muted">{tp('libraryFolder')}</dt>
             <dd>
-              <code>{data.locations.library_path ?? 'not set'}</code>
+              <code>{data.locations.library_path ?? tp('notSet')}</code>
             </dd>
           </dl>
           <ul className="list-disc pl-5 text-sm text-muted">
@@ -170,20 +170,17 @@ export function PrivacyPanel(): React.JSX.Element {
       )}
 
       <section className="flex flex-col items-start gap-2 rounded-lg border border-line p-4">
-        <h3 className="font-semibold">Local lecture list</h3>
-        <p className="text-sm text-muted">
-          Saved in this desktop profile only. A full copy includes it; the smaller study backup does
-          not. Clear it separately from study history.
-        </p>
+        <h3 className="font-semibold">{tp('localLectureHeading')}</h3>
+        <p className="text-sm text-muted">{tp('localLectureBody')}</p>
         <p role="status" className="text-sm text-muted">
           {!lectureStorageAvailable
-            ? 'Local lecture storage is unavailable.'
+            ? tp('lectureStorageUnavailable')
             : lectureList === null
-              ? 'No saved local lecture list.'
-              : 'A local lecture list is saved.'}
+              ? tp('lectureListEmpty')
+              : tp('lectureListSaved')}
         </p>
         <Button disabled={lectureList === null || privacyPending} onClick={clearLectureList}>
-          Clear local lecture list
+          {tp('clearLectureList')}
         </Button>
       </section>
       <BackupPanel />

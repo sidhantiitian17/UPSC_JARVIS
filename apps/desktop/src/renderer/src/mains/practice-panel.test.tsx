@@ -1,12 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within
-} from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -173,12 +165,14 @@ function setup(
           mode: 'local-model',
           rubric_revision: 0,
           input_truncated: false,
-          suggestions: [
+          remarks: [
+            { dimension: 'body', kind: 'improve', quote: answer, comment: 'Name one trade-off.' }
+          ],
+          facts: [
             {
-              criterion_id: 'relevance',
-              criterion_title: 'Question focus',
-              excerpt: answer,
-              hint: 'Check that this point directly answers the question.'
+              kind: 'law',
+              quote: 'It is set up under Article 370.',
+              text: 'Check this Article, Act or judgment in the official text.'
             }
           ]
         }
@@ -323,9 +317,10 @@ describe('timed Mains practice', () => {
         }
       })
     )
-    expect(
-      await screen.findByText('Check that this point directly answers the question.')
-    ).toBeInTheDocument()
+    const facts = await screen.findByRole('region', { name: 'Facts to check' })
+    expect(within(facts).getByText('It is set up under Article 370.')).toBeInTheDocument()
+    expect(within(facts).getByText(/Check this Article, Act or judgment/)).toBeInTheDocument()
+    expect(screen.getByText('Name one trade-off.')).toBeInTheDocument()
     expect(screen.getByText('Revision hints, not marks')).toBeInTheDocument()
     expect(api.mock.calls.filter(([req]) => req.method === 'POST')).toHaveLength(1)
   })

@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { SCREENS, type ApiMethod, type components, type ScreenId } from '@jarvis/shared'
-import { ApiError, api } from '../api/client'
+import { ApiError, DATA_CHANGED, api } from '../api/client'
 import { useGate } from '../gate/gate-host'
 import { SETTINGS_CHANGED, useTimer } from '../timer/timer-context'
 
@@ -21,8 +21,12 @@ export type ChatLine =
   { id: number; from: 'owner'; text: string } | { id: number; from: 'agent'; turn: AgentTurn }
 
 const TICK_MS = 60_000
+/** Saving often comes in bursts; one check after it is enough. */
+const CHECK_MS = 300
 /** Older lines leave the window; nothing of the chat is saved anywhere. */
 const MAX_LINES = 60
+
+const LOOK_CHANGES = new Set(['look.update', 'look.undo'])
 
 type AgentApi = {
   state: AgentState | null
@@ -88,7 +92,9 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const [wake, setWake] = useState<AgentWake | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const working = useRef(false)
+  /** The owner request in progress, or 0. Stop drops it, so its late answer cannot hold up the next one. */
+  const working = useRef(0)
+  const lastRequest = useRef(0)
   const nextId = useRef(1)
 
   const kind = timer.state.status === 'idle' ? null : timer.state.kind
@@ -116,8 +122,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         else if (effect.type === 'open_question' && effect.question_id)
           navigate(`/pyq/question/${encodeURIComponent(effect.question_id)}`)
         else if (effect.type === 'timer') {
-          if (effect.op === 'start_focus') now.startFocus()
-          else if (effect.op === 'start_break') now.startBreak()
+          if (effect.op === 'start_focus') now.startFocus(effect.minutes ?? undefined)
+          else if (effect.op === 'start_break') now.startBreak(effect.minutes ?? undefined)
           else if (effect.op === 'pause') now.pause()
           else if (effect.op === 'resume') now.resume()
           else if (effect.op === 'stop') now.stop()
@@ -136,9 +142,10 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   }, [])
 
   const add = useCallback(
-    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }) => {
+    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }): number => {
       const id = nextId.current++
       setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
+      return id
     },
     []
   )
@@ -146,24 +153,31 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   /** One owner request at a time, so a double tap cannot act twice. */
   const once = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
     if (working.current) return false
-    working.current = true
+    const id = ++lastRequest.current
+    working.current = id
     setBusy(true)
     setError(null)
     try {
       await work()
       return true
     } catch (e) {
+      // After Stop the refusal is what the owner asked for, not a problem to show.
+      if (working.current !== id) return true
       setError(problem(e))
       return false
     } finally {
-      working.current = false
-      setBusy(false)
+      if (working.current === id) {
+        working.current = 0
+        setBusy(false)
+      }
     }
   }, [])
 
   const settled = useCallback((steps: AgentStep[]) => {
     if (steps.some((s) => s.action === 'settings.update' && s.status !== 'waiting'))
       window.dispatchEvent(new Event(SETTINGS_CHANGED))
+    if (steps.some((s) => LOOK_CHANGES.has(s.action) && ['done', 'undone'].includes(s.status)))
+      window.dispatchEvent(new Event('jarvis:mods-changed'))
   }, [])
 
   const turn = useCallback(
@@ -190,8 +204,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         if (!ok) await refresh()
         return ok
       }
+      setError(null)
       try {
         await work()
+        working.current = 0
+        setBusy(false)
         setWake(null)
         return true
       } catch (e) {
@@ -205,8 +222,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const send = useCallback(
     async (message: string): Promise<boolean> => {
       if (working.current) return false
-      add({ from: 'owner', text: message })
-      return turn('/agent/chat', { message })
+      const line = add({ from: 'owner', text: message })
+      const ok = await turn('/agent/chat', { message })
+      // The words go back to the message box, so they must not also look sent.
+      if (!ok) setLines((old) => old.filter((item) => item.id !== line))
+      return ok
     },
     [add, turn]
   )
@@ -232,6 +252,16 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     void refresh()
   }, [refresh])
 
+  // A card that ran out must not stay on screen until something else reloads the state.
+  const pending = state?.pending
+  useEffect(() => {
+    if (!pending?.length) return
+    const first = Math.min(...pending.map((card) => Date.parse(card.expires_at)))
+    // At least a second apart, in case the two clocks differ.
+    const id = window.setTimeout(() => void refresh(), Math.max(1000, first - Date.now() + 500))
+    return () => window.clearTimeout(id)
+  }, [pending, refresh])
+
   const awake = Boolean(state?.running && state.preferences.proactive)
   useEffect(() => {
     if (!awake) return
@@ -248,6 +278,31 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     if (!awake || !focusOver) return
     return soon(() => void tick('focus_finished'))
   }, [awake, focusOver, tick])
+
+  // A suggestion goes away once what it asks for is done, wherever in the app that happened.
+  const breakTaken = Boolean(wake?.reason.startsWith('break:')) && timer.state.status !== 'expired'
+  useEffect(() => {
+    if (!wake) return
+    let alive = true
+    let waiting: number | undefined
+    const drop = (): void => setWake((now) => (now === wake ? null : now))
+    if (breakTaken) return soon(drop)
+    const check = (): void => {
+      window.clearTimeout(waiting)
+      waiting = window.setTimeout(() => {
+        void api<{ open: boolean }>('GET', `/agent/wake?reason=${encodeURIComponent(wake.reason)}`)
+          .then((found) => alive && !found.open && drop())
+          .catch(() => undefined) // unknown is not a reason to hide it
+      }, CHECK_MS)
+    }
+    check()
+    window.addEventListener(DATA_CHANGED, check)
+    return () => {
+      alive = false
+      window.clearTimeout(waiting)
+      window.removeEventListener(DATA_CHANGED, check)
+    }
+  }, [wake, breakTaken, gateRevision, pathname])
 
   const seenGate = useRef(gateRevision)
   useEffect(() => {

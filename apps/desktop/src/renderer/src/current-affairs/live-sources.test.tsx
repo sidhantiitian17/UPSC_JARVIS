@@ -27,6 +27,9 @@ const feed: Source = {
   name: 'Fictional Bureau',
   kind: 'feed',
   role: 'news',
+  link_only: false,
+  headline_only: false,
+  check_every_days: 1,
   feed_url: 'https://bureau.example/rss',
   catalogue_url: 'https://bureau.example/',
   copyright_url: 'https://bureau.example/terms',
@@ -157,9 +160,64 @@ it('adds a suggested bill only when the owner chooses to', async () => {
   expect(screen.queryByRole('region', { name: 'Bill suggestions' })).not.toBeInTheDocument()
 })
 
+it('shows row candidates and status changes as unconfirmed, never verified', async () => {
+  const item = {
+    id: 'a'.repeat(64),
+    source_id: 'prs-bills',
+    source_name: 'PRS',
+    title: 'The Fictional Rivers Bill, 2026',
+    url: 'https://prsindia.org/billtrack/the-fictional-rivers-bill-2026',
+    published_at: null,
+    first_seen: '2026-12-24T10:00:00+00:00',
+    row_context: 'Lok Sabha | 01 Dec 2026 | Introduced',
+    house_candidate: 'Lok Sabha',
+    status_candidate: 'Introduced',
+    confirmation: 'unconfirmed'
+  }
+  const notice = {
+    id: 'b'.repeat(64),
+    source_id: 'prs-bills',
+    source_name: 'PRS',
+    title: 'The Fictional Roads Bill, 2026',
+    url: 'https://prsindia.org/billtrack/the-fictional-roads-bill-2026',
+    previous_status: 'Introduced',
+    new_status: 'Passed by Lok Sabha',
+    seen_at: '2026-12-25T10:00:00+00:00',
+    confirmation: 'unconfirmed'
+  }
+  vi.mocked(api).mockResolvedValueOnce({ items: [item], notices: [notice] })
+  vi.mocked(api).mockResolvedValueOnce({ items: [item], notices: [] })
+  render(<BillSuggestions onAdded={vi.fn()} />)
+  expect(
+    await screen.findByText(/Row words \(unconfirmed\): Lok Sabha \| 01 Dec 2026 \| Introduced/)
+  ).toBeVisible()
+  expect(screen.getByText(/Unconfirmed status change/)).toBeVisible()
+  expect(screen.getByText(/Introduced.*Passed by Lok Sabha/)).toBeVisible()
+  expect(screen.queryByText(/verified/i)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: `Dismiss status notice: ${notice.title}` }))
+  await vi.waitFor(() =>
+    expect(screen.queryByText(/Unconfirmed status change/)).not.toBeInTheDocument()
+  )
+  expect(api).toHaveBeenLastCalledWith(
+    'POST',
+    `/current-affairs/tracker/bill/suggestions/${notice.id}`,
+    { action: 'dismiss-notice', confirm: true }
+  )
+})
+
 it('does not offer activation for an unapproved source', () => {
   render(
     <Host start={[{ ...feed, live: { ...off, approved: false } }]} onChecked={() => undefined} />
   )
   expect(screen.queryByRole('button', { name: /Turn on Fictional Bureau/ })).toBeNull()
+})
+
+it('labels a yearly headline-only official source', () => {
+  render(
+    <Host
+      start={[{ ...feed, headline_only: true, check_every_days: 365 }]}
+      onChecked={() => undefined}
+    />
+  )
+  expect(screen.getByText(/headline, date and official link only · yearly/)).toBeVisible()
 })

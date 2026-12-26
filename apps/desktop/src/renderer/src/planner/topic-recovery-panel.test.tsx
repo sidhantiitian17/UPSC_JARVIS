@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { TopicRecoveryPanel } from './topic-recovery-panel'
@@ -109,13 +110,38 @@ it('previews exact whole minutes and requires separate explicit confirmation', a
     if (path.endsWith('/preview')) return preview
     return { revision: '3'.repeat(32), batch, added_dates: [destination_day] }
   })
-  render(<TopicRecoveryPanel />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <TopicRecoveryPanel />
+    </LocaleProvider>
+  )
   expect(calls).not.toHaveBeenCalled()
   await fill()
   const confirm = await screen.findByRole('button', { name: 'Confirm exact recovery' })
   expect(calls).toHaveBeenLastCalledWith('POST', '/planner/topic-recovery/preview', body)
   expect(confirm).toBeDisabled()
   expect(screen.getByText(/Remaining 45 min/)).toBeVisible()
+  const count = calls.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <TopicRecoveryPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('button', { name: 'सटीक रिकवरी की पुष्टि करें' })).toBeDisabled()
+  expect(screen.getByText(/शेष 45 मिनट/)).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('region', { name: 'रिकवरी से पहले और बाद में' })).getByText(
+      /2027-01-02 · Theme A: 60 मिनट/
+    )
+  ).toBeVisible()
+  expect(calls).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <TopicRecoveryPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('button', { name: 'Confirm exact recovery' })).toBeDisabled()
+
   fireEvent.click(screen.getByRole('checkbox', { name: /I approve these exact/ }))
   fireEvent.click(confirm)
   expect(await screen.findByText(/Recovery confirmed/)).toBeVisible()

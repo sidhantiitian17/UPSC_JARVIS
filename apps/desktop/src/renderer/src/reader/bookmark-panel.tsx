@@ -212,6 +212,13 @@ export function BookmarkPanel({
       setSaved(s)
       setPick('')
     })
+  // M3.2 guided expiry: when time is up, offer one click that ends at the last eligible
+  // paragraph (current page, else the last readable page) and opens the recall gate via
+  // onEnded. Nothing ends on its own; the per-paragraph "End here" choice stays below.
+  const lastEligible = (list: ChunkInfo[] | null | undefined): ChunkInfo | undefined =>
+    list?.filter((c) => !beforeStart(c)).at(-1)
+  const guidedEnd =
+    timeUp && here ? (lastEligible(chunks) ?? lastEligible(fallbackChunks)) : undefined
 
   return (
     <aside
@@ -244,6 +251,27 @@ export function BookmarkPanel({
             Cancel session
           </Button>
         </div>
+      )}
+
+      {here && guidedEnd && (
+        <section
+          aria-label="Finish this session"
+          className="rounded-lg border-2 border-accent bg-surface-2 p-3 text-sm"
+        >
+          <h2 className="font-semibold">Time is up — finish and recall</h2>
+          <p className="mt-1 text-muted">
+            End this session at the last paragraph you reached and go straight to the recall gate.
+            Or pick a different paragraph below — nothing ends until you click.
+          </p>
+          <Button
+            variant="primary"
+            className="mt-2 w-full"
+            disabled={saving}
+            onClick={() => finish(here.id, guidedEnd.id)}
+          >
+            End at page {guidedEnd.page}, paragraph {guidedEnd.ordinal + 1} and open recall gate
+          </Button>
+        </section>
       )}
 
       {saved && (

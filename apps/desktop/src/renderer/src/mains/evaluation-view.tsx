@@ -22,11 +22,45 @@ const DIMENSIONS: [Check['dimension'], string][] = [
 const STATUS: Record<Check['status'], string> = { ok: 'Found', look: 'Look again', info: 'Note' }
 const POLL_MS = 2000
 
-function Quote({ text }: { text: string }): React.JSX.Element {
+function Quote({
+  text,
+  paragraph
+}: {
+  text: string
+  paragraph?: number | null
+}): React.JSX.Element {
   return (
     <blockquote className="mt-1 border-l-2 border-line pl-3 text-muted whitespace-pre-line wrap-anywhere">
       {text}
+      {paragraph != null && (
+        <footer className="text-xs">Paragraph {paragraph} of your answer</footer>
+      )}
     </blockquote>
+  )
+}
+
+export function RemarkItem({ remark }: { remark: Schemas['Remark'] }): React.JSX.Element {
+  return (
+    <li>
+      <p className="wrap-anywhere">
+        <span className="font-semibold">
+          {remark.kind === 'strength' ? 'AI: works well.' : 'AI: could be better.'}
+        </span>{' '}
+        {remark.comment}
+      </p>
+      <Quote text={remark.quote} paragraph={remark.paragraph} />
+    </li>
+  )
+}
+
+export function FactItem({ fact }: { fact: Schemas['FactFlag'] }): React.JSX.Element {
+  return (
+    <li>
+      <p>
+        <span className="font-semibold">AI is not sure.</span> {fact.text}
+      </p>
+      <Quote text={fact.quote} paragraph={fact.paragraph} />
+    </li>
   )
 }
 
@@ -101,25 +135,10 @@ export function EvaluationView({ value }: { value: Evaluation }): React.JSX.Elem
                 {feedback?.remarks
                   .filter((r) => r.dimension === id)
                   .map((r) => (
-                    <li key={`ai:${r.quote}`}>
-                      <p className="wrap-anywhere">
-                        <span className="font-semibold">
-                          {r.kind === 'strength' ? 'AI: works well.' : 'AI: could be better.'}
-                        </span>{' '}
-                        {r.comment}
-                      </p>
-                      <Quote text={r.quote} />
-                    </li>
+                    <RemarkItem key={`ai:${r.quote}`} remark={r} />
                   ))}
                 {id === 'facts' &&
-                  feedback?.facts.map((f) => (
-                    <li key={`fact:${f.quote}`}>
-                      <p>
-                        <span className="font-semibold">AI is not sure.</span> {f.text}
-                      </p>
-                      <Quote text={f.quote} />
-                    </li>
-                  ))}
+                  feedback?.facts.map((f) => <FactItem key={`fact:${f.quote}`} fact={f} />)}
                 {checks.items
                   .filter((c) => c.dimension === id)
                   .map((c, i) => (

@@ -107,6 +107,25 @@ def enroll_source_card(conn: sqlite3.Connection, question_id: int, now: datetime
     return cur.lastrowid
 
 
+def enroll_pyq_card(
+    conn: sqlite3.Connection, question_id: int, subject_id: str | None, now: datetime | None = None
+) -> int:
+    """Explicitly enrol one bound owner-confirmed PYQ. No review or rating is invented."""
+    require_bound_source(conn, question_id)
+    row = conn.execute("select id, suspended from card where question_id=?", (question_id,)).fetchone()
+    if row is not None:
+        if row["suspended"]:
+            raise ValueError("This card is suspended.")
+        return row["id"]
+    at = _utc(now)
+    card = Card(due=at)
+    cur = conn.execute(
+        "insert into card(question_id,due,state_json,created_at,subject_id) values (?,?,?,?,?)",
+        (question_id, at.isoformat(), json.dumps(card.to_dict()), at.isoformat(), subject_id),
+    )
+    return cur.lastrowid
+
+
 def create_or_lapse_card(
     conn: sqlite3.Connection, question_id: int, subject_id: str | None, now: datetime | None = None
 ) -> int:
@@ -470,6 +489,14 @@ def public_queue(conn: sqlite3.Connection, now: datetime | None = None) -> list[
     ]
 
 
+def shutdown_queue(conn: sqlite3.Connection) -> list[dict]:
+    """Read-only shortlist in normal queue order; never advance or reveal a card."""
+    return [
+        row for row in public_queue(conn)
+        if row["answered_index"] is None and _first_response(conn, row["card_id"], row["revision"])
+    ][:5]
+
+
 def _eligible_row(conn: sqlite3.Connection, card_id: int, revision: str, at: datetime) -> dict:
     card = conn.execute(
         "select k.due,k.question_id,q.source from practice_card k "
@@ -530,6 +557,7 @@ def submit_review_answer(
     chosen: int,
     *,
     resume: bool = False,
+    first_response_only: bool = False,
     roster: CheckedRoster | None = None,
 ) -> dict:
     at = _utc(None)
@@ -539,6 +567,10 @@ def submit_review_answer(
         raise ValueError("Choose a valid option.")
     fields = _validated_reveal_fields(row)
     existing = _answer_record(conn, card_id, revision, at)
+    if first_response_only and (
+        resume or existing is not None or not _first_response(conn, card_id, revision)
+    ):
+        raise StaleReview("This card no longer has an unexposed first answer.")
     if existing is None and resume:
         raise StaleReview("Your answer expired. Reload the queue and answer again.")
     if existing is not None and existing["chosen_index"] != chosen:
@@ -551,6 +583,7 @@ def submit_review_answer(
             "local_day": at.astimezone().date().isoformat(),
             "answer_receipt": secrets.token_hex(32),
             "first_response": _first_response(conn, card_id, revision),
+            "shutdown_response": first_response_only,
             "cycle_binding": current_binding(conn, row["question_id"], roster=roster)
             if row["source"] == "pyq"
             else None,
@@ -582,6 +615,7 @@ def rate_answered_card(
     rating: int,
     answer_receipt: str | None,
     *,
+    first_response_only: bool = False,
     roster: CheckedRoster | None = None,
 ) -> dict:
     at = _utc(None)
@@ -589,6 +623,12 @@ def rate_answered_card(
     record = _answer_record(conn, card_id, revision, at)
     if record is None or record["answer_receipt"] != answer_receipt:
         raise StaleReview("Your answer expired or changed. Reload the queue and answer again.")
+    if first_response_only and not (
+        record.get("shutdown_response") is True
+        and record.get("first_response") is True
+        and _has_exposure(conn, card_id, revision)
+    ):
+        raise StaleReview("This receipt is not a fresh shutdown answer.")
     correct = record["chosen_index"] == row["answer_index"]
     if not correct and rating != 1:
         raise StaleReview("An incorrect objective answer must be rated Again.")

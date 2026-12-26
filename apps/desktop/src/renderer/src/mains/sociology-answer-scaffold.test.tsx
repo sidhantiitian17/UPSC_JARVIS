@@ -149,3 +149,68 @@ it.each([undefined, null, 42, { directive: 'Discuss' }])(
     expect(append).toHaveBeenCalledExactlyOnceWith('Concept\nOwner concept')
   }
 )
+
+it('loads titles-only thinker templates with a practice-rubric snapshot and heads owner notes', async () => {
+  const api = vi.fn().mockResolvedValue({
+    status: 200,
+    body: {
+      templates: [
+        {
+          node_id: 'soc1.s4.f',
+          paper: 'I',
+          title: 'Mead - Self and identity.',
+          source: 'owner-syllabus',
+          reviewed: false,
+          sections: ['Concept: define the terms you need, in your own words.']
+        }
+      ],
+      rubric_snapshot: {
+        label: 'Practice rubric snapshot',
+        revision: 3,
+        late_penalty_pct: 0,
+        criteria: [
+          {
+            id: 'evidence',
+            title: 'Evidence and accuracy',
+            guide: 'Support claims.',
+            weight: 20,
+            self_check: 'Can every thinker attribution be supported from your own source notes?'
+          }
+        ]
+      },
+      note: 'Titles only from the owner-supplied syllabus; unreviewed. Write the content from your own sources.'
+    }
+  })
+  vi.stubGlobal('jarvis', { api })
+  const append = vi.fn()
+  render(
+    <SociologyAnswerScaffold
+      prompt="Discuss identity."
+      disabled={false}
+      remaining={16000}
+      onAppend={append}
+    />
+  )
+  await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+  expect(api).not.toHaveBeenCalled()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Load thinker templates and rubric snapshot' })
+  )
+  expect(api).toHaveBeenCalledWith({
+    method: 'GET',
+    path: '/mains/sociology/templates?paper=I',
+    body: undefined
+  })
+  expect(await screen.findByText(/Practice rubric snapshot · revision 3/)).toBeInTheDocument()
+  expect(screen.getByText(/Evidence and accuracy · 20/)).toBeInTheDocument()
+  expect(screen.getByText(/unreviewed/i)).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
+  await userEvent.selectOptions(screen.getByLabelText('Thinker template (title only)'), 'soc1.s4.f')
+  fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner definition' } })
+  await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' }))
+  expect(append).toHaveBeenCalledExactlyOnceWith(
+    'Mead - Self and identity.\n\nConcept\nOwner definition'
+  )
+  vi.unstubAllGlobals()
+})

@@ -19,7 +19,17 @@ APPROVAL = {"allow_local_model": True}
 ANSWER = "Synthetic answer amber-owl: outline an argument in two steps."
 FAKE_KEY = "test-key-do-not-transmit"
 STATUS = "/mains/feedback/status"
-VALID = {"criterion_id": "analysis", "excerpt_index": 0, "suggestion_id": "add_tradeoff"}
+NOTE = {
+    "dimension": "body",
+    "kind": "improve",
+    "quote": "outline an argument in two steps",
+    "comment": "Say what the second step adds to the first one.",
+}
+VALID = {"remarks": [NOTE], "doubtful_facts": []}
+WRONG = (
+    "The Finance Commission is set up under Article 370 and it prints the currency of India. "
+    "It is headed by the Chief Justice. It shares taxes between the Union and the States."
+)
 
 
 class RecordingProvider:
@@ -89,7 +99,7 @@ def submit(client, answer=ANSWER):
 
 
 def test_default_app_refuses_even_when_models_are_configured(routing):
-    providers = make_providers({"suggestions": [VALID]})
+    providers = make_providers(VALID)
 
     def build_providers(_routing, secrets):
         # Constructed only in this test; never consult a real credential store.
@@ -111,8 +121,8 @@ def test_default_app_refuses_even_when_models_are_configured(routing):
     assert all(not provider.calls for provider in providers.values())
 
 
-def test_fixture_matches_frozen_rubric_and_returns_exact_excerpt_not_a_grade(routing):
-    providers = make_providers({"suggestions": [VALID]})
+def test_fixture_returns_remarks_on_exact_words_and_not_a_grade(routing):
+    providers = make_providers(VALID)
     test_client, state = fixture_client(routing, providers)
     with test_client as client:
         assert client.get(STATUS).json() == {"available": True, "mode": "fixture-only"}
@@ -131,25 +141,18 @@ def test_fixture_matches_frozen_rubric_and_returns_exact_excerpt_not_a_grade(rou
         assert result["rubric_revision"] == attempt["rubric"]["revision"]
         assert result["mode"] == "fixture-only"
         assert result["input_truncated"] is False
-        assert result["suggestions"] == [
-            {
-                "criterion_id": "analysis",
-                "criterion_title": "Reasoning and balance",
-                "excerpt": ANSWER,
-                "hint": "Consider naming a trade-off and explaining who benefits or bears the cost.",
-            }
-        ]
+        assert (result["remarks"], result["facts"]) == ([NOTE], [])
         assert client.get(url).json() == review
     assert not providers["remote"].calls
     assert len(providers["fixture"].calls) == 1
     messages, schema, timeout = providers["fixture"].calls[0]
-    assert ANSWER in messages[1].content and timeout == 6.0
+    assert ANSWER in messages[1].content and timeout == 120.0
     assert schema["additionalProperties"] is False
     assert all(ANSWER not in row[0] for row in state.conn.execute("select response_json from llm_cache"))
 
 
 def test_fixture_needs_explicit_consent_and_a_submitted_attempt(routing):
-    providers = make_providers({"suggestions": [VALID]})
+    providers = make_providers(VALID)
     test_client, _ = fixture_client(routing, providers)
     with test_client as client:
         url, _ = start(client)
@@ -164,14 +167,12 @@ def test_fixture_needs_explicit_consent_and_a_submitted_attempt(routing):
 @pytest.mark.parametrize(
     "feedback",
     [
-        {"suggestions": [{**VALID, "criterion_id": "imagined"}]},
-        {"suggestions": [{**VALID, "excerpt_index": 10}]},
-        {"suggestions": [{**VALID, "excerpt_index": 0.0}]},
-        {"suggestions": [{**VALID, "suggestion_id": "check_fact"}]},
-        {"suggestions": [VALID, VALID]},
-        {"suggestions": [VALID], "marks": 10},
-        '{"suggestions":[{"criterion_id":"imagined","criterion_id":"analysis",'
-        '"excerpt_index":0,"suggestion_id":"add_tradeoff"}]}',
+        {"remarks": [{**NOTE, "dimension": "imagined"}], "doubtful_facts": []},
+        {"remarks": [{**NOTE, "quote": "words that are not in the answer"}], "doubtful_facts": []},
+        {"remarks": [{**NOTE, "comment": "This deserves 8 out of 10."}], "doubtful_facts": []},
+        {"remarks": [NOTE]},
+        {**VALID, "marks": 10},
+        '{"remarks":[],"remarks":[],"doubtful_facts":[]}',
     ],
 )
 def test_fixture_rejects_invalid_feedback_without_remote_fallback(routing, feedback):
@@ -181,21 +182,67 @@ def test_fixture_rejects_invalid_feedback_without_remote_fallback(routing, feedb
         url, _ = submit(client)
         response = client.post(f"{url}/feedback", json=APPROVAL)
         assert response.status_code == 422
-        assert "criteria and evidence" in response.json()["detail"]
+        assert "exact words" in response.json()["detail"]
         assert ANSWER not in response.text
     assert providers["fixture"].calls
     assert not providers["remote"].calls
     assert state.conn.execute("select count(*) from llm_queue").fetchone()[0] == 0
 
 
-def test_fixture_reports_the_bound_of_the_answer_excerpt(routing):
-    providers = make_providers({"suggestions": [VALID]})
+def test_doubted_facts_come_back_as_whole_sentences_to_check(routing):
+    reply = {
+        "remarks": [{**NOTE, "quote": "headed by the Chief Just", "comment": "This is wrong; it is not."}],
+        "doubtful_facts": [{"kind": "law", "quote": "Article 370 and it prints the curr"}],
+    }
+    test_client, _ = fixture_client(routing, make_providers(reply))
+    with test_client as client:
+        url, _ = submit(client, WRONG)
+        result = client.post(f"{url}/feedback", json=APPROVAL).json()
+    first, second, _ = WRONG.replace(". ", ".|").split("|")
+    assert result["remarks"] == []  # a verdict on a fact becomes a request to check it
+    assert {f["quote"]: f["text"] for f in result["facts"]} == {
+        first: "Check this Article, Act or judgment in the official text.",
+        second: "Check this statement against a reliable source.",
+    }
+
+
+def test_quotes_are_never_cut_inside_a_word(routing):
+    reply = {"remarks": [{**NOTE, "quote": "shares taxes between the Uni"}], "doubtful_facts": []}
+    test_client, _ = fixture_client(routing, make_providers(reply))
+    with test_client as client:
+        url, _ = submit(client, WRONG)
+        remarks = client.post(f"{url}/feedback", json=APPROVAL).json()["remarks"]
+    assert [r["quote"] for r in remarks] == ["shares taxes between the Union"]
+
+
+def test_the_whole_of_a_long_answer_is_read(routing):
+    providers = make_providers({"remarks": [], "doubtful_facts": []})
+    test_client, _ = fixture_client(routing, providers)
+    long = "A plain sentence about water. " * 300 + "The last words of the answer."
+    with test_client as client:
+        url, _ = submit(client, long)
+        response = client.post(f"{url}/feedback", json=APPROVAL)
+    assert response.status_code == 200 and response.json()["input_truncated"] is False
+    sent = [json.loads(call[0][1].content)["text"] for call in providers["fixture"].calls]
+    assert len(sent) > 1 and "".join(sent) == long
+
+
+def test_feedback_retains_legacy_fields_while_evaluation_retains_exact_locator(routing):
+    from jarvis.mains.evaluation import checked_remarks
+
+    providers = make_providers(VALID)
     test_client, _ = fixture_client(routing, providers)
     with test_client as client:
-        lead = "a" * 300
-        url, _ = submit(client, lead + "b" * 3300 + "not-in-model-input")
-        response = client.post(f"{url}/feedback", json=APPROVAL)
-        assert response.status_code == 200
-        assert response.json()["input_truncated"] is True
-        assert response.json()["suggestions"][0]["excerpt"] == lead
-    assert "not-in-model-input" not in providers["fixture"].calls[0][0][1].content
+        url, _ = submit(client)
+        result = client.post(f"{url}/feedback", json=APPROVAL).json()
+        assert result["remarks"] == [NOTE]
+        assert set(result["remarks"][0]) == {"dimension", "kind", "quote", "comment"}
+        assert result["facts"] == []
+        assert "marks" not in result and "score" not in result
+    prefix = "Earlier paragraph.\n\n"
+    text = prefix + ANSWER
+    remarks, _, dropped = checked_remarks(VALID, ANSWER, text, offset=len(prefix))
+    assert dropped == 0 and len(remarks) == 1
+    locator = remarks[0]
+    assert locator.paragraph == 2
+    assert text[locator.span_start:locator.span_end] == NOTE["quote"]

@@ -151,6 +151,10 @@ def test_structured_output_is_repaired_once(conn):
     assert r.data == {"answer": 3} and len(a.calls) == 2
     assert a.calls[1]["messages"][-1].role == "user" and "JSON" in a.calls[1]["messages"][-1].content
     assert a.calls[0]["schema"] == SCHEMA
+    rows = usage(conn)
+    assert [(u["status"], u["tokens_in"], u["tokens_out"]) for u in rows] == [
+        ("schema_invalid", 11, 7), ("ok", 11, 7),
+    ]
 
 
 def test_schema_violation_also_triggers_repair_then_falls_back_if_still_invalid(conn):
@@ -160,7 +164,7 @@ def test_schema_violation_also_triggers_repair_then_falls_back_if_still_invalid(
         "t", msgs(), json_schema=SCHEMA
     )
     assert r.provider == "b" and r.data == {"answer": 4}
-    assert [u["status"] for u in usage(conn)] == ["schema_invalid", "ok"]
+    assert [u["status"] for u in usage(conn)] == ["schema_invalid", "schema_invalid", "ok"]
 
 
 def test_invalid_output_is_never_cached(conn):
@@ -352,7 +356,7 @@ def test_ambiguous_or_nonfinite_json_is_invalid_even_if_schema_would_accept_it(c
     with pytest.raises(AllProvidersFailed):
         LLMClient(conn, cfg, {"a": provider}).complete("t", msgs(), json_schema={"type": "object"})
     assert len(provider.calls) == 2
-    assert [row["status"] for row in usage(conn)] == ["schema_invalid"]
+    assert [row["status"] for row in usage(conn)] == ["schema_invalid", "schema_invalid"]
     assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 0
 
 
@@ -426,3 +430,78 @@ def test_unrelated_provider_import_error_is_not_swallowed(monkeypatch):
     monkeypatch.setattr(httpx, "Client", wrong_dependency)
     with pytest.raises(ImportError, match="Unexpected missing package"):
         build_providers(routing(("a", "m")), SecretStore())
+
+
+# --- the schema goes with the first request; one retry after a server error ---
+
+
+def server_error(status=500):
+    return ProviderError("unavailable", f"HTTP {status}", status=status)
+
+
+@pytest.mark.parametrize("system", [True, False])
+def test_the_first_request_already_states_the_json_schema(conn, system):
+    a = Fake("a", ['{"answer": 3}'])
+    messages = [Message("system", "Be brief.")] * system + msgs()
+    LLMClient(conn, routing(("a", "m")), {"a": a}).complete("t", messages, json_schema=SCHEMA)
+    sent = a.calls[0]["messages"]
+    assert sent[0].role == "system" and json.dumps(SCHEMA) in sent[0].content
+    assert sent[1:] == msgs()  # the owner's text is unchanged
+
+
+def test_a_plain_request_and_one_with_its_own_format_text_are_sent_unchanged(conn):
+    a = Fake("a", ["x", '{"answer": 3}'])
+    client = LLMClient(conn, routing(("a", "m")), {"a": a})
+    client.complete("t", msgs())
+    client.complete("t", msgs(), json_schema=SCHEMA, repair_schema=False)
+    assert [c["messages"] for c in a.calls] == [msgs(), msgs()]
+
+
+@pytest.mark.parametrize("status", [500, 502, 503])
+def test_a_server_error_is_tried_once_more_and_both_tries_are_recorded(conn, status, monkeypatch):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    a = Fake("a", [server_error(status), "fine"])
+    assert LLMClient(conn, routing(("a", "m")), {"a": a}).complete("t", msgs()).text == "fine"
+    assert [u["status"] for u in usage(conn)] == ["unavailable", "ok"]
+
+
+def test_a_second_server_error_moves_to_the_next_tier(conn, monkeypatch):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    a, b = Fake("a", [server_error(), server_error()]), Fake("b", ["from b"])
+    r = LLMClient(conn, routing(("a", "m"), ("b", "m")), {"a": a, "b": b}).complete("t", msgs())
+    assert r.text == "from b" and len(a.calls) == 2
+
+
+def test_a_server_error_during_the_repair_uses_the_same_single_retry(conn, monkeypatch):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    a = Fake("a", [server_error(), "not json", server_error()])
+    with pytest.raises(AllProvidersFailed):
+        LLMClient(conn, routing(("a", "m")), {"a": a}).complete("t", msgs(), json_schema=SCHEMA)
+    assert len(a.calls) == 3
+
+
+@pytest.mark.parametrize(
+    "error", [rate_limit(), ProviderError("unavailable", "ReadTimeout"), server_error(504)]
+)
+def test_limits_timeouts_and_refusals_are_not_retried(conn, error):
+    a = Fake("a", [error])
+    with pytest.raises(AllProvidersFailed):
+        LLMClient(conn, routing(("a", "m")), {"a": a}).complete("t", msgs())
+    assert len(a.calls) == 1
+
+
+def test_a_late_server_error_is_not_retried_past_the_time_limit(conn):
+    a = Fake("a", [server_error()])
+    with pytest.raises(AllProvidersFailed):
+        LLMClient(conn, routing(("a", "m")), {"a": a}).complete("t", msgs(), timeout=0.5)
+    assert len(a.calls) == 1
+
+
+def test_the_http_status_travels_with_the_error():
+    transport = httpx.MockTransport(lambda _: httpx.Response(500))
+    provider = OpenAICompatProvider(
+        "r", "https://r.example.test/v1", "recurring_free", client=httpx.Client(transport=transport)
+    )
+    with pytest.raises(ProviderError) as error:
+        provider.complete(msgs(), model="m")
+    assert error.value.status == 500

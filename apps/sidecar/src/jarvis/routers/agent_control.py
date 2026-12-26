@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from jarvis.brain.agent import engine, store
@@ -75,6 +75,10 @@ class ConsentOffer(BaseModel):
     text: str
     digest: str
     accepted: bool
+
+
+class WakeCheckOut(BaseModel):
+    open: bool = Field(description="false once what the suggestion asks for is done")
 
 
 class AgentLogOut(BaseModel):
@@ -178,6 +182,10 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/tick", response_model=Wake | None)
     def tick(body: TickIn) -> Wake | None:
         return agent.tick(body.event, body.ui)
+
+    @router.get("/wake", response_model=WakeCheckOut)
+    def check_wake(reason: Annotated[str, Query(max_length=40)]) -> WakeCheckOut:
+        return WakeCheckOut(open=agent.wake_open(reason))
 
     @router.post("/pending/{pending_id}/confirm", response_model=Turn)
     def confirm(pending_id: str, body: ConfirmIn) -> Turn:
