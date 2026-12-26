@@ -12,6 +12,7 @@ import { PRIVACY_MESSAGES } from './privacy'
 import { SETTINGS_MESSAGES } from './settings'
 import { SETTINGS_RESIDUAL_MESSAGES } from './settings-residual'
 import { STUDY_LOG_MESSAGES } from './study-log'
+import { WATCHED_OCR_MESSAGES } from './watched-ocr'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
@@ -27,5 +28,6 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   privacy: PRIVACY_MESSAGES,
   settings: SETTINGS_MESSAGES,
   'settings-residual': SETTINGS_RESIDUAL_MESSAGES,
-  'study-log': STUDY_LOG_MESSAGES
+  'study-log': STUDY_LOG_MESSAGES,
+  'watched-ocr': WATCHED_OCR_MESSAGES
 }

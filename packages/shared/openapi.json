@@ -36298,6 +36298,78 @@
         "title": "WakeCheckOut",
         "type": "object"
       },
+      "WatchedOcrChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "WatchedOcrChoice",
+        "type": "object"
+      },
+      "WatchedOcrSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "folder": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "revision",
+          "enabled",
+          "confirmed"
+        ],
+        "title": "WatchedOcrSwitch",
+        "type": "object"
+      },
       "WeakTopic": {
         "properties": {
           "headlines": {
@@ -47964,6 +48036,66 @@
           }
         },
         "summary": "Ingest Check",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest/ocr": {
+      "get": {
+        "operationId": "watched_ocr_status_library_ingest_ocr_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedOcrChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watched Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_watched_ocr_library_ingest_ocr_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchedOcrSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedOcrChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Watched Ocr",
         "tags": [
           "library"
         ]
