@@ -58,3 +58,12 @@ Feature: LLM golden evaluation harness
     When a prompt template, schema or prompt_version changes
     Then the offline manifest test fails until the manifest is regenerated
     And live-provider evaluation runs only on a schedule or manual dispatch, never as a pull-request gate
+
+  Scenario: Synthetic route goldens grade the evidence presented by existing study features
+    Given fictional book passages and publisher summaries with separate expected results
+    When scripted replies reach Ask Jarvis, the news digest and the news quiz through their study routes
+    Then accepted text or the scored answer must match the independently specified source and quote
+    And a schema-valid reply with a changed fact or a cross-source quotation is rejected
+    And abstention shows source passages, publisher summaries, or a rules-built quiz without generated facts
+    And fixture labels never enter the provider request
+    And these offline replays are not included in scheduled evaluation or model quality scores
