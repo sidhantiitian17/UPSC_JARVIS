@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PhoneRevisionExportPanel } from './phone-revision-export-panel'
@@ -104,4 +105,38 @@ it('saves the same reviewed cards as an Anki deck', async () => {
     preview_digest: preview.preview_digest
   })
   expect(exportPhoneRevision).not.toHaveBeenCalled()
+})
+
+it('switches locale during exact preview without exporting or altering the approved bytes', async () => {
+  const api = vi.fn(async (req: { path: string }) =>
+    req.path.endsWith('/eligible')
+      ? { status: 200, body: inventory }
+      : { status: 200, body: preview }
+  )
+  const exportPhoneRevision = vi.fn(async () => ({ kind: 'cancelled' }))
+  vi.stubGlobal('crypto', webcrypto)
+  vi.stubGlobal('jarvis', { api, exportPhoneRevision })
+  const panel = <PhoneRevisionExportPanel />
+  const view = render(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Open phone revision export' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Fictional question/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /confirm my private use/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview selected phone cards' }))
+  await screen.findByText('Answer: B')
+  const count = api.mock.calls.length
+  view.rerender(<LocaleProvider locale="hi">{panel}</LocaleProvider>)
+  expect(screen.getByText('उत्तर: B')).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(file_sha256))).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'निजी रिवीजन TSV सहेजें' })).toBeDisabled()
+  expect(exportPhoneRevision).not.toHaveBeenCalled()
+  view.rerender(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  expect(api).toHaveBeenCalledTimes(count)
+  fireEvent.click(screen.getByRole('checkbox', { name: /reviewed this exact private TSV/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save private revision TSV' }))
+  await waitFor(() =>
+    expect(exportPhoneRevision).toHaveBeenCalledExactlyOnceWith({
+      cards: [card],
+      preview_digest: preview.preview_digest
+    })
+  )
 })

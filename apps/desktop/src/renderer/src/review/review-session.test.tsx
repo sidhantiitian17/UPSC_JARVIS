@@ -410,3 +410,19 @@ it('refuses an invalid shutdown snapshot without silently refilling', async () =
   expect(screen.queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
 })
+
+it('switches shutdown recall UI without reloading or translating the card', async () => {
+  const api = setup([card(1, 'Original source?')])
+  const panel = <ReviewSession shutdown onClose={vi.fn()} onShutdownDone={vi.fn()} />
+  const view = render(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  await screen.findByText('Original source?')
+  const count = api.mock.calls.length
+  view.rerender(<LocaleProvider locale="hi">{panel}</LocaleProvider>)
+  expect(screen.getByRole('heading', { name: 'दिन का अंतिम रिकॉल' })).toBeInTheDocument()
+  expect(screen.getByRole('radiogroup', { name: 'विकल्प' })).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: 'Beta' })).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(count)
+  view.rerender(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  expect(screen.getByRole('heading', { name: 'Shutdown recall' })).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(count)
+})

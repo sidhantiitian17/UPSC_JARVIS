@@ -1,3 +1,4 @@
+import { useReviewText, type ReviewTextKey } from '../i18n/screens/review-extra'
 import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -95,6 +96,7 @@ async function exactBytes(preview: Preview, cards: Ref[]): Promise<boolean> {
   return (await hash(encode(canonical))) === preview.preview_digest
 }
 export function PhoneRevisionExportPanel(): React.JSX.Element {
+  const copy = useReviewText()
   const [open, setOpen] = useState(false)
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [selected, setSelected] = useState<Ref[]>([])
@@ -102,7 +104,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ReviewTextKey | ''>('')
   const [result, setResult] = useState<PhoneRevisionExportResult | null>(null)
   const [savedAs, setSavedAs] = useState<'TSV' | 'Anki deck'>('TSV')
   const lock = useRef(false)
@@ -119,7 +121,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
     try {
       await fn()
     } catch {
-      setError('Could not verify this private export. Refresh the selection before trying again.')
+      setError('privateError')
       clear()
     } finally {
       lock.current = false
@@ -170,22 +172,16 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
       setApproved(false)
       if (outcome.kind === 'stale') {
         setPreview(null)
-        setError('Selected cards changed. Refresh and review a new export; no file was saved.')
+        setError('stale')
       } else if (outcome.kind === 'error') {
-        setError(
-          'Could not confirm the export. Check the chosen folder before retrying; no overwrite is attempted.'
-        )
+        setError('exportError')
       }
     })
   }
   return (
-    <Card role="region" aria-label="Private phone revision export" className="space-y-3 min-w-0">
-      <h2 className="text-xl font-semibold">Phone revision export</h2>
-      <p className="text-sm text-muted">
-        A private Anki deck (.apkg) or a plain text file (TSV) for your phone. Only due cards whose
-        exact current answer was already exposed locally are eligible. Export never reveals a new
-        answer, changes review history or schedules any card.
-      </p>
+    <Card role="region" aria-label={copy('region')} className="space-y-3 min-w-0">
+      <h2 className="text-xl font-semibold">{copy('heading')}</h2>
+      <p className="text-sm text-muted">{copy('description')}</p>
       {!open ? (
         <Button
           onClick={() => {
@@ -193,31 +189,31 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
             load()
           }}
         >
-          Open phone revision export
+          {copy('open')}
         </Button>
       ) : (
         <>
-          {busy && <p role="status">Checking private export…</p>}
+          {busy && <p role="status">{copy('checking')}</p>}
           {error && (
             <p role="alert" className="text-sm">
-              {error}
+              {copy(error)}
             </p>
           )}
           <Button disabled={busy} onClick={load}>
-            Refresh eligible phone cards
+            {copy('refresh')}
           </Button>
           {inventory && (
             <>
               <p className="text-sm">
-                {inventory.items.length} eligible in {inventory.scanned} checked ·{' '}
-                {inventory.skipped_unexposed} unexposed · {inventory.skipped_unsafe} unsafe or
-                unsupported · {inventory.omitted_eligible_queue} beyond first 100 queue entries.
+                {copy('inventory', {
+                  eligible: inventory.items.length,
+                  scanned: inventory.scanned,
+                  unexposed: inventory.skipped_unexposed,
+                  unsafe: inventory.skipped_unsafe,
+                  omitted: inventory.omitted_eligible_queue
+                })}
               </p>
-              <p className="text-xs text-muted">
-                If a card is unexposed, use its separate explicit local answer preview if you
-                choose; that exposure means the generation is no longer a clean first-response
-                measurement. Do not assume future Anki reviews sync back.
-              </p>
+              <p className="text-xs text-muted">{copy('unexposed')}</p>
               <div className="max-h-56 overflow-y-auto space-y-2">
                 {inventory.items.map((item) => (
                   <label key={item.card_id} className="flex gap-2 text-sm [overflow-wrap:anywhere]">
@@ -236,7 +232,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                       }}
                     />
                     <span>
-                      {item.label} · due {item.due} · card {item.card_id}
+                      {copy('item', { label: item.label, due: item.due, id: item.card_id })}
                     </span>
                   </label>
                 ))}
@@ -251,46 +247,39 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                     setPermission(e.target.checked)
                   }}
                 />
-                I confirm my private use of the selected card text and answers.
+                {copy('permission')}
               </label>
               <Button disabled={busy || !selected.length || !permission} onClick={prepare}>
-                Preview selected phone cards
+                {copy('preview')}
               </Button>
             </>
           )}
           {preview && (
             <section
               className="rounded border border-line p-3 space-y-2"
-              aria-label="Exact phone export preview"
+              aria-label={copy('previewAria')}
             >
-              <h3 className="font-semibold">Review exact private export</h3>
+              <h3 className="font-semibold">{copy('verify')}</h3>
               <p className="text-sm">
-                {preview.rows.length} notes · {preview.byte_count} UTF-8 bytes. No source files,
-                media, URL or scheduling payload.
+                {copy('bytes', { rows: preview.rows.length, bytes: preview.byte_count })}
               </p>
-              <p className="text-xs break-all">File SHA-256: {preview.file_sha256}</p>
+              <p className="text-xs break-all">{copy('hash', { hash: preview.file_sha256 })}</p>
               <ol className="max-h-80 overflow-auto space-y-3">
                 {preview.rows.map((row) => (
                   <li
                     key={row.note_id}
                     className="border-b border-line pb-2 space-y-1 [overflow-wrap:anywhere]"
                   >
-                    <p className="text-xs break-all">Note ID: {row.note_id}</p>
+                    <p className="text-xs break-all">{copy('noteId', { id: row.note_id })}</p>
                     <p className="whitespace-pre-wrap text-sm">{row.front}</p>
-                    <p className="text-sm font-medium">Answer: {row.back}</p>
+                    <p className="text-sm font-medium">{copy('answer', { answer: row.back })}</p>
                     <p className="text-xs text-muted">
-                      Due at export: {row.due} · {row.source}
+                      {copy('due', { due: row.due, source: row.source })}
                     </p>
                   </li>
                 ))}
               </ol>
-              <p className="text-xs text-muted">
-                The Anki deck needs no setup: open it on your phone, and importing a newer deck
-                later updates the same cards. For the TSV, keep HTML off and map the columns
-                yourself; a card whose text changed comes in as a new note. Imported cards have
-                Anki&apos;s own scheduling, not JARVIS FSRS. Choose a private folder on this
-                computer or a USB drive, not a network drive or a synced folder.
-              </p>
+              <p className="text-xs text-muted">{copy('instructions')}</p>
               <label className="flex gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -298,8 +287,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                   checked={approved}
                   onChange={(e) => setApproved(e.target.checked)}
                 />
-                I reviewed this exact private TSV preview and want to choose a new local file. The
-                Anki deck holds the same cards.
+                {copy('approve')}
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -307,10 +295,10 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                   disabled={!approved || busy}
                   onClick={() => save('Anki deck')}
                 >
-                  Save Anki deck
+                  {copy('saveAnki')}
                 </Button>
                 <Button disabled={!approved || busy} onClick={() => save('TSV')}>
-                  Save private revision TSV
+                  {copy('saveTsv')}
                 </Button>
               </div>
             </section>
@@ -318,14 +306,14 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
           {result && result.kind !== 'error' && result.kind !== 'stale' && (
             <p role="status" className="text-sm break-all">
               {result.kind === 'saved'
-                ? `Saved private ${savedAs}: ${result.path}`
+                ? copy('saved', { format: savedAs, path: result.path })
                 : result.kind === 'exists'
-                  ? 'The chosen file already exists. Choose another filename.'
+                  ? copy('exists')
                   : result.kind === 'cancelled'
-                    ? 'Export cancelled.'
+                    ? copy('cancelled')
                     : result.kind === 'invalid'
-                      ? 'This place cannot be used. Choose a folder on this computer or a USB drive, not a network drive.'
-                      : 'Export not completed: ' + result.kind + '.'}
+                      ? copy('invalid')
+                      : copy('notCompleted', { kind: result.kind })}
             </p>
           )}
           <Button
@@ -339,7 +327,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
               setPermission(false)
             }}
           >
-            Close phone revision export
+            {copy('close')}
           </Button>
         </>
       )}

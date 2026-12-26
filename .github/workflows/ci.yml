@@ -101,3 +101,8 @@ jobs:
         working-directory: apps/desktop
         timeout-minutes: 2
         run: xvfb-run -a node e2e/background-progress-smoke.mjs
+
+      - name: Agent and saved chats smoke
+        working-directory: apps/desktop
+        timeout-minutes: 3
+        run: xvfb-run -a node e2e/agent-smoke.mjs
