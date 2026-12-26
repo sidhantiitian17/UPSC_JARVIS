@@ -15485,7 +15485,7 @@
           },
           "question": {
             "default": "",
-            "maxLength": 500,
+            "maxLength": 1000,
             "title": "Question",
             "type": "string"
           },
@@ -33168,7 +33168,7 @@
           },
           "question": {
             "default": "",
-            "maxLength": 500,
+            "maxLength": 1000,
             "title": "Question",
             "type": "string"
           }

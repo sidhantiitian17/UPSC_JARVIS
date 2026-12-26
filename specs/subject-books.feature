@@ -33,7 +33,7 @@ Feature: Read the same topic in another book of the subject with one click
     Then the dropdown says "<text>" and that book opens only where it was last read, on its own button
     Examples:
       | case | text |
-      | the other book has nothing close to this page | Not found in this book |
+      | the other book has nothing close to this page | This topic was not found here |
       | the other book is a scan whose text was not read yet | No text yet |
 
   Scenario: Several places fit

@@ -15,7 +15,7 @@ from jarvis.library.highlights import HighlightConflict, exact_words
 from jarvis.library.subject_answer import AnswerPoint
 
 MAX_LINES = 5000
-MAX_QUESTION = 500
+MAX_QUESTION = 1000
 
 Kind = Literal["bookmark", "doubt"]
 _SELECT = "select l.*, d.title from reader_line l join document d on d.id=l.document_id"

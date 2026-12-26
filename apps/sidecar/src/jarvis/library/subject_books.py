@@ -40,7 +40,7 @@ class TopicPlace(BaseModel):
     words: str
     """The first words of the paragraph, so that the owner sees where it leads."""
     paragraph: str
-    """The whole indexed paragraph: the reader scrolls to it."""
+    """The paragraph from where the topic begins: the reader scrolls to it."""
 
 
 class BookPlaces(BaseModel):
@@ -56,7 +56,7 @@ def shelves(conn: sqlite3.Connection) -> list[Shelf]:
         for row in conn.execute("select id, name from subject_shelf order by name collate nocase")
     }
     for row in conn.execute(
-        "select b.shelf_id, d.id, d.title, exists(select 1 from chunk c where c.document_id=d.id) as has_text "
+        "select b.shelf_id, d.id, d.title, exists(select 1 from chunk where document_id=d.id) as has_text "
         "from subject_shelf_book b join document d on d.id=b.document_id order by b.position, d.id"
     ):
         found[row["shelf_id"]].books.append(
@@ -166,9 +166,13 @@ class TopicFinder:
         places = []
         for place in found:
             with self._db:
-                paragraphs = self._rows(conn, other_id, "and page=?", (place.page,)).get(place.page, [])
-            ranked = same_topic.best_paragraphs(wanted, other, paragraphs)
+                near = self._rows(
+                    conn, other_id, "and page between ? and ?", (place.page - 1, place.page + 1)
+                )
+            ranked = same_topic.best_paragraphs(wanted, other, near.pop(place.page, []))
             if ranked:
-                places.append(TopicPlace(page=place.page, words=_first_words(ranked[0]), paragraph=ranked[0]))
+                beside = [text for texts in near.values() for text in texts]
+                start = same_topic.topic_start(wanted, other, ranked[0], beside)
+                places.append(TopicPlace(page=place.page, words=_first_words(start), paragraph=start))
         status = "not_found" if not places else "guess" if from_hindi != other.hindi else "found"
         return BookPlaces(document_id=other_id, status=status, places=places)

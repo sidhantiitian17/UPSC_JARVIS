@@ -188,11 +188,44 @@ def find(wanted: dict[str, float], book: Book, *, from_hindi: bool = False) -> l
     return places
 
 
+def _fit(text: str, wanted: dict[str, float], book: Book) -> float:
+    return sum(wanted[t] * book.rarity(t) for t in set(terms_of(text)) if t in wanted)
+
+
 def best_paragraphs(wanted: dict[str, float], book: Book, paragraphs: list[str]) -> list[str]:
     """The paragraphs of a page that say most about the topic. Long ones do not win by length alone."""
+    return sorted(
+        (p for p in paragraphs if p.strip()),
+        key=lambda text: -_fit(text, wanted, book) / math.sqrt(len(set(terms_of(text))) + 8),
+    )
 
-    def fit(text: str) -> float:
-        found = set(terms_of(text))
-        return sum(wanted[t] * book.rarity(t) for t in found if t in wanted) / math.sqrt(len(found) + 8)
 
-    return sorted((p for p in paragraphs if p.strip()), key=lambda text: -fit(text))
+SPAN = 240  # characters that are read to judge a possible start
+NEARLY = 0.6  # an earlier start wins when it says this share of what the best one says
+
+
+def _plain(line: str) -> str:
+    return re.sub(r"[\W\d_]+", " ", line).strip().casefold()
+
+
+def topic_start(wanted: dict[str, float], book: Book, paragraph: str, beside: Iterable[str] = ()) -> str:
+    """The paragraph from where the topic begins in it. Lines that the pages beside it repeat are headers."""
+    repeated = {_plain(line) for text in beside for line in text.splitlines()}
+    lines = paragraph.splitlines()
+    full = max((len(line) for line in lines), default=0) * 0.75
+    starts = [
+        n
+        for n, line in enumerate(lines)
+        if _plain(line)
+        and _plain(line) not in repeated
+        and (
+            n == 0
+            or _plain(lines[n - 1]) in repeated
+            or len(lines[n - 1]) < full
+            or lines[n - 1].rstrip().endswith((".", "?", "!", "।"))
+        )
+    ]
+    said = {n: _fit("\n".join(lines[n:])[:SPAN], wanted, book) for n in starts}
+    best = max(said.values(), default=0)
+    first = next((n for n in starts if said[n] >= NEARLY * best), 0)
+    return "\n".join(lines[first:]).strip()

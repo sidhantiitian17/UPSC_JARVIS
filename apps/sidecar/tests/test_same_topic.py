@@ -1,7 +1,7 @@
 """Finding the page of a topic in another book, without AI (specs/subject-books.feature)."""
 
 from jarvis.library.hindi_terms import hindi_stem, to_shared_terms
-from jarvis.library.same_topic import build, find, terms_of, topic
+from jarvis.library.same_topic import build, find, terms_of, topic, topic_start
 
 TOPICS = {
     "bill": "A money bill deals only with taxation, borrowing and the consolidated fund. The "
@@ -108,3 +108,14 @@ def test_hindi_and_english_books_meet_on_shared_terms():
 def test_pages_without_text_have_no_topic():
     assert places({1: [""], 2: []}, 1, paged(OTHER.values())) == []
     assert find({}, build({})) == []
+
+
+def test_the_paragraph_opens_where_the_topic_begins():
+    other = build({1: [OTHER["bill"]], 2: [OTHER["court"]], 3: FILLER[:1]})
+    wanted = topic(other, {1: [OTHER["bill"]]}, 1)
+    page = f"Some Reader 41\n{OTHER['court']}\n{OTHER['court']}\nMoney bills\n{OTHER['bill']}"
+    start = topic_start(wanted, other, page, ["Some Reader 40\nWomen and the vote"])
+    assert start.startswith("Money bills\nTaxation and borrowing")
+    header = topic_start(wanted, other, f"Some Reader 41\n{OTHER['bill']}", ["Some Reader 42"])
+    assert header.startswith("Taxation and borrowing")
+    assert topic_start({}, other, "No words fit here.") == "No words fit here."

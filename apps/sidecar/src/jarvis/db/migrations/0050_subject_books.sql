@@ -21,7 +21,7 @@ CREATE TABLE reader_line (
   occurrence INTEGER NOT NULL CHECK(occurrence >= 0),
   quote TEXT NOT NULL CHECK(length(quote) BETWEEN 1 AND 4000),
   kind TEXT NOT NULL CHECK(kind IN ('bookmark', 'doubt')),
-  question TEXT NOT NULL DEFAULT '' CHECK(length(question) <= 500),
+  question TEXT NOT NULL DEFAULT '' CHECK(length(question) <= 1000),
   answer_json TEXT,
   done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0, 1)),
   created_at TEXT NOT NULL,
