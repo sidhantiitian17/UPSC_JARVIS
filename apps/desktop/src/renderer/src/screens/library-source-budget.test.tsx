@@ -118,6 +118,8 @@ describe('Library source budget', () => {
     expect(await screen.findByRole('complementary', { name: 'Source budget' })).toHaveTextContent(
       TOPIC
     )
+    // The folder card asks once in an effect that can run just after the banner is on the page.
+    await waitFor(() => expect(api.mock.calls.map(([r]) => r.path)).toContain('/library/ingest'))
     const oldCalls = api.mock.calls.length
     view.rerender(page('hi'))
     expect(screen.getByRole('complementary', { name: 'स्रोत बजट' })).toHaveTextContent(
