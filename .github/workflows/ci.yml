@@ -106,3 +106,8 @@ jobs:
         working-directory: apps/desktop
         timeout-minutes: 3
         run: xvfb-run -a node e2e/agent-smoke.mjs
+
+      - name: Books of a subject smoke
+        working-directory: apps/desktop
+        timeout-minutes: 2
+        run: xvfb-run -a node e2e/subject-books-smoke.mjs

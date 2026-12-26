@@ -44,6 +44,7 @@ _COUNTS = (
     ("Recall questions made from this book", f"select count(*) from {_QUESTIONS}"),
     ("Review cards with their history", f"select count(*) from {_CARDS}"),
     ("Highlights", "select count(*) from reader_highlight where document_id=:doc"),
+    ("Line bookmarks and doubts", "select count(*) from reader_line where document_id=:doc"),
     ("Paragraph notes", f"select count(*) from paragraph_annotation where chunk_id in {_CHUNKS}"),
     ("Mains value additions", f"select count(*) from mains_value_addition where chunk_id in {_CHUNKS}"),
     (
