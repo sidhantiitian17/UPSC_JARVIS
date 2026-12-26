@@ -114,7 +114,7 @@ answer against a schema and saves nothing without the owner's press. The room (`
 drawn in code on a canvas, needs no new package and no graphics card, and moves the lips to the words of the
 question, because the app never hears the call. A missing, unknown or late signal shows the panel listening.
 Spoken answers are rated with a note that a machine wrote them down, so a mishearing is not held against them.
-Migration 0042 takes its final number after PR 75. Verify with `pytest tests/test_interview_room.py`, the Vitest
+Migration 0049. Verify with `pytest tests/test_interview_room.py`, the Vitest
 suites under `interview/room`, and after `electron-vite build` with `e2e/interview-room-smoke.mjs`.
 Open: the real server, a real call, Windows, and the Hindi text of this screen.
 
