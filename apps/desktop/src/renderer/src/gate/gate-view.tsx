@@ -13,6 +13,7 @@ import {
   type GateResult
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { useLocale } from '../i18n/locale-context'
 import { GATE_MESSAGES, type GateMessageKey } from '../i18n/screens/gate'
 import { screenText } from '../i18n/screens/types'
@@ -698,6 +699,15 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            {!historicalResult &&
+              result.evidence_status !== 'practice_legacy' &&
+              result.correct < result.total && (
+                <WeakFoundation
+                  source="gate"
+                  id={sessionId}
+                  onOpenPage={(openPage) => onClose({ openPage })}
+                />
+              )}
             {application && !applicationSeen && <ApplicationPanel part={application} />}
             <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>
