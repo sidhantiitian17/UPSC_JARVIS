@@ -17,6 +17,13 @@ DATES = {
     "mains": "2027-08-20",
 }
 
+OFFICIAL = exam_calendar.OFFICIAL  # conftest.py empties the list for every other test
+
+
+@pytest.fixture(autouse=True)
+def _season(monkeypatch, _no_exam_season):
+    monkeypatch.setattr(exam_calendar, "OFFICIAL", OFFICIAL)
+
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
