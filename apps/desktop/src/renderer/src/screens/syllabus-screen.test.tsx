@@ -61,6 +61,10 @@ const OWNER: Record<string, { status: number; body: unknown }> = {
       damaged: 0
     }
   },
+  '/coverage/microthemes': {
+    status: 200,
+    body: { available: false, roster_sha256: null, nodes: [] }
+  },
   '/syllabus/custom-optional': {
     status: 200,
     body: {
@@ -268,7 +272,7 @@ describe('syllabus mind map', () => {
     expect(screen.getByRole('button', { name: 'Mind map for GS Paper II' })).toHaveFocus()
     const calls = vi.mocked(window.jarvis.api).mock.calls.map(([request]) => request)
     expect(calls.every((request) => request.method === 'GET')).toBe(true)
-    expect(calls).toHaveLength(4)
+    expect(calls).toHaveLength(5)
   })
 
   it('does not keep an active map after a successful reload removes that node', async () => {

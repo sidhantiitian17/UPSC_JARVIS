@@ -5,7 +5,7 @@ import { AGENT_SUGGESTIONS_EN } from '../i18n/screens/agent-suggestions'
 import { SilencedSuggestions, SuggestionChoices } from './agent-suggestion-settings'
 import { useAgent, type AgentPreferences, type AgentState } from './agent-context'
 import { ConsentBox } from './consent-box'
-import { ENGINES } from './engines'
+import { enginesFor } from './engines'
 
 const field = 'block min-h-10 rounded-lg border border-line bg-app-bg px-3'
 
@@ -35,7 +35,7 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
             value={form.engine}
             onChange={(e) => set({ engine: e.target.value as AgentPreferences['engine'] })}
           >
-            {ENGINES.map(([id, label]) => (
+            {enginesFor(state).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>

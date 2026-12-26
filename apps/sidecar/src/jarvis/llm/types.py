@@ -55,7 +55,7 @@ class ProviderResult:
 
 
 class ProviderError(Exception):
-    """kind: rate_limit | unavailable | auth | bad_request | bad_response"""
+    """kind: rate_limit | unavailable | auth | bad_request | bad_response | unsafe | stopped"""
 
     def __init__(self, kind: str, message: str = "", *, status: int | None = None):
         super().__init__(f"{kind}: {message}" if message else kind)
@@ -64,7 +64,7 @@ class ProviderError(Exception):
 
 class Provider(Protocol):
     name: str
-    kind: str  # recurring_free | one_time_credit | local
+    kind: str  # recurring_free | one_time_credit | local | own_plan
 
     def complete(
         self, messages: list[Message], *, model: str, json_schema: dict | None = None, timeout: float = 60.0
