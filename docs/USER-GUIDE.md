@@ -54,6 +54,20 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 
 ---
 
+### Panel Room (interview ka kamra)
+
+`Interview` screen ke sabse upar **Panel room** hai.
+
+1. **See the panel** dabao. Paanch member full screen mein dikhte hain, sample sawaal poochte hain, aur jo poochta hai uske lips hilte hain. Iske liye internet nahi chahiye. `Esc` se bahar aao.
+2. Phone par apne agent ke saath interview ke liye apne interview server ka address aur code daalo, **Save these choices** dabao, notice padho aur **I agree** dabao. Phir **Prepare interview** aur **Open the room**.
+3. Call ke baad **Get the result** dabao, galat suni gayi lines theek karo, phir **Save on this PC**.
+
+- **Log asli nahi hain:** members AI se banaye hue kalpanik log hain. Jis PC mein 3D nahi chalta, wahan drawn panel dikhta hai.
+- **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur chuni hui profile lines aapke server ko jaati hain. Room mic use nahi karta.
+- **Abhi test nahi hua:** asli server, asli phone call aur Windows PC.
+
+---
+
 ## 4. YouTube Lecture Search Key
 
 Focus Browser mein lecture search (`apps/sidecar/src/jarvis/lecture_search.py`) ke liye ek optional YouTube API key use hoti hai:
