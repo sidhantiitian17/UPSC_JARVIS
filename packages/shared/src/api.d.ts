@@ -2927,6 +2927,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/essay/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Essay Flow */
+        post: operations["essay_flow_mains_essay_flow_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/essay/preview": {
         parameters: {
             query?: never;
@@ -2958,6 +2975,23 @@ export interface paths {
         post?: never;
         /** Delete Ethics Case */
         delete: operations["delete_ethics_case_mains_ethics_case_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/ethics-case/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ethics Rubric */
+        post: operations["ethics_rubric_mains_ethics_case_rubric_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10823,6 +10857,21 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /** EssayFlowOut */
+        EssayFlowOut: {
+            /** Changed Paragraphs */
+            changed_paragraphs: number;
+            /** Next Step */
+            next_step: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Stages */
+            stages: components["schemas"]["FlowStage"][];
+        };
         /** EssayPreviewOut */
         EssayPreviewOut: {
             /** Distinct Outline Lines */
@@ -11221,6 +11270,21 @@ export interface components {
              * @default false
              */
             started: boolean;
+        };
+        /** FlowStage */
+        FlowStage: {
+            /** Detail */
+            detail: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "brainstorm" | "outline" | "draft" | "check" | "rewrite";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "missing";
         };
         /** FocusDayView */
         FocusDayView: {
@@ -16354,6 +16418,29 @@ export interface components {
             title: string;
             /** Weight */
             weight: number;
+        };
+        /** RubricOut */
+        RubricOut: {
+            /** Criteria */
+            criteria: components["schemas"]["RubricRow"][];
+            /** Met Range */
+            met_range: string;
+            /** Next Step */
+            next_step: string;
+            /**
+             * Practice Rubric
+             * @default true
+             */
+            practice_rubric: boolean;
+        };
+        /** RubricRow */
+        RubricRow: {
+            /** Criterion */
+            criterion: string;
+            /** Guidance */
+            guidance: string;
+            /** Status */
+            status: string;
         };
         /** RunIn */
         RunIn: {
@@ -26210,6 +26297,55 @@ export interface operations {
             };
         };
     };
+    essay_flow_mains_essay_flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /**
+                     * Draft
+                     * @default
+                     */
+                    draft?: string;
+                    /** Notes */
+                    notes: {
+                        [key: string]: string;
+                    };
+                    /** Prompt */
+                    prompt: string;
+                    /**
+                     * Rewrite
+                     * @default
+                     */
+                    rewrite?: string;
+                    source?: {
+                        /** Opinion Id */
+                        opinion_id: string;
+                        /** Revision */
+                        revision: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EssayFlowOut"];
+                };
+            };
+        };
+    };
     essay_preview_mains_essay_preview_post: {
         parameters: {
             query?: never;
@@ -26371,6 +26507,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ethics_rubric_mains_ethics_case_rubric_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Case */
+                    case: {
+                        /** Decision */
+                        decision: string;
+                        /** Dilemma */
+                        dilemma: string;
+                        /** Options */
+                        options: {
+                            /** Action */
+                            action: string;
+                            /** Benefits */
+                            benefits: string;
+                            /** Harms */
+                            harms: string;
+                        }[];
+                        /** Prompt */
+                        prompt: string;
+                        /** Stakeholders */
+                        stakeholders: {
+                            /** Interest */
+                            interest: string;
+                            /** Name */
+                            name: string;
+                        }[];
+                        /** Tradeoffs */
+                        tradeoffs: string;
+                    };
+                    /**
+                     * Review
+                     * @description Explicit owner self-checks. Unknown is null; no numeric score or inference.
+                     */
+                    review: {
+                        /** Alternatives */
+                        alternatives: boolean | null;
+                        /** Decision */
+                        decision: boolean | null;
+                        /** Dilemma */
+                        dilemma: boolean | null;
+                        /** Stakeholders */
+                        stakeholders: boolean | null;
+                        /** Tradeoffs */
+                        tradeoffs: boolean | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricOut"];
+                };
             };
         };
     };

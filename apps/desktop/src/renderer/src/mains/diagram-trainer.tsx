@@ -1,8 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import {
+  suggestDiagram,
+  type DiagramIntent,
+  type DiagramTemplateId as TemplateId
+} from './diagram-suggestion'
 
-type TemplateId = 'flowchart' | 'hub' | 'comparison' | 'timeline'
 type Node = { field: string; initial: string; x: number; y: number }
 type Template = {
   title: string
@@ -20,29 +24,6 @@ type Sketch =
   | { phase: 'free' }
   | { phase: 'running'; startedAt: number; deadline: number; remainingSeconds: number }
   | { phase: 'review'; elapsedSeconds: number; timedOut: boolean }
-
-export type DiagramIntent = 'sequence' | 'dimensions' | 'comparison' | 'chronology'
-const SUGGESTIONS: Record<DiagramIntent, { template: TemplateId; reason: string }> = {
-  sequence: {
-    template: 'flowchart',
-    reason: 'The answer must show causes or steps leading to an outcome.'
-  },
-  dimensions: {
-    template: 'hub',
-    reason: 'The answer must group distinct dimensions around one issue.'
-  },
-  comparison: {
-    template: 'comparison',
-    reason: 'The answer must weigh options against shared criteria.'
-  },
-  chronology: {
-    template: 'timeline',
-    reason: 'The answer must show how something changed over time.'
-  }
-}
-export function suggestDiagram(intent: DiagramIntent): { template: TemplateId; reason: string } {
-  return SUGGESTIONS[intent]
-}
 
 function formatClock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`

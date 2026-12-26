@@ -185,7 +185,7 @@ describe('timed diagram sketch', () => {
   })
 })
 
-import { suggestDiagram } from './diagram-trainer'
+import { suggestDiagram } from './diagram-suggestion'
 
 it('suggests a template from intent and applies it transiently (M7.13)', () => {
   expect(suggestDiagram('sequence').template).toBe('flowchart')

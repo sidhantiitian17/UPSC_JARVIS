@@ -8365,6 +8365,38 @@
         "title": "EssayCheckIn",
         "type": "object"
       },
+      "EssayFlowOut": {
+        "properties": {
+          "changed_paragraphs": {
+            "title": "Changed Paragraphs",
+            "type": "integer"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "changed_paragraphs",
+          "next_step"
+        ],
+        "title": "EssayFlowOut",
+        "type": "object"
+      },
       "EssayPreviewOut": {
         "properties": {
           "distinct_outline_lines": {
@@ -9493,6 +9525,40 @@
           }
         },
         "title": "FirstRunIn",
+        "type": "object"
+      },
+      "FlowStage": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "brainstorm",
+              "outline",
+              "draft",
+              "check",
+              "rewrite"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "status",
+          "detail"
+        ],
+        "title": "FlowStage",
         "type": "object"
       },
       "FocusDayView": {
@@ -24235,6 +24301,62 @@
           "weight"
         ],
         "title": "RubricCriterion",
+        "type": "object"
+      },
+      "RubricOut": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RubricRow"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "met_range": {
+            "title": "Met Range",
+            "type": "string"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "practice_rubric": {
+            "default": true,
+            "title": "Practice Rubric",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "criteria",
+          "met_range",
+          "next_step"
+        ],
+        "title": "RubricOut",
+        "type": "object"
+      },
+      "RubricRow": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion",
+          "status",
+          "guidance"
+        ],
+        "title": "RubricRow",
         "type": "object"
       },
       "RunIn": {
@@ -43682,6 +43804,114 @@
         ]
       }
     },
+    "/mains/essay/flow": {
+      "post": {
+        "operationId": "essay_flow_mains_essay_flow_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "draft": {
+                    "default": "",
+                    "maxLength": 16000,
+                    "title": "Draft",
+                    "type": "string"
+                  },
+                  "notes": {
+                    "additionalProperties": {
+                      "maxLength": 1200,
+                      "type": "string"
+                    },
+                    "maxProperties": 5,
+                    "propertyNames": {
+                      "enum": [
+                        "thesis",
+                        "perspectives",
+                        "counterargument",
+                        "outline",
+                        "conclusion"
+                      ]
+                    },
+                    "title": "Notes",
+                    "type": "object"
+                  },
+                  "prompt": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "title": "Prompt",
+                    "type": "string"
+                  },
+                  "rewrite": {
+                    "default": "",
+                    "maxLength": 16000,
+                    "title": "Rewrite",
+                    "type": "string"
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "opinion_id": {
+                            "pattern": "^[a-f0-9]{32}$",
+                            "title": "Opinion Id",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "title": "Revision",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "opinion_id",
+                          "revision"
+                        ],
+                        "title": "EssaySource",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "notes",
+                  "confirmed"
+                ],
+                "title": "EssayFlowIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EssayFlowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Essay Flow",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/essay/preview": {
       "post": {
         "operationId": "essay_preview_mains_essay_preview_post",
@@ -44082,6 +44312,213 @@
           }
         },
         "summary": "Save Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/ethics-case/rubric": {
+      "post": {
+        "operationId": "ethics_rubric_mains_ethics_case_rubric_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "case": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decision": {
+                        "maxLength": 1200,
+                        "title": "Decision",
+                        "type": "string"
+                      },
+                      "dilemma": {
+                        "maxLength": 1200,
+                        "title": "Dilemma",
+                        "type": "string"
+                      },
+                      "options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "maxLength": 600,
+                              "minLength": 1,
+                              "title": "Action",
+                              "type": "string"
+                            },
+                            "benefits": {
+                              "maxLength": 600,
+                              "title": "Benefits",
+                              "type": "string"
+                            },
+                            "harms": {
+                              "maxLength": 600,
+                              "title": "Harms",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "benefits",
+                            "harms"
+                          ],
+                          "title": "Option",
+                          "type": "object"
+                        },
+                        "maxItems": 6,
+                        "minItems": 2,
+                        "title": "Options",
+                        "type": "array"
+                      },
+                      "prompt": {
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "title": "Prompt",
+                        "type": "string"
+                      },
+                      "stakeholders": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "interest": {
+                              "maxLength": 600,
+                              "title": "Interest",
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "title": "Name",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "interest"
+                          ],
+                          "title": "Stakeholder",
+                          "type": "object"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "title": "Stakeholders",
+                        "type": "array"
+                      },
+                      "tradeoffs": {
+                        "maxLength": 1200,
+                        "title": "Tradeoffs",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prompt",
+                      "stakeholders",
+                      "dilemma",
+                      "options",
+                      "decision",
+                      "tradeoffs"
+                    ],
+                    "title": "Case",
+                    "type": "object"
+                  },
+                  "review": {
+                    "additionalProperties": false,
+                    "description": "Explicit owner self-checks. Unknown is null; no numeric score or inference.",
+                    "properties": {
+                      "alternatives": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Alternatives"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Decision"
+                      },
+                      "dilemma": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Dilemma"
+                      },
+                      "stakeholders": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Stakeholders"
+                      },
+                      "tradeoffs": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Tradeoffs"
+                      }
+                    },
+                    "required": [
+                      "stakeholders",
+                      "dilemma",
+                      "alternatives",
+                      "tradeoffs",
+                      "decision"
+                    ],
+                    "title": "Review",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "case",
+                  "review"
+                ],
+                "title": "RubricIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ethics Rubric",
         "tags": [
           "mains"
         ]
