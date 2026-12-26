@@ -11071,6 +11071,50 @@
         "title": "EvidenceSelection",
         "type": "object"
       },
+      "ExamCalendarOut": {
+        "properties": {
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date the planner uses, from Settings",
+            "title": "Exam Date"
+          },
+          "official": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Official"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Saved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "official",
+          "saved",
+          "exam_date"
+        ],
+        "title": "ExamCalendarOut",
+        "type": "object"
+      },
       "ExclusionCounts": {
         "properties": {
           "interval_mismatch": {
@@ -11875,6 +11919,20 @@
           "at_risk_nodes"
         ],
         "title": "ForgettingRiskSummary",
+        "type": "object"
+      },
+      "FormIn": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "FormIn",
         "type": "object"
       },
       "Frame": {
@@ -19868,6 +19926,57 @@
           "available"
         ],
         "title": "OcrStatus",
+        "type": "object"
+      },
+      "Official": {
+        "additionalProperties": false,
+        "properties": {
+          "as_on": {
+            "format": "date",
+            "title": "As On",
+            "type": "string"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "source",
+          "as_on"
+        ],
+        "title": "Official",
         "type": "object"
       },
       "OfficialDownloadIn": {
@@ -28558,61 +28667,6 @@
         "title": "SaveDashboardOut",
         "type": "object"
       },
-      "SaveIn": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "headline": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HeadlineRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "marks": {
-            "enum": [
-              10,
-              15
-            ],
-            "title": "Marks",
-            "type": "integer"
-          },
-          "method": {
-            "enum": [
-              "template",
-              "ai"
-            ],
-            "title": "Method",
-            "type": "string"
-          },
-          "node_id": {
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
-            "title": "Node Id",
-            "type": "string"
-          },
-          "prompt": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Prompt",
-            "type": "string"
-          }
-        },
-        "required": [
-          "node_id",
-          "marks",
-          "method",
-          "prompt",
-          "confirmed"
-        ],
-        "title": "SaveIn",
-        "type": "object"
-      },
       "SaveIntention": {
         "additionalProperties": false,
         "properties": {
@@ -28806,6 +28860,62 @@
           "allow_private_use"
         ],
         "title": "SaveTemplate",
+        "type": "object"
+      },
+      "Saved": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_done": {
+            "default": false,
+            "title": "Form Done",
+            "type": "boolean"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "reminders": {
+            "default": true,
+            "title": "Reminders",
+            "type": "boolean"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "confirmed_at"
+        ],
+        "title": "Saved",
         "type": "object"
       },
       "SavedCompilation": {
@@ -37610,6 +37720,12 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "tap": {
+            "default": false,
+            "description": "Runs only on the owner's own tap, never by itself",
+            "title": "Tap",
+            "type": "boolean"
           }
         },
         "required": [
@@ -38598,6 +38714,61 @@
         "title": "Select",
         "type": "object"
       },
+      "jarvis__mains__question_generator__SaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "template",
+              "ai"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "marks",
+          "method",
+          "prompt",
+          "confirmed"
+        ],
+        "title": "SaveIn",
+        "type": "object"
+      },
       "jarvis__mains__sociology_grounded__PreviewOut": {
         "additionalProperties": false,
         "properties": {
@@ -38840,6 +39011,62 @@
           "chunk_id"
         ],
         "title": "Select",
+        "type": "object"
+      },
+      "jarvis__planner__exam_calendar__SaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "reminders": {
+            "title": "Reminders",
+            "type": "boolean"
+          },
+          "use_as_exam_date": {
+            "default": false,
+            "title": "Use As Exam Date",
+            "type": "boolean"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "reminders",
+          "confirmed"
+        ],
+        "title": "SaveIn",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {
@@ -44408,6 +44635,126 @@
         "summary": "Today",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/exam-calendar": {
+      "delete": {
+        "operationId": "forget_exam_calendar_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Forget",
+        "tags": [
+          "exam-calendar"
+        ]
+      },
+      "get": {
+        "operationId": "get_calendar_exam_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calendar",
+        "tags": [
+          "exam-calendar"
+        ]
+      },
+      "put": {
+        "operationId": "save_calendar_exam_calendar_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__planner__exam_calendar__SaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Calendar",
+        "tags": [
+          "exam-calendar"
+        ]
+      }
+    },
+    "/exam-calendar/form": {
+      "put": {
+        "operationId": "form_exam_calendar_form_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Form",
+        "tags": [
+          "exam-calendar"
         ]
       }
     },
@@ -52944,7 +53291,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveIn"
+                "$ref": "#/components/schemas/jarvis__mains__question_generator__SaveIn"
               }
             }
           },

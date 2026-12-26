@@ -1346,6 +1346,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exam-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Calendar */
+        get: operations["get_calendar_exam_calendar_get"];
+        /** Save Calendar */
+        put: operations["save_calendar_exam_calendar_put"];
+        post?: never;
+        /** Forget */
+        delete: operations["forget_exam_calendar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-calendar/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Form */
+        put: operations["form_exam_calendar_form_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/first-run": {
         parameters: {
             query?: never;
@@ -12729,6 +12765,16 @@ export interface components {
             /** Page */
             page: number;
         };
+        /** ExamCalendarOut */
+        ExamCalendarOut: {
+            /**
+             * Exam Date
+             * @description The date the planner uses, from Settings
+             */
+            exam_date: string | null;
+            official: components["schemas"]["Official"] | null;
+            saved: components["schemas"]["Saved"] | null;
+        };
         /** ExclusionCounts */
         ExclusionCounts: {
             /**
@@ -13043,6 +13089,11 @@ export interface components {
             target_retention_pct: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** FormIn */
+        FormIn: {
+            /** Done */
+            done: boolean;
         };
         /** Frame */
         Frame: {
@@ -15775,6 +15826,38 @@ export interface components {
              * @default Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.
              */
             limitations: string;
+        };
+        /** Official */
+        Official: {
+            /**
+             * As On
+             * Format: date
+             */
+            as_on: string;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /** Source */
+            source: string;
+            /** Year */
+            year: number;
         };
         /** OfficialDownloadIn */
         OfficialDownloadIn: {
@@ -18911,26 +18994,6 @@ export interface components {
             /** Filename */
             filename: string;
         };
-        /** SaveIn */
-        SaveIn: {
-            /** Confirmed */
-            confirmed: boolean;
-            headline?: components["schemas"]["HeadlineRef"] | null;
-            /**
-             * Marks
-             * @enum {integer}
-             */
-            marks: 10 | 15;
-            /**
-             * Method
-             * @enum {string}
-             */
-            method: "template" | "ai";
-            /** Node Id */
-            node_id: string;
-            /** Prompt */
-            prompt: string;
-        };
         /** SaveIntention */
         SaveIntention: {
             /** Available Minutes */
@@ -18995,6 +19058,46 @@ export interface components {
             node_id: string;
             /** Review Digest */
             review_digest: string;
+        };
+        /** Saved */
+        Saved: {
+            /**
+             * Confirmed At
+             * Format: date-time
+             */
+            confirmed_at: string;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Done
+             * @default false
+             */
+            form_done: boolean;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /**
+             * Reminders
+             * @default true
+             */
+            reminders: boolean;
+            /** Year */
+            year: number;
         };
         /** SavedCompilation */
         SavedCompilation: {
@@ -21949,6 +22052,12 @@ export interface components {
             };
             /** Label */
             label: string;
+            /**
+             * Tap
+             * @description Runs only on the owner's own tap, never by itself
+             * @default false
+             */
+            tap: boolean;
         };
         /** Confirm */
         jarvis__brain__ui_mods__Confirm: {
@@ -22275,6 +22384,26 @@ export interface components {
             /** Document Id */
             document_id: number;
         };
+        /** SaveIn */
+        jarvis__mains__question_generator__SaveIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            headline?: components["schemas"]["HeadlineRef"] | null;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "template" | "ai";
+            /** Node Id */
+            node_id: string;
+            /** Prompt */
+            prompt: string;
+        };
         /** PreviewOut */
         jarvis__mains__sociology_grounded__PreviewOut: {
             /**
@@ -22363,6 +22492,43 @@ export interface components {
             chunk_id: number;
             /** Document Id */
             document_id: number;
+        };
+        /** SaveIn */
+        jarvis__planner__exam_calendar__SaveIn: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /** Reminders */
+            reminders: boolean;
+            /**
+             * Use As Exam Date
+             * @default false
+             */
+            use_as_exam_date: boolean;
+            /** Year */
+            year: number;
         };
         /** Day */
         jarvis__planner__long_range__Day: {
@@ -25736,6 +25902,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+        };
+    };
+    get_calendar_exam_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+        };
+    };
+    save_calendar_exam_calendar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__planner__exam_calendar__SaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_exam_calendar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+        };
+    };
+    form_exam_calendar_form_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -31340,7 +31612,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SaveIn"];
+                "application/json": components["schemas"]["jarvis__mains__question_generator__SaveIn"];
             };
         };
         responses: {
