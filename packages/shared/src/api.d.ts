@@ -349,6 +349,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/wake/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_agent_wake_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/wake/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring Back */
+        post: operations["bring_back_agent_wake_bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/wake/other": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Other */
+        post: operations["other_agent_wake_other_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/wake/tip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tip */
+        post: operations["tip_agent_wake_tip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/antigravity/pair": {
         parameters: {
             query?: never;
@@ -1446,6 +1514,42 @@ export interface paths {
         put?: never;
         /** Doubt Hint */
         post: operations["doubt_hint_doubt_hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Calendar */
+        get: operations["get_calendar_exam_calendar_get"];
+        /** Save Calendar */
+        put: operations["save_calendar_exam_calendar_put"];
+        post?: never;
+        /** Forget */
+        delete: operations["forget_exam_calendar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exam-calendar/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Form */
+        put: operations["form_exam_calendar_form_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6813,6 +6917,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/second-look/after-mock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** After Mock */
+        get: operations["after_mock_pyq_second_look_after_mock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/second-look/sure-mistakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sure */
+        get: operations["sure_pyq_second_look_sure_mistakes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/sectional": {
         parameters: {
             query?: never;
@@ -8290,6 +8428,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subject-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Subject Books */
+        get: operations["list_subject_books_subject_books_get"];
+        put?: never;
+        /** Add Subject */
+        post: operations["add_subject_subject_books_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Subject Books */
+        post: operations["ask_subject_books_subject_books_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lines */
+        get: operations["list_lines_subject_books_lines_get"];
+        put?: never;
+        /** Add Line */
+        post: operations["add_line_subject_books_lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark Line */
+        put: operations["mark_line_subject_books_lines__line_id__put"];
+        post?: never;
+        /** Delete Line */
+        delete: operations["delete_line_subject_books_lines__line_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Same Topic Places */
+        post: operations["same_topic_places_subject_books_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/{shelf_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Subject */
+        put: operations["change_subject_subject_books__shelf_id__put"];
+        post?: never;
+        /** Delete Subject */
+        delete: operations["delete_subject_subject_books__shelf_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/syllabus/custom-optional": {
         parameters: {
             query?: never;
@@ -9320,6 +9564,25 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AfterMockOut */
+        AfterMockOut: {
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mini" | "full";
+            /** Title */
+            title: string;
+            /** Topics */
+            topics: components["schemas"]["TopicOut"][];
+        };
         /** AgentLogOut */
         AgentLogOut: {
             /** Action */
@@ -9371,6 +9634,11 @@ export interface components {
              */
             daily_hours: number;
             /**
+             * Daily Wakes
+             * @default 3
+             */
+            daily_wakes: number;
+            /**
              * Engine
              * @default off
              * @enum {string}
@@ -9383,6 +9651,12 @@ export interface components {
             evening_time: string;
             /** Expected Revision */
             expected_revision: string;
+            /**
+             * Language
+             * @default hinglish
+             * @enum {string}
+             */
+            language: "hinglish" | "en";
             /**
              * Plan Time
              * @default 07:00
@@ -9424,6 +9698,11 @@ export interface components {
             revision: string;
             /** Running */
             running: boolean;
+            /**
+             * Silenced
+             * @description Kinds of suggestion dismissed three times in a row
+             */
+            silenced: components["schemas"]["SilencedOut"][];
         };
         /** AiTestOut */
         AiTestOut: {
@@ -9886,6 +10165,19 @@ export interface components {
             unclear_truncated: boolean;
             /** Width */
             width: number;
+        };
+        /** AnswerPoint */
+        AnswerPoint: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** AppMinutes */
         AppMinutes: {
@@ -10499,6 +10791,29 @@ export interface components {
             page: number;
             /** Title */
             title: string;
+        };
+        /** BookPassage */
+        BookPassage: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** BookPlaces */
+        BookPlaces: {
+            /** Document Id */
+            document_id: number;
+            /** Places */
+            places: components["schemas"]["TopicPlace"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "guess" | "not_found" | "no_text";
         };
         /** BookRemoved */
         BookRemoved: {
@@ -13556,6 +13871,16 @@ export interface components {
             /** Page */
             page: number;
         };
+        /** ExamCalendarOut */
+        ExamCalendarOut: {
+            /**
+             * Exam Date
+             * @description The date the planner uses, from Settings
+             */
+            exam_date: string | null;
+            official: components["schemas"]["Official"] | null;
+            saved: components["schemas"]["Saved"] | null;
+        };
         /** ExclusionCounts */
         ExclusionCounts: {
             /**
@@ -13877,6 +14202,11 @@ export interface components {
             target_retention_pct: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** FormIn */
+        FormIn: {
+            /** Done */
+            done: boolean;
         };
         /** FoundationPassage */
         FoundationPassage: {
@@ -15166,6 +15496,46 @@ export interface components {
              * @description Why no AI question was added, when one was asked for
              */
             note: string | null;
+        };
+        /** LineDeleteIn */
+        LineDeleteIn: {
+            /** Version */
+            version: number;
+        };
+        /** LineDoneIn */
+        LineDoneIn: {
+            /** Done */
+            done: boolean;
+            /** Version */
+            version: number;
+        };
+        /** LineIn */
+        LineIn: {
+            /**
+             * Answer
+             * @default []
+             */
+            answer: components["schemas"]["AnswerPoint"][];
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bookmark" | "doubt";
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Quote */
+            quote: string;
         };
         /** LineQuestions */
         LineQuestions: {
@@ -16809,6 +17179,38 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Official */
+        Official: {
+            /**
+             * As On
+             * Format: date
+             */
+            as_on: string;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /** Source */
+            source: string;
+            /** Year */
+            year: number;
+        };
         /** OfficialDownloadIn */
         OfficialDownloadIn: {
             /** Url */
@@ -17611,6 +18013,15 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Title */
+            title: string;
+        };
         /** PlaceRemove */
         PlaceRemove: {
             /** Confirm */
@@ -17648,6 +18059,20 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** PlacesIn */
+        PlacesIn: {
+            /** Book Id */
+            book_id: number;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Page */
+            page: number;
         };
         /** PlacesOut */
         PlacesOut: {
@@ -17989,6 +18414,11 @@ export interface components {
              */
             daily_hours: number;
             /**
+             * Daily Wakes
+             * @default 3
+             */
+            daily_wakes: number;
+            /**
              * Engine
              * @default off
              * @enum {string}
@@ -17999,6 +18429,12 @@ export interface components {
              * @default 20:30
              */
             evening_time: string;
+            /**
+             * Language
+             * @default hinglish
+             * @enum {string}
+             */
+            language: "hinglish" | "en";
             /**
              * Plan Time
              * @default 07:00
@@ -18395,6 +18831,15 @@ export interface components {
             /** Items */
             items: components["schemas"]["QuestionMatch"][];
         };
+        /** QuestionOut */
+        QuestionOut: {
+            /** Id */
+            id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
+        };
         /** QueueItem */
         QueueItem: {
             /** Created At */
@@ -18641,6 +19086,36 @@ export interface components {
             page: number;
             /** Quote */
             quote: string;
+            /** Version */
+            version: number;
+        };
+        /** ReaderLine */
+        ReaderLine: {
+            /** Answer */
+            answer: components["schemas"]["AnswerPoint"][];
+            /** Created At */
+            created_at: string;
+            /** Document Id */
+            document_id: number;
+            /** Done */
+            done: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bookmark" | "doubt";
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /** Question */
+            question: string;
+            /** Quote */
+            quote: string;
+            /** Title */
+            title: string;
             /** Version */
             version: number;
         };
@@ -20028,26 +20503,6 @@ export interface components {
             /** Filename */
             filename: string;
         };
-        /** SaveIn */
-        SaveIn: {
-            /** Confirmed */
-            confirmed: boolean;
-            headline?: components["schemas"]["HeadlineRef"] | null;
-            /**
-             * Marks
-             * @enum {integer}
-             */
-            marks: 10 | 15;
-            /**
-             * Method
-             * @enum {string}
-             */
-            method: "template" | "ai";
-            /** Node Id */
-            node_id: string;
-            /** Prompt */
-            prompt: string;
-        };
         /** SaveIntention */
         SaveIntention: {
             /** Available Minutes */
@@ -20112,6 +20567,46 @@ export interface components {
             node_id: string;
             /** Review Digest */
             review_digest: string;
+        };
+        /** Saved */
+        Saved: {
+            /**
+             * Confirmed At
+             * Format: date-time
+             */
+            confirmed_at: string;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Done
+             * @default false
+             */
+            form_done: boolean;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /**
+             * Reminders
+             * @default true
+             */
+            reminders: boolean;
+            /** Year */
+            year: number;
         };
         /** SavedCompilation */
         SavedCompilation: {
@@ -20727,6 +21222,31 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** Shelf */
+        Shelf: {
+            /** Books */
+            books: components["schemas"]["ShelfBook"][];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ShelfBook */
+        ShelfBook: {
+            /** Document Id */
+            document_id: number;
+            /** Has Text */
+            has_text: boolean;
+            /** Title */
+            title: string;
+        };
+        /** ShelfIn */
+        ShelfIn: {
+            /** Document Ids */
+            document_ids: number[];
+            /** Name */
+            name: string;
+        };
         /** Signal */
         Signal: {
             /** Enough Data */
@@ -20740,6 +21260,16 @@ export interface components {
             kind: "drift" | "forgetting_risk" | "static_behind_news" | "source_budget";
             /** Note */
             note: string;
+        };
+        /** SilencedOut */
+        SilencedOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /** SkipIn */
         SkipIn: {
@@ -21367,6 +21897,45 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** SubjectAnswer */
+        SubjectAnswer: {
+            /** Dropped */
+            dropped: number;
+            /** Missing */
+            missing: string[];
+            /** Model */
+            model: string | null;
+            /** Notice */
+            notice: string | null;
+            /** Passages */
+            passages: components["schemas"]["BookPassage"][];
+            /** Points */
+            points: components["schemas"]["AnswerPoint"][];
+        };
+        /** SubjectAskIn */
+        SubjectAskIn: {
+            /** Book Ids */
+            book_ids: number[];
+            /** Document Id */
+            document_id: number;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /** Page */
+            page: number;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+        };
         /** SubjectOut */
         SubjectOut: {
             /** Id */
@@ -21442,6 +22011,20 @@ export interface components {
             quote: string;
             /** Text */
             text: string;
+        };
+        /** SureMistakeOut */
+        SureMistakeOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Id */
+            id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
         };
         /** SwitchIn */
         SwitchIn: {
@@ -22238,6 +22821,25 @@ export interface components {
             /** Undecided */
             undecided: number;
         };
+        /** TopicOut */
+        TopicOut: {
+            /** Node Id */
+            node_id: string | null;
+            place: components["schemas"]["PlaceOut"] | null;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+            /** Title */
+            title: string | null;
+        };
+        /** TopicPlace */
+        TopicPlace: {
+            /** Page */
+            page: number;
+            /** Paragraph */
+            paragraph: string;
+            /** Words */
+            words: string;
+        };
         /** TopicRecoveryCommitted */
         TopicRecoveryCommitted: {
             /** Added Dates */
@@ -22623,6 +23225,8 @@ export interface components {
              * @enum {string}
              */
             timer: "idle" | "running" | "paused" | "expired";
+            /** Timer Ended At */
+            timer_ended_at?: string | null;
             /** Timer Kind */
             timer_kind?: ("focus" | "break") | null;
         };
@@ -22825,6 +23429,17 @@ export interface components {
         Wake: {
             /** Ai Text */
             ai_text?: string | null;
+            /**
+             * Close
+             * @description Label of the dismiss button
+             * @default Not now
+             */
+            close: string;
+            /**
+             * Other
+             * @description Label of the button that asks for another choice
+             */
+            other?: string | null;
             /** Reason */
             reason: string;
             /** Steps */
@@ -22833,6 +23448,28 @@ export interface components {
             suggestions?: components["schemas"]["jarvis__brain__agent__service__Suggestion"][];
             /** Text */
             text: string;
+            /**
+             * Tip
+             * @description An AI tip can be asked for at /agent/wake/tip
+             * @default false
+             */
+            tip: boolean;
+            /**
+             * Why
+             * @description What the owner did or set that made this appear
+             * @default
+             */
+            why: string;
+        };
+        /** WakeAnswerIn */
+        WakeAnswerIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * Used
+             * @description true when a button of the suggestion was used, false when dismissed
+             */
+            used: boolean;
         };
         /** WakeCheckOut */
         WakeCheckOut: {
@@ -22841,6 +23478,22 @@ export interface components {
              * @description false once what the suggestion asks for is done
              */
             open: boolean;
+        };
+        /** WakeKindIn */
+        WakeKindIn: {
+            /** Kind */
+            kind: string;
+        };
+        /** WakeOtherIn */
+        WakeOtherIn: {
+            /** Reason */
+            reason: string;
+            ui?: components["schemas"]["UiState"];
+        };
+        /** WakeTipOut */
+        WakeTipOut: {
+            /** Text */
+            text: string | null;
         };
         /** WatchedOcrChoice */
         WatchedOcrChoice: {
@@ -23244,6 +23897,12 @@ export interface components {
             };
             /** Label */
             label: string;
+            /**
+             * Tap
+             * @description Runs only on the owner's own tap, never by itself
+             * @default false
+             */
+            tap: boolean;
         };
         /** Confirm */
         jarvis__brain__ui_mods__Confirm: {
@@ -23570,6 +24229,26 @@ export interface components {
             /** Document Id */
             document_id: number;
         };
+        /** SaveIn */
+        jarvis__mains__question_generator__SaveIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            headline?: components["schemas"]["HeadlineRef"] | null;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "template" | "ai";
+            /** Node Id */
+            node_id: string;
+            /** Prompt */
+            prompt: string;
+        };
         /** PreviewOut */
         jarvis__mains__sociology_grounded__PreviewOut: {
             /**
@@ -23658,6 +24337,43 @@ export interface components {
             chunk_id: number;
             /** Document Id */
             document_id: number;
+        };
+        /** SaveIn */
+        jarvis__planner__exam_calendar__SaveIn: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /**
+             * Form Closes
+             * Format: date
+             */
+            form_closes: string;
+            /**
+             * Form Opens
+             * Format: date
+             */
+            form_opens: string;
+            /**
+             * Mains
+             * Format: date
+             */
+            mains: string;
+            /**
+             * Prelims
+             * Format: date
+             */
+            prelims: string;
+            /** Reminders */
+            reminders: boolean;
+            /**
+             * Use As Exam Date
+             * @default false
+             */
+            use_as_exam_date: boolean;
+            /** Year */
+            year: number;
         };
         /** Day */
         jarvis__planner__long_range__Day: {
@@ -24796,6 +25512,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WakeCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_agent_wake_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_agent_wake_bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeKindIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    other_agent_wake_other_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeOtherIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wake"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tip_agent_wake_tip_post: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeTipOut"];
                 };
             };
             /** @description Validation Error */
@@ -27309,6 +28155,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DoubtHint"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calendar_exam_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+        };
+    };
+    save_calendar_exam_calendar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__planner__exam_calendar__SaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_exam_calendar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
+                };
+            };
+        };
+    };
+    form_exam_calendar_form_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamCalendarOut"];
                 };
             };
             /** @description Validation Error */
@@ -33353,7 +34305,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SaveIn"];
+                "application/json": components["schemas"]["jarvis__mains__question_generator__SaveIn"];
             };
         };
         responses: {
@@ -39088,6 +40040,46 @@ export interface operations {
             };
         };
     };
+    after_mock_pyq_second_look_after_mock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterMockOut"] | null;
+                };
+            };
+        };
+    };
+    sure_pyq_second_look_sure_mistakes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SureMistakeOut"][];
+                };
+            };
+        };
+    };
     start_sectional_pyq_sectional_post: {
         parameters: {
             query?: never;
@@ -41979,6 +42971,314 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Discarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subject_books_subject_books_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+        };
+    };
+    add_subject_subject_books_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_subject_books_subject_books_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectAskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lines_subject_books_lines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"][];
+                };
+            };
+        };
+    };
+    add_line_subject_books_lines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_line_subject_books_lines__line_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_line_subject_books_lines__line_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineDeleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    same_topic_places_subject_books_places_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPlaces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_subject_subject_books__shelf_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shelf_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_subject_subject_books__shelf_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shelf_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
                 };
             };
             /** @description Validation Error */

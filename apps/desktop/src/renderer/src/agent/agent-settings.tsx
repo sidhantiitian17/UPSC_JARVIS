@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { AGENT_SUGGESTIONS_EN } from '../i18n/screens/agent-suggestions'
+import { SilencedSuggestions, SuggestionChoices } from './agent-suggestion-settings'
 import { useAgent, type AgentPreferences, type AgentState } from './agent-context'
 import { ConsentBox } from './consent-box'
 import { ENGINES } from './engines'
@@ -69,7 +71,7 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
             checked={form.proactive}
             onChange={(e) => set({ proactive: e.target.checked })}
           />
-          Suggest things by itself while the app is open (at most six a day)
+          {AGENT_SUGGESTIONS_EN.proactive}
         </label>
         {form.proactive && (
           <div className="flex flex-wrap gap-4">
@@ -84,6 +86,7 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
                 <option value="act">Act for me when it can be undone</option>
               </select>
             </label>
+            <SuggestionChoices form={form} set={set} />
             <label className="text-sm">
               Plan the day from
               <input
@@ -124,6 +127,8 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
       </form>
 
       <ConsentBox unsaved={changed} />
+
+      <SilencedSuggestions state={state} />
 
       {state.running && state.preferences.proactive && (
         <div className="flex flex-wrap gap-2">
