@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -192,6 +193,142 @@ def test_a_connected_plan_never_travels_in_a_backup(app, program, tmp_path):
     with sqlite3.connect(fresh / "jarvis.db") as conn:
         assert plans.load(conn) == {}
     assert app.plan(program.plan)["login"] == "plan"  # this computer keeps it
+
+
+# --- Two accounts of one company --------------------------------------------------------------------
+
+
+def sign_in(app, program, account):
+    """What the owner does in the company's own window."""
+    env = plans.env_of(plans.PLANS[program.plan], stored(app, account))
+    args = plans.PLANS[program.plan].sign_in_args
+    subprocess.run([str(program.path), *args], env=env, check=True)
+    app.call("POST", f"/agent/plans/{account}/connect", {"path": str(program.path)})
+
+
+def stored(app, account):
+    with app.state.lock:
+        return plans.load(app.state.conn)[account]
+
+
+@pytest.fixture
+def two(app, program):
+    """Both accounts connected; the second one is called Work."""
+    app.connect(program)
+    app.call("POST", f"/agent/plans/{program.plan}/second", {"name": " Work  "})
+    sign_in(app, program, f"{program.plan}-2")
+    return f"{program.plan}-2"
+
+
+def test_a_second_account_needs_the_first_and_a_name_and_there_is_only_one(app, program):
+    path = f"/agent/plans/{program.plan}/second"
+    app.call("POST", path, {"name": "Work"}, 409)
+    app.connect(program)
+    assert app.plan(program.plan)["can_add_second"]
+    for name in ("", "   ", "x" * 41, "a\u202eb"):
+        app.call("POST", path, {"name": name}, 422)
+    app.call("POST", path, {"name": "काम"})
+    assert not app.plan(program.plan)["can_add_second"]
+    app.call("POST", path, {"name": "Third"}, 409)
+    second = app.plan(f"{program.plan}-2")
+    assert second["name"] == "काम" and second["login"] == "unknown" and second["problem"]
+    app.call("POST", f"/agent/plans/{program.plan}-2/connect", {"path": str(program.path)})
+    assert app.plan(f"{program.plan}-2")["login"] == "out"
+
+
+def test_each_account_has_its_own_folder_outside_the_apps_data(app, program, two, tmp_path):
+    folder = plans.home_of(stored(app, two))
+    assert folder.is_dir() and folder.parent == Path.home() / plans.FOLDERS
+    assert not folder.is_relative_to(tmp_path / "data") and plans.home_of(stored(app, program.plan)) is None
+    assert {run["own"] for run in program.started} == {None, str(folder)}
+    if not plans.WINDOWS:
+        assert folder.stat().st_mode & 0o077 == 0
+    shown = app.plan(two)
+    assert str(folder) in shown["sign_in_command"] and "Work" not in shown["sign_in_command"]
+    assert str(folder) not in app.plan(program.plan)["sign_in_command"]
+    labels = {c["id"]: c["label"] for c in app.view()["own_plans"]}
+    title = plans.PLANS[program.plan].title
+    assert labels[program.plan] == f"{title}, my plan" and labels[two] == f"{title}, my plan “Work”"
+
+
+def test_the_chosen_account_answers_and_the_other_is_not_started(app, program, two):
+    program.set(say("hi"))
+    app.prefer(engine=two)
+    app.accept()
+    before = len(program.started)
+    assert "“Work”" in app.chat("hello")["model"]
+    folder = str(plans.home_of(stored(app, two)))
+    assert {run["own"] for run in program.started[before:]} == {folder}
+    app.prefer(engine=program.plan)
+    app.accept()
+    before = len(program.started)
+    assert "“Work”" not in app.chat("hello")["model"]
+    assert {run["own"] for run in program.started[before:]} == {None}
+
+
+def test_a_used_up_account_is_never_swapped_for_the_other(app, program, two):
+    program.set(say("from the second"), fail=429, fail_only="first")
+    app.prefer(engine=program.plan)
+    app.accept()
+    turn = app.chat("hello")
+    assert "limit is used up" in turn["notice"] and turn["source"] == "local"
+    assert [a["own"] for a in program.asked] == [None]
+    assert app.view()["preferences"]["engine"] == program.plan
+
+
+def test_the_other_account_needs_its_own_yes_and_gets_nothing_earlier(app, program, two):
+    program.set(say("noted"), say("fine"))
+    app.prefer(engine=program.plan)
+    app.accept()
+    chat = app.call("POST", "/agent/chats")["id"]
+    app.call("POST", "/agent/chat", {"message": "my number is 75", "chat_id": chat})
+    app.prefer(engine=two)
+    offer = app.view()["consent"]
+    assert not offer["accepted"] and "“Work”" in offer["text"]
+    app.accept()
+    assert app.call("GET", f"/agent/chats/{chat}")["switch"]["messages"] > 0
+    app.call("POST", "/agent/chat", {"message": "hello", "chat_id": chat})
+    assert "75" not in program.asked[-1]["stdin"]
+
+
+def test_removing_the_second_account_signs_it_out_and_leaves_the_first(app, program, two):
+    program.set(say("noted"), say("fine"))
+    app.prefer(engine=two)
+    app.accept()
+    chat = app.call("POST", "/agent/chats")["id"]
+    app.call("POST", "/agent/chat", {"message": "my number is 75", "chat_id": chat})
+    folder = plans.home_of(stored(app, two))
+    app.call("DELETE", f"/agent/plans/{two}")
+    out = list(plans.PLANS[program.plan].sign_out_args)
+    assert [r["own"] for r in program.started if r["args"] == out] == [str(folder)]
+    assert not folder.exists() and app.plan(program.plan)["login"] == "plan"
+    assert not app.view()["ai_ready"] and "not in this app any more" in app.view()["ai_problem"]
+    # Another account under the same name is another reader.
+    app.call("POST", f"/agent/plans/{program.plan}/second", {"name": "Work"})
+    sign_in(app, program, two)
+    assert plans.home_of(stored(app, two)) != folder and not app.view()["consent"]["accepted"]
+    app.accept()
+    app.call("POST", "/agent/chat", {"message": "hello", "chat_id": chat})
+    assert "75" not in program.asked[-1]["stdin"]
+
+
+def test_offline_the_second_account_can_still_be_removed_but_nothing_is_started(app, program, two):
+    folder = plans.home_of(stored(app, two))
+    with app.state.lock:
+        policy.save(app.state.conn, policy.PolicyData(offline=True))
+    before = len(program.started)
+    app.call("DELETE", f"/agent/plans/{two}")
+    assert not folder.exists() and len(program.started) == before
+
+
+def test_a_second_account_without_its_folder_is_not_read_as_the_first(app, program, two):
+    with app.state.lock:
+        raw = json.loads(app.setting(plans.SETTING))
+        raw[two].update(name=None, folder=None)
+        app.state.conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(raw), plans.SETTING)
+        )
+        assert two not in plans.load(app.state.conn)
 
 
 # --- One message ----------------------------------------------------------------------------------

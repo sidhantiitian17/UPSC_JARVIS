@@ -1,8 +1,18 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
-// Real window and sidecar with a stand-in for Claude Code: connect, choose, agree, act and undo.
+// Real window and sidecar with a stand-in for Claude Code: connect, choose, agree, act and undo;
+// then a second account that writes a mod, and its removal.
 // Nothing is sent anywhere. Linux only; build first.
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -19,9 +29,22 @@ const reply = {
   reply: 'Your focus timer is now 35 minutes.',
   actions: [{ name: 'settings.update', args: { focus_minutes: 35 } }]
 }
+const mod = {
+  'mod.json': {
+    format: 1,
+    id: 'due-clock',
+    name: 'Due clock',
+    version: '1.0.0',
+    description: 'Shows how many cards are due.',
+    entry: 'mod.js',
+    slots: [{ slot: 'band', title: 'Due' }],
+    capabilities: ['study.today']
+  },
+  script: 'jarvis.start(() => {})\n'
+}
 writeFileSync(
   path.join(programs, 'plan.json'),
-  JSON.stringify({ replies: [JSON.stringify(reply)] })
+  JSON.stringify({ replies: [reply, mod].map((answer) => JSON.stringify(answer)) })
 )
 const fake = path.resolve(root, '../sidecar/tests/fake_plan_cli.py')
 const claude = path.join(programs, 'claude')
@@ -43,6 +66,7 @@ const ready = async (app) => {
 }
 
 let app = await start()
+let folder = null
 try {
   let win = await ready(app)
   const picker = win.getByLabel('AI for this chat')
@@ -76,7 +100,59 @@ try {
   assert.equal(asked.length, 1)
   assert.ok(JSON.parse(asked[0]).stdin.includes('make my focus time 35 minutes'))
   console.log('PASS the plan answers, the app acts, and the step can be undone')
+
+  await win.getByRole('link', { name: 'AI and chat settings' }).click()
+  await card.getByRole('button', { name: 'Add a second Claude account' }).click()
+  await card.getByLabel('Your name for this account').fill('Work')
+  await card.getByRole('button', { name: 'Add account' }).click()
+  const work = win.getByRole('listitem', { name: 'Claude, Work' })
+  await work.getByRole('button', { name: 'Sign in to Claude' }).click()
+  const shown = await win.getByText(/CLAUDE_CONFIG_DIR=/).textContent()
+  const command = /“(.+)”/.exec(shown)[1]
+  folder = /CLAUDE_CONFIG_DIR='?([^' ]+)/.exec(command)[1]
+  assert.ok(path.basename(path.dirname(folder)) === '.upsc-jarvis-plans')
+  // What the owner types in a terminal; the stand-in leaves its sign-in in that folder.
+  const PATH = `${programs}${path.delimiter}${process.env.PATH}`
+  execFileSync('sh', ['-c', command], { env: { ...process.env, PATH } })
+  await work.getByRole('button', { name: 'Check again' }).click()
+  await work.getByText('Signed in, Claude Code 9.8.7').waitFor()
+  if (process.argv[4]) await win.screenshot({ path: process.argv[4], fullPage: true })
+  console.log('PASS a second account signs in to a folder of its own')
+
+  await win.getByRole('link', { name: 'Agent', exact: true }).click()
+  await win.getByLabel('AI that builds it').selectOption({ label: 'Claude, my plan “Work”' })
+  await win.getByLabel('What should the app do?').fill('Show due cards in a band')
+  await win.getByRole('button', { name: 'Add request' }).click()
+  await win.getByRole('button', { name: 'Start…' }).click()
+  await win
+    .getByText(/account “Work”/)
+    .last()
+    .waitFor()
+  assert.equal(
+    readFileSync(path.join(programs, 'asked.jsonl'), 'utf8').trim().split('\n').length,
+    1
+  )
+  if (process.argv[5]) {
+    await win.getByRole('button', { name: 'Yes, start Claude' }).scrollIntoViewIfNeeded()
+    await win.screenshot({ path: process.argv[5] })
+  }
+  await win.getByRole('button', { name: 'Yes, start Claude' }).click()
+  await win.getByText('Due clock is waiting in Mods.').first().waitFor()
+  const built = JSON.parse(
+    readFileSync(path.join(programs, 'asked.jsonl'), 'utf8').trim().split('\n')[1]
+  )
+  assert.equal(built.own, folder)
+  assert.ok(existsSync(path.join(userData, 'mods/drop/due-clock/mod.js')))
+  console.log('PASS the second account writes a mod, and it waits for the owner')
+
+  await win.getByRole('link', { name: 'AI and chat settings' }).click()
+  await work.getByRole('button', { name: 'Sign out and remove' }).click()
+  await work.waitFor({ state: 'detached' })
+  assert.ok(!existsSync(folder))
+  await card.getByText('Signed in, Claude Code 9.8.7').waitFor()
+  console.log('PASS removing it deletes its folder and leaves the first account')
 } finally {
   await app.close().catch(() => undefined)
+  if (folder) rmSync(folder, { recursive: true, force: true })
   rmSync(base, { recursive: true, force: true })
 }

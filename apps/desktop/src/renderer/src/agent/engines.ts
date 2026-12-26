@@ -10,14 +10,11 @@ const ENGINES: Engine[] = [
   ['gemini', 'Google Gemini key']
 ]
 
-/** The owner's own subscriptions, offered only where this computer has them switched on. */
-const OWN_PLANS: Engine[] = [
-  ['claude', 'Claude, my plan'],
-  ['chatgpt', 'ChatGPT, my plan']
-]
+/** The owner's own subscriptions, one entry for each account; none unless this computer has them on. */
+export const ownPlans = (state: AgentState | null): Engine[] =>
+  state?.own_plans.map(({ id, label }) => [id, label]) ?? []
 
-export const enginesFor = (state: AgentState): Engine[] =>
-  state.own_plans ? [...ENGINES, ...OWN_PLANS] : ENGINES
+export const enginesFor = (state: AgentState): Engine[] => [...ENGINES, ...ownPlans(state)]
 
 /** The section of Settings that the Agent screen links to. */
 export const AI_AND_CHATS = 'ai-chats-heading'

@@ -73,6 +73,7 @@ beforeEach(() => {
       allow_local_mods: false,
       allow_router_mods: false
     },
+    builder: 'OpenCode',
     engine_problem: null,
     destination: 'your AI router at router.example.test (m1)',
     source_problem: null,
@@ -219,7 +220,7 @@ it('confirms the displayed plan even if settings refresh changes the ticket', as
     },
     jobs: [job({ plan: { text: 'Fresh local plan', digest: 'd'.repeat(64), problem: null } })]
   }
-  await user.selectOptions(screen.getByLabelText('AI for OpenCode'), 'local')
+  await user.selectOptions(screen.getByLabelText('AI that builds it'), 'local')
   expect(screen.getByText(/router\.example\.test$/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Yes, start OpenCode' }))
   expect(taps().at(-1)?.body).toEqual({ digest: PLAN, confirmed: true })
@@ -236,4 +237,28 @@ it('router mod generation requires a separate owner opt-in and discloses provide
     path: '/upgrades/config',
     body: { engine: 'router', allow_router_mods: true }
   })
+})
+
+it('builds with the owner’s own plan and says nothing of OpenCode', async () => {
+  const user = userEvent.setup()
+  const text = 'Have Claude write a mod: “Show due cards”. This request goes to Anthropic'
+  await show([job({ max_steps: 3, plan: { text, digest: PLAN, problem: null } })], {
+    builder: 'Claude',
+    installed: false,
+    program: null,
+    config: { ...view.config, engine: 'claude' },
+    destination: 'Anthropic, through Claude Code on this PC, signed in with your own plan'
+  })
+  expect(screen.queryByText(/OpenCode/)).toBeNull()
+  expect(screen.queryByLabelText(/Allow my explicitly configured router/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Start…' }))
+  expect(taps()).toEqual([])
+  expect(screen.getByText(text)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Yes, start Claude' }))
+  expect(taps()).toEqual([
+    expect.objectContaining({
+      path: `/upgrades/${'c'.repeat(32)}/start`,
+      body: { digest: PLAN, confirmed: true }
+    })
+  ])
 })

@@ -24,6 +24,8 @@ const plan = (more: Partial<Plan> = {}): Plan => ({
   install_page: 'https://code.claude.com/docs/en/setup',
   sign_in_command: 'claude auth login',
   sign_out_command: 'claude auth logout',
+  name: null,
+  can_add_second: false,
   ...more
 })
 const EXE = 'C:\\Users\\me\\.local\\bin\\claude.exe'
@@ -103,8 +105,34 @@ it('saves another model and removes the plan', async () => {
 })
 
 it('offers the plans as an AI only where this computer has them switched on', () => {
-  const names = (own_plans: boolean): string[] =>
-    enginesFor({ own_plans } as AgentState).map(([id]) => id)
-  expect(names(false)).not.toContain('claude')
-  expect(names(true)).toEqual(expect.arrayContaining(['claude', 'chatgpt']))
+  const names = (own_plans: AgentState['own_plans']): string[] =>
+    enginesFor({ own_plans } as AgentState).map(([, label]) => label)
+  expect(names([]).join()).not.toContain('my plan')
+  expect(
+    names([
+      { id: 'claude', label: 'Claude, my plan' },
+      { id: 'claude-2', label: 'Claude, my plan “Work”' }
+    ])
+  ).toEqual(expect.arrayContaining(['Claude, my plan', 'Claude, my plan “Work”']))
+})
+
+it('adds a second account under the owner’s name and says it is not a way round limits', async () => {
+  plans = [on({ can_add_second: true })]
+  next = [on(), on({ id: 'claude-2', name: 'Work', login: 'out', problem: 'Sign in first.' })]
+  render(<OwnPlansCard />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a second Claude account' }))
+  expect(screen.getByText(/not a way round a plan’s limits/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add account' })).toBeDisabled()
+  await userEvent.type(screen.getByLabelText('Your name for this account'), ' Work ')
+  await userEvent.click(screen.getByRole('button', { name: 'Add account' }))
+  const second = await screen.findByRole('listitem', { name: 'Claude, Work' })
+  expect(last()).toMatchObject({ path: '/agent/plans/claude/second', body: { name: 'Work' } })
+  expect(screen.queryByRole('button', { name: 'Add a second Claude account' })).toBeNull()
+
+  await userEvent.click(within(second).getByRole('button', { name: 'Sign in to Claude' }))
+  await waitFor(() => expect(last()).toMatchObject({ path: '/agent/plans/claude-2/sign-in' }))
+  next = [on({ can_add_second: true })]
+  await userEvent.click(within(second).getByRole('button', { name: 'Sign out and remove' }))
+  await waitFor(() => expect(second).not.toBeInTheDocument())
+  expect(last()).toMatchObject({ method: 'DELETE', path: '/agent/plans/claude-2' })
 })

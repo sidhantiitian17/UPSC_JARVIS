@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ApiMethod, components } from '@jarvis/shared'
 import { useAgent } from '../agent/agent-context'
+import { ownPlans } from '../agent/engines'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -26,7 +27,7 @@ const ENGINES: [Config['engine'], string][] = [
 ]
 const STATE_WORDS: Record<Job['state'], string> = {
   draft: 'Not started',
-  running: 'OpenCode is working',
+  running: 'Being built',
   ready: 'Ready in Mods',
   review: 'Read the diff',
   checking: 'Checks are running',
@@ -79,11 +80,13 @@ function Request({
   job,
   busy,
   act,
+  builder,
   sourceBlocked
 }: {
   job: Job
   busy: boolean
   act: Act
+  builder: string
   sourceBlocked: boolean
 }): React.JSX.Element {
   const navigate = useNavigate()
@@ -165,7 +168,7 @@ function Request({
                   tap('start', asking.digest)
                 }}
               >
-                Yes, start OpenCode
+                Yes, start {builder}
               </Button>
               <Button onClick={() => setAsking(null)}>Not now</Button>
             </div>
@@ -289,6 +292,7 @@ export default function AppUpgrades(): React.JSX.Element | null {
   if (!view) return error ? <p role="alert">{error}</p> : null
   const config = view.config as Config
   const locked = busy || running
+  const withPlan = view.builder !== 'OpenCode'
   const choice =
     target === 'source' && (!config.developer_mode || view.source_problem !== null) ? 'new' : target
 
@@ -296,19 +300,24 @@ export default function AppUpgrades(): React.JSX.Element | null {
     <Card className="flex max-w-3xl flex-col gap-4">
       <h2 className="text-xl font-semibold">App upgrades</h2>
       <p className="text-sm text-muted">
-        Ask for a feature here or in the chat. OpenCode, a separate tool on your PC, builds it.
+        Ask for a feature here or in the chat.{' '}
+        {withPlan
+          ? `Your ${view.builder} plan writes it as a mod.`
+          : 'OpenCode, a separate tool on your PC, builds it.'}{' '}
         Nothing starts and nothing changes in the app without your tap.
       </p>
-      <p className="text-sm wrap-anywhere">
-        {view.installed ? `OpenCode found: ${view.program}` : view.install_hint}{' '}
-        {!view.installed && (
-          <Button className="mt-2" onClick={() => void load()}>
-            Check again
-          </Button>
-        )}
-      </p>
+      {!withPlan && (
+        <p className="text-sm wrap-anywhere">
+          {view.installed ? `OpenCode found: ${view.program}` : view.install_hint}{' '}
+          {!view.installed && (
+            <Button className="mt-2" onClick={() => void load()}>
+              Check again
+            </Button>
+          )}
+        </p>
+      )}
       <label className="text-sm">
-        AI for OpenCode
+        AI that builds it
         <select
           className={field}
           value={config.engine}
@@ -317,7 +326,7 @@ export default function AppUpgrades(): React.JSX.Element | null {
             void act('PUT', '/upgrades/config', { ...config, engine: e.target.value })
           }
         >
-          {ENGINES.map(([id, label]) => (
+          {[...ENGINES, ...ownPlans(agent)].map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>
@@ -327,38 +336,48 @@ export default function AppUpgrades(): React.JSX.Element | null {
       <p className="text-sm text-muted">
         {view.engine_problem ?? (view.destination ? `Selected model: ${view.destination}.` : null)}
       </p>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={config.allow_local_mods === true}
-          disabled={locked || (config.engine !== 'local' && config.allow_local_mods !== true)}
-          onChange={(e) =>
-            void act('PUT', '/upgrades/config', { ...config, allow_local_mods: e.target.checked })
-          }
-        />
-        <span>
-          Allow local mod generation using my installed OpenCode and exact local model. This is not
-          an operating-system sandbox. Each request still needs a separate confirmation. Generated
-          mods remain unexecuted until you install and Allow them.
-        </span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={config.allow_router_mods === true}
-          disabled={locked || (config.engine !== 'router' && config.allow_router_mods !== true)}
-          onChange={(e) =>
-            void act('PUT', '/upgrades/config', { ...config, allow_router_mods: e.target.checked })
-          }
-        />
-        <span>
-          Allow my explicitly configured router for mod generation. Requests may be sent onward to
-          other AI providers. Each run needs its own confirmation; the installed CLI is not an
-          operating-system sandbox. Only the selected router key is provided to the run.
-        </span>
-      </label>
+      {!withPlan && (
+        <>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={config.allow_local_mods === true}
+              disabled={locked || (config.engine !== 'local' && config.allow_local_mods !== true)}
+              onChange={(e) =>
+                void act('PUT', '/upgrades/config', {
+                  ...config,
+                  allow_local_mods: e.target.checked
+                })
+              }
+            />
+            <span>
+              Allow local mod generation using my installed OpenCode and exact local model. This is
+              not an operating-system sandbox. Each request still needs a separate confirmation.
+              Generated mods remain unexecuted until you install and Allow them.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={config.allow_router_mods === true}
+              disabled={locked || (config.engine !== 'router' && config.allow_router_mods !== true)}
+              onChange={(e) =>
+                void act('PUT', '/upgrades/config', {
+                  ...config,
+                  allow_router_mods: e.target.checked
+                })
+              }
+            />
+            <span>
+              Allow my explicitly configured router for mod generation. Requests may be sent onward
+              to other AI providers. Each run needs its own confirmation; the installed CLI is not
+              an operating-system sandbox. Only the selected router key is provided to the run.
+            </span>
+          </label>
+        </>
+      )}
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -426,15 +445,16 @@ export default function AppUpgrades(): React.JSX.Element | null {
               job={job}
               busy={locked}
               act={act}
+              builder={view.builder}
               sourceBlocked={view.source_problem !== null}
             />
           ))}
         </ul>
       )}
       <p className="text-xs text-muted">
-        OpenCode runs as a normal program under your account. The app supplies a temporary mod room,
-        file-only tool policy and only the selected router key when needed. There is no
-        operating-system sandbox around it and its own network use is not filtered.
+        {withPlan
+          ? 'The company’s program runs as a normal program under your account, with its own tools off. It only returns text; this app writes and checks the files of the mod.'
+          : 'OpenCode runs as a normal program under your account. The app supplies a temporary mod room, file-only tool policy and only the selected router key when needed. There is no operating-system sandbox around it and its own network use is not filtered.'}
       </p>
     </Card>
   )

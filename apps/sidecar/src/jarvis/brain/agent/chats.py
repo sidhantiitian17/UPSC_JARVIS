@@ -351,6 +351,11 @@ def forget_sharing(conn: sqlite3.Connection) -> None:
     conn.execute("update agent_chat set destination=null where destination is not null")
 
 
+def forget_destination(conn: sqlite3.Connection, destination: str) -> None:
+    """That reader is gone. A later one with the same name is asked about like any new one."""
+    conn.execute("update agent_chat set destination=null where destination=?", (destination,))
+
+
 # --- what a model may see -----------------------------------------------------------------------------
 
 

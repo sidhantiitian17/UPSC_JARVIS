@@ -24,7 +24,9 @@ MAX_LOG = 200
 QUIET_AFTER = 3  # dismissals in a row
 QUIET_FOR = timedelta(days=14)
 
-EngineName = Literal["off", "local", "router", "omniroute", "gemini", "claude", "chatgpt"]
+EngineName = Literal[
+    "off", "local", "router", "omniroute", "gemini", "claude", "chatgpt", "claude-2", "chatgpt-2"
+]
 Language = Literal["hinglish", "en"]
 Origin = Literal["owner", "agent", "proactive"]
 Status = Literal["done", "waiting", "refused", "failed", "rejected", "undone"]
