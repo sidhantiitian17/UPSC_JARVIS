@@ -1,0 +1,229 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { InterviewRoomPanel } from './panel'
+
+const gate = vi.hoisted(() => ({
+  privacyRevision: 0,
+  privacyPending: false,
+  privacyUncertain: false
+}))
+vi.mock('../../gate/gate-host', () => ({ useGate: () => gate }))
+vi.mock('./lifelike-stage', () => ({
+  createLifelikeStage: vi.fn(async () => ({
+    say: vi.fn(),
+    listen: vi.fn(),
+    resize: vi.fn(),
+    destroy: vi.fn()
+  }))
+}))
+
+const settings = {
+  address: 'https://room.example.test',
+  language: 'follow',
+  style: 'board',
+  minutes: 20,
+  topics: ['Water'],
+  send_profile: true
+}
+const ready = {
+  notice: ['Preparing an interview sends your topics to https://room.example.test.'],
+  consent: true,
+  code_set: true,
+  blocked: null,
+  settings,
+  profile_lines: ['Chess'],
+  prepared: false
+}
+const found = {
+  version: 1,
+  interview_id: 'a'.repeat(32),
+  transcript: [
+    { member: 'chair', question: 'Why the service?', answer: 'To work in a distrikt.' },
+    { member: 'w1', question: 'And the pay?', answer: '' }
+  ],
+  scorecard: {
+    criteria: [
+      { id: 'facts', score: 60, comment: 'Few examples. <b>Bold</b>' },
+      { id: 'balance', score: 50, comment: 'Fair.' },
+      { id: 'ethics', score: 70, comment: 'Kind.' },
+      { id: 'structure', score: 40, comment: 'Loose.' }
+    ],
+    summary: 'Good calm answers.'
+  }
+}
+let status: Record<string, unknown>
+let result: { status: number; body: unknown }
+let calls: { method: string; path: string; body?: unknown }[]
+const setCode = vi.fn()
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  status = { ...ready }
+  result = { status: 200, body: found }
+  calls = []
+  setCode.mockResolvedValue(undefined)
+  vi.stubGlobal('jarvis', {
+    secrets: { set: setCode },
+    api: vi.fn(async (request: { method: string; path: string; body?: unknown }) => {
+      calls.push(request)
+      const { method, path } = request
+      if (path === '/interview/room') return { status: 200, body: status }
+      if (path === '/interview/room/settings') {
+        const body = request.body as { settings: unknown; consent: boolean }
+        const blocked = body.consent ? null : 'Accept the notice first.'
+        status = {
+          ...status,
+          settings: body.settings,
+          consent: body.consent,
+          blocked,
+          code_set: true
+        }
+        return { status: 200, body: status }
+      }
+      if (path === '/interview/room/prepare') {
+        status = { ...status, prepared: true }
+        return { status: 201, body: { interview_id: found.interview_id } }
+      }
+      if (path === '/interview/room/now')
+        return {
+          status: 200,
+          body: {
+            seq: 1,
+            member: 'm2',
+            question: 'Why now?',
+            age_ms: 0,
+            over: false,
+            problem: null
+          }
+        }
+      if (path === '/interview/room/result') return result
+      if (path === '/interview/room/results' && method === 'GET') return { status: 200, body: [] }
+      if (path === '/interview/room/save')
+        return {
+          status: 201,
+          body: {
+            answer_ids: [7],
+            deleted_there: true,
+            result: {
+              id: 1,
+              created_at: '2026-12-26T00:00:00Z',
+              overall: 55,
+              scorecard: found.scorecard
+            }
+          }
+        }
+      return { status: method === 'DELETE' ? 204 : 200, body: null }
+    })
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+const open = (): ReturnType<typeof render> =>
+  render(
+    <MemoryRouter>
+      <InterviewRoomPanel />
+    </MemoryRouter>
+  )
+const sent = (path: string): unknown => calls.find((c) => c.path === path)?.body
+const button = (name: string | RegExp): Promise<HTMLElement> =>
+  screen.findByRole('button', { name })
+
+it('shows the panel with sample questions and asks no server', async () => {
+  open()
+  fireEvent.click(await button('See the panel'))
+  expect(await screen.findByRole('dialog', { name: 'Interview room' })).toBeVisible()
+  expect(await screen.findByText(/Sample questions/)).toBeInTheDocument()
+  expect(await screen.findByText(/is asking/)).toBeInTheDocument()
+  expect(calls.map((c) => c.path)).not.toContain('/interview/room/now')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('saves the code apart from the settings and needs a yes to the notice', async () => {
+  status = { ...ready, consent: false, code_set: false, blocked: 'Accept the notice first.' }
+  open()
+  fireEvent.change(await screen.findByLabelText('Code of the server'), {
+    target: { value: 'secret-code' }
+  })
+  expect(screen.queryByRole('button', { name: 'I agree' })).toBeNull()
+  fireEvent.click(await button('Save these choices'))
+  expect(await screen.findByText(/sends your topics to/)).toBeInTheDocument()
+  expect(setCode).toHaveBeenCalledWith('interview_room_code', 'secret-code')
+  fireEvent.click(await button('I agree'))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeEnabled()
+  )
+  const saves = calls.filter((c) => c.path === '/interview/room/settings').map((c) => c.body)
+  expect(saves).toEqual([
+    { settings, consent: false },
+    { settings, consent: true }
+  ])
+  expect(JSON.stringify(calls)).not.toContain('secret-code')
+  await waitFor(() => expect(screen.getByLabelText('Code of the server')).toHaveValue(''))
+})
+
+it('a changed choice needs the yes again before it can be prepared', async () => {
+  open()
+  expect(await button('Prepare interview')).toBeEnabled()
+  fireEvent.change(screen.getByLabelText(/Topics/), { target: { value: 'Water, Panchayati Raj' } })
+  expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+  fireEvent.click(await button('Save these choices'))
+  await waitFor(() =>
+    expect(sent('/interview/room/settings')).toEqual({
+      settings: { ...settings, topics: ['Water', 'Panchayati Raj'] },
+      consent: false
+    })
+  )
+  expect(await button('I agree')).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+})
+
+it('prepares, then opens the room that follows the call', async () => {
+  open()
+  fireEvent.click(await button('Prepare interview'))
+  fireEvent.click(await button('Open the room'))
+  expect(await screen.findByText('Member 2 is asking')).toBeInTheDocument()
+  expect(await screen.findByText('Why now?')).toBeInTheDocument()
+})
+
+it('shows the result as plain text, lets the owner correct it and saves', async () => {
+  status = { ...ready, prepared: true }
+  open()
+  fireEvent.click(await button('Get the result'))
+  expect(await screen.findByText(/55 of 100/)).toBeInTheDocument()
+  expect(screen.getByText('Few examples. <b>Bold</b>')).toBeInTheDocument()
+  expect(screen.getByText(/practice score/i)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Your answer 1'), {
+    target: { value: 'To work in a district.' }
+  })
+  fireEvent.click(await button('Save on this PC'))
+  await waitFor(() => expect(sent('/interview/room/save')).toBeDefined())
+  expect(sent('/interview/room/save')).toEqual({
+    turns: [{ question: 'Why the service?', answer: 'To work in a district.' }],
+    score: false,
+    delete_there: true
+  })
+  expect(await screen.findByText(/deleted on the server/)).toBeInTheDocument()
+})
+
+it('says when there is no result yet', async () => {
+  status = { ...ready, prepared: true }
+  result = { status: 404, body: { detail: 'Nothing there yet.' } }
+  open()
+  fireEvent.click(await button('Get the result'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing there yet.')
+})
+
+it('asks before it deletes what the server holds', async () => {
+  status = { ...ready, prepared: true }
+  open()
+  fireEvent.click(await button('Delete on the server'))
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+  fireEvent.click(await button('Yes, delete there'))
+  await waitFor(() =>
+    expect(calls).toContainEqual({ method: 'DELETE', path: '/interview/room/data' })
+  )
+})

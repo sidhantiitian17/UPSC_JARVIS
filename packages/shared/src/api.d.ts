@@ -1974,6 +1974,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_interview_room_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Wipe */
+        delete: operations["wipe_interview_room_data_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Now
+         * @description Who is asking. The room asks once a second while it is open; nothing else does.
+         */
+        get: operations["now_interview_room_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare
+         * @description Send the setup of a new interview to the owner's server.
+         */
+        post: operations["prepare_interview_room_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Result */
+        get: operations["result_interview_room_result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_interview_room_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/results/{result_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop */
+        delete: operations["drop_interview_room_results__result_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_interview_room_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/room/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Settings */
+        put: operations["settings_interview_room_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/interview/route": {
         parameters: {
             query?: never;
@@ -14044,6 +14203,19 @@ export interface components {
             steps: number;
         };
         JsonValue: unknown;
+        /** KeptResult */
+        KeptResult: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Overall
+             * @description Mean of the four criteria: the agent's practice score
+             */
+            overall: number;
+            scorecard: components["schemas"]["Scorecard"];
+        };
         /** Keyword */
         Keyword: {
             /**
@@ -18442,6 +18614,214 @@ export interface components {
             /** Expected Roster Sha256 */
             expected_roster_sha256: string;
         };
+        /** RoomAnswerIn */
+        RoomAnswerIn: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
+        /** RoomCriterion */
+        RoomCriterion: {
+            /** Comment */
+            comment: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "facts" | "balance" | "ethics" | "structure";
+            /** Score */
+            score: number;
+        };
+        /**
+         * RoomNow
+         * @description `member` is null while the candidate answers and whenever the signal cannot be used.
+         */
+        RoomNow: {
+            /**
+             * Age Ms
+             * @default 0
+             */
+            age_ms: number;
+            /** Member */
+            member: ("chair" | "w1" | "m2" | "w2" | "m3") | null;
+            /**
+             * Over
+             * @default false
+             */
+            over: boolean;
+            /**
+             * Problem
+             * @description Why there is no usable signal, or null
+             */
+            problem: string | null;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /**
+             * Seq
+             * @default 0
+             */
+            seq: number;
+        };
+        /** RoomPrepared */
+        RoomPrepared: {
+            /** Interview Id */
+            interview_id: string;
+        };
+        /** RoomResult */
+        RoomResult: {
+            /** Interview Id */
+            interview_id: string;
+            scorecard: components["schemas"]["Scorecard"];
+            /** Transcript */
+            transcript: components["schemas"]["RoomTurn"][];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+        };
+        /** RoomSaveIn */
+        RoomSaveIn: {
+            /**
+             * Delete There
+             * @default true
+             */
+            delete_there: boolean;
+            /**
+             * Score
+             * @description Also ask the app's own AI for practice scores
+             */
+            score: boolean;
+            /**
+             * Turns
+             * @description As the owner corrected them
+             */
+            turns: components["schemas"]["RoomAnswerIn"][];
+        };
+        /** RoomSaved */
+        RoomSaved: {
+            /** Answer Ids */
+            answer_ids: number[];
+            /** Deleted There */
+            deleted_there: boolean;
+            result: components["schemas"]["KeptResult"];
+        };
+        /** RoomSettings */
+        "RoomSettings-Input": {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Language
+             * @default follow
+             * @enum {string}
+             */
+            language: "follow" | "english" | "hindi" | "hinglish";
+            /**
+             * Minutes
+             * @default 20
+             * @enum {integer}
+             */
+            minutes: 10 | 20 | 30;
+            /**
+             * Send Profile
+             * @default false
+             */
+            send_profile: boolean;
+            /**
+             * Style
+             * @default board
+             * @enum {string}
+             */
+            style: "board" | "friendly" | "stern";
+            /** Topics */
+            topics?: string[];
+        };
+        /** RoomSettings */
+        "RoomSettings-Output": {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Language
+             * @default follow
+             * @enum {string}
+             */
+            language: "follow" | "english" | "hindi" | "hinglish";
+            /**
+             * Minutes
+             * @default 20
+             * @enum {integer}
+             */
+            minutes: 10 | 20 | 30;
+            /**
+             * Send Profile
+             * @default false
+             */
+            send_profile: boolean;
+            /**
+             * Style
+             * @default board
+             * @enum {string}
+             */
+            style: "board" | "friendly" | "stern";
+            /** Topics */
+            topics: string[];
+        };
+        /** RoomSettingsIn */
+        RoomSettingsIn: {
+            /**
+             * Consent
+             * @description The owner accepts the notice for this address and these lines
+             */
+            consent: boolean;
+            settings: components["schemas"]["RoomSettings-Input"];
+        };
+        /** RoomStatus */
+        RoomStatus: {
+            /**
+             * Blocked
+             * @description Why nothing can be sent now, or null
+             */
+            blocked: string | null;
+            /** Code Set */
+            code_set: boolean;
+            /** Consent */
+            consent: boolean;
+            /** Notice */
+            notice: string[];
+            /**
+             * Prepared
+             * @description The server holds data of an interview
+             */
+            prepared: boolean;
+            /**
+             * Profile Lines
+             * @description What would be sent when the profile is ticked
+             */
+            profile_lines: string[];
+            settings: components["schemas"]["RoomSettings-Output"];
+        };
+        /** RoomTurn */
+        RoomTurn: {
+            /** Answer */
+            answer: string;
+            /**
+             * Member
+             * @enum {string}
+             */
+            member: "chair" | "w1" | "m2" | "w2" | "m3";
+            /** Question */
+            question: string;
+        };
         /** Route */
         Route: {
             /** Endpoint */
@@ -18844,6 +19224,13 @@ export interface components {
              * Format: date-time
              */
             planned_start: string;
+        };
+        /** Scorecard */
+        Scorecard: {
+            /** Criteria */
+            criteria: components["schemas"]["RoomCriterion"][];
+            /** Summary */
+            summary: string;
         };
         /** SearchHit */
         SearchHit: {
@@ -26699,6 +27086,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LikelyQuestions"];
+                };
+            };
+        };
+    };
+    status_interview_room_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStatus"];
+                };
+            };
+        };
+    };
+    wipe_interview_room_data_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    now_interview_room_now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomNow"];
+                };
+            };
+        };
+    };
+    prepare_interview_room_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomPrepared"];
+                };
+            };
+        };
+    };
+    result_interview_room_result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResult"];
+                };
+            };
+        };
+    };
+    results_interview_room_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptResult"][];
+                };
+            };
+        };
+    };
+    drop_interview_room_results__result_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_interview_room_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomSaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settings_interview_room_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
