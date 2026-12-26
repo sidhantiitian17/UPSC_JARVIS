@@ -8,6 +8,8 @@ Feature: Suggestions that arrive, in the owner's language, and never too many
     And each focus block gets one break suggestion, also two blocks in one hour
     And a block that ended more than 15 minutes ago gets none
     And break suggestions do not use up the daily number
+    And no other suggestion pushes the break away, also when the app opens at that moment
+    And an unanswered suggestion stays half an hour before another takes its place
 
   Scenario: No waiting for a silent AI
     Given the first suggestion of the day may carry an AI tip
