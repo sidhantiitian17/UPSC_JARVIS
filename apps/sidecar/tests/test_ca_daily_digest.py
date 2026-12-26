@@ -511,7 +511,7 @@ def test_two_quizzes_at_once_keep_the_first(app):
 # --- The reading timer ----------------------------------------------------------------------------
 
 
-def test_timer_puts_relevant_items_first_and_keeps_all(app):
+def test_timer_puts_relevant_items_first_and_drops_routine(app):
     app.news("Supreme Court hears petition", hour=1)
     app.news("Minister opens a new building", hour=5)
     app.news(DISASTER, hour=2)
@@ -523,15 +523,22 @@ def test_timer_puts_relevant_items_first_and_keeps_all(app):
             window = app.call("GET", "/reading")
             body |= {"replace_session_id": window["id"], "replace_revision": window["revision"]}
         items = app.call("POST", "/reading", body, 201)["items"]
-        assert [i["relevance"] for i in items] == [3, 2, 1] and all(i["reason"] for i in items)
+        # Newspaper mode: relevance-2-or-better only, no padding with routine news.
+        assert [i["relevance"] for i in items] == [3, 2] and all(i["reason"] for i in items)
 
 
-def test_busy_day_window_keeps_its_most_relevant_fifty(app):
+def test_busy_day_window_keeps_at_most_fifteen_useful_stories(app):
     app.news("Supreme Court hears petition", hour=0)
+    for n in range(20):
+        app.news(f"Centre releases disaster management plan for cyclones {n}", hour=5)
     for n in range(55):
         app.news(f"Minister visits town number {n}", hour=5)
     items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
-    assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
+    assert len(items) == 15
+    assert all(i["relevance"] >= 2 for i in items)
+    assert [i["relevance"] for i in items] == sorted(
+        (i["relevance"] for i in items), reverse=True
+    )
 
 
 @pytest.mark.parametrize(
