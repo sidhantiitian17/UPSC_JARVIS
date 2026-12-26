@@ -24,7 +24,8 @@ const settings = {
   style: 'board',
   minutes: 20,
   topics: ['Water'],
-  send_profile: true
+  send_profile: true,
+  trial: false
 }
 const ready = {
   notice: ['Preparing an interview sends your topics to https://room.example.test.'],
@@ -179,6 +180,21 @@ it('a changed choice needs the yes again before it can be prepared', async () =>
   )
   expect(await button('I agree')).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+})
+
+it('sends an invented candidate during a trial and hides the own profile', async () => {
+  status = { ...ready, settings: { ...settings, trial: true } }
+  open()
+  const trial = await screen.findByLabelText(/invented candidate/)
+  expect(trial).toBeChecked()
+  expect(screen.queryByLabelText(/my interview profile lines/)).toBeNull()
+  fireEvent.click(trial)
+  expect(screen.getByLabelText(/my interview profile lines/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+  fireEvent.click(await button('Save these choices'))
+  await waitFor(() =>
+    expect(sent('/interview/room/settings')).toEqual({ settings, consent: false })
+  )
 })
 
 it('prepares, then opens the room that follows the call', async () => {

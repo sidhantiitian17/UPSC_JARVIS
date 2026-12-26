@@ -19732,6 +19732,12 @@ export interface components {
             style: "board" | "friendly" | "stern";
             /** Topics */
             topics?: string[];
+            /**
+             * Trial
+             * @description Send an invented candidate, never the owner's profile
+             * @default true
+             */
+            trial: boolean;
         };
         /** RoomSettings */
         "RoomSettings-Output": {
@@ -19765,6 +19771,12 @@ export interface components {
             style: "board" | "friendly" | "stern";
             /** Topics */
             topics: string[];
+            /**
+             * Trial
+             * @description Send an invented candidate, never the owner's profile
+             * @default true
+             */
+            trial: boolean;
         };
         /** RoomSettingsIn */
         RoomSettingsIn: {

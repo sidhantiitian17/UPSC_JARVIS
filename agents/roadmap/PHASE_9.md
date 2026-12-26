@@ -149,5 +149,12 @@ asks (they return at once when their turn comes), and none with reduced motion. 
 and ends with the room's own picture (`acts.ts`, `lifelike-act.ts`). The drawn panel has none. Verify with the Vitest
 suites `acts` and `lifelike-act`.
 
+### WU-P09-485 — A trial sends an invented candidate (ready-for-review)
+
+Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends an
+invented profile marked fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
+needs a new yes to the notice. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
+Open: the real server, and the Hindi text of the new tick box.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

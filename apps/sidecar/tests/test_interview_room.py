@@ -20,6 +20,7 @@ SETTINGS = {
     "minutes": 20,
     "topics": ["Panchayati Raj"],
     "send_profile": True,
+    "trial": False,
 }
 CARD = {
     "criteria": [
@@ -172,16 +173,55 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     interview = prepare(app)
     sent = server.setup
     assert set(sent) == {
-        "version", "interview_id", "language", "style", "minutes", "topics", "profile", "board", "rubric",
-        "rules",
+        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "profile", "board",
+        "rubric", "rules",
     }  # fmt: skip
     assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
+    assert sent["candidate"] == "own"
     assert sent["profile"] == [{"about": "state", "line": "Bihar"}, {"about": "hobbies", "line": "Chess"}]
     assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
     assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
     request = server.seen[0]
     assert request.headers["authorization"] == f"Bearer {CODE}"
     assert CODE not in str(request.url) and CODE not in request.content.decode()
+
+
+def test_a_trial_sends_an_invented_candidate_marked_fake(app, server):
+    status = agree(app, trial=True)
+    assert "invented" in " ".join(status["notice"])
+    prepare(app)
+    assert server.setup["candidate"] == "fake" and server.setup["profile"]
+    body = server.seen[-1].content.decode()
+    assert "Bihar" not in body and "Chess" not in body
+
+
+def test_a_trial_is_the_choice_until_the_owner_ends_it(app, server):
+    assert app.get("/interview/room").json()["settings"]["trial"] is True
+
+
+def test_ending_the_trial_needs_a_new_consent(app, server):
+    agree(app, trial=True)
+    body = {"settings": {**SETTINGS, "send_profile": False}, "consent": False}
+    assert app.put("/interview/room/settings", json=body).json()["consent"] is False
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert not server.seen
+
+
+def test_a_yes_given_before_the_trial_choice_existed_does_not_count(app, server):
+    agree(app, trial=True)
+    with app.state.lock:
+        row = app.state.conn.execute(
+            "select value_json from setting where key=?", (rules.SETTING,)
+        ).fetchone()
+        old = json.loads(row["value_json"])
+        del old["settings"]["trial"]
+        old["consent"] = "0" * 64
+        app.state.conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(old), rules.SETTING)
+        )
+        app.state.conn.commit()
+    status = app.get("/interview/room").json()
+    assert status["settings"]["trial"] is True and status["consent"] is False
 
 
 def test_the_agent_is_told_to_change_voice_without_saying_so(app, server):

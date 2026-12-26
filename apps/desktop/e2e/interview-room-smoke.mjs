@@ -96,6 +96,7 @@ try {
   await page.getByText(/deleted on the server/).waitFor()
   assert.equal(seen().deleted, 1)
   assert.deepEqual(seen().setup.topics, ['Water', 'Panchayati Raj'])
+  assert.equal(seen().setup.candidate, 'fake')
   assert.deepEqual(problems, [])
   console.log(`PASS panel room with a fake server, ${inside3d ? 'lifelike' : 'drawn'}`)
 } catch (error) {

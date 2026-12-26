@@ -76,6 +76,14 @@ RULES = [
     "Scores are practice scores from 0 to 100, never a UPSC mark or a prediction.",
 ]
 
+# Nobody's life: what a trial sends in place of the owner's own lines.
+INVENTED: list[tuple[str, str]] = [
+    ("state", "Madhya Pradesh"),
+    ("graduation", "B.Sc. in Physics"),
+    ("hobbies", "Playing cricket"),
+    ("services", "Indian Administrative Service"),
+]
+
 
 class BoardMember(BaseModel):
     member: MemberId
@@ -116,6 +124,7 @@ class RoomSettings(BaseModel):
     minutes: Literal[10, 20, 30] = 20
     topics: list[Topic] = Field(default_factory=list, max_length=6)
     send_profile: bool = False
+    trial: bool = Field(True, description="Send an invented candidate, never the owner's profile")
 
 
 class _Saved(BaseModel):
@@ -246,11 +255,25 @@ class InterviewRoom:
         with self._state.lock:
             return list(read_profile(self._state.conn).lines())
 
+    def _candidate(self, settings: RoomSettings) -> list[tuple[str, str]]:
+        if settings.trial:
+            return INVENTED
+        return self._lines() if settings.send_profile else []
+
     def notice(self, settings: RoomSettings) -> list[str]:
         where = settings.address or "your interview server"
         return [
             f"Preparing an interview sends your topics and choices to {where}"
-            + (", with the profile lines shown here." if settings.send_profile else "."),
+            + (
+                ", with the profile lines shown here."
+                if settings.send_profile and not settings.trial
+                else "."
+            ),
+            *(
+                ["This is a trial: the candidate is invented, and nothing from your profile is sent."]
+                if settings.trial
+                else []
+            ),
             "The agent on your phone reads them there. Its own company hears the call and has its own terms.",
             "The agent writes the questions, your answers and its scores to the same server. This app "
             "fetches them only while the room is open or when you ask.",
@@ -262,7 +285,7 @@ class InterviewRoom:
             "v": VERSION,
             "folder": self._state._profile(),  # noqa: SLF001
             "address": settings.address,
-            "lines": self._lines() if settings.send_profile else [],
+            "lines": self._candidate(settings),
             "notice": self.notice(settings),
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -366,7 +389,6 @@ class InterviewRoom:
         saved = self._allowed()
         self._keep_the_last(saved)
         settings = saved.settings
-        lines = self._lines() if settings.send_profile else []
         body = {
             "version": VERSION,
             "interview_id": secrets.token_hex(16),
@@ -374,7 +396,8 @@ class InterviewRoom:
             "style": settings.style,
             "minutes": settings.minutes,
             "topics": settings.topics,
-            "profile": [{"about": about, "line": line} for about, line in lines],
+            "candidate": "fake" if settings.trial else "own",
+            "profile": [{"about": about, "line": line} for about, line in self._candidate(settings)],
             "board": [member.model_dump() for member in BOARD],
             "rubric": {
                 "scale": "0 to 100",

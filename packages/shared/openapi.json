@@ -29505,6 +29505,12 @@
             "maxItems": 6,
             "title": "Topics",
             "type": "array"
+          },
+          "trial": {
+            "default": true,
+            "description": "Send an invented candidate, never the owner's profile",
+            "title": "Trial",
+            "type": "boolean"
           }
         },
         "title": "RoomSettings",
@@ -29564,6 +29570,12 @@
             "maxItems": 6,
             "title": "Topics",
             "type": "array"
+          },
+          "trial": {
+            "default": true,
+            "description": "Send an invented candidate, never the owner's profile",
+            "title": "Trial",
+            "type": "boolean"
           }
         },
         "required": [
@@ -29572,7 +29584,8 @@
           "style",
           "minutes",
           "topics",
-          "send_profile"
+          "send_profile",
+          "trial"
         ],
         "title": "RoomSettings",
         "type": "object"

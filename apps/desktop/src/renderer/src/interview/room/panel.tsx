@@ -257,7 +257,16 @@ function Connection({
             />
           </label>
         </div>
-        {status.profile_lines.length > 0 && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={settings.trial}
+            onChange={(e) => set({ trial: e.target.checked })}
+          />
+          <span>Trial: send an invented candidate, and nothing from my profile</span>
+        </label>
+        {!settings.trial && status.profile_lines.length > 0 && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
