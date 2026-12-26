@@ -6,18 +6,18 @@ import hashlib
 import json
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_hex
 from time import monotonic
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PrivateAttr, ValidationError
 
-from jarvis.brain.agent import chats, engine, intents, store
+from jarvis.brain.agent import chats, engine, intents, moments, store
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -154,6 +154,7 @@ class Suggestion(BaseModel):
     action: str
     args: dict
     label: str
+    tap: bool = Field(default=False, description="Runs only on the owner's own tap, never by itself")
 
 
 class Wake(BaseModel):
@@ -165,6 +166,7 @@ class Wake(BaseModel):
     tip: bool = Field(default=False, description="An AI tip can be asked for at /agent/wake/tip")
     suggestions: list[Suggestion] = Field(default_factory=list)
     steps: list[StepOut] = Field(default_factory=list)
+    _claimed: Callable[[sqlite3.Connection], None] | None = PrivateAttr(default=None)
 
 
 @dataclass(frozen=True)
@@ -889,7 +891,7 @@ class AgentService:
     def answer_wake(self, reason: str, used: bool) -> None:
         """Three dismissals in a row silence one kind for two weeks; using it starts the count again."""
         kind = store.kind_of(reason)
-        if kind in KINDS:
+        if kind in KINDS | moments.kinds():
             with self.state.lock:
                 store.answer_wake(self.state.conn, _now(), kind, used)
 
@@ -941,12 +943,14 @@ class AgentService:
             first = not store.runtime(conn, now).wakes
             if not store.claim_wake(conn, now, wake.reason, config.daily_wakes):
                 return None, None
+            if wake._claimed is not None:
+                wake._claimed(conn)
         if act and config.autonomy == "act":
             left = []
             for item in wake.suggestions:
                 action = self.registry.get(item.action)
                 # Never move the owner's screen or timer unasked; those stay as buttons.
-                if action and action.risk is Risk.REVERSIBLE and not action.ui_only:
+                if action and action.risk is Risk.REVERSIBLE and not action.ui_only and not item.tap:
                     step, _ = self.step(
                         item.action,
                         item.args,
@@ -979,10 +983,26 @@ class AgentService:
         guard = guard_status(conn, now)
         if guard["sleep"]["active"]:
             return None  # the sleep guard already speaks; the agent stays quiet at night
+        here = moments.Here(self.state, conn, now, event, config, frozenset(done))
+        if moments.quiet(here):
+            return None  # an exam day
+
+        def moment(early: bool) -> Wake | None:
+            found = moments.first(here, early=early)
+            if found is None:
+                return None
+            reason, what = found
+            buttons = [Suggestion(**asdict(b)) for b in what.buttons]
+            shown = wake(reason, what.text, what.why, *buttons)
+            shown._claimed = what.claimed
+            return shown
+
         block = _ended_block(event, ui, now)
         if block and block not in done and "break" not in done:
             start = Suggestion(action="timer.control", args={"op": "start_break"}, label=tell("break.start"))
             return wake(block, tell("break.text"), tell("break.why"), start)
+        if found := moment(early=True):
+            return found
         today = dashboard_today(conn, now)
         if today["awaiting_gate_session_id"] and "gate" not in done:
             return wake("gate", tell("gate.text"), tell("gate.why"), go("today", tell("gate.open")))
@@ -1014,7 +1034,7 @@ class AgentService:
                     tell("evening.why", time=config.evening_time),
                     go("today", tell("evening.set")),
                 )
-        return None
+        return moment(early=False)
 
 
 def _ended_block(event: str, ui: UiState, now: datetime) -> str | None:

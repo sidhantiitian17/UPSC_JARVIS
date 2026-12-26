@@ -58,6 +58,51 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "It is past {time} and tomorrow's first task is not chosen.",
     },
     "evening.set": {"hinglish": "Kal ka kaam chunein", "en": "Set tomorrow"},
+    "exam.confirm": {
+        "hinglish": "UPSC {year} ka form {date} se khulega. Tareekhein ek baar dekh kar confirm kar lijiye, "
+        "phir yaad samay par milegi.",
+        "en": "The UPSC {year} form opens on {date}. Check the dates once and confirm them, "
+        "then the reminders come in time.",
+    },
+    "exam.confirm_why": {
+        "hinglish": "UPSC ke apne calendar mein ye tareekhein hain, aapne abhi confirm nahi ki.",
+        "en": "UPSC's own calendar has these dates and you have not confirmed them yet.",
+    },
+    "exam.see": {"hinglish": "Tareekhein dekhein", "en": "See the dates"},
+    "exam.opens": {
+        "hinglish": "UPSC {year} ka form khul gaya hai. Aakhri din {date} hai.",
+        "en": "The UPSC {year} form is open. The last day is {date}.",
+    },
+    "exam.soon": {
+        "hinglish": "UPSC {year} ka form bharne mein {days} din baaki hain. Aakhri din {date} hai.",
+        "en": "{days} days are left to fill the UPSC {year} form. The last day is {date}.",
+    },
+    "exam.near": {
+        "hinglish": "UPSC {year} ka form {date} ko band hoga. Aaj bhar dena sabse surakshit rahega.",
+        "en": "The UPSC {year} form closes on {date}. Filling it today is the safest.",
+    },
+    "exam.last": {
+        "hinglish": "Aaj UPSC {year} ka form bharne ka aakhri din hai. Pehle ye, phir padhai.",
+        "en": "Today is the last day to fill the UPSC {year} form. This first, then study.",
+    },
+    "exam.done": {"hinglish": "Form bhar diya", "en": "I have filled it"},
+    "exam.eve": {
+        "hinglish": "Kal Prelims hai. Admit card, photo ID aur pen abhi ek jagah rakh lijiye, "
+        "aur aaj jaldi so jaiye.",
+        "en": "Prelims is tomorrow. Put your admit card, photo ID and pen together now, "
+        "and sleep early tonight.",
+    },
+    "exam.after": {
+        "hinglish": "Prelims ho gaya. Thoda aaram kar lijiye. Mains {date} se hai, {days} din baaki. "
+        "Planner ki tareekh Mains par kar dun?",
+        "en": "Prelims is done. Take some rest. Mains begins on {date}, {days} days away. "
+        "Should the planner count down to Mains?",
+    },
+    "exam.to_mains": {"hinglish": "Haan, Mains par karo", "en": "Yes, count to Mains"},
+    "exam.why": {
+        "hinglish": "Ye tareekhein aapne Settings mein confirm ki hain.",
+        "en": "You confirmed these dates in Settings.",
+    },
 }
 
 TIP_LANGUAGE = {
