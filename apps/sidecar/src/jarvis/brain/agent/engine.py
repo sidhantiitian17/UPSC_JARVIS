@@ -22,14 +22,14 @@ from jarvis.routers.coach import _snapshot as coach_route
 from jarvis.state import AppState
 
 TASK = "agent_control"
-CONSENT_VERSION = "agent-consent-v1"
+CONSENT_VERSION = "agent-consent-v2"
 TIMEOUT = 45.0
-MAX_PROMPT_CHARS = 24_000
+MAX_PROMPT_CHARS = 48_000
 
 BASE_DATA = (
-    "your messages to the agent and its replies in this chat, the screen you are on, timer state, "
-    "study minutes, due-card counts, plan blocks, syllabus subject names, study preferences you ask it to "
-    "change, and the result line of each action"
+    "the messages and replies of the chat you have open, the text of files you attach to it, "
+    "the screen you are on, timer state, study minutes, due-card counts, plan blocks, syllabus subject "
+    "names, study preferences you ask it to change, and the result line of each action"
 )
 TEXT_DATA = (
     "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
@@ -58,6 +58,13 @@ class Route:
         host = urlsplit(self.spec.base_url or "").netloc
         return f"your AI router at {host} ({self.model}), which may pass it to other AI companies"
 
+    @property
+    def label(self) -> str:
+        """Short name for the answer it gave."""
+        if self.engine == "local":
+            return f"{self.model} on this PC"
+        return f"Google Gemini ({self.model})" if self.engine == "gemini" else f"AI router ({self.model})"
+
     def digest(self, share_text: bool) -> str:
         fields = [CONSENT_VERSION, self.engine, self.spec.type, self.spec.base_url, self.model, share_text]
         return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
@@ -67,7 +74,7 @@ class Route:
         sent = f"{BASE_DATA}, and {TEXT_DATA}" if share_text else BASE_DATA
         return (
             f"Each time you message the agent, this is sent to {self.destination}: {sent}.{kept} "
-            "Saved keys and files are never sent. You can withdraw this at any time."
+            "Saved keys, other chats and other files are never sent. You can withdraw this at any time."
         )
 
 
