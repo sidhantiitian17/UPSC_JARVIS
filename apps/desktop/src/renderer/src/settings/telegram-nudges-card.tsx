@@ -1,8 +1,17 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
 export function TelegramNudgesCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [enabled, setEnabled] = useState(false)
   const [chatId, setChatId] = useState('')
   const [timeIst, setTimeIst] = useState('08:00')
@@ -10,7 +19,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
   const [tokenInput, setTokenInput] = useState('')
   const [loaded, setLoaded] = useState(() => !window.jarvis?.ext?.['telegram-nudges'])
   const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SettingsResidualKey | null>(null)
 
   useEffect(() => {
     const bridge = window.jarvis?.ext?.['telegram-nudges']
@@ -26,7 +35,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
         setHasToken(s.hasToken)
       })
       .catch(() => {
-        if (alive) setError('Could not load Telegram nudge settings.')
+        if (alive) setError('nudgeLoadError')
       })
       .finally(() => {
         if (alive) setLoaded(true)
@@ -39,7 +48,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
   const handleSave = async (): Promise<void> => {
     const bridge = window.jarvis?.ext?.['telegram-nudges']
     if (!bridge) {
-      setError('Telegram nudges service is unavailable.')
+      setError('nudgeUnavailable')
       return
     }
     try {
@@ -56,7 +65,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
       setSaved(true)
     } catch {
       setSaved(false)
-      setError('Could not save Telegram nudge settings.')
+      setError('nudgeSaveError')
     }
   }
 
@@ -69,7 +78,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
       setTokenInput('')
       setError(null)
     } catch {
-      setError('Could not encrypt bot token (OS safeStorage unavailable).')
+      setError('nudgeEncryptError')
     }
   }
 
@@ -81,18 +90,15 @@ export function TelegramNudgesCard(): React.JSX.Element {
       setHasToken(updated.hasToken)
       setError(null)
     } catch {
-      setError('Could not clear bot token.')
+      setError('nudgeClearError')
     }
   }
 
   return (
-    <Card className="space-y-3" aria-label="Telegram phone nudges">
+    <Card className="space-y-3" aria-label={copy('nudgeAria')}>
       <div>
-        <h2 className="text-lg font-semibold">Phone nudges (Telegram bot)</h2>
-        <p className="text-sm text-muted">
-          Optional daily plan and quick MCQ nudges. Off by default. Bot tokens are stored only in
-          OS-encrypted safeStorage (never in local settings).
-        </p>
+        <h2 className="text-lg font-semibold">{copy('nudgeHeading')}</h2>
+        <p className="text-sm text-muted">{copy('nudgeBody')}</p>
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input
@@ -104,16 +110,16 @@ export function TelegramNudgesCard(): React.JSX.Element {
             setEnabled(e.target.checked)
           }}
         />
-        Enable Telegram nudges
+        {copy('nudgeEnable')}
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-sm">
-          Telegram chat ID
+          {copy('nudgeChat')}
           <input
             type="text"
             value={chatId}
             disabled={!loaded}
-            placeholder="e.g. 123456789"
+            placeholder={copy('nudgeChatExample')}
             onChange={(e) => {
               setSaved(false)
               setChatId(e.target.value)
@@ -122,7 +128,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          Daily send time (IST)
+          {copy('nudgeTime')}
           <input
             type="time"
             value={timeIst}
@@ -137,31 +143,31 @@ export function TelegramNudgesCard(): React.JSX.Element {
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">
-          Bot token ({hasToken ? 'stored in safeStorage' : 'not set'})
+          {copy('nudgeToken', { state: copy(hasToken ? 'nudgeTokenStored' : 'nudgeTokenAbsent') })}
           <input
             type="password"
             value={tokenInput}
             disabled={!loaded}
-            placeholder="Paste bot token"
+            placeholder={copy('nudgePasteToken')}
             onChange={(e) => setTokenInput(e.target.value)}
             className="min-h-10 w-56 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
         <Button disabled={!loaded || !tokenInput.trim()} onClick={() => void handleSaveToken()}>
-          Save token
+          {copy('nudgeSaveToken')}
         </Button>
         {hasToken && (
           <Button disabled={!loaded} onClick={() => void handleClearToken()}>
-            Clear token
+            {copy('nudgeClearToken')}
           </Button>
         )}
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-500">{copy(error)}</p>}
       <div className="flex items-center gap-3">
         <Button disabled={!loaded} onClick={() => void handleSave()}>
-          Save Telegram nudges
+          {copy('nudgeSave')}
         </Button>
-        {saved && <span className="text-sm text-muted">Saved.</span>}
+        {saved && <span className="text-sm text-muted">{copy('saved')}</span>}
       </div>
     </Card>
   )
