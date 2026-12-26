@@ -1,5 +1,6 @@
 import type { ScreenCatalogue } from './types'
 import { CSAT_MESSAGES } from './csat'
+import { DIGEST_EVIDENCE_MESSAGES } from './digest-evidence'
 import { GATE_MESSAGES } from './gate'
 import { LIBRARY_MESSAGES } from './library'
 import { MODS_MESSAGES } from './mods'
@@ -14,6 +15,7 @@ import { STUDY_LOG_MESSAGES } from './study-log'
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   csat: CSAT_MESSAGES,
+  'digest-evidence': DIGEST_EVIDENCE_MESSAGES,
   gate: GATE_MESSAGES,
   library: LIBRARY_MESSAGES,
   mods: MODS_MESSAGES,

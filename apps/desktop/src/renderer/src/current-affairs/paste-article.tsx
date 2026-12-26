@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, ApiError } from '../api/client'
 import { Button } from '../components/ui/button'
-import { Quotes, SnapshotCard } from './snapshot-card'
+import { SnapshotCard } from './snapshot-card'
 
 type Digest = components['schemas']['DailyDigestOut']
 type Pasted = components['schemas']['PastedStory']
@@ -31,11 +31,11 @@ export function PastedRow({
         lines={lines}
         byAi={lines_by === 'ai'}
         keywords={keywords}
+        evidence={{ kind: 'pasted', name: story.source_name, url: story.url }}
       />
       <details className="text-xs text-muted">
         <summary className="cursor-pointer">Details</summary>
         <div className="mt-2 space-y-2">
-          {lines.length > 0 && <Quotes lines={lines} />}
           <Button disabled={busy} aria-label={`Remove snapshot ${story.title}`} onClick={onRemove}>
             Remove snapshot
           </Button>
