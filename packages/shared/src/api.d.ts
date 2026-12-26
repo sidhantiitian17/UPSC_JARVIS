@@ -4194,6 +4194,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/topper-copies/{copy_id}/ocr-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Topper Copy Ocr Preview */
+        post: operations["topper_copy_ocr_preview_mains_topper_copies__copy_id__ocr_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies/{copy_id}/reference-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Topper Copy Reference Text */
+        put: operations["topper_copy_reference_text_mains_topper_copies__copy_id__reference_text_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/value-bank": {
         parameters: {
             query?: never;
@@ -15709,6 +15743,25 @@ export interface components {
              */
             limitations: string;
         };
+        /** OcrSuggestionOut */
+        OcrSuggestionOut: {
+            /** Copy Id */
+            copy_id: number;
+            /**
+             * Limitations
+             * @default Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.
+             * @constant
+             */
+            limitations: "Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.";
+            /**
+             * Status
+             * @default machine-suggestion
+             * @constant
+             */
+            status: "machine-suggestion";
+            /** Text */
+            text: string;
+        };
         /** OfficialDownloadIn */
         OfficialDownloadIn: {
             /** Url */
@@ -17734,6 +17787,16 @@ export interface components {
             digest: string;
             /** Nonce */
             nonce: string;
+        };
+        /** ReferenceTextIn */
+        ReferenceTextIn: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
+            /** Reference Text */
+            reference_text: string;
         };
         /** RejectIn */
         RejectIn: {
@@ -32114,6 +32177,72 @@ export interface operations {
                     "application/pdf": string;
                     "image/jpeg": string;
                     "image/png": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_copy_ocr_preview_mains_topper_copies__copy_id__ocr_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrSuggestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_copy_reference_text_mains_topper_copies__copy_id__reference_text_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyOut"];
                 };
             };
             /** @description Validation Error */

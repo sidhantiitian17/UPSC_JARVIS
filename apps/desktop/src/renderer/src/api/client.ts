@@ -523,3 +523,4 @@ export const deletePyqNotebook = (entry: PyqNotebookEntry): Promise<Schemas['Not
 
 export type TopperCopy = Schemas['CopyOut']
 export type TopperDiff = Schemas['DiffOut']
+export type TopperOcrSuggestion = Schemas['OcrSuggestionOut']
