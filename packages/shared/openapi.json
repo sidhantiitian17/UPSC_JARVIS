@@ -6040,7 +6040,6 @@
             "type": "string"
           },
           "check_every_days": {
-            "default": 1,
             "title": "Check Every Days",
             "type": "integer"
           },
@@ -6073,7 +6072,6 @@
             "title": "Feed Url"
           },
           "headline_only": {
-            "default": false,
             "title": "Headline Only",
             "type": "boolean"
           },
@@ -6121,6 +6119,8 @@
           "kind",
           "role",
           "link_only",
+          "headline_only",
+          "check_every_days",
           "feed_url",
           "catalogue_url",
           "copyright_url",
@@ -21696,7 +21696,7 @@
           "note",
           "relevance",
           "reason",
-            "snapshot"
+          "snapshot"
         ],
         "title": "ReadingItem",
         "type": "object"
