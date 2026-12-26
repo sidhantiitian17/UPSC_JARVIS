@@ -109,6 +109,7 @@ afterEach(() => {
 it('tells the engine when the block ended, even while a reply is on its way', async () => {
   vi.useFakeTimers()
   replies['POST /agent/chat'] = () => new Promise(() => undefined)
+  replies['POST /agent/tick'] = () => null
   const endedAt = Date.parse('2026-12-26T10:00:00Z')
   show({ status: 'expired', kind: 'focus', totalMs: 1, focusedMs: 1, endedAt })
   await act(async () => vi.advanceTimersByTimeAsync(10))
@@ -121,6 +122,32 @@ it('tells the engine when the block ended, even while a reply is on its way', as
     timer: 'expired',
     timer_ended_at: '2026-12-26T10:00:00.000Z'
   })
+})
+
+it('keeps the break on screen when the app opens on a block that has just ended', async () => {
+  // Two checks go out together then; the second answer must not push the break away.
+  const answers = [
+    { ...wake, reason: 'break:1', text: 'Break' },
+    { ...wake, text: 'Plan' }
+  ]
+  replies['POST /agent/tick'] = () => answers.shift() ?? null
+  show({ status: 'expired', kind: 'focus', totalMs: 1, focusedMs: 1, endedAt: Date.now() })
+  expect(await screen.findByText('Break')).toBeInTheDocument()
+  await act(async () => new Promise((done) => setTimeout(done, 50)))
+  expect(screen.getByText('Break')).toBeInTheDocument()
+  expect(sent('/agent/tick')).toHaveLength(1)
+})
+
+it('leaves an unanswered suggestion alone for half an hour', async () => {
+  vi.useFakeTimers()
+  show()
+  await act(async () => vi.advanceTimersByTimeAsync(10))
+  await act(async () => vi.advanceTimersByTimeAsync(10))
+  expect(sent('/agent/tick')).toHaveLength(1)
+  await act(async () => vi.advanceTimersByTimeAsync(29 * 60_000))
+  expect(sent('/agent/tick')).toHaveLength(1)
+  await act(async () => vi.advanceTimersByTimeAsync(2 * 60_000))
+  expect(sent('/agent/tick').length).toBeGreaterThan(1)
 })
 
 it('shows the suggestion at once and adds the AI tip when it comes', async () => {
