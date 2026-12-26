@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../routes'
@@ -46,6 +46,23 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
   expect(await screen.findByRole('heading', { name: 'Mains Studio' })).toBeVisible()
   expect(await screen.findByText(question.prompt)).toBeVisible()
   expect(await screen.findByText('Original guide.')).toBeVisible()
+  // The independent real EssayCheck slot is lazy. Its mount-only GET is startup traffic
+  // even if the archive, bank and rubric are already visible. Settle it before measuring
+  // whether locale changes and consent toggles trigger requests.
+  expect(await screen.findByRole('heading', { name: 'Check a written essay' })).toBeVisible()
+  const startupRequests = [
+    [{ method: 'GET', path: '/study-ai' }],
+    ...[
+      '/mains/today',
+      '/mains/questions',
+      '/mains/attempts/active',
+      '/mains/attempts',
+      '/mains/rubric',
+      '/agent/state',
+      '/mains/evaluations/essays'
+    ].map((path) => [{ method: 'GET', path, body: undefined }])
+  ]
+  await waitFor(() => expect(api.mock.calls).toEqual(startupRequests))
   const archive = within(screen.getByText('Mains archive · 2016–2026').closest('section')!)
   const bank = within(screen.getByText('Private question bank').parentElement!)
   const rubricPanel = within(
@@ -62,8 +79,18 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
   expect(bank.getByRole('button', { name: 'Save question' })).toBeDisabled()
   fireEvent.click(rubricPanel.getByRole('button', { name: 'Preview rubric' }))
   await rubricPanel.findByText(/Validated preview/)
-  const before = api.mock.calls.length
-  mounted.rerender(view('hi'))
+  const expectedRequests = [
+    ...startupRequests,
+    [
+      {
+        method: 'POST',
+        path: '/mains/rubric/preview',
+        body: { revision: 0, weights: { relevance: 100 }, late_penalty_pct: 0 }
+      }
+    ]
+  ]
+  expect(api.mock.calls).toEqual(expectedRequests)
+  await act(async () => mounted.rerender(view('hi')))
   expect(screen.getByText('Mains अभ्यास केंद्र')).toBeVisible()
   expect(bank.getByText('निजी प्रश्न बैंक')).toBeVisible()
   expect(rubricPanel.getByText('अभ्यास मूल्यांकन मानदंड')).toBeVisible()
@@ -75,7 +102,7 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
   expect(bank.getByText(question.prompt)).toBeVisible()
   expect(rubricPanel.getByText('Original guide.')).toBeVisible()
   expect(bank.getByText(/Original source note/)).toBeVisible()
-  expect(api.mock.calls).toHaveLength(before)
+  expect(api.mock.calls).toEqual(expectedRequests)
   const pdfPermission = archive.getByRole('checkbox', {
     name: 'मुझे इस निजी स्थानीय PDF के उपयोग की अनुमति है।'
   })
@@ -90,12 +117,13 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
   expect(bank.getByRole('button', { name: 'प्रश्न सहेजें' })).toBeEnabled()
   fireEvent.click(questionPermission)
   expect(bank.getByRole('button', { name: 'प्रश्न सहेजें' })).toBeDisabled()
-  expect(api.mock.calls).toHaveLength(before)
-  mounted.rerender(view('en'))
+  expect(api.mock.calls).toEqual(expectedRequests)
+  await act(async () => mounted.rerender(view('en')))
   expect(bank.getByLabelText('Bank question')).toHaveValue('Exact draft')
   expect(bank.getByRole('button', { name: 'Save question' })).toBeDisabled()
   expect(rubricPanel.getByRole('button', { name: 'Save rubric' })).toBeEnabled()
   expect(bank.getByText(question.prompt)).toBeVisible()
+  expect(api.mock.calls).toEqual(expectedRequests)
   await waitFor(() =>
     expect(api.mock.calls.filter(([req]) => req.method === 'PUT')).toHaveLength(0)
   )
