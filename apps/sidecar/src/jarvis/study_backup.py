@@ -52,7 +52,7 @@ LOCAL_PATH_KEYS = (
     "agent_control_v1",
     "agent_runtime_v1",
     "agent_log_v1",
-    "own_plans_v1",  # which program of this PC is signed in to the owner's AI plan
+    "own_plans_v1",  # which program of this PC is signed in to the owner's AI plans
 )
 LOCAL_KEY_PLACEHOLDERS = ",".join("?" for _ in LOCAL_PATH_KEYS)
 # An unfinished UI answer is authority for one live review, not a saved study record.

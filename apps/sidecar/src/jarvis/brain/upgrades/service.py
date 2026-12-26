@@ -30,9 +30,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from jarvis.brain.agent import engine
+from jarvis.brain.agent import engine, plans
 from jarvis.brain.agent.store import EngineName
-from jarvis.brain.upgrades import opencode, source
+from jarvis.brain.upgrades import opencode, own_plan, source
 from jarvis.brain.upgrades.opencode import Progress, RunError, Stopped
 from jarvis.brain.upgrades.source import SourceError
 from jarvis.llm.coach_router import load_saved_route
@@ -165,6 +165,7 @@ class UpgradesView(BaseModel):
     program: str | None
     install_hint: str
     config: Config
+    builder: str = Field(description="OpenCode, or the company plan that writes the mod")
     engine_problem: str | None
     destination: str | None
     source_problem: str | None = Field(description="Why source changes are not possible here, if so")
@@ -253,7 +254,7 @@ class UpgradeService:
     def _route(self) -> engine.Route | str:
         chosen = self._saved.config.engine
         if chosen == "off":
-            return "Choose which AI OpenCode may use, under App upgrades on the Agent screen."
+            return "Choose which AI builds it, under App upgrades on the Agent screen."
         # OpenCode runs as a subprocess; its network use cannot be bounded to this PC,
         # so the offline switch stops upgrades even on a local engine.
         if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
@@ -301,12 +302,22 @@ class UpgradeService:
                 )
         else:
             return "Only the configured local model or owner router is supported for mod generation."
+        return self.mods_problem()
+
+    def mods_problem(self) -> str | None:
         mods = self._mods().view()
         if mods.state_unreadable or not mods.available:
             return "Local Mods state is unavailable; repair it before generating a mod."
         if mods.safe_mode:
             return "Mod generation is disabled in Mods safe mode."
         return None
+
+    def _own_plan(self) -> bool:
+        """The owner's own Claude or ChatGPT plan writes the mod, without OpenCode."""
+        return self._saved.config.engine in plans.ACCOUNTS
+
+    def _builder(self) -> str:
+        return plans.plan_of(self._saved.config.engine).title if self._own_plan() else "OpenCode"
 
     def _local_mod_mode(self, kind: Kind) -> bool:
         config = self._saved.config
@@ -331,6 +342,8 @@ class UpgradeService:
         """The exact effect of a start. `digest` changes when anything in it does."""
         with self.state.lock, self._lock:
             route, exe = bound if bound is not None else (self._route(), opencode.find())
+            if self._own_plan():
+                return self._own_plan_plan(kind, requirement, mod_id, route, approved_old)
             local_mod = self._local_mod_mode(kind)
             identity = None
             old_digest = None
@@ -414,9 +427,39 @@ class UpgradeService:
             digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
             return Plan(text=text, digest=digest, problem=problem)
 
+    def _own_plan_plan(
+        self,
+        kind: Kind,
+        requirement: str,
+        mod_id: str | None,
+        route: engine.Route | str,
+        old: Package | None,
+    ) -> Plan:
+        problem = (
+            "App upgrades need an app data folder."
+            if self._folder is None
+            else own_plan.problem(self, kind, route)
+        )
+        if problem is None and mod_id and old is None:
+            try:
+                old = self._mods().files_of(mod_id)
+            except ModError as error:
+                problem = f"That mod cannot be changed: {error}"
+        text = (
+            f"Draft only: {requirement}. {problem}"
+            if problem or isinstance(route, str)
+            else own_plan.describe(requirement, mod_id, route)
+        )
+        fields = [kind, requirement, mod_id, text, problem]
+        return Plan(text=text, digest=own_plan.digest(self, fields, route, old), problem=problem)
+
+    def _one_use(self, kind: Kind) -> bool:
+        """Whether a start needs a ticket that works once."""
+        return self._own_plan() or self._local_mod_mode(kind)
+
     def _ticket_plan(self, job: Job, plan: Plan) -> Plan:
         """The owner-facing local start ticket is ephemeral, per-job and single use."""
-        if not self._local_mod_mode(job.kind) or job.state not in STARTABLE or plan.problem:
+        if not self._one_use(job.kind) or job.state not in STARTABLE or plan.problem:
             self._start_tickets.pop(job.id, None)
             return plan
         now = monotonic()
@@ -431,7 +474,7 @@ class UpgradeService:
         plan = self._ticket_plan(job, self.plan(job.kind, job.requirement, job.mod_id))
         return JobView(
             **job.model_dump(exclude={"workspace"}),
-            max_steps=opencode.MAX_STEPS,
+            max_steps=own_plan.ROUNDS if self._own_plan() else opencode.MAX_STEPS,
             startable=job.state in STARTABLE and plan.problem is None,
             plan=plan,
         )
@@ -446,8 +489,11 @@ class UpgradeService:
                 program=str(exe) if exe else None,
                 install_hint=INSTALL_HINT,
                 config=self._saved.config,
+                builder=self._builder(),
                 engine_problem=(
-                    self._local_mod_problem(route)
+                    self.mods_problem()
+                    if self._own_plan()
+                    else self._local_mod_problem(route)
                     if self._local_mod_mode("mod")
                     else opencode.isolation_problem()
                 )
@@ -517,7 +563,7 @@ class UpgradeService:
             job = self._job(job_id)
             local_mod = self._local_mod_mode(job.kind)
             approved_old = None
-            if local_mod and job.mod_id:
+            if self._one_use(job.kind) and job.mod_id:
                 try:
                     # The same state lock serializes owner package mutations; capture exact bytes now.
                     approved_old = self._mods().files_of(job.mod_id)
@@ -528,12 +574,12 @@ class UpgradeService:
                 job.kind, job.requirement, job.mod_id, approved_old=approved_old, bound=(route, exe)
             )
             if self._busy():
-                raise UpgradeError("OpenCode is already working on a request.")
+                raise UpgradeError(f"{self._builder()} is already working on a request.")
             if job.state not in STARTABLE:
                 raise UpgradeError("This request cannot be started now.")
             if plan.problem:
                 raise UpgradeError(plan.problem)
-            if local_mod:
+            if self._one_use(job.kind):
                 ticket = self._start_tickets.get(job.id)
                 if (
                     ticket is None
@@ -548,16 +594,20 @@ class UpgradeService:
                 del self._start_tickets[job.id]
             elif plan.digest != digest:
                 raise UpgradeError("The plan changed since you saw it. Read it again.")
-            assert isinstance(route, engine.Route) and exe is not None
+            assert isinstance(route, engine.Route) and (exe is not None or self._own_plan())
             key = self.state.secrets.get(route.spec.api_key_secret) if route.spec.api_key_secret else None
             self._drop_workspace(job)
             self._patch_file(job).unlink(missing_ok=True)
             workspace = Path(tempfile.mkdtemp(prefix=PREFIX, dir=Path(tempfile.gettempdir()).resolve()))
             job.workspace = str(workspace)
-            job.state, job.message = "running", "OpenCode is working."
+            job.state, job.message = "running", f"{self._builder()} is working."
             job.destination, job.steps, job.refused = route.destination, 0, 0
             job.result_mod, job.files, job.diff_digest, job.checks = None, [], None, []
-            if local_mod:
+            if self._own_plan():
+                self._begin(
+                    job, lambda: self._build_own_plan(job, workspace, route, plan.digest, approved_old)
+                )
+            elif local_mod:
                 self._begin(
                     job,
                     lambda: self._build_local_mod(job, workspace, exe, route, plan.digest, approved_old, key),
@@ -786,6 +836,42 @@ class UpgradeService:
             "ready",
             f"{manifest.name} {manifest.version} is waiting in Mods. Install it there to use it.",
         )
+
+    def say(self, job: Job, message: str, *, steps: int | None = None) -> None:
+        """What the owner reads while it runs."""
+        with self._lock:
+            job.message = message
+            if steps is not None:
+                job.steps = steps
+
+    def _build_own_plan(
+        self, job: Job, workspace: Path, route: engine.Route, fingerprint: str, old: Package | None
+    ) -> None:
+        def current() -> str | None:
+            with self.state.lock, self._lock:
+                if self._cancel:
+                    return self._cancel
+                if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
+                    return REASONS[reason]
+                if self.plan(job.kind, job.requirement, job.mod_id).digest != fingerprint:
+                    return "Your AI plan, the mod or a setting changed after you started it."
+            return None
+
+        with self.state.lock:
+            own = plans.load(self.state.conn).get(route.engine)
+        if own is None:
+            raise Stopped("Your AI plan was removed after you started it.")
+        messages = own_plan.request(GUIDE.read_text("utf-8"), EXAMPLE, job.requirement, old)
+        self._refuse_keys("\n".join(m.content for m in messages))
+        package = own_plan.build(self, job, workspace, route, own, messages, current)
+        with self.state.lock, self._lock:
+            if reason := current():
+                raise Stopped(reason)
+            result = self._mods()._propose(package, job.mod_id)
+            job.result_mod = result.manifest.id
+            self._settle(
+                job, "ready", f"{result.manifest.name} is waiting in Mods. It was not installed or run."
+            )
 
     @staticmethod
     def _ordinary(path: Path, *, directory: bool = False) -> None:

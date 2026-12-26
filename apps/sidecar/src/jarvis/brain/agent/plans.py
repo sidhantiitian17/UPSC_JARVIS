@@ -12,32 +12,43 @@ for an external agent loop", and this is one. It may run as an agent of its own;
 
 Only a data folder that holds a file named `own-plans.txt` can use this: it is for the owner's own
 computer until each company's terms for other users are settled (docs/own-plans.md).
+
+A company may have a second account. The company's program keeps that sign-in in a folder of its own,
+outside this app's data, through the setting the company gives for it (CLAUDE_CONFIG_DIR, CODEX_HOME).
+The owner chooses the account; nothing here ever changes it, least of all when a limit is used up.
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
 import tempfile
 import threading
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import Empty, Queue
+from secrets import token_hex
 from time import monotonic
-from typing import Literal
+from typing import Literal, get_args
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from jarvis.brain.upgrades.opencode import WINDOWS, end_tree, owner_env
 from jarvis.llm.types import Message, ProviderError, ProviderResult
 
 PlanName = Literal["claude", "chatgpt"]
+# The first account of a company uses the program's usual folder; "-2" is the second one.
+AccountId = Literal["claude", "claude-2", "chatgpt", "chatgpt-2"]
+ACCOUNTS: tuple[AccountId, ...] = get_args(AccountId)
 Login = Literal["plan", "billed", "out", "unknown"]
 SETTING = "own_plans_v1"
 SWITCH_FILE = "own-plans.txt"
@@ -46,6 +57,8 @@ CHECK_TIMEOUT = 20.0
 MAX_LINE = 4 * 1024 * 1024
 MAX_OUTPUT = 16 * 1024 * 1024
 MODEL = r"^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,79}$"
+FOLDERS = ".upsc-jarvis-plans"  # in the owner's home folder, so no sign-in is in this app's data
+MAX_NAME = 40
 
 # Where the owner's sign-in is kept, when it is not in the usual folder.
 _LOGIN_DIRS = (
@@ -72,6 +85,15 @@ class Saved(BaseModel):
     login: Login = "unknown"
     checked_at: AwareDatetime
     model: str | None = Field(default=None, pattern=MODEL)
+    # Only for a second account: the owner's name for it, and its own sign-in folder.
+    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME)
+    folder: str | None = Field(default=None, pattern=r"^(claude|chatgpt)-[a-f0-9]{16}$")
+
+    @model_validator(mode="after")
+    def whole(self):
+        if (self.name is None) != (self.folder is None):
+            raise ValueError("a second account needs a name and a folder")
+        return self
 
 
 @dataclass(frozen=True)
@@ -168,6 +190,7 @@ class Plan:
     company: str
     program: str  # the company's name for its command line app
     names: tuple[str, ...]
+    home_env: str  # the company's setting for a sign-in folder other than the usual one
     install_page: str
     version_args: tuple[str, ...]
     status_args: tuple[str, ...]
@@ -191,6 +214,7 @@ PLANS: dict[PlanName, Plan] = {
         company="Anthropic",
         program="Claude Code",
         names=("claude", "claude.exe", "claude.cmd"),
+        home_env="CLAUDE_CONFIG_DIR",
         install_page="https://code.claude.com/docs/en/setup",
         version_args=("--version",),
         status_args=("auth", "status"),
@@ -205,6 +229,7 @@ PLANS: dict[PlanName, Plan] = {
         company="OpenAI",
         program="Codex",
         names=("codex", "codex.exe", "codex.cmd"),
+        home_env="CODEX_HOME",
         install_page="https://developers.openai.com/codex/cli",
         version_args=("--version",),
         status_args=("login", "status"),
@@ -217,6 +242,19 @@ PLANS: dict[PlanName, Plan] = {
 }
 
 
+def plan_of(account: AccountId) -> Plan:
+    return PLANS[account.removesuffix("-2")]
+
+
+def destination(account: AccountId, name: str | None) -> str:
+    where = plan_of(account).destination
+    return f"{where}, account “{name}”" if name else where
+
+
+def is_second(account: AccountId) -> bool:
+    return account.endswith("-2")
+
+
 # --- The owner's choice ---------------------------------------------------------------------------
 
 
@@ -224,20 +262,22 @@ def switched_on(data_dir: Path | None) -> bool:
     return data_dir is not None and (data_dir / SWITCH_FILE).is_file()
 
 
-def load(conn: sqlite3.Connection) -> dict[PlanName, Saved]:
+def load(conn: sqlite3.Connection) -> dict[AccountId, Saved]:
     row = conn.execute("select value_json from setting where key=?", (SETTING,)).fetchone()
     try:
         raw = json.loads(row[0]) if row else {}
-        return {name: Saved.model_validate(raw[name]) for name in PLANS if name in raw}
+        every = {name: Saved.model_validate(raw[name]) for name in ACCOUNTS if name in raw}
     except (ValidationError, ValueError, TypeError):
         return {}  # damage reads as not connected
+    # A second account without its own folder would be the first one under another name.
+    return {name: saved for name, saved in every.items() if is_second(name) == (saved.folder is not None)}
 
 
-def save(conn: sqlite3.Connection, name: PlanName, saved: Saved | None) -> None:
+def save(conn: sqlite3.Connection, account: AccountId, saved: Saved | None) -> None:
     every = load(conn)
-    every.pop(name, None)
+    every.pop(account, None)
     if saved is not None:
-        every[name] = saved
+        every[account] = saved
     conn.execute(
         "insert into setting(key,value_json) values (?,?) "
         "on conflict(key) do update set value_json=excluded.value_json",
@@ -245,9 +285,30 @@ def save(conn: sqlite3.Connection, name: PlanName, saved: Saved | None) -> None:
     )
 
 
-def why_not(plan: Plan, saved: Saved | None) -> str | None:
-    """Why this plan cannot answer, or None."""
+def signed_out(conn: sqlite3.Connection, account: AccountId, used: Saved) -> None:
+    """The program said its sign-in ended. Kept only if the owner changed nothing meanwhile."""
+    if load(conn).get(account) == used:
+        save(conn, account, used.model_copy(update={"login": "out"}))
+
+
+def title(account: AccountId, saved: Saved | None) -> str:
+    """What the owner reads in a list of AIs."""
+    plan = plan_of(account)
+    return f"{plan.title}, my plan" + (f" “{saved.name}”" if saved and saved.name else "")
+
+
+def choices(conn: sqlite3.Connection) -> list[tuple[AccountId, str]]:
+    """Every company, and the second accounts the owner added."""
+    every = load(conn)
+    return [(a, title(a, every.get(a))) for a in ACCOUNTS if a in every or not is_second(a)]
+
+
+def why_not(account: AccountId, saved: Saved | None) -> str | None:
+    """Why this account cannot answer, or None."""
+    plan = plan_of(account)
     if saved is None:
+        if is_second(account):
+            return f"Your second {plan.title} account is not in this app any more. Choose another AI."
         return f"Connect your {plan.title} plan in Settings, AI accounts and chats first."
     if saved.login == "billed":
         return (
@@ -255,7 +316,8 @@ def why_not(plan: Plan, saved: Saved | None) -> str | None:
             f"Sign in with your {plan.title} plan instead."
         )
     if saved.login != "plan":
-        return f"Sign in to {plan.program} with your {plan.title} plan first, in Settings."
+        where = f" for “{saved.name}”" if saved.name else ""
+        return f"Sign in to {plan.program} with your {plan.title} plan first{where}, in Settings."
     return None
 
 
@@ -291,7 +353,26 @@ def child_env() -> dict[str, str]:
     return owner_env() | {k: os.environ[k] for k in _LOGIN_DIRS if os.environ.get(k)}
 
 
-def _start(argv: list[str], cwd: Path, stdin: int) -> subprocess.Popen:
+def home_of(saved: Saved) -> Path | None:
+    """The sign-in folder of a second account, or None for the program's usual one."""
+    return Path.home() / FOLDERS / saved.folder if saved.folder else None
+
+
+def env_of(plan: Plan, saved: Saved | None = None) -> dict[str, str]:
+    home = home_of(saved) if saved else None
+    return child_env() | ({plan.home_env: str(home)} if home else {})
+
+
+_running: set[subprocess.Popen] = set()
+
+
+@atexit.register
+def _end_all() -> None:
+    for process in list(_running):
+        end_tree(process)
+
+
+def _start(argv: list[str], cwd: Path, env: dict[str, str], stdin: int) -> subprocess.Popen:
     group: dict = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
         if WINDOWS
@@ -301,7 +382,7 @@ def _start(argv: list[str], cwd: Path, stdin: int) -> subprocess.Popen:
         return subprocess.Popen(
             argv,
             cwd=cwd,
-            env=child_env(),
+            env=env,
             stdin=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -314,6 +395,7 @@ def _start(argv: list[str], cwd: Path, stdin: int) -> subprocess.Popen:
 def _run(
     argv: list[str],
     cwd: Path,
+    env: dict[str, str],
     *,
     text: str = "",
     timeout: float,
@@ -321,7 +403,8 @@ def _run(
     on_line: Callable[[bytes], None],
 ) -> int:
     """Run to the end on this thread, or end the whole tree on stop, time or too much output."""
-    process = _start(argv, cwd, subprocess.PIPE if text else subprocess.DEVNULL)
+    process = _start(argv, cwd, env, subprocess.PIPE if text else subprocess.DEVNULL)
+    _running.add(process)
     lines: Queue[bytes | None] = Queue(maxsize=1000)
     over = threading.Event()
 
@@ -367,11 +450,12 @@ def _run(
     finally:
         over.set()
         end_tree(process)
+        _running.discard(process)
 
 
-def _text(argv: list[str], cwd: Path) -> tuple[int, str]:
+def _text(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
     out: list[bytes] = []
-    code = _run(argv, cwd, timeout=CHECK_TIMEOUT, on_line=out.append)
+    code = _run(argv, cwd, env, timeout=CHECK_TIMEOUT, on_line=out.append)
     return code, b"".join(out).decode("utf-8", "replace")
 
 
@@ -400,12 +484,16 @@ def _login(plan: Plan, code: int, text: str) -> Login:
     return "plan" if "chatgpt" in text.lower() else "billed"
 
 
-def check(plan: Plan, path: Path) -> Saved:
-    """Ask the program for its version and sign-in state. What it prints is classified, never kept."""
+def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
+    """Ask the program for its version and sign-in state. What it prints is classified, never kept.
+
+    `old` is what was saved for this account; its model, name and folder stay.
+    """
+    env = env_of(plan, old)
     with _Room() as room:
         try:
-            _code, version = _text([str(path), *plan.version_args], room)
-            code, status = _text([str(path), *plan.status_args], room)
+            _code, version = _text([str(path), *plan.version_args], room, env)
+            code, status = _text([str(path), *plan.status_args], room, env)
         except ProviderError:
             raise PlanError(
                 f"{plan.program} did not answer. Start it once yourself, then try again."
@@ -416,10 +504,11 @@ def check(plan: Plan, path: Path) -> Saved:
         version=number.group(0) if number else None,
         login=_login(plan, code, status),
         checked_at=datetime.now(UTC),
+        **(old.model_dump(include={"model", "name", "folder"}) if old else {}),
     )
 
 
-def open_sign_in(plan: Plan, path: Path) -> bool:
+def open_sign_in(plan: Plan, path: Path, saved: Saved) -> bool:
     """The company's own sign-in in its own window. False where the owner has to type the command."""
     if not WINDOWS:
         return False
@@ -427,12 +516,71 @@ def open_sign_in(plan: Plan, path: Path) -> bool:
         subprocess.Popen(
             [str(path), *plan.sign_in_args],
             cwd=Path.home(),
-            env=child_env(),
+            env=env_of(plan, saved),
             creationflags=subprocess.CREATE_NEW_CONSOLE,
         )
     except OSError:
         return False
     return True
+
+
+def command(plan: Plan, args: tuple[str, ...], saved: Saved | None) -> str:
+    """What the owner can type in a terminal; for a second account it names that account's folder."""
+    plain, home = plan.command(args), home_of(saved) if saved else None
+    if home is None:
+        return plain
+    if WINDOWS:
+        return f"$env:{plan.home_env}='{str(home).replace(chr(39), chr(39) * 2)}'; {plain}"
+    return f"{plan.home_env}={shlex.quote(str(home))} {plain}"
+
+
+# --- A second account -----------------------------------------------------------------------------
+
+
+def clean_name(text: str) -> str:
+    name = " ".join(text.split())
+    if not 1 <= len(name) <= MAX_NAME or any(unicodedata.category(c)[0] == "C" for c in name):
+        raise PlanError(f"Give the account a name of 1 to {MAX_NAME} letters.")
+    return name
+
+
+def add_second(plan: Plan, first: Saved, name: str) -> Saved:
+    """A new, empty sign-in folder. The first account's folder is not read or changed."""
+    fresh = Saved(
+        path=first.path,
+        checked_at=datetime.now(UTC),
+        name=clean_name(name),
+        folder=f"{plan.id}-{token_hex(8)}",
+    )
+    home = home_of(fresh)
+    assert home is not None
+    try:
+        home.mkdir(mode=0o700, parents=True)
+    except OSError:
+        raise PlanError("A folder for the second account could not be made.") from None
+    return fresh
+
+
+def drop_second(plan: Plan, saved: Saved, *, may_start: bool) -> None:
+    """Sign out with the company's own command, then delete the folder. Never touches the usual one."""
+    home = home_of(saved)
+    assert home is not None
+    if may_start and home.is_dir():
+        try:
+            path = checked_path(plan, saved.path)
+            with _Room() as room:
+                _text([str(path), *plan.sign_out_args], room, env_of(plan, saved))
+        except (PlanError, ProviderError):
+            pass  # the folder that held the sign-in goes in any case
+    try:
+        if home.is_symlink():
+            home.unlink()
+        elif home.exists():
+            shutil.rmtree(home)
+    except OSError:
+        raise PlanError(
+            f"The folder of this account could not be deleted. Close {plan.program} and try again."
+        ) from None
 
 
 # --- One request ----------------------------------------------------------------------------------
@@ -459,8 +607,8 @@ CODEX_OFF = (
 )
 
 
-def _features(argv: list[str], room: Path) -> dict[str, bool]:
-    code, text = _text(argv, room)
+def _features(argv: list[str], room: Path, env: dict[str, str]) -> dict[str, bool]:
+    code, text = _text(argv, room, env)
     rows = [line.split() for line in text.splitlines()]
     found = {row[0]: row[-1] == "true" for row in rows if len(row) >= 3 and row[-1] in ("true", "false")}
     if code != 0 or not found:
@@ -468,21 +616,20 @@ def _features(argv: list[str], room: Path) -> dict[str, bool]:
     return found
 
 
-def _prepare(plan: Plan, path: Path, room: Path, system: str, talk: str, model: str) -> tuple[list[str], str]:
+def _prepare(plan: Plan, path: Path, room: Path, env: dict[str, str], system: str, model: str) -> list[str]:
     """Arguments are fixed words, so nothing the owner or a book wrote is ever on a command line."""
     exe = str(path)
     chosen = ["--model", model] if model else []
+    (room / "rules.txt").write_text(system, encoding="utf-8")
     if plan.id == "claude":
-        (room / "rules.txt").write_text(system, encoding="utf-8")
         return [
             exe, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config",
             "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--no-chrome",
             "--permission-mode", "dontAsk", "--system-prompt-file", "rules.txt", *chosen,
-        ], talk  # fmt: skip
-    (room / "rules.txt").write_text(system, encoding="utf-8")
-    known = _features([exe, "features", "list"], room)
+        ]  # fmt: skip
+    known = _features([exe, "features", "list"], room, env)
     off = [word for name in CODEX_OFF if name in known for word in ("--disable", name)]
-    now = _features([exe, *off, "features", "list"], room)
+    now = _features([exe, *off, "features", "list"], room, env)
     if any(now.get(name, name in CODEX_MUST_KNOW) for name in CODEX_OFF):
         raise _unsafe("this version keeps tools on")
     return [
@@ -491,7 +638,7 @@ def _prepare(plan: Plan, path: Path, room: Path, system: str, talk: str, model: 
         "--no-read-memories", "--color", "never", *off, "-c", "approval_policy=never",
         "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
         "-c", "model_instructions_file=rules.txt", *chosen, "-",
-    ], talk  # fmt: skip
+    ]  # fmt: skip
 
 
 def _talk(messages: list[Message]) -> str:
@@ -510,8 +657,8 @@ _FENCE = re.compile(r"^\s*```(?:json)?\s*\n(.*)\n\s*```\s*$", re.DOTALL)
 class PlanProvider:
     kind = "own_plan"
 
-    def __init__(self, plan: Plan, path: str, stopped: Callable[[], bool]) -> None:
-        self.name, self.plan, self.path, self.stopped = plan.id, plan, path, stopped
+    def __init__(self, account: AccountId, saved: Saved, stopped: Callable[[], bool]) -> None:
+        self.name, self.plan, self.saved, self.stopped = account, plan_of(account), saved, stopped
 
     def complete(
         self,
@@ -522,7 +669,7 @@ class PlanProvider:
         timeout: float = TIMEOUT,
     ) -> ProviderResult:
         try:
-            path = checked_path(self.plan, self.path)
+            path = checked_path(self.plan, self.saved.path)
         except PlanError:
             raise ProviderError("unavailable", "the program is gone") from None
         system = "\n\n".join(m.content for m in messages if m.role == "system")
@@ -536,11 +683,11 @@ class PlanProvider:
             if isinstance(event, dict):
                 reader.line(event)
 
+        text = _talk([m for m in messages if m.role != "system"])
+        env = env_of(self.plan, self.saved)
         with _Room() as room:
-            argv, text = _prepare(
-                self.plan, path, room, system, _talk([m for m in messages if m.role != "system"]), model
-            )
-            _run(argv, room, text=text, timeout=timeout, stopped=self.stopped, on_line=on_line)
+            argv = _prepare(self.plan, path, room, env, system, model)
+            _run(argv, room, env, text=text, timeout=timeout, stopped=self.stopped, on_line=on_line)
         if reader.failure is not None:
             raise reader.failure
         if reader.answer is None:

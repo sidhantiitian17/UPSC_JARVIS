@@ -57,7 +57,7 @@ const base = (): AgentState => ({
   calls_today: 0,
   pending: [],
   log: [],
-  own_plans: false
+  own_plans: []
 })
 const turnOf = (more: Partial<AgentTurn>): AgentTurn => ({
   reply: 'ok',
