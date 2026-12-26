@@ -3,6 +3,7 @@ import { api, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
+import { useReaderToolsText } from '../i18n/screens/reader-tools'
 import { recheckPassage, type CheckedPassage } from './checked-source'
 import { EvidencePacketCard } from './evidence-packet-card'
 import { SplitView } from './split-view/split-view'
@@ -15,13 +16,6 @@ type Source = {
   passage: CheckedPassage | null
 }
 type Comparison = { query: string; sources: Source[] }
-
-const messages: Record<Exclude<Status, 'candidate'>, string> = {
-  'no-match': 'No lexical candidate in the index. This does not prove the topic is absent.',
-  'no-text': 'No readable text layer in the indexed source.',
-  missing: 'This indexed book is no longer available.',
-  unverified: 'The current PDF edition or exact passage could not be verified.'
-}
 
 type BookComparisonProps = {
   docs: Pick<LibraryDocument, 'id' | 'title'>[]
@@ -36,11 +30,12 @@ export function BookComparison(props: BookComparisonProps): React.JSX.Element | 
 }
 
 function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.Element {
+  const text = useReaderToolsText()
   const [selected, setSelected] = useState<number[]>([])
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<Comparison | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   const [splitFor, setSplitFor] = useState<Comparison | null>(null)
   const version = useRef(0)
   useEffect(
@@ -53,12 +48,12 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
     version.current++
     setResult(null)
     setBusy(false)
-    setError('')
+    setError(false)
   }
   const request = async (open?: CheckedPassage): Promise<void> => {
     const generation = ++version.current
     setBusy(true)
-    setError('')
+    setError(false)
     try {
       if (open) {
         const checked = await recheckPassage(open)
@@ -88,7 +83,7 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
     } catch {
       if (generation !== version.current) return
       setResult(null)
-      setError('Could not verify this comparison or passage. Search again before opening a source.')
+      setError(true)
     } finally {
       if (generation === version.current) setBusy(false)
     }
@@ -101,7 +96,7 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
             key: source.document_id,
             document_id: source.document_id,
             page: source.passage.page,
-            title: source.title ?? 'Indexed book',
+            title: source.title ?? text('indexedBook'),
             quote: source.passage.quote,
             book_sha256: source.passage.book_sha256
           }
@@ -111,13 +106,10 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Compare local books</h2>
-      <p className="text-sm text-muted">
-        Select 2–4 indexed books and a topic. Shows verified lexical passages, not a synthesized
-        answer or proof of completeness. Nothing is sent to a model.
-      </p>
+      <h2 className="text-xl font-semibold">{text('compareTitle')}</h2>
+      <p className="text-sm text-muted">{text('compareIntro')}</p>
       <fieldset className="max-h-44 overflow-auto text-sm">
-        <legend>Select books</legend>
+        <legend>{text('selectBooks')}</legend>
         {docs.map((doc) => (
           <label key={doc.id} className="flex items-center gap-2 py-1">
             <input
@@ -138,7 +130,7 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
         ))}
       </fieldset>
       <label className="text-sm">
-        Comparison topic or question
+        {text('compareQuery')}
         <input
           className="block w-full rounded-lg border border-line bg-surface p-2"
           value={query}
@@ -158,45 +150,45 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
         }
         onClick={() => void request()}
       >
-        Compare selected books
+        {text('compare')}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {text('compareFailed')}
         </p>
       )}
       {result && splitFor !== result && (
         <div className="grid gap-3 sm:grid-cols-2">
           {result.sources.map((source) => (
             <section key={source.document_id} className="min-w-0 rounded-lg border border-line p-3">
-              <h3 className="font-semibold">{source.title ?? 'Unavailable book'}</h3>
+              <h3 className="font-semibold">{source.title ?? text('unavailableBook')}</h3>
               {source.passage && source.status === 'candidate' ? (
                 <>
                   <p className="text-xs text-muted">
-                    Page {source.passage.page} · paragraph {source.passage.ordinal + 1} · extracted
-                    character range {source.passage.char_start}–{source.passage.char_end}
+                    {text('compareLocation', {
+                      page: source.passage.page,
+                      paragraph: source.passage.ordinal + 1,
+                      start: source.passage.char_start,
+                      end: source.passage.char_end
+                    })}
                   </p>
                   <blockquote className="my-2 whitespace-pre-wrap break-words text-sm">
                     {source.passage.quote}
                   </blockquote>
                   <Button disabled={busy} onClick={() => void request(source.passage!)}>
-                    Recheck and open page {source.passage.page}
+                    {text('compareReopen', { page: source.passage.page })}
                   </Button>
                 </>
               ) : (
                 <p className="text-sm text-muted">
-                  {source.status === 'candidate' ? 'No verified passage.' : messages[source.status]}
+                  {text(source.status === 'candidate' ? 'noVerified' : source.status)}
                 </p>
               )}
             </section>
           ))}
         </div>
       )}
-      {panes.length > 3 && (
-        <p className="text-sm text-muted">
-          Select at most three books to view the pages side by side.
-        </p>
-      )}
+      {panes.length > 3 && <p className="text-sm text-muted">{text('splitLimit')}</p>}
       {panes.length >= 2 &&
         panes.length <= 3 &&
         (splitFor === result ? (
@@ -209,7 +201,7 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
           />
         ) : (
           <div>
-            <Button onClick={() => setSplitFor(result)}>View pages side by side</Button>
+            <Button onClick={() => setSplitFor(result)}>{text('split')}</Button>
           </div>
         ))}
       {result &&
@@ -218,7 +210,7 @@ function ActiveBookComparison({ docs, onOpen }: BookComparisonProps): React.JSX.
           <EvidencePacketCard
             candidates={result.sources.flatMap((source) =>
               source.status === 'candidate' && source.passage
-                ? [{ title: source.title ?? 'Indexed book', passage: source.passage }]
+                ? [{ title: source.title ?? text('indexedBook'), passage: source.passage }]
                 : []
             )}
           />

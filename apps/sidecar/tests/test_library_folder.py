@@ -252,6 +252,57 @@ def test_topics_are_suggested_from_words_and_wait_for_the_owner(app):
     assert app.post(route, json={"node_id": "n0", "action": "accept"}).status_code == 409
 
 
+def test_budget_uses_distinct_owner_accepted_editions_offline(app, tmp_path):
+    nodes(app, "Fundamental Rights")
+    assert app.put("/study-ai", json={"mode": "off", "offline": True}).status_code == 200
+    paths = [
+        write(
+            tmp_path / str(i) / "Fundamental Rights.pdf",
+            [f"Edition {i} of Fundamental Rights. Fundamental Rights protect individual freedoms."],
+        )
+        for i in range(4)
+    ]
+    ids = [app.post("/library/documents", json={"path": str(path)}).json()["id"] for path in paths]
+    assert len(set(ids)) == 4  # same title; different bytes remain distinct editions
+    copied = shutil.copyfile(paths[0], tmp_path / "Same book.pdf")
+    duplicate = app.post("/library/documents", json={"path": str(copied)}).json()
+    assert duplicate["duplicate"] and duplicate["id"] == ids[0]
+    assert len(docs(app)) == 4
+
+    def decided(doc_id, action):
+        return app.post(f"/library/documents/{doc_id}/topics", json={"node_id": "n0", "action": action})
+
+    def budget():
+        response = app.get("/planner/next-study")
+        assert response.status_code == 200
+        return [s for s in response.json()["suggestions"] if s["kind"] == "source_budget"]
+
+    suggestions = [t["state"] for t in app.get("/library/topics").json() if t["node_id"] == "n0"]
+    assert suggestions == ["suggested"] * 4
+    for doc_id in ids[:3]:
+        assert decided(doc_id, "accept").status_code == 200
+    assert decided(ids[0], "accept").status_code == 409  # no second link for the same edition
+    assert budget() == []  # the fourth suggestion is still pending
+    assert decided(ids[3], "accept").status_code == 200
+    before = app.state.conn.total_changes
+    [warning] = budget()
+    assert (warning["node_id"], warning["action"], warning["data"]) == (
+        "n0",
+        "consolidate_sources",
+        {"sources": 4, "budget": 3},
+    )
+    assert app.state.conn.total_changes == before
+    assert [doc["id"] for doc in docs(app)] == ids
+    assert one(app, "select count(*) from study_session") == 0
+
+    revision = app.get(f"/library/documents/{ids[3]}/removal").json()["revision"]
+    removed = app.request(
+        "DELETE", f"/library/documents/{ids[3]}", json={"revision": revision, "confirmed": True}
+    )
+    assert removed.status_code == 200
+    assert paths[3].exists() and budget() == []
+
+
 class Model:
     kind, needs_key = "local", False
 

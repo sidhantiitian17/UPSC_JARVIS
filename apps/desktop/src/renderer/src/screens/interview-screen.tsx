@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { INTERVIEW_CORE_MESSAGES, type InterviewCoreKey } from '../i18n/screens/interview-core'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OpinionBank } from '../opinions/opinion-bank'
 import { AnswerPractice } from '../interview/coaching'
@@ -14,9 +17,9 @@ import {
 const inputClass =
   'w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const mainButton =
-  'min-h-11 rounded-lg bg-accent px-4 py-2 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+  'min-h-11 max-w-full whitespace-normal break-words rounded-lg bg-accent px-4 py-2 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const quietButton =
-  'min-h-11 rounded-lg border border-line px-4 py-2 text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+  'min-h-11 max-w-full whitespace-normal break-words rounded-lg border border-line px-4 py-2 text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 type Rehearsal = {
   questions: PracticeQuestion[]
@@ -26,6 +29,9 @@ type Rehearsal = {
 }
 
 export function InterviewScreen(): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: InterviewCoreKey, vars?: Record<string, string | number>): string =>
+    screenText(INTERVIEW_CORE_MESSAGES, locale, key, vars)
   const [adaptive, setAdaptive] = useState(false)
   const [rehearsal, setRehearsal] = useState<Rehearsal>()
   const [checklist, setChecklist] = useState(false)
@@ -52,19 +58,12 @@ export function InterviewScreen(): React.JSX.Element {
   }
 
   return (
-    <section className="flex max-w-4xl min-w-0 flex-col gap-6">
+    <section lang={locale} className="flex max-w-4xl min-w-0 flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Interview Room</h1>
-        <p className="mt-1 max-w-prose text-muted">
-          No microphone or camera is used by default. Start text practice to type or optionally
-          record a private spoken answer.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{msg('room')}</h1>
+        <p className="mt-1 max-w-prose text-muted">{msg('devicesDefault')}</p>
       </header>
-      <p className="max-w-prose text-sm text-muted">
-        Original practice questions, not predictions. Topics and drafts stay private unless you
-        explicitly save an answer for review. AI review needs a separate action. Leaving clears
-        unsaved practice, not saved answers.
-      </p>
+      <p className="max-w-prose text-sm text-muted">{msg('practiceDisclaimer')}</p>
 
       <div>
         <button
@@ -77,7 +76,7 @@ export function InterviewScreen(): React.JSX.Element {
             setAdaptive(!adaptive)
           }}
         >
-          {adaptive ? 'Leave adaptive panel (clears transcript)' : 'Open adaptive two-way panel'}
+          {adaptive ? msg('leaveAdaptive') : msg('openAdaptive')}
         </button>
       </div>
       {adaptive ? (
@@ -96,11 +95,14 @@ export function InterviewScreen(): React.JSX.Element {
             }
             className="text-sm font-semibold text-muted"
           >
-            Question {rehearsal.position + 1} of {rehearsal.questions.length}
+            {msg('questionNumber', {
+              current: rehearsal.position + 1,
+              total: rehearsal.questions.length
+            })}
           </h2>
           {question.topic && (
             <p id="interview-topic" className="mt-2 wrap-anywhere text-sm text-muted">
-              Topic: <bdi>{question.topic}</bdi>
+              {msg('topic')} <bdi>{question.topic}</bdi>
             </p>
           )}
           <p id="interview-prompt" className="mt-2 max-w-prose font-serif text-2xl leading-snug">
@@ -108,7 +110,7 @@ export function InterviewScreen(): React.JSX.Element {
           </p>
           <div className="mt-5">
             <label htmlFor="interview-answer" className="mb-1 block font-medium">
-              Private answer draft
+              {msg('draft')}
             </label>
             <textarea
               key={rehearsal.position}
@@ -129,8 +131,7 @@ export function InterviewScreen(): React.JSX.Element {
               aria-describedby="interview-self-review"
             />
             <p id="interview-self-review" className="mt-1 text-sm text-muted">
-              Self-check: Did you answer directly, give one concrete example, and acknowledge a
-              limitation?
+              {msg('selfCheck')}
             </p>
           </div>
           <AnswerPractice
@@ -148,7 +149,7 @@ export function InterviewScreen(): React.JSX.Element {
                   setRehearsal({ ...rehearsal, position: rehearsal.position + 1, draft: '' })
                 }
               >
-                Next question (clears draft)
+                {msg('next')}
               </button>
             )}
             <button
@@ -158,20 +159,18 @@ export function InterviewScreen(): React.JSX.Element {
               }
               onClick={finish}
             >
-              Finish and clear
+              {msg('finish')}
             </button>
           </div>
         </section>
       ) : (
         <form className="grid min-w-0 gap-4" autoComplete="off" onSubmit={start}>
           <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <legend className="mb-2 text-lg font-semibold">Choose your practice topics</legend>
-            <p className="text-sm text-muted sm:col-span-2">
-              Optional DAF topics. Use short themes, not your name, address or application number.
-            </p>
-            {TOPIC_FIELDS.map(([key, label]) => (
+            <legend className="mb-2 text-lg font-semibold">{msg('chooseTopics')}</legend>
+            <p className="text-sm text-muted sm:col-span-2">{msg('daf')}</p>
+            {TOPIC_FIELDS.map(([key]) => (
               <label key={key} className="grid min-w-0 gap-1 text-sm font-medium">
-                {label}
+                {msg(key)}
                 <input
                   name={key}
                   maxLength={TOPIC_LIMIT}
@@ -182,23 +181,23 @@ export function InterviewScreen(): React.JSX.Element {
             ))}
           </fieldset>
           <label className="grid max-w-xs gap-1 text-sm font-medium">
-            Panel style
+            {msg('panelStyle')}
             <select className={inputClass} name="panel">
-              {PANEL_STYLES.map(([id, label]) => (
+              {PANEL_STYLES.map(([id]) => (
                 <option key={id} value={id}>
-                  {label}
+                  {msg(id)}
                 </option>
               ))}
             </select>
           </label>
           <div>
             <button ref={startButton} type="submit" className={mainButton}>
-              Start text practice
+              {msg('startText')}
             </button>
           </div>
           {cleared && (
             <p role="status" className="text-sm text-muted">
-              Practice cleared.
+              {msg('cleared')}
             </p>
           )}
         </form>
@@ -212,16 +211,16 @@ export function InterviewScreen(): React.JSX.Element {
           aria-controls="interview-checklist"
           onClick={() => setChecklist((shown) => !shown)}
         >
-          Optional setup checklist
+          {msg('checklist')}
         </button>
         <ul
           id="interview-checklist"
           hidden={!checklist}
           className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted"
         >
-          <li>Choose a quiet spot and put the question screen at eye level.</li>
-          <li>If practicing on camera elsewhere, check that your face is well lit.</li>
-          <li>If rehearsing in interview clothes, check comfort and freedom to sit upright.</li>
+          <li>{msg('quietSpot')}</li>
+          <li>{msg('light')}</li>
+          <li>{msg('clothes')}</li>
         </ul>
       </aside>
       <HomeStateInterviewPack />

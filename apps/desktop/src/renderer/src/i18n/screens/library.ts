@@ -24,6 +24,9 @@ const en = {
   openPageAria: 'Open {title} at page {page}',
   openThisPage: 'Open this page',
   documentsAria: 'Documents',
+  sourceBudgetHeading: 'Source budget',
+  sourceBudgetNotice:
+    '“{title}” has {count} accepted sources (suggested limit: {limit}). Consider choosing one to revise.',
   openDocAria: 'Open {title}',
   manageHighlights: 'Manage highlights',
   manageHighlightsAria: 'Manage highlights for {title}',
@@ -65,6 +68,9 @@ const hi: Record<LibraryMessageKey, string> = {
   openPageAria: '{title} को पृष्ठ {page} पर खोलें',
   openThisPage: 'यह पृष्ठ खोलें',
   documentsAria: 'दस्तावेज़',
+  sourceBudgetHeading: 'स्रोत बजट',
+  sourceBudgetNotice:
+    '“{title}” के लिए {count} स्रोत स्वीकार किए गए हैं (सुझाई गई सीमा: {limit})। दोहराने के लिए किसी एक को चुन सकते हैं।',
   openDocAria: '{title} खोलें',
   manageHighlights: 'हाइलाइट प्रबंधित करें',
   manageHighlightsAria: '{title} के हाइलाइट प्रबंधित करें',

@@ -14,7 +14,7 @@ const fields = {
 }
 
 function DecisionCheck(): React.JSX.Element {
-  const [input, setInput] = useState({ prompt: '', topic: '', quote: '', answer: '', ai: false })
+  const [input, setInput] = useState({ prompt: '', topic: '', quote: '', answer: '' })
   const [results, setResults] = useState<Decisions>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -24,7 +24,7 @@ function DecisionCheck(): React.JSX.Element {
     setError(false)
     setResults(undefined)
     try {
-      setResults(await api<Decisions>('POST', '/review/decisions', input))
+      setResults(await api<Decisions>('POST', '/review/decisions', { ...input, ai: false }))
     } catch {
       setError(true)
     } finally {
@@ -37,7 +37,11 @@ function DecisionCheck(): React.JSX.Element {
       <h2 className="text-xl font-semibold">Study decisions</h2>
       <p className="text-sm text-muted">
         Local English word matches only. Topic overlap scores 0–4. A literal quote match cannot
-        verify an answer. Nothing is graded or tagged.
+        verify an answer. Nothing is saved, graded or tagged.
+      </p>
+      <p className="text-sm text-muted">
+        AI decisions are off until a model beats these rules on independently reviewed test examples
+        it was not trained on. This check stays on this device.
       </p>
       <fieldset disabled={busy} className="grid gap-3 md:grid-cols-2">
         {Object.entries(fields).map(([key, label]) => (
@@ -53,17 +57,6 @@ function DecisionCheck(): React.JSX.Element {
             />
           </label>
         ))}
-        <label className="text-sm md:col-span-2">
-          <input
-            type="checkbox"
-            checked={input.ai}
-            onChange={(e) => {
-              setResults(undefined)
-              setInput({ ...input, ai: e.target.checked })
-            }}
-          />{' '}
-          Allow AI for uncertain relevance (question and topic may go to your configured provider)
-        </label>
       </fieldset>
       <Button disabled={busy || !input.prompt.trim()} onClick={check}>
         {busy ? 'Checking…' : 'Check decisions'}
