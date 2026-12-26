@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_MESSAGES, type MainsMessageKey } from '../i18n/screens/mains'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -10,14 +13,17 @@ const inputs = (rubric: Rubric): Record<string, string> =>
   Object.fromEntries(rubric.criteria.map(({ id, weight }) => [id, String(weight)]))
 
 export function RubricEditor(): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_MESSAGES, locale, key, vars)
   const [rubric, setRubric] = useState<Rubric | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const [penalty, setPenalty] = useState('0')
   const [validated, setValidated] = useState<Rubric | null>(null)
   const [busy, setBusy] = useState(false)
   const [loadKey, setLoadKey] = useState(0)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [error, setError] = useState<MainsMessageKey | ''>('')
+  const [notice, setNotice] = useState<MainsMessageKey | ''>('')
 
   useEffect(() => {
     let mounted = true
@@ -30,7 +36,7 @@ export function RubricEditor(): React.JSX.Element {
         setValidated(null)
       })
       .catch(() => {
-        if (mounted) setError('The practice rubric could not load.')
+        if (mounted) setError('rubricLoadError')
       })
     return () => {
       mounted = false
@@ -73,7 +79,7 @@ export function RubricEditor(): React.JSX.Element {
       if (!proposalMatches(next)) throw new Error('Rubric preview mismatch')
       setValidated(next)
     } catch {
-      setError('The preview could not be verified. Reload the rubric and try again.')
+      setError('rubricPreviewError')
     } finally {
       setBusy(false)
     }
@@ -95,14 +101,10 @@ export function RubricEditor(): React.JSX.Element {
       setValues(inputs(next))
       setPenalty(String(next.late_penalty_pct ?? 0))
       setValidated(null)
-      setNotice('Rubric saved on this PC.')
+      setNotice('rubricSaved')
     } catch (err) {
       setValidated(null)
-      setError(
-        err instanceof ApiError && err.status === 409
-          ? 'The rubric changed in another session. Reload it before saving.'
-          : 'The rubric could not be saved. Your edits are still here.'
-      )
+      setError(err instanceof ApiError && err.status === 409 ? 'rubricChanged' : 'rubricSaveError')
     } finally {
       setBusy(false)
     }
@@ -110,14 +112,11 @@ export function RubricEditor(): React.JSX.Element {
 
   return (
     <Card>
-      <h2 className="text-xl font-semibold">Practice rubric</h2>
-      <p className="mt-1 text-sm text-muted">
-        These weights guide self-review and any AI practice score, not official UPSC marking. No AI
-        provider is needed.
-      </p>
+      <h2 className="text-xl font-semibold">{m('rubricHeading')}</h2>
+      <p className="mt-1 text-sm text-muted">{m('rubricIntro')}</p>
       {error && (
         <p role="alert" className="mt-3 text-sm">
-          {error}
+          {m(error)}
         </p>
       )}
       {error && (
@@ -130,12 +129,12 @@ export function RubricEditor(): React.JSX.Element {
             setLoadKey((key) => key + 1)
           }}
         >
-          Reload rubric
+          {m('rubricReload')}
         </Button>
       )}
       {!rubric && !error && (
         <p role="status" className="mt-3 text-sm">
-          Loading practice rubric…
+          {m('rubricLoading')}
         </p>
       )}
       {rubric && (
@@ -171,9 +170,9 @@ export function RubricEditor(): React.JSX.Element {
             </div>
           ))}
           <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            Late submission deduction (%)
+            {m('rubricPenalty')}
             <input
-              aria-label="Late submission deduction (%)"
+              aria-label={m('rubricPenalty')}
               type="number"
               min={0}
               max={25}
@@ -188,33 +187,32 @@ export function RubricEditor(): React.JSX.Element {
               }}
             />
           </label>
-          <p className="text-sm text-muted">
-            Optional percentage-point deduction for new timed attempts submitted after their
-            deadline. Existing attempts keep their original rubric.
-          </p>
+          <p className="text-sm text-muted">{m('rubricPenaltyNote')}</p>
           {validated && (
             <p role="status">
-              Validated preview · Late deduction: {validated.late_penalty_pct} percentage points.
+              {m('rubricValidated', {
+                penalty: validated.late_penalty_pct === undefined ? '' : validated.late_penalty_pct
+              })}
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p role="status" className="text-sm text-muted">
-              Total: {total}/100 · Revision {rubric.revision}
+              {m('rubricTotal', { total, revision: rubric.revision })}
             </p>
             <Button onClick={() => void preview()} disabled={!valid || busy}>
-              Preview rubric
+              {m('rubricPreview')}
             </Button>
             <Button
               type="submit"
               variant="secondary"
               disabled={!valid || busy || !validated || !proposalMatches(validated)}
             >
-              Save rubric
+              {m('rubricSave')}
             </Button>
           </div>
           {notice && (
             <p role="status" className="text-sm">
-              {notice}
+              {m(notice)}
             </p>
           )}
         </form>

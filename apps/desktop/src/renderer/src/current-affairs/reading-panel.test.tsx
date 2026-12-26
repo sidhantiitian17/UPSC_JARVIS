@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { LocaleProvider } from '../i18n/locale-context'
 import { ReadingPanel } from './reading-panel'
 
 vi.mock('../api/client', async (original) => ({
@@ -57,11 +58,10 @@ it('shows every item when none is relevant', async () => {
   expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
 })
 
-
 it('explicitly chooses the focused newspaper window rather than the legacy all-headline window', async () => {
-  vi.mocked(api).mockClear().mockImplementation(async (method) =>
-    method === 'GET' ? null : window_(item('court', 3))
-  )
+  vi.mocked(api)
+    .mockClear()
+    .mockImplementation(async (method) => (method === 'GET' ? null : window_(item('court', 3))))
   render(<ReadingPanel day="2026-12-24" hasItems />)
   fireEvent.click(await screen.findByRole('button', { name: 'Start 35-minute reading' }))
   expect(api).toHaveBeenCalledWith('POST', '/current-affairs/reading', {
@@ -69,4 +69,53 @@ it('explicitly chooses the focused newspaper window rather than the legacy all-h
     newspaper_mode: true
   })
   expect(await screen.findByRole('link', { name: 'court' })).toBeVisible()
+})
+
+it('preserves an unsubmitted private review and exact receipt while switching language', async () => {
+  const original = item('Fictional water bulletin', 3)
+  const selected = window_(original)
+  const exact = window_(
+    item('Fictional water bulletin', 3, { reviewed: true, note: 'My private note.' })
+  )
+  vi.mocked(api)
+    .mockReset()
+    .mockResolvedValueOnce(selected)
+    .mockResolvedValueOnce({
+      ...exact,
+      reviewed_count: 1,
+      revision: 1
+    })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ReadingPanel day="2026-12-24" hasItems />
+    </LocaleProvider>
+  )
+  const rendered = render(view('en'))
+  const headline = await screen.findByRole('link', { name: 'Fictional water bulletin' })
+  expect(headline).toHaveAttribute('href', 'https://bureau.example/Fictional water bulletin')
+  fireEvent.click(screen.getByText('Review this item'))
+  fireEvent.click(screen.getByLabelText('Mark reviewed by me'))
+  fireEvent.change(screen.getByLabelText('Private note (optional)'), {
+    target: { value: 'My private note.' }
+  })
+  rendered.rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'स्थानीय पठन सत्र' })).toBeVisible()
+  expect(screen.getByLabelText('निजी नोट (वैकल्पिक)')).toHaveValue('My private note.')
+  expect(screen.getByLabelText('मेरे द्वारा समीक्षित चिह्नित करें')).toBeChecked()
+  expect(screen.getByText(/Named by the rules/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'निजी समीक्षा सहेजें' }))
+  expect(await screen.findByText('1 में से 1 स्पष्ट रूप से समीक्षित')).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith('PUT', '/current-affairs/reading/review', {
+    session_id: 'a'.repeat(32),
+    revision: 0,
+    source_id: 'bureau',
+    url: 'https://bureau.example/Fictional water bulletin',
+    reviewed: true,
+    note: 'My private note.'
+  })
+  rendered.rerender(view('en'))
+  expect(screen.getByLabelText('Private note (optional)')).toHaveValue('My private note.')
+  expect(screen.getByText('1 of 1 explicitly reviewed')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
 })

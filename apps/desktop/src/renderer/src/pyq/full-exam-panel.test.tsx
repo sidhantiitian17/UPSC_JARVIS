@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { LocaleProvider } from '../i18n/locale-context'
 import { FullExamPanel } from './full-exam-panel'
 
 vi.mock('../api/client', () => ({ api: vi.fn(), ApiError: class extends Error {} }))
@@ -143,4 +144,59 @@ describe('Full Prelims mock', () => {
     expect(await screen.findByText(/Not enough comparable history/)).toBeVisible()
     expect(screen.queryByText(/expected points/)).toBeNull()
   })
+})
+
+it('switches EN-HI-EN through a saved paper without restarting, changing the versioned payload, or auto-finishing', async () => {
+  const done = {
+    ...run,
+    status: 'finished',
+    items: [],
+    result: { correct: 1, incorrect: 0, skipped: 99, points: '2', max_points: '200' }
+  }
+  vi.mocked(api)
+    .mockReset()
+    .mockResolvedValueOnce(run)
+    .mockResolvedValueOnce({ run_id: 'local-run', position: 1, version: 4, choice: 'a' })
+    .mockResolvedValueOnce(done)
+  const onBack = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <FullExamPanel onBack={onBack} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  expect(await screen.findByRole('button', { name: 'B. Second option' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  rerender(view('hi'))
+  expect(screen.getByText(item.stem)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'B. Second option' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  expect(vi.mocked(api)).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'A. First option' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'A. First option' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  )
+  expect(vi.mocked(api)).toHaveBeenLastCalledWith(
+    'PUT',
+    path + '/local-run/choices/1',
+    { choice: 'a', expected_version: 3 },
+    false
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'प्रश्नपत्र पूरा करें' }))
+  expect(vi.mocked(api)).toHaveBeenCalledTimes(2)
+  rerender(view('en'))
+  expect(screen.getByRole('group', { name: 'Confirm paper finish' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm finish' }))
+  expect(await screen.findByText('2 / 200')).toBeVisible()
+  rerender(view('hi'))
+  expect(screen.getByRole('heading', { name: 'अभ्यास स्कोर' })).toBeVisible()
+  expect(screen.getByText('2 / 200')).toBeVisible()
+  expect(vi.mocked(api)).toHaveBeenCalledTimes(3)
 })

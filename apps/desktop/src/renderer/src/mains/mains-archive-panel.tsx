@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_MESSAGES, type MainsMessageKey } from '../i18n/screens/mains'
+import { screenText } from '../i18n/screens/types'
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/button'
@@ -32,6 +35,9 @@ export function MainsArchivePanel({
 }: {
   catalogue?: SourceRow[]
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_MESSAGES, locale, key, vars)
   const fileHelp = useId()
   const [language, setLanguage] = useState('Hindi')
   const [optional, setOptional] = useState('Sociology')
@@ -40,7 +46,7 @@ export function MainsArchivePanel({
   const [authorized, setAuthorized] = useState(false)
   const [local, setLocal] = useState<LocalCheck | null>(null)
   const [open, setOpen] = useState(false)
-  const [status, setStatus] = useState('No local file checked.')
+  const [status, setStatus] = useState<MainsMessageKey>('archiveUnchecked')
   const generation = useRef(0)
   const activeRead = useRef<(() => void) | null>(null)
 
@@ -50,7 +56,7 @@ export function MainsArchivePanel({
     activeRead.current = null
     setLocal(null)
     setOpen(false)
-    setStatus('No local file checked.')
+    setStatus('archiveUnchecked')
   }
   function clearSelection(): void {
     cancelLocal()
@@ -71,10 +77,10 @@ export function MainsArchivePanel({
     const ticket = generation.current
     if (!authorized || !selected?.source) return
     if (file.size > MAX_BYTES || !file.size) {
-      setStatus('Refused: file must be a nonempty PDF up to 64 MiB.')
+      setStatus('archiveSizeLimit')
       return
     }
-    setStatus('Checking local bytes…')
+    setStatus('archiveChecking')
     try {
       const read = readLocalPdfFile(file)
       activeRead.current = read.cancel
@@ -83,29 +89,27 @@ export function MainsArchivePanel({
       activeRead.current = null
       const header = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 5))
       if (bytes.byteLength > MAX_BYTES || String.fromCharCode(...header) !== '%PDF-') {
-        setStatus('Refused: not a bounded PDF.')
+        setStatus('archiveInvalid')
         return
       }
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
       if (ticket !== generation.current) return
       const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
       if (selected.source.digest && selected.source.digest !== hex) {
-        setStatus('Refused: digest differs from the historical edition pin.')
+        setStatus('archiveDigestMismatch')
         return
       }
       if (selected.source.digest) {
         setLocal({ bytes, state: 'historical-match' })
-        setStatus(
-          'Historical byte digest matches your selected authorized local file. Not independently authenticated as official.'
-        )
+        setStatus('archiveDigestMatch')
       } else {
         setLocal({ bytes, state: 'owner-unverified' })
-        setStatus('Owner-supplied local PDF; no historical digest pin. Edition unverified.')
+        setStatus('archiveUnverified')
       }
     } catch {
       if (ticket === generation.current) {
         activeRead.current = null
-        setStatus('Could not check local file.')
+        setStatus('archiveCheckFailure')
       }
     }
   }
@@ -117,23 +121,22 @@ export function MainsArchivePanel({
       <section aria-labelledby="mains-archive-title" className="flex min-w-0 flex-col gap-4">
         <header>
           <h2 id="mains-archive-title" className="text-xl font-semibold">
-            Mains archive · 2016–2026
+            {m('archiveHeading')}
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            Nine written-paper slots per year, including the two qualifying language papers. This is
-            historical source metadata, not an installed question corpus.
-          </p>
+          <p className="mt-1 text-sm text-muted">{m('archiveIntro')}</p>
           <p className="mt-2 text-sm tabular-nums">
-            {all.filter((slot) => slot.source).length}/99 historical source locators ·{' '}
-            {all.filter((slot) => slot.source?.digest).length}/99 historical digest pins ·{' '}
-            {local?.state === 'historical-match' ? 1 : 0} current session byte matches
+            {m('archiveCounts', {
+              locators: all.filter((slot) => slot.source).length,
+              pins: all.filter((slot) => slot.source?.digest).length,
+              matches: local?.state === 'historical-match' ? 1 : 0
+            })}
           </p>
         </header>
         <div className="flex flex-wrap gap-3">
           <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
-            Qualifying Paper A
+            {m('archiveLanguage')}
             <select
-              aria-label="Qualifying Paper A"
+              aria-label={m('archiveLanguage')}
               value={language}
               onChange={(event) => {
                 clearSelection()
@@ -147,9 +150,9 @@ export function MainsArchivePanel({
             </select>
           </label>
           <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
-            Optional subject
+            {m('archiveOptional')}
             <select
-              aria-label="Optional subject"
+              aria-label={m('archiveOptional')}
               value={optional}
               onChange={(event) => {
                 clearSelection()
@@ -164,19 +167,14 @@ export function MainsArchivePanel({
           </label>
         </div>
         <details className="rounded-lg border border-line p-3">
-          <summary className="cursor-pointer font-medium text-sm">
-            Year completeness · all 11 years
-          </summary>
+          <summary className="cursor-pointer font-medium text-sm">{m('archiveComplete')}</summary>
           <div className="min-w-0 overflow-x-auto">
-            <table
-              aria-label="Historical source completeness by year"
-              className="mt-2 w-full text-sm tabular-nums"
-            >
+            <table aria-label={m('archiveTable')} className="mt-2 w-full text-sm tabular-nums">
               <thead>
                 <tr className="text-left text-muted">
-                  <th scope="col">Year</th>
-                  <th scope="col">Locator</th>
-                  <th scope="col">Digest pin</th>
+                  <th scope="col">{m('archiveYear')}</th>
+                  <th scope="col">{m('archiveLocator')}</th>
+                  <th scope="col">{m('archivePin')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -206,9 +204,9 @@ export function MainsArchivePanel({
           </div>
         </details>
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          Exam year
+          {m('archiveExamYear')}
           <select
-            aria-label="Exam year"
+            aria-label={m('archiveExamYear')}
             value={year}
             onChange={(event) => {
               clearSelection()
@@ -222,7 +220,7 @@ export function MainsArchivePanel({
           </select>
         </label>
         <ul
-          aria-label="Nine Mains paper slots"
+          aria-label={m('archiveSlots')}
           className="divide-y divide-line rounded-lg border border-line"
         >
           {visible.map((slot) => (
@@ -235,11 +233,11 @@ export function MainsArchivePanel({
                 <p className="text-xs text-muted">
                   {slot.source
                     ? slot.source.digest
-                      ? 'Historical locator + prior digest pin; local import not assumed'
-                      : 'Historical locator; edition digest unavailable'
+                      ? m('archiveHasPin')
+                      : m('archiveHasLocator')
                     : slot.state === 'ambiguous-locator'
-                      ? 'Ambiguous historical locators; individual source unverified'
-                      : 'No indexed historical locator; publication status unverified'}
+                      ? m('archiveAmbiguous')
+                      : m('archiveAbsent')}
                 </p>
               </div>
               <Button
@@ -249,14 +247,14 @@ export function MainsArchivePanel({
                   setSelected(slot)
                 }}
               >
-                Select {slot.slot}
+                {m('archiveSelect', { slot: slot.slot })}
               </Button>
             </li>
           ))}
         </ul>
         {selected && (
           <section
-            aria-label="Selected paper"
+            aria-label={m('archiveSelected')}
             className="flex min-w-0 flex-col gap-3 rounded-lg border border-line p-3 [overflow-wrap:anywhere]"
           >
             <h3 className="font-semibold">
@@ -272,19 +270,16 @@ export function MainsArchivePanel({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Historical official-domain locator (not live verified)
+                  {m('archiveOfficialLocator')}
                 </a>
                 {selected.source.digest && (
                   <p className="text-xs text-muted break-all">
-                    Historical SHA-256: {selected.source.digest}
+                    {m('archiveSHA', { digest: selected.source.digest })}
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-sm">
-                No uniquely indexed paper locator. No release claim. Check the official archive
-                yourself.
-              </p>
+              <p className="text-sm">{m('archiveMissing')}</p>
             )}
             <div className="flex flex-wrap gap-3 text-sm">
               <a
@@ -293,7 +288,7 @@ export function MainsArchivePanel({
                 rel="noreferrer"
                 className="underline"
               >
-                Official examination index · choose {selected.year}
+                {m('archiveOfficialIndex', { year: selected.year })}
               </a>
               <a
                 href={selected.year >= 2024 ? OFFICIAL_PAPERS : OFFICIAL_ARCHIVE}
@@ -301,7 +296,7 @@ export function MainsArchivePanel({
                 rel="noreferrer"
                 className="underline"
               >
-                Current official paper listing
+                {m('archiveListing')}
               </a>
             </div>
             {selected.source && (
@@ -309,19 +304,19 @@ export function MainsArchivePanel({
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"
-                    aria-label="I am authorized to use this private local PDF."
+                    aria-label={m('archiveConsent')}
                     checked={authorized}
                     onChange={(event) => {
                       cancelLocal()
                       setAuthorized(event.target.checked)
                     }}
                   />
-                  I am authorized to use this private local PDF.
+                  {m('archiveConsent')}
                 </label>
                 <label className="min-w-0 text-sm">
-                  Local Mains PDF
+                  {m('archivePDF')}
                   <input
-                    aria-label="Local Mains PDF"
+                    aria-label={m('archivePDF')}
                     aria-describedby={fileHelp}
                     className="block w-full min-w-0 max-w-full"
                     type="file"
@@ -335,17 +330,17 @@ export function MainsArchivePanel({
                   />
                 </label>
                 <p id={fileHelp} className="text-xs text-muted">
-                  Choose a nonempty local PDF up to 64 MiB. It stays in this session.
+                  {m('archiveFileHelp')}
                 </p>
                 <p role="status" className="text-sm">
-                  {status}
+                  {m(status)}
                 </p>
                 {authorized &&
                   local &&
                   (open ? (
                     <>
-                      <Button onClick={cancelLocal}>Clear local preview</Button>
-                      <Suspense fallback={<p>Loading local preview…</p>}>
+                      <Button onClick={cancelLocal}>{m('archiveClear')}</Button>
+                      <Suspense fallback={<p>{m('archiveLoading')}</p>}>
                         <Viewer
                           bytes={local.bytes}
                           unverified={local.state === 'owner-unverified'}
@@ -355,8 +350,8 @@ export function MainsArchivePanel({
                   ) : (
                     <Button onClick={() => setOpen(true)}>
                       {local.state === 'historical-match'
-                        ? 'Open digest-matched local PDF'
-                        : 'Open unverified private PDF'}
+                        ? m('archiveOpenMatch')
+                        : m('archiveOpenUnverified')}
                     </Button>
                   ))}
               </>
@@ -371,21 +366,15 @@ export function MainsArchivePanel({
                 slot={selected}
               />
             )}
-            <Button onClick={clearSelection}>Close paper selection</Button>
+            <Button onClick={clearSelection}>{m('archiveClose')}</Button>
           </section>
         )}
         <p className="text-xs text-muted">
-          Exact historical locators and digest records come from the prior repository manifest;
-          individual PDF URLs have not been live rechecked after the official site redesign. No
-          automatic fetch, scoring or persistent PDF copy occurs here. Questions go into your bank
-          only from a Library PDF and only when you confirm each one. A selected local file remains
-          only in this session; it is cleared when switching papers or leaving this screen. For a
-          separate permanent study import, use the existing{' '}
+          {m('archiveFooter1')}{' '}
           <Link to="/library" className="underline">
-            Library
+            {m('archiveLibrary')}
           </Link>{' '}
-          workflow with your authorized file. Library import does not verify this archive slot.
-          Explicit saved local associations remain pending until checked.
+          {m('archiveFooter2')}
         </p>
       </section>
     </Card>

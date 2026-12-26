@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import BookletViewer from './booklet-viewer'
 
 const pdf = vi.hoisted(() => ({
@@ -192,4 +193,29 @@ it('unverified private PDF uses accurate labels, without claiming historical ori
     screen.queryByRole('region', { name: 'Checked original PDF preview' })
   ).not.toBeInTheDocument()
   expect(screen.queryByRole('img', { name: 'Original booklet page 1' })).not.toBeInTheDocument()
+})
+
+it('updates current canvas label, controls and page status EN-HI-EN without reloading or redrawing on locale change', async () => {
+  const { getPage, draw, destroy } = fixture()
+  const bytes = Uint8Array.from([1, 2, 3]).buffer
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BookletViewer bytes={bytes} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  const first = await screen.findByRole('img', { name: 'Original booklet page 1' })
+  rerender(view('hi'))
+  expect(screen.getByRole('img', { name: 'मूल प्रश्नपत्र पृष्ठ 1' })).toBe(first)
+  expect(screen.getByText('पृष्ठ 1 / 2')).toBeVisible()
+  expect(draw).toHaveBeenCalledTimes(1)
+  expect(pdf.getDocument).toHaveBeenCalledTimes(1)
+  expect(destroy).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'अगला पृष्ठ' }))
+  const second = await screen.findByRole('img', { name: 'मूल प्रश्नपत्र पृष्ठ 2' })
+  rerender(view('en'))
+  expect(screen.getByRole('img', { name: 'Original booklet page 2' })).toBe(second)
+  expect(getPage.mock.calls).toEqual([[1], [2]])
+  expect(draw).toHaveBeenCalledTimes(2)
+  expect(pdf.getDocument).toHaveBeenCalledTimes(1)
 })

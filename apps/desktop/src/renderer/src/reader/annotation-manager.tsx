@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { saveMarksToVault } from './use-page-marks'
+import { useLocale } from '../i18n/locale-context'
+import {
+  READER_PRACTICE_MESSAGES,
+  type ReaderPracticeMessageKey
+} from '../i18n/screens/reader-practice'
+import { screenText } from '../i18n/screens/types'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -16,12 +22,17 @@ export function AnnotationManager({
   title: string
   onBack: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: ReaderPracticeMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(READER_PRACTICE_MESSAGES, locale, key, vars)
   const [items, setItems] = useState<Item[] | null>(null)
-  const [vaultWarning, setVaultWarning] = useState('')
+  const [vaultWarning, setVaultWarning] = useState<
+    { raw: string } | { copy: ReaderPracticeMessageKey } | null
+  >(null)
   const [after, setAfter] = useState('')
   const [reload, setReload] = useState(0)
   const [selected, setSelected] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ReaderPracticeMessageKey | ''>('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
   const live = useRef(false)
@@ -49,13 +60,13 @@ export function AnnotationManager({
               r.ordinal < 0
           )
         ) {
-          setError('The annotation inventory did not match this document. Refresh to try again.')
+          setError('inventoryMismatch')
           return
         }
         setItems(rows)
       })
       .catch(() => {
-        if (alive) setError('Could not load saved highlights. Refresh to try again.')
+        if (alive) setError('inventoryLoadFailed')
       })
     return () => {
       alive = false
@@ -89,13 +100,13 @@ export function AnnotationManager({
       if (!result.deleted) throw new Error('Invalid receipt')
       if (live.current) refresh()
       saveMarksToVault(documentId)
-        .then(({ warning }) => live.current && setVaultWarning(warning ?? ''))
-        .catch(() => live.current && setVaultWarning('Your vault note was not updated.'))
+        .then(({ warning }) => live.current && setVaultWarning(warning ? { raw: warning } : null))
+        .catch(() => live.current && setVaultWarning({ copy: 'inventoryVaultWarning' }))
     } catch {
       if (live.current) {
         setItems(null)
         setSelected('')
-        setError('Could not confirm deletion. Refresh before trying again.')
+        setError('inventoryDeleteFailed')
       }
     } finally {
       inFlight.current = false
@@ -104,42 +115,40 @@ export function AnnotationManager({
   }
 
   return (
-    <section aria-label="Manage saved highlights" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={copy('inventoryRegion')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <Button onClick={onBack} disabled={busy}>
-          Back to library
+          {copy('inventoryBack')}
         </Button>
-        <h1 className="text-xl font-semibold">Manage highlights · {title}</h1>
+        <h1 className="text-xl font-semibold">{copy('inventoryTitle', { title })}</h1>
       </header>
-      {vaultWarning && <p role="status">{vaultWarning}</p>}
-      <p className="text-muted text-sm">
-        Indexed locations only, not reverified against the original annotation. The PDF is not
-        opened; private notes and quotes are not shown. Delete only the selected annotation, not the
-        book or study history.
-      </p>
+      {vaultWarning && (
+        <p role="status">{'raw' in vaultWarning ? vaultWarning.raw : copy(vaultWarning.copy)}</p>
+      )}
+      <p className="text-muted text-sm">{copy('inventoryPrivacy')}</p>
       {error && (
         <p role="alert" className="text-danger">
-          {error}
+          {copy(error)}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => refresh()} disabled={busy}>
-          Refresh highlights
+          {copy('inventoryRefresh')}
         </Button>
         {(items?.length ?? 0) === 100 && (
           <Button onClick={() => refresh(items![99].id)} disabled={busy}>
-            Next 100
+            {copy('inventoryNext')}
           </Button>
         )}
       </div>
-      {!items && !error && <p role="status">Loading saved locations…</p>}
-      {items?.length === 0 && <p role="status">No saved highlights in this list.</p>}
-      <ul aria-label="Saved annotation locations" className="flex flex-col gap-2">
+      {!items && !error && <p role="status">{copy('inventoryLoading')}</p>}
+      {items?.length === 0 && <p role="status">{copy('inventoryEmpty')}</p>}
+      <ul aria-label={copy('inventoryList')} className="flex flex-col gap-2">
         {items?.map((item) => (
           <li key={item.id}>
             <Card className="flex flex-col gap-2">
               <p className="font-semibold">
-                Page {item.page} · paragraph {item.ordinal + 1}
+                {copy('inventoryLocator', { page: item.page, ordinal: item.ordinal + 1 })}
               </p>
               <label className="flex items-center gap-2 min-h-10">
                 <input
@@ -148,10 +157,10 @@ export function AnnotationManager({
                   onChange={(e) => setSelected(e.target.checked ? item.id : '')}
                   disabled={busy}
                 />
-                Confirm deletion of this annotation.
+                {copy('inventoryConfirm')}
               </label>
               <Button disabled={busy || selected !== item.id} onClick={() => void remove(item)}>
-                Delete selected annotation
+                {copy('inventoryDelete')}
               </Button>
             </Card>
           </li>

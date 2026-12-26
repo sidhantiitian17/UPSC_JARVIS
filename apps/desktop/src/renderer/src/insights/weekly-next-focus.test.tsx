@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -109,5 +110,40 @@ describe('Weekly next-focus', () => {
     await userEvent.click(screen.getByRole('button', { name: /retry weekly focus/i }))
     expect(await screen.findByText(/loaded ontology unavailable/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /open today/i })).not.toBeInTheDocument()
+  })
+})
+
+it('switches locale with stable measured evidence and navigation-only action', async () => {
+  const bridge = vi.fn(async () => ({ status: 200, body: snapshot }))
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api: bridge }
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <Routes>
+          <Route path="/" element={<WeeklyNextFocus />} />
+          <Route path="/today" element={<p>Today route owns review</p>} />
+        </Routes>
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const { rerender } = render(view('en'))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Load weekly focus' }))
+  })
+  expect(screen.getByText(/3 of 6 active PYQ cards/)).toBeVisible()
+  rerender(view('hi'))
+  expect(screen.getByText(/6 सक्रिय PYQ कार्डों में 3 मापे गए/)).toBeVisible()
+  expect(screen.getByText('Polity')).toBeVisible()
+  expect(bridge).toHaveBeenCalledTimes(1)
+  rerender(view('en'))
+  expect(screen.getByText(/3 of 6 active PYQ cards/)).toBeVisible()
+  rerender(view('hi'))
+  fireEvent.click(screen.getByRole('button', { name: 'पुनरावृत्ति के लिए आज खोलें' }))
+  expect(await screen.findByText('Today route owns review')).toBeVisible()
+  expect(bridge).toHaveBeenCalledTimes(1)
+  expect(bridge).toHaveBeenCalledWith({
+    method: 'GET',
+    path: '/review/next-focus',
+    body: undefined
   })
 })

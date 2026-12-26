@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
+import { usePyqCustomInsightsText } from '../i18n/screens/pyq-custom-insights'
 import { Button } from '../components/ui/button'
 
 type Props = {
@@ -18,12 +19,13 @@ type MockPreview = {
 type Quota = 5 | 10 | 20
 type Rubric = 'negative_third' | 'no_penalty'
 
-function message(error: unknown): string {
+type BuilderMessage = { key: 'builderError' } | { detail: string }
+function message(error: unknown): BuilderMessage | null {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return detail ? { detail } : null
   }
-  return 'Could not prepare the local mock. Try again.'
+  return { key: 'builderError' }
 }
 
 export function CustomMockBuilder({
@@ -33,6 +35,7 @@ export function CustomMockBuilder({
   onStarted,
   onStartPending
 }: Props): React.JSX.Element {
+  const text = usePyqCustomInsightsText()
   const mounted = useRef(false)
   const starting = useRef(false)
   useLayoutEffect(() => {
@@ -46,7 +49,7 @@ export function CustomMockBuilder({
   const [rubric, setRubric] = useState<Rubric>('negative_third')
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<{ key: string; result: MockPreview }>()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<BuilderMessage | null>(null)
   const params = new URLSearchParams({ paper, size: String(size), rubric })
   if (year) params.set('year', year)
   if (node) params.set('node', node)
@@ -98,20 +101,16 @@ export function CustomMockBuilder({
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-line p-3" aria-label="Custom PYQ mock">
+    <section className="space-y-3 rounded-lg border border-line p-3" aria-label={text('builder')}>
       <Button aria-expanded={open} onClick={() => setOpen(!open)} disabled={busy}>
-        {open ? 'Hide custom mock builder' : 'Build a custom mock'}
+        {text(open ? 'hideBuilder' : 'showBuilder')}
       </Button>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Use the paper, year and syllabus selected above. The keyword search is not used. Scored
-            mocks require owner-confirmed GS I questions with paper provenance. CSAT is browse-only
-            here. This is local practice, not an official UPSC score.
-          </p>
+          <p className="text-sm text-muted">{text('builderIntro')}</p>
           <div className="flex flex-wrap items-end gap-3">
             <label>
-              Question quota
+              {text('quota')}
               <select
                 className="mt-1 block rounded-md border border-line bg-surface p-2"
                 value={size}
@@ -121,13 +120,13 @@ export function CustomMockBuilder({
                   if (value === 5 || value === 10 || value === 20) setSize(value)
                 }}
               >
-                <option value={5}>5 questions</option>
-                <option value={10}>10 questions</option>
-                <option value={20}>20 questions</option>
+                <option value={5}>{text('quotaOption', { size: 5 })}</option>
+                <option value={10}>{text('quotaOption', { size: 10 })}</option>
+                <option value={20}>{text('quotaOption', { size: 20 })}</option>
               </select>
             </label>
             <label>
-              Practice rubric
+              {text('rubric')}
               <select
                 className="mt-1 block rounded-md border border-line bg-surface p-2"
                 value={rubric}
@@ -136,28 +135,28 @@ export function CustomMockBuilder({
                   setRubric(event.target.value === 'no_penalty' ? 'no_penalty' : 'negative_third')
                 }
               >
-                <option value="negative_third">One-third penalty</option>
-                <option value="no_penalty">No penalty</option>
+                <option value="negative_third">{text('thirdPenalty')}</option>
+                <option value="no_penalty">{text('noPenalty')}</option>
               </select>
             </label>
             <Button onClick={() => void loadPreview()} disabled={busy}>
-              Preview eligible questions
+              {text('preview')}
             </Button>
             <Button
               variant="primary"
               onClick={() => void start()}
               disabled={busy || !current?.can_start}
             >
-              Start timed mock
+              {text('start')}
             </Button>
           </div>
-          {busy && <p role="status">Checking your local question set…</p>}
+          {busy && <p role="status">{text('checking')}</p>}
           {current && (
             <p role="status">
-              {current.eligible} eligible for a quota of {size}. {current.reason}
+              {text('eligible', { eligible: current.eligible, size })} {current.reason}
             </p>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{'detail' in error ? error.detail : text(error.key)}</p>}
         </>
       )}
     </section>

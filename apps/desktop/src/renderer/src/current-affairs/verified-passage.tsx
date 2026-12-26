@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
+import { useCaStudyLinksText } from '../i18n/screens/ca-study-links'
 import { Button } from '../components/ui/button'
 
 type Response = components['schemas']['PassageOut']
@@ -16,6 +17,7 @@ export function VerifiedPassage({
   targetId: string
   disabled: boolean
 }): React.JSX.Element {
+  const t = useCaStudyLinksText()
   const [result, setResult] = useState<Response | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -54,21 +56,21 @@ export function VerifiedPassage({
         variant="secondary"
         onClick={() => void verify()}
       >
-        Verify selected linked passage
+        {t('verify')}
       </Button>
       {busy && (
         <p role="status" className="text-xs text-muted">
-          Checking exact local PDF edition…
+          {t('verifyBusy')}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          Could not verify the selected passage.
+          {t('verifyError')}
         </p>
       )}
       {result?.status === 'pending' && (
         <p role="status" className="text-sm text-muted">
-          Pending: the confirmed link or exact PDF edition cannot be verified.
+          {t('pending')}
         </p>
       )}
       {result?.status === 'verified' && result.passage && (
@@ -77,18 +79,16 @@ export function VerifiedPassage({
             {result.passage.quote}
           </blockquote>
           <p className="text-xs text-muted">
-            {result.passage.document_title} · page {result.passage.page} · characters{' '}
-            {result.passage.char_start}–{result.passage.char_end} (end exclusive) · PDF SHA-256{' '}
+            {t('passageMeta', {
+              title: result.passage.document_title,
+              page: result.passage.page,
+              start: result.passage.char_start,
+              end: result.passage.char_end
+            })}{' '}
             <code className="break-all">{result.passage.document_sha256}</code>
           </p>
-          {result.passage.truncated && (
-            <p className="text-xs text-muted">
-              Only the first 480 characters of the verified passage are displayed.
-            </p>
-          )}
-          <p className="text-xs text-muted">
-            Verified local PDF text, not article or legal facts. Nothing is recorded or graded.
-          </p>
+          {result.passage.truncated && <p className="text-xs text-muted">{t('truncated')}</p>}
+          <p className="text-xs text-muted">{t('passageDisclaimer')}</p>
         </>
       )}
     </section>

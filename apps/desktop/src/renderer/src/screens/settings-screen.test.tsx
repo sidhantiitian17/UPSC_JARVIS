@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { SettingsScreen } from './settings-screen'
@@ -46,6 +46,7 @@ function setup(
     secretsError?: string
     picked?: string | null
     dashboardSave?: { status: number; body: unknown }
+    rejectSettings?: boolean
   } = {}
 ): {
   api: Mock
@@ -131,6 +132,7 @@ function setup(
       }
     if (req.method === 'GET' && req.path === '/settings') return { status: 200, body: settings }
     if (req.method === 'PUT' && req.path === '/settings') {
+      if (opts.rejectSettings) return { status: 422, body: { detail: 'fixture validation' } }
       settings = { ...settings, ...(req.body as object) }
       return { status: 200, body: settings }
     }
@@ -655,4 +657,170 @@ it('offers the manual NotebookLM handoff from Settings', async () => {
   const card = within(await screen.findByRole('region', { name: 'NotebookLM' }))
   expect(card.getByRole('checkbox', { name: /only upload/i })).not.toBeChecked()
   expect(card.queryByRole('link')).not.toBeInTheDocument()
+})
+
+function settingsLocale(locale: 'en' | 'hi'): React.JSX.Element {
+  return (
+    <LocaleProvider locale={locale}>
+      <SettingsScreen />
+    </LocaleProvider>
+  )
+}
+
+it('preserves timer, exam and goal drafts and exact writes across locale changes', async () => {
+  const { api, secrets } = setup()
+  const rr = render(settingsLocale('en'))
+  await screen.findByLabelText('Focus minutes')
+  const change = (label: string, value: string): void => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  change('Focus minutes', '35')
+  change('Break minutes', '8')
+  change('Exam target', 'UPSC मूल 2029')
+  change('Exam date', '2029-05-16')
+  change('Daily goal minutes', '110')
+  change('Bad-day goal minutes', '30')
+  const before = api.mock.calls.length
+  rr.rerender(settingsLocale('hi'))
+  expect(screen.getByLabelText('फ़ोकस मिनट')).toHaveValue(35)
+  expect(screen.getByLabelText('ब्रेक के मिनट')).toHaveValue(8)
+  expect(screen.getByLabelText('परीक्षा का लक्ष्य')).toHaveValue('UPSC मूल 2029')
+  expect(screen.getByLabelText('परीक्षा की तारीख')).toHaveValue('2029-05-16')
+  expect(screen.getByLabelText('दैनिक लक्ष्य के मिनट')).toHaveValue(110)
+  expect(screen.getByLabelText('कम पढ़ाई वाले दिन के लक्ष्य के मिनट')).toHaveValue(30)
+  expect(api).toHaveBeenCalledTimes(before)
+  const expected = [
+    ['टाइमर सहेजें', { focus_minutes: 35, break_minutes: 8 }],
+    ['परीक्षा की तारीख सहेजें', { exam_date: '2029-05-16' }],
+    ['परीक्षा का लक्ष्य सहेजें', { exam_target: 'UPSC मूल 2029' }],
+    ['लक्ष्य सहेजें', { daily_goal_minutes: 110, bad_day_goal_minutes: 30 }]
+  ] as const
+  for (const [name, body] of expected) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith({ method: 'PUT', path: '/settings', body })
+    )
+  }
+  expect(
+    api.mock.calls
+      .filter(([req]) => req.method === 'PUT' && req.path === '/settings')
+      .map(([req]) => req.body)
+  ).toEqual(expected.map(([, body]) => body))
+  const completed = api.mock.calls.length
+  rr.rerender(settingsLocale('en'))
+  expect(screen.getByLabelText('Exam target')).toHaveValue('UPSC मूल 2029')
+  expect(screen.getByLabelText('Daily goal minutes')).toHaveValue(110)
+  expect(api).toHaveBeenCalledTimes(completed)
+  expect(secrets.set).not.toHaveBeenCalled()
+  expect(secrets.delete).not.toHaveBeenCalled()
+})
+
+it('preserves sleep, pet and independent Focus Guard draft permissions across locale changes', async () => {
+  const { api, secrets } = setup()
+  const pet = {
+    event: vi.fn(),
+    status: vi.fn(async () => ({ available: true, mode: 'coach' })),
+    setMode: vi.fn(async () => undefined),
+    test: vi.fn(async () => true)
+  }
+  const focus = {
+    setEnabled: vi.fn(async () => undefined),
+    setSession: vi.fn(),
+    sync: vi.fn(async () => undefined)
+  }
+  ;(window as unknown as { jarvis: { pet: unknown; focus: unknown } }).jarvis.pet = pet
+  ;(window as unknown as { jarvis: { pet: unknown; focus: unknown } }).jarvis.focus = focus
+  const rr = render(settingsLocale('en'))
+  await screen.findByText('Your pet is connected.')
+  const change = (label: string, value: string): void => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Sleep guard' }))
+  change('Sleep starts', '22:45')
+  change('Sleep ends', '05:15')
+  change('Pet mode', 'strict')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Focus Guard' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Doomscroll detector' }))
+  change('Custom app rules', 'My Game = distraction')
+  const before = api.mock.calls.length
+  rr.rerender(settingsLocale('hi'))
+  expect(screen.getByRole('checkbox', { name: 'नींद का रिमाइंडर' })).not.toBeChecked()
+  expect(screen.getByLabelText('सोने का समय')).toHaveValue('22:45')
+  expect(screen.getByLabelText('जागने का समय')).toHaveValue('05:15')
+  expect(screen.getByLabelText('पेट का मोड')).toHaveValue('strict')
+  expect(screen.getByRole('checkbox', { name: 'फ़ोकस गार्ड' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'डूमस्क्रॉल डिटेक्टर' })).toBeChecked()
+  expect(screen.getByLabelText('अपने ऐप के नियम')).toHaveValue('My Game = distraction')
+  expect(api).toHaveBeenCalledTimes(before)
+  expect(focus.setEnabled).not.toHaveBeenCalled()
+  expect(focus.sync).not.toHaveBeenCalled()
+  expect(pet.setMode).not.toHaveBeenCalled()
+  expect(pet.test).not.toHaveBeenCalled()
+  expect(secrets.set).not.toHaveBeenCalled()
+  const expected = [
+    [
+      'नींद का रिमाइंडर सहेजें',
+      { sleep_guard_enabled: false, sleep_start: '22:45', sleep_end: '05:15' }
+    ],
+    ['पेट का मोड सहेजें', { pet_mode: 'strict' }],
+    [
+      'फ़ोकस गार्ड सहेजें',
+      {
+        focus_guard_enabled: true,
+        doomscroll_enabled: true,
+        focus_app_rules: [{ app: 'My Game', category: 'distraction' }]
+      }
+    ]
+  ] as const
+  for (const [name, body] of expected) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith({ method: 'PUT', path: '/settings', body })
+    )
+  }
+  expect(
+    api.mock.calls
+      .filter(([req]) => req.method === 'PUT' && req.path === '/settings')
+      .map(([req]) => req.body)
+  ).toEqual(expected.map(([, body]) => body))
+  await waitFor(() => expect(focus.sync).toHaveBeenCalledTimes(1))
+  expect(focus.setEnabled).toHaveBeenCalledTimes(1)
+  expect(focus.setEnabled).toHaveBeenCalledWith(true)
+  expect(pet.setMode).toHaveBeenCalledTimes(1)
+  expect(pet.setMode).toHaveBeenCalledWith('strict')
+  fireEvent.click(screen.getByRole('button', { name: 'हैलो कहें' }))
+  await screen.findByText('आपके पेट ने हैलो कहा।')
+  expect(pet.test).toHaveBeenCalledTimes(1)
+  const completed = api.mock.calls.length
+  rr.rerender(settingsLocale('en'))
+  expect(screen.getByLabelText('Custom app rules')).toHaveValue('My Game = distraction')
+  expect(screen.getByText('Your pet said hello.')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(completed)
+  expect(secrets.set).not.toHaveBeenCalled()
+  expect(secrets.delete).not.toHaveBeenCalled()
+})
+
+it('relocalizes a stored form error and raw invalid app rule without repeating saves', async () => {
+  const { api } = setup({ rejectSettings: true })
+  const rr = render(settingsLocale('en'))
+  await screen.findByLabelText('Focus minutes')
+  fireEvent.change(screen.getByLabelText('Focus minutes'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save timer' }))
+  await screen.findByText('Focus must be 5–180 minutes and break 1–60 minutes.')
+  fireEvent.change(screen.getByLabelText('Custom app rules'), { target: { value: 'My App = गलत' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Focus Guard' }))
+  await screen.findByText(/Could not read "My App = गलत"/)
+  const before = api.mock.calls.length
+  rr.rerender(settingsLocale('hi'))
+  expect(screen.getByText('फ़ोकस 5–180 मिनट और ब्रेक 1–60 मिनट का होना चाहिए।')).toBeVisible()
+  expect(screen.getByText(/"My App = गलत"/)).toBeVisible()
+  expect(screen.getByLabelText('अपने ऐप के नियम')).toHaveValue('My App = गलत')
+  expect(api).toHaveBeenCalledTimes(before)
+  rr.rerender(settingsLocale('en'))
+  expect(screen.getByText('Focus must be 5–180 minutes and break 1–60 minutes.')).toBeVisible()
+  expect(screen.getByText(/Could not read "My App = गलत"/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(before)
+  expect(
+    api.mock.calls.filter(([req]) => req.method === 'PUT' && req.path === '/settings')
+  ).toHaveLength(1)
 })

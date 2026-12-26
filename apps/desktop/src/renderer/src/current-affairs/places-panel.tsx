@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import outlines from './india-outlines.json'
+import { useCaPlacesText, type CaPlacesKey } from '../i18n/screens/ca-places'
 
 type Headline = components['schemas']['CurrentAffairsEntryOut']
 type Ref = Pick<Headline, 'source_id' | 'url' | 'title' | 'published_at'>
@@ -19,9 +20,9 @@ type Pin = Ref & {
 const PATH = '/current-affairs/places'
 const field = 'mt-1 w-full rounded-lg border border-line bg-app-bg p-2 text-sm'
 const dates = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
-const dated = (value: string): string => {
+const dated = (value: string, invalid: string): string => {
   const day = new Date(value)
-  return Number.isFinite(day.getTime()) ? dates.format(day) : 'Unrecognised saved date'
+  return Number.isFinite(day.getTime()) ? dates.format(day) : invalid
 }
 const ref = ({ source_id, url, title, published_at }: Headline): Ref => ({
   source_id,
@@ -36,11 +37,12 @@ function inFrame(pin: Pin): boolean {
 }
 
 function IndiaMap({ pins }: { pins: Pin[] }): React.JSX.Element {
+  const t = useCaPlacesText()
   return (
     <figure className="rounded-lg border border-line p-3">
       <svg
         role="img"
-        aria-label="India state outlines and numbered saved places"
+        aria-label={t('map')}
         viewBox="-8 -8 356 356"
         className="mx-auto w-full max-w-md"
       >
@@ -75,15 +77,13 @@ function IndiaMap({ pins }: { pins: Pin[] }): React.JSX.Element {
           )
         })}
       </svg>
-      <figcaption className="text-xs text-muted">
-        India · DataMeet India community, Admin2 b3fbbde · CC BY 4.0. Simplified state and territory
-        outlines only, not official boundaries. Numbers match the list below; points may overlap.
-      </figcaption>
+      <figcaption className="text-xs text-muted">{t('mapCaption')}</figcaption>
     </figure>
   )
 }
 
 export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Element {
+  const t = useCaPlacesText()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Pin[] | null>(null)
   const [selected, setSelected] = useState('')
@@ -93,7 +93,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
   const [confirmed, setConfirmed] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CaPlacesKey | null>(null)
   const [revision, setRevision] = useState(0)
   const entry = entries.find((value) => identity(value) === selected)
   const latitude = Number(lat)
@@ -116,7 +116,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
         if (active) setItems(data.items)
       })
       .catch(() => {
-        if (active) setError('Could not load local place pins.')
+        if (active) setError('loadError')
       })
     return () => {
       active = false
@@ -126,7 +126,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
   async function save(): Promise<void> {
     if (!entry || !confirmed || !coordinatesValid || !name.trim() || busy || items === null) return
     setBusy(true)
-    setError('')
+    setError(null)
     setConfirmed(false)
     try {
       const result = await api<Pin>('POST', PATH, {
@@ -141,7 +141,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
       setLat('')
       setLon('')
     } catch {
-      setError('Pin was not confirmed. Reopen the saved headline or check for a duplicate.')
+      setError('saveError')
     } finally {
       setBusy(false)
     }
@@ -151,12 +151,12 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
     if (busy || removing !== id) return
     setBusy(true)
     setRemoving(null)
-    setError('')
+    setError(null)
     try {
       await api('DELETE', `${PATH}/${encodeURIComponent(id)}`, { confirm: true })
       setItems((old) => old?.filter((item) => item.id !== id) ?? null)
     } catch {
-      setError('Removal was not confirmed. Refresh the saved pins before retrying.')
+      setError('removeError')
     } finally {
       setBusy(false)
     }
@@ -166,10 +166,8 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
     <Card className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">Places in news</h2>
-          <p className="text-sm text-muted">
-            Build your own local place list from dated headlines.
-          </p>
+          <h2 className="text-xl font-semibold">{t('title')}</h2>
+          <p className="text-sm text-muted">{t('intro')}</p>
         </div>
         <Button
           aria-expanded={open}
@@ -178,35 +176,32 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
             setOpen(!open)
             setConfirmed(false)
             setRemoving(null)
-            setError('')
+            setError(null)
             if (!open) setItems(null)
           }}
         >
-          {open ? 'Close places in news' : 'Open places in news'}
+          {t(open ? 'close' : 'open')}
         </Button>
       </header>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Owner-entered coordinates, not verified geography. No map service, geocoding or location
-            inference is used.
-          </p>
+          <p className="text-sm text-muted">{t('disclaimer')}</p>
           {error && (
             <p role="alert" className="text-sm text-danger">
-              {error}
+              {t(error)}
             </p>
           )}
           <Button
             disabled={busy}
             onClick={() => {
               setItems(null)
-              setError('')
+              setError(null)
               setConfirmed(false)
               setRemoving(null)
               setRevision((current) => current + 1)
             }}
           >
-            Refresh saved pins
+            {t('refresh')}
           </Button>
           <form
             className="space-y-3 rounded-lg border border-line p-3"
@@ -216,7 +211,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
             }}
           >
             <label className="block text-sm">
-              Saved headline
+              {t('headline')}
               <select
                 className={field}
                 value={entry ? selected : ''}
@@ -226,16 +221,16 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                   setConfirmed(false)
                 }}
               >
-                <option value="">Choose a dated headline from the digest</option>
+                <option value="">{t('chooseHeadline')}</option>
                 {entries.map((headline) => (
                   <option key={identity(headline)} value={identity(headline)}>
-                    {dated(headline.published_at)} · {headline.title}
+                    {dated(headline.published_at, t('invalidDate'))} · {headline.title}
                   </option>
                 ))}
               </select>
             </label>
             <label className="block text-sm">
-              Place name
+              {t('name')}
               <input
                 className={field}
                 value={name}
@@ -249,7 +244,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
             </label>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-sm">
-                Latitude
+                {t('latitude')}
                 <input
                   className={field}
                   type="number"
@@ -263,10 +258,10 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                     setConfirmed(false)
                   }}
                 />
-                <span className="text-xs text-muted">−90 to 90</span>
+                <span className="text-xs text-muted">{t('latitudeRange')}</span>
               </label>
               <label className="block text-sm">
-                Longitude
+                {t('longitude')}
                 <input
                   className={field}
                   type="number"
@@ -280,7 +275,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                     setConfirmed(false)
                   }}
                 />
-                <span className="text-xs text-muted">−180 to 180</span>
+                <span className="text-xs text-muted">{t('longitudeRange')}</span>
               </label>
             </div>
             <label className="flex items-center gap-2 text-sm">
@@ -290,7 +285,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                 disabled={busy || !entry}
                 onChange={(event) => setConfirmed(event.currentTarget.checked)}
               />
-              These are my chosen coordinates, not a verified location.
+              {t('confirm')}
             </label>
             <Button
               type="submit"
@@ -298,43 +293,43 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                 busy || items === null || !entry || !name.trim() || !confirmed || !coordinatesValid
               }
             >
-              Save owner pin
+              {t('save')}
             </Button>
           </form>
           {items && <IndiaMap pins={items} />}
           {items === null ? (
             !error && (
               <p role="status" className="text-sm text-muted">
-                Loading saved pins…
+                {t('loading')}
               </p>
             )
           ) : items.length === 0 ? (
-            <p className="text-sm text-muted">No saved place pins.</p>
+            <p className="text-sm text-muted">{t('empty')}</p>
           ) : (
-            <ul aria-label="Saved place pins" className="divide-y divide-line">
+            <ul aria-label={t('list')} className="divide-y divide-line">
               {items.map((item, index) => (
                 <li key={item.id} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs text-muted">
                         #{index + 1}
-                        {!inFrame(item) && ' · Outside map'}
+                        {!inFrame(item) && ` · ${t('outside')}`}
                       </p>
                       <h3 className="font-semibold break-words">{item.name}</h3>
                       <p className="text-sm tabular-nums">
-                        {item.latitude}° latitude · {item.longitude}° longitude
+                        {t('coordinates', { latitude: item.latitude, longitude: item.longitude })}
                       </p>
                     </div>
                     <Button
                       disabled={busy}
-                      aria-label={`Remove ${item.name}`}
+                      aria-label={t('removeName', { name: item.name })}
                       onClick={() => setRemoving(item.id)}
                     >
-                      Remove pin
+                      {t('remove')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted">
-                    {dated(item.published_at)} · {item.source_id} ·{' '}
+                    {dated(item.published_at, t('invalidDate'))} · {item.source_id} ·{' '}
                     {item.source_current ? (
                       <a
                         className="underline"
@@ -345,16 +340,16 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
                         {item.title}
                       </a>
                     ) : (
-                      <span>{item.title} (Saved source changed or missing)</span>
+                      <span>{t('sourceChanged', { title: item.title })}</span>
                     )}
                   </p>
                   {removing === item.id && (
                     <div className="flex flex-wrap gap-2">
                       <Button disabled={busy} onClick={() => void remove(item.id)}>
-                        Confirm remove pin
+                        {t('confirmRemove')}
                       </Button>
                       <Button disabled={busy} onClick={() => setRemoving(null)}>
-                        Cancel removal
+                        {t('cancelRemove')}
                       </Button>
                     </div>
                   )}

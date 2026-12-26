@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { StudyCardPanel } from './study-card-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 import { api } from '../api/client'
 
 vi.mock('../api/client', () => ({ api: vi.fn() }))
@@ -57,4 +58,60 @@ it('review preview is separate and only explicit save submits the exact selectio
   expect(save).toBeDisabled()
   view.unmount()
   expect(vi.mocked(api).mock.calls.filter((c) => c[0] === 'POST')).toHaveLength(1)
+})
+
+it('keeps free self-check and explicit passage-only queue save separate across locale switches', async () => {
+  vi.mocked(api).mockImplementation(
+    async (method) =>
+      (method === 'GET'
+        ? {
+            ...preview,
+            cards: [{ before: 'The plot used ', answer: '12', after: ' units today.' }]
+          }
+        : { card_id: 3, question_id: 4 }) as never
+  )
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <StudyCardPanel documentId={1} chunk={chunk} onClose={() => undefined} />
+    </LocaleProvider>
+  )
+  const user = userEvent.setup()
+  const rr = render(view('en'))
+  await screen.findByRole('button', { name: 'Reveal answer' })
+  const reads = vi.mocked(api).mock.calls.length
+  rr.rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'अंश से याद करने का अभ्यास' })).toBeVisible()
+  expect(screen.getByLabelText('छूटा हुआ शब्द')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByRole('button', { name: 'जवाब दिखाएँ' }))
+  expect(screen.getByText('12')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByRole('button', { name: 'रिव्यू के लिए क्लोज़ कार्ड देखें' }))
+  expect(screen.getByText(preview.schedulable[0].stem)).toBeVisible()
+  expect(screen.getByText(chunk.text)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'रिव्यू कतार में सहेजें' })).toBeDisabled()
+  await user.click(screen.getByRole('checkbox'))
+  rr.rerender(view('en'))
+  expect(screen.getByRole('checkbox')).toBeChecked()
+  expect(screen.getByText(preview.schedulable[0].stem)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByRole('button', { name: 'Save to review queue' }))
+  expect(await screen.findByText(/Saved to the existing review queue/)).toBeVisible()
+  expect(vi.mocked(api).mock.calls.filter(([method]) => method === 'POST')).toEqual([
+    [
+      'POST',
+      '/library/documents/1/chunks/17/study-cards/save',
+      {
+        source_digest: preview.source_digest,
+        preview_id: preview.schedulable[0].preview_id,
+        confirmed: true
+      }
+    ]
+  ])
+  rr.rerender(view('hi'))
+  expect(
+    screen.getByText(/रिव्यू कतार में सहेजा गया। कोई रेटिंग या अध्ययन क्रेडिट नहीं जोड़ा गया/)
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'रिव्यू कतार में सहेजें' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(reads + 1)
 })

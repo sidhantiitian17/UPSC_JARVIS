@@ -13,33 +13,22 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { usePyqPracticeText } from '../i18n/screens/pyq-practice'
 import { PracticeSourcePanel } from './practice-source-panel'
 import { DistractorNotes } from './distractor-notes'
 import { WordingCues } from './trap-lab'
 
 const choices = ['a', 'b', 'c', 'd'] as const
 const probabilities = [25, 50, 75, 90, 100] as const
-const kinds: Record<PyqMistakeType, string> = {
-  conceptual: 'Concept gap',
-  revision: 'Recall or revision gap',
-  silly: 'Avoidable reading or arithmetic slip',
-  over_elimination: 'Wrong elimination'
-}
-const outcomes: Record<PyqPracticeResult['outcome'], string> = {
-  correct: 'Correct for this local practice answer.',
-  incorrect: 'Incorrect for this local practice answer.',
-  unscored: 'Saved as unscored. There is no verified owner answer for this question.',
-  skipped: 'Skipped. No score was recorded.',
-  expired: 'Time was up. No score was recorded.',
-  stale: 'The question or answer changed. Start a new attempt. No score was recorded.'
-}
+const kinds: PyqMistakeType[] = ['conceptual', 'revision', 'silly', 'over_elimination']
 
-function explain(error: unknown): string {
+type PracticeMessage = { key: 'attemptError' } | { detail: string }
+function explain(error: unknown): PracticeMessage | null {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return detail ? { detail } : null
   }
-  return 'Could not save the attempt. Try again when the local service is running.'
+  return { key: 'attemptError' }
 }
 
 export function PracticePanel({
@@ -47,7 +36,7 @@ export function PracticePanel({
   initialResult = null,
   onFinished,
   onThreePass,
-  backLabel = 'Back to questions',
+  backLabel,
   onBack
 }: {
   attempt: PyqPractice
@@ -57,6 +46,7 @@ export function PracticePanel({
   backLabel?: string
   onBack: () => void
 }): React.JSX.Element {
+  const text = usePyqPracticeText()
   const deadline = Date.parse(attempt.expires_at)
   const [now, setNow] = useState(Date.now)
   const [chosen, setChosen] = useState<PyqPracticeChoice>(null)
@@ -65,7 +55,7 @@ export function PracticePanel({
   const [mistake, setMistake] = useState<PyqMistakeType | ''>('')
   const [handoff, setHandoff] = useState<PyqPracticeHandoff | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PracticeMessage | null>(null)
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000))
 
   useEffect(() => {
@@ -108,26 +98,28 @@ export function PracticePanel({
 
   return (
     <Card className="max-w-3xl">
-      <section aria-label="Timed PYQ practice" className="flex flex-col gap-4">
+      <section aria-label={text('practice')} className="flex flex-col gap-4">
         <header className="flex flex-wrap items-center gap-3">
           <Button disabled={busy} onClick={onBack}>
-            {backLabel}
+            {backLabel === 'Back to three-pass plan'
+              ? text('backThreePass')
+              : (backLabel ?? text('backQuestions'))}
           </Button>
           <h2 className="font-semibold">
-            Timed practice · {attempt.year} Prelims {attempt.paper === 'csat' ? 'CSAT' : 'GS-I'} · Q
-            {attempt.number}
+            {text('practiceHeading', {
+              year: attempt.year,
+              paper: attempt.paper === 'csat' ? 'CSAT' : 'GS-I',
+              number: attempt.number
+            })}
           </h2>
           {!result && (
-            <time aria-label="Time remaining" className="ml-auto font-mono tabular-nums">
+            <time aria-label={text('timeRemaining')} className="ml-auto font-mono tabular-nums">
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
             </time>
           )}
         </header>
 
-        <p className="text-sm text-muted">
-          Two minutes. An owner-confirmed answer can give a practice verdict. This is not an
-          official score.
-        </p>
+        <p className="text-sm text-muted">{text('intro')}</p>
         <ReportWrong
           key={attempt.question_id}
           kind="pyq"
@@ -137,7 +129,7 @@ export function PracticePanel({
         />
         {attempt.resumed && (
           <p role="status" className="text-sm text-muted">
-            Resumed your unfinished attempt. The original deadline still applies.
+            {text('resumed')}
           </p>
         )}
         <fieldset
@@ -168,7 +160,7 @@ export function PracticePanel({
         </fieldset>
         {!result && (
           <label className="flex flex-col gap-1 text-sm">
-            Confidence before reveal (optional)
+            {text('confidence')}
             <select
               className="min-h-10 max-w-xs rounded-lg border border-line bg-app-bg px-2"
               disabled={busy || chosen === null || seconds === 0}
@@ -177,10 +169,10 @@ export function PracticePanel({
                 setConfidence(e.target.value ? (Number(e.target.value) as PyqConfidencePct) : '')
               }
             >
-              <option value="">No estimate</option>
+              <option value="">{text('noEstimate')}</option>
               {probabilities.map((p) => (
                 <option key={p} value={p}>
-                  {p}% likely correct
+                  {text('likely', { pct: p })}
                 </option>
               ))}
             </select>
@@ -188,15 +180,16 @@ export function PracticePanel({
         )}
         {attempt.source_url ? (
           <p className="break-all text-sm text-muted">
-            Recorded paper source{attempt.page ? `, page ${attempt.page}` : ''}:{' '}
-            {attempt.source_url}
+            {attempt.page
+              ? text('paperSourcePage', { page: attempt.page, url: attempt.source_url })
+              : text('paperSource', { url: attempt.source_url })}
           </p>
         ) : (
-          <p className="text-sm text-muted">An official-format paper reference was not recorded.</p>
+          <p className="text-sm text-muted">{text('missingPaper')}</p>
         )}
         {error && (
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'detail' in error ? error.detail : text(error.key)}
           </p>
         )}
         {!result && (
@@ -207,19 +200,19 @@ export function PracticePanel({
                 disabled={busy || chosen === null}
                 onClick={() => void complete(chosen)}
               >
-                Submit practice answer
+                {text('submit')}
               </Button>
             )}
             <Button disabled={busy} onClick={() => void complete(null)}>
-              {seconds === 0 ? 'Record timeout' : 'Skip question'}
+              {text(seconds === 0 ? 'timeout' : 'skip')}
             </Button>
           </div>
         )}
         {result && (
           <p role="status" className="font-semibold">
-            {outcomes[result.outcome]}
+            {text(result.outcome)}
             {result.correct_choice &&
-              ` Owner-confirmed answer: ${result.correct_choice.toUpperCase()}.`}
+              ` ${text('ownerAnswer', { letter: result.correct_choice.toUpperCase() })}`}
           </p>
         )}
         {(result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
@@ -229,7 +222,7 @@ export function PracticePanel({
           attempt.paper === 'gs-paper-1' &&
           (result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
             <div>
-              <Button onClick={() => onThreePass(attempt)}>Open three-pass plan</Button>
+              <Button onClick={() => onThreePass(attempt)}>{text('openThreePass')}</Button>
             </div>
           )}
         {(result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
@@ -237,36 +230,36 @@ export function PracticePanel({
         )}
         {result && <WordingCues attemptId={attempt.attempt_id} />}
         {result?.confidence_pct != null && (
-          <p className="text-sm text-muted">Recorded confidence: {result.confidence_pct}%</p>
+          <p className="text-sm text-muted">
+            {text('recordedConfidence', { pct: result.confidence_pct })}
+          </p>
         )}
         {result?.outcome === 'incorrect' && !handoff && (
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-sm">
-              Mistake type
+              {text('mistake')}
               <select
                 value={mistake}
                 disabled={busy}
                 onChange={(e) => setMistake(e.target.value as PyqMistakeType | '')}
                 className="min-h-10 min-w-40 rounded-lg border border-line bg-app-bg px-2"
               >
-                <option value="">Choose a mistake type</option>
-                {Object.entries(kinds).map(([id, label]) => (
+                <option value="">{text('chooseMistake')}</option>
+                {kinds.map((id) => (
                   <option key={id} value={id}>
-                    {label}
+                    {text(id)}
                   </option>
                 ))}
               </select>
             </label>
             <Button disabled={busy || !mistake} onClick={() => void addReview()}>
-              Add mistake to Review
+              {text('addMistake')}
             </Button>
           </div>
         )}
         {handoff && (
           <p role="status" className="text-sm text-muted">
-            {handoff.card_id === null
-              ? 'The Review card was deleted. Start a new attempt to add it again.'
-              : 'Added to your review queue. It will appear when due.'}
+            {text(handoff.card_id === null ? 'deletedReview' : 'addedReview')}
           </p>
         )}
       </section>

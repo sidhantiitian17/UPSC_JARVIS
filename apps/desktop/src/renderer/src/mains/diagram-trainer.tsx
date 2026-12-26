@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  MAINS_WORKSHOP_MESSAGES,
+  type MainsWorkshopMessageKey
+} from '../i18n/screens/mains-workshop'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -116,6 +122,57 @@ const TEMPLATES: Record<TemplateId, Template> = {
   }
 }
 
+const TEMPLATE_COPY = {
+  flowchart: {
+    title: 'diagramFlowTitle',
+    guidance: 'diagramFlowGuide',
+    relation: 'diagramFlowRelation'
+  },
+  hub: { title: 'diagramHubTitle', guidance: 'diagramHubGuide', relation: 'diagramHubRelation' },
+  comparison: {
+    title: 'diagramCompareTitle',
+    guidance: 'diagramCompareGuide',
+    relation: 'diagramCompareRelation'
+  },
+  timeline: {
+    title: 'diagramTimelineTitle',
+    guidance: 'diagramTimelineGuide',
+    relation: 'diagramTimelineRelation'
+  }
+} as const
+const REASON_COPY: Record<DiagramIntent, MainsWorkshopMessageKey> = {
+  sequence: 'diagramReasonSequence',
+  dimensions: 'diagramReasonDimensions',
+  comparison: 'diagramReasonComparison',
+  chronology: 'diagramReasonChronology'
+}
+const FIELD_COPY: Record<string, MainsWorkshopMessageKey> = {
+  'First step': 'diagramFirst',
+  'Second step': 'diagramSecond',
+  'Third step': 'diagramThird',
+  'Central issue': 'diagramCentral',
+  'Top left dimension': 'diagramTopLeft',
+  'Top right dimension': 'diagramTopRight',
+  'Bottom left dimension': 'diagramBottomLeft',
+  'Bottom right dimension': 'diagramBottomRight',
+  'Shared criterion': 'diagramCriterion',
+  'First option': 'diagramFirstOption',
+  'Second option': 'diagramSecondOption',
+  'Earlier milestone': 'diagramEarlier',
+  'Middle milestone': 'diagramMiddle',
+  'Later milestone': 'diagramLater'
+}
+type LocalCopy = (key: MainsWorkshopMessageKey, vars?: Record<string, string | number>) => string
+
+/** Field cues are authored metadata. Scene node labels, coordinates and saved bytes are never translated. */
+function displayField(field: string, m: LocalCopy): string {
+  if (Object.prototype.hasOwnProperty.call(FIELD_COPY, field)) return m(FIELD_COPY[field])
+  const extra = /^Extra node (\d+)$/.exec(field)
+  if (extra) return m('diagramExtra', { number: extra[1] })
+  const node = /^Node (\d+)$/.exec(field)
+  return node ? m('diagramNode', { number: node[1] }) : field
+}
+
 function templateScene(kind: TemplateId, blank = false): Scene {
   const template = TEMPLATES[kind]
   return {
@@ -132,20 +189,21 @@ function templateScene(kind: TemplateId, blank = false): Scene {
 }
 
 function Diagram({
-  template,
   kind,
   scene,
   drawing,
   onPointer,
   onNudge
 }: {
-  template: Template
   kind: TemplateId
   scene: Scene
   drawing: boolean
   onPointer: (phase: 'down' | 'move' | 'up', x: number, y: number, nodeId?: string) => void
   onNudge: (nodeId: string, dx: number, dy: number) => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsWorkshopMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_WORKSHOP_MESSAGES, locale, key, vars)
   const arrow = useId()
   const byId = new Map(scene.nodes.map((node) => [node.id, node]))
   const visible = scene.nodes.map((node) => node.label.trim() || 'Unlabelled')
@@ -161,7 +219,19 @@ function Diagram({
   return (
     <svg
       role="group"
-      aria-label={`${template.title}: ${template.relation} ${scene.nodes.map((node, i) => `${node.field}: ${visible[i]}`).join('; ')}; ${scene.strokes.length} freehand stroke${scene.strokes.length === 1 ? '' : 's'}`}
+      aria-label={m('diagramAccessible', {
+        title: m(TEMPLATE_COPY[kind].title),
+        relation: m(TEMPLATE_COPY[kind].relation),
+        nodes: scene.nodes
+          .map(
+            (node) =>
+              displayField(node.field, m) + ': ' + (node.label.trim() || m('diagramUnlabelled'))
+          )
+          .join('; '),
+        strokes: m(scene.strokes.length === 1 ? 'diagramStrokeOne' : 'diagramStrokeMore', {
+          count: scene.strokes.length
+        })
+      })}
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       className="block w-full max-w-xl text-fg"
       focusable="false"
@@ -269,7 +339,7 @@ function Diagram({
           data-node-id={node.id}
           tabIndex={0}
           role="button"
-          aria-label={`Move ${node.field} node with arrow keys`}
+          aria-label={m('diagramMoveNode', { field: displayField(node.field, m) })}
           style={{ cursor: drawing ? 'crosshair' : 'move' }}
           onKeyDown={(event) => {
             const step = event.shiftKey ? 20 : 5
@@ -315,6 +385,9 @@ function Diagram({
 }
 
 export function DiagramTrainer(): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsWorkshopMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_WORKSHOP_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<TemplateId>('flowchart')
   const template = TEMPLATES[kind]
@@ -327,8 +400,8 @@ export function DiagramTrainer(): React.JSX.Element {
   const [connectTo, setConnectTo] = useState('')
   const [savedRevision, setSavedRevision] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
-  const [error, setError] = useState('')
+  const [status, setStatus] = useState<MainsWorkshopMessageKey | ''>('')
+  const [error, setError] = useState<MainsWorkshopMessageKey | ''>('')
   const extraCount = useRef(0)
   const pointer = useRef<{ mode: 'stroke' | 'drag'; nodeId?: string } | null>(null)
   const deadline = sketch.phase === 'running' ? sketch.deadline : undefined
@@ -497,11 +570,9 @@ export function DiagramTrainer(): React.JSX.Element {
         }
       })
       setSavedRevision(saved.revision)
-      setStatus('Sketch saved for this template.')
+      setStatus('diagramSaved')
     } catch {
-      setError(
-        'Sketch could not be saved. Your sketch stays here; load the saved one if it changed elsewhere.'
-      )
+      setError('diagramSaveError')
     } finally {
       setBusy(false)
     }
@@ -516,7 +587,7 @@ export function DiagramTrainer(): React.JSX.Element {
       const saved = await api<Saved | null>('GET', path)
       if (!saved) {
         setSavedRevision(null)
-        setStatus('No saved sketch for this template yet.')
+        setStatus('diagramNoSaved')
         return
       }
       setScene({
@@ -532,9 +603,9 @@ export function DiagramTrainer(): React.JSX.Element {
         strokes: saved.scene.strokes
       })
       setSavedRevision(saved.revision)
-      setStatus('Saved sketch loaded.')
+      setStatus('diagramLoaded')
     } catch {
-      setError('Saved sketch could not be loaded. Your sketch stays here.')
+      setError('diagramLoadError')
     } finally {
       setBusy(false)
     }
@@ -548,9 +619,9 @@ export function DiagramTrainer(): React.JSX.Element {
     try {
       await api('DELETE', path, { revision: savedRevision })
       setSavedRevision(null)
-      setStatus('Saved sketch deleted.')
+      setStatus('diagramDeleted')
     } catch {
-      setError('Saved sketch could not be deleted. Load it again and retry.')
+      setError('diagramDeleteError')
     } finally {
       setBusy(false)
     }
@@ -558,12 +629,12 @@ export function DiagramTrainer(): React.JSX.Element {
 
   const nodeOptions = scene.nodes.map((node) => (
     <option key={node.id} value={node.id}>
-      {node.field}: {node.label.trim() || 'Unlabelled'}
+      {displayField(node.field, m)}: {node.label.trim() || m('diagramUnlabelled')}
     </option>
   ))
 
   return (
-    <Card role="region" aria-label="Diagram trainer">
+    <Card role="region" aria-label={m('diagramHeading')}>
       <Button
         variant="ghost"
         className="w-full justify-between px-0 text-left"
@@ -576,19 +647,14 @@ export function DiagramTrainer(): React.JSX.Element {
           reset('flowchart')
         }}
       >
-        Diagram trainer
+        {m('diagramHeading')}
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </Button>
       {open && (
         <div className="mt-3 space-y-3 border-t border-line pt-4">
-          <p className="text-sm text-muted">
-            Practice a mental sketch or make a temporary one here. No answer, score or XP is
-            created. The sketch stays on this screen until reset, switching templates or closing,
-            unless you explicitly save it for this template. Closing during a timed sketch discards
-            the sketch and timer; timed sketches cannot be saved.
-          </p>
+          <p className="text-sm text-muted">{m('diagramIntro')}</p>
           <label className="block text-sm font-medium">
-            Diagram template
+            {m('diagramTemplate')}
             <select
               className="mt-1 min-h-10 w-full rounded-lg border border-line bg-surface-2 px-3"
               value={kind}
@@ -600,26 +666,26 @@ export function DiagramTrainer(): React.JSX.Element {
                 reset(next)
               }}
             >
-              {Object.entries(TEMPLATES).map(([id, t]) => (
+              {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => (
                 <option key={id} value={id}>
-                  {t.title}
+                  {m(TEMPLATE_COPY[id].title)}
                 </option>
               ))}
             </select>
           </label>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block text-sm font-medium">
-              What must the diagram show?
+              {m('diagramIntent')}
               <select
                 className="mt-1 block min-h-10 rounded-lg border border-line bg-surface-2 px-3"
                 value={intent}
                 disabled={sketch.phase !== 'free'}
                 onChange={(event) => setIntent(event.target.value as DiagramIntent)}
               >
-                <option value="sequence">Causes or steps</option>
-                <option value="dimensions">Dimensions of an issue</option>
-                <option value="comparison">Compare options</option>
-                <option value="chronology">Change over time</option>
+                <option value="sequence">{m('diagramCauses')}</option>
+                <option value="dimensions">{m('diagramDimensions')}</option>
+                <option value="comparison">{m('diagramCompare')}</option>
+                <option value="chronology">{m('diagramChange')}</option>
               </select>
             </label>
             <Button
@@ -630,20 +696,21 @@ export function DiagramTrainer(): React.JSX.Element {
                 reset(next)
               }}
             >
-              Suggest diagram
+              {m('diagramSuggest')}
             </Button>
             <p role="status" className="text-sm text-muted">
-              Suggested: {TEMPLATES[suggestDiagram(intent).template].title} —{' '}
-              {suggestDiagram(intent).reason} Suggestion and labels are transient; nothing is saved
-              automatically.
+              {m('diagramSuggestStatus', {
+                title: m(TEMPLATE_COPY[suggestDiagram(intent).template].title),
+                reason: m(REASON_COPY[intent])
+              })}
             </p>
           </div>
           <section
-            aria-label="Timed sketch"
+            aria-label={m('diagramTimed')}
             className="flex flex-wrap items-end justify-between gap-3 border-y border-line py-3"
           >
             <label className="block text-sm font-medium">
-              Sketch time limit
+              {m('diagramLimit')}
               <select
                 className="mt-1 block min-h-10 rounded-lg border border-line bg-surface-2 px-3"
                 value={limit}
@@ -656,37 +723,37 @@ export function DiagramTrainer(): React.JSX.Element {
               >
                 {SKETCH_LIMITS.map((seconds) => (
                   <option key={seconds} value={seconds}>
-                    {seconds} seconds
+                    {m('diagramSeconds', { seconds })}
                   </option>
                 ))}
               </select>
             </label>
-            {sketch.phase === 'free' && <Button onClick={startSketch}>Start timed sketch</Button>}
+            {sketch.phase === 'free' && <Button onClick={startSketch}>{m('diagramStart')}</Button>}
             {sketch.phase === 'running' && (
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   role="timer"
-                  aria-label="Sketch time remaining"
+                  aria-label={m('diagramTimer')}
                   className="text-2xl font-semibold tabular-nums"
                 >
                   {formatClock(sketch.remainingSeconds)}
                 </span>
                 <Button onClick={() => setSketch(reviewSketch(sketch, performance.now()))}>
-                  Finish sketch
+                  {m('diagramFinish')}
                 </Button>
               </div>
             )}
             {sketch.phase === 'review' && (
               <p role="status" className="text-sm font-medium">
-                {sketch.timedOut ? 'Time is up' : 'Finished'}: {formatClock(sketch.elapsedSeconds)}
+                {sketch.timedOut ? m('diagramTimeUp') : m('diagramFinished')}:{' '}
+                {formatClock(sketch.elapsedSeconds)}
               </p>
             )}
           </section>
-          <h3 className="font-semibold">{template.title}</h3>
-          <p className="text-sm">{template.guidance}</p>
+          <h3 className="font-semibold">{m(TEMPLATE_COPY[kind].title)}</h3>
+          <p className="text-sm">{m(TEMPLATE_COPY[kind].guidance)}</p>
           <figure className="rounded-lg border border-line bg-app-bg p-2">
             <Diagram
-              template={template}
               kind={kind}
               scene={scene}
               drawing={drawing}
@@ -708,17 +775,15 @@ export function DiagramTrainer(): React.JSX.Element {
               }}
             />
             <figcaption className="text-xs text-muted">
-              {template.relation} Drag a box to move it, or focus a box and use the arrow keys
-              (Shift for bigger steps). Turn on Draw strokes to draw on the diagram; strokes are
-              optional decoration.
+              {m('diagramCaption', { relation: m(TEMPLATE_COPY[kind].relation) })}
             </figcaption>
           </figure>
-          <section aria-label="Diagram editor" className="flex flex-wrap items-end gap-3">
+          <section aria-label={m('diagramEditor')} className="flex flex-wrap items-end gap-3">
             <Button onClick={addNode} disabled={!editable || scene.nodes.length >= MAX_NODES}>
-              Add node
+              {m('diagramAddNode')}
             </Button>
             <label className="block text-sm font-medium">
-              Connect from
+              {m('diagramFrom')}
               <select
                 className="mt-1 block min-h-10 rounded-lg border border-line bg-surface-2 px-3"
                 value={connectFrom || scene.nodes[0]?.id || ''}
@@ -729,7 +794,7 @@ export function DiagramTrainer(): React.JSX.Element {
               </select>
             </label>
             <label className="block text-sm font-medium">
-              Connect to
+              {m('diagramTo')}
               <select
                 className="mt-1 block min-h-10 rounded-lg border border-line bg-surface-2 px-3"
                 value={connectTo || scene.nodes[1]?.id || scene.nodes[0]?.id || ''}
@@ -740,14 +805,14 @@ export function DiagramTrainer(): React.JSX.Element {
               </select>
             </label>
             <Button onClick={addConnection} disabled={!editable || scene.nodes.length < 2}>
-              Add connection
+              {m('diagramConnection')}
             </Button>
             <Button
               aria-pressed={drawing}
               disabled={!editable}
               onClick={() => setDrawing(!drawing)}
             >
-              Draw strokes
+              {m('diagramDraw')}
             </Button>
             <Button
               disabled={!editable || scene.strokes.length === 0}
@@ -755,14 +820,14 @@ export function DiagramTrainer(): React.JSX.Element {
                 if (mayEdit(performance.now())) setScene((current) => ({ ...current, strokes: [] }))
               }}
             >
-              Clear strokes
+              {m('diagramClear')}
             </Button>
           </section>
           <div className="grid gap-2 min-[900px]:grid-cols-2">
             {scene.nodes.map((node) => (
               <div key={node.id} className="flex items-end gap-2">
                 <label className="flex-1 text-sm">
-                  {node.field}
+                  {displayField(node.field, m)}
                   <input
                     maxLength={MAX_LABEL}
                     className="mt-1 min-h-10 w-full rounded-lg border border-line bg-surface-2 px-3"
@@ -774,51 +839,51 @@ export function DiagramTrainer(): React.JSX.Element {
                   />
                 </label>
                 <Button
-                  aria-label={`Remove node ${node.field}`}
+                  aria-label={m('diagramRemoveNode', { field: displayField(node.field, m) })}
                   disabled={!editable || scene.nodes.length <= 1}
                   onClick={() => removeNode(node.id)}
                 >
-                  Remove
+                  {m('diagramRemove')}
                 </Button>
               </div>
             ))}
           </div>
           {sketch.phase === 'free' && (
             <div className="flex flex-wrap gap-3">
-              <Button onClick={() => setScene(templateScene(kind))}>Reset labels</Button>
+              <Button onClick={() => setScene(templateScene(kind))}>{m('diagramReset')}</Button>
               <Button onClick={() => void saveSketch()} disabled={busy}>
-                Save sketch
+                {m('diagramSave')}
               </Button>
               <Button onClick={() => void loadSketch()} disabled={busy}>
-                Load saved sketch
+                {m('diagramLoad')}
               </Button>
               <Button onClick={() => void deleteSketch()} disabled={busy || savedRevision === null}>
-                Delete saved sketch
+                {m('diagramDelete')}
               </Button>
             </div>
           )}
           {sketch.phase !== 'free' && (
             <div className="flex flex-wrap gap-3">
-              <Button disabled>Save sketch</Button>
+              <Button disabled>{m('diagramSave')}</Button>
             </div>
           )}
           {status && (
             <p role="status" className="text-sm font-medium">
-              {status}
+              {m(status)}
             </p>
           )}
           {error && (
             <p role="alert" className="text-sm font-medium">
-              {error}
+              {m(error)}
             </p>
           )}
           {sketch.phase === 'review' && (
             <section className="space-y-2 border-l-2 border-line pl-3">
-              <h3 className="font-semibold">Check your sketch</h3>
+              <h3 className="font-semibold">{m('diagramCheck')}</h3>
               <ul className="list-disc space-y-1 pl-5 text-sm">
-                <li>Does each label make one clear point?</li>
-                <li>Do the arrows or groupings explain how the points connect?</li>
-                <li>Would the diagram answer part of the question without extra explanation?</li>
+                <li>{m('diagramCheckOne')}</li>
+                <li>{m('diagramCheckTwo')}</li>
+                <li>{m('diagramCheckThree')}</li>
               </ul>
               <Button
                 onClick={() => {
@@ -826,7 +891,7 @@ export function DiagramTrainer(): React.JSX.Element {
                   setScene(templateScene(kind))
                 }}
               >
-                Start a fresh sketch
+                {m('diagramFresh')}
               </Button>
             </section>
           )}

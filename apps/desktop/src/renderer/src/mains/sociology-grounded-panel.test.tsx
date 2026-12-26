@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { SociologyGroundedPanel } from './sociology-grounded-panel'
 
 const privacy = vi.hoisted(() => ({
@@ -219,5 +220,66 @@ it('privacy pending hides private sources immediately and retires old append aft
     screen.queryByRole('button', { name: 'Recheck sources and append own note' })
   ).not.toBeInTheDocument()
   expect(onAppend).not.toHaveBeenCalled()
+  expect(api).toHaveBeenCalledTimes(3)
+})
+
+it('localizes the grounded source controls without changing the private source, recheck payload or owner note', async () => {
+  const api = vi
+    .fn()
+    .mockResolvedValueOnce({ status: 200, body: { nodes: [theory, context] } })
+    .mockResolvedValueOnce({ status: 200, body: reviewed })
+    .mockResolvedValueOnce({
+      status: 200,
+      body: { status: 'owner-note-only', append_text: 'My own analysis' }
+    })
+  vi.stubGlobal('jarvis', { api })
+  const onAppend = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SociologyGroundedPanel
+        paper="I"
+        draft="Original"
+        disabled={false}
+        remaining={500}
+        onAppend={onAppend}
+      />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await choose()
+  expect(api).toHaveBeenCalledTimes(2)
+  rerender(view('hi'))
+  expect(
+    screen.getByRole('heading', { name: 'स्थानीय विचारक और संदर्भ की स्रोत-आधारित तुलना' })
+  ).toBeInTheDocument()
+  expect(screen.getByLabelText('अपना संक्षिप्त नोट')).toHaveValue('My own analysis')
+  expect(screen.getAllByText(source.quote)).toHaveLength(2)
+  expect(screen.getByLabelText('सिद्धांत / विचारक')).toHaveValue('soc1.a')
+  expect(api).toHaveBeenCalledTimes(2)
+  expect(onAppend).not.toHaveBeenCalled()
+  rerender(view('en'))
+  expect(screen.getByLabelText('Your short own note')).toHaveValue('My own analysis')
+  expect(screen.getAllByText(source.quote)).toHaveLength(2)
+  expect(api).toHaveBeenCalledTimes(2)
+  rerender(view('hi'))
+  fireEvent.click(screen.getByRole('button', { name: 'स्रोत फिर जाँचें और अपना नोट जोड़ें' }))
+  expect(await screen.findByText(/मौजूदा स्रोत संस्करण फिर जाँचे गए/)).toBeInTheDocument()
+  expect(onAppend).toHaveBeenCalledExactlyOnceWith('My own analysis', 'Original')
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/mains/sociology/grounded/append-check',
+    body: {
+      paper: 'I',
+      nodes: [
+        { role: 'theory', node_id: 'soc1.a' },
+        { role: 'indian-context', node_id: 'soc2.a' }
+      ],
+      confirmed: true,
+      receipt: reviewed.receipt,
+      note: 'My own analysis'
+    }
+  })
+  rerender(view('en'))
+  expect(screen.getByText(/Current source editions rechecked/)).toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(3)
 })

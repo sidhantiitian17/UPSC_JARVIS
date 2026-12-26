@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MixedRevisionPanel } from './mixed-revision-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const privacy = vi.hoisted(() => ({
   privacyRevision: 0,
@@ -97,4 +98,50 @@ it('privacy-intent epoch hides in-flight and visible excerpts and invalidates pr
   expect(
     screen.getByRole('button', { name: 'Build mixed quiz from selected local links' })
   ).toBeDisabled()
+})
+
+it('keeps the exact mixed exercise, selected radio, evidence and source handoff across locales', async () => {
+  const api = vi
+    .fn()
+    .mockResolvedValueOnce({ status: 200, body: prompt })
+    .mockResolvedValueOnce({ status: 200, body: result })
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  const { rerender } = render(
+    <LocaleProvider locale="en">
+      <MixedRevisionPanel {...props} />
+    </LocaleProvider>
+  )
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Build mixed quiz from selected local links' })
+  )
+  fireEvent.click(await screen.findByRole('radio', { name: 'One' }))
+  rerender(
+    <LocaleProvider locale="hi">
+      <MixedRevisionPanel {...props} />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('radio', { name: 'One' })).toBeChecked()
+  expect(screen.getByText('Local question')).toBeVisible()
+  expect(screen.getByText(/1\/10 सटीक प्रश्न/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'सभी मिश्रित स्रोत उत्तर जाँचें' }))
+  expect(await screen.findByText('PRIVATE EXCERPT')).toBeVisible()
+  expect(screen.getByText('स्रोत से मेल खाता है: One')).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      method: 'POST',
+      path: '/current-affairs/revision/mixed/check',
+      body: { ...props, confirmed: true, receipt: prompt.receipt, choices: [0] }
+    })
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'मिश्रित स्रोत का सामान्य पृष्ठ 2 खोलें' }))
+  expect(privacy.requestReader).toHaveBeenCalledExactlyOnceWith({ documentId: 5, page: 2 })
+  rerender(
+    <LocaleProvider locale="en">
+      <MixedRevisionPanel {...props} />
+    </LocaleProvider>
+  )
+  expect(screen.getByText('Matches source: One')).toBeVisible()
+  expect(screen.getByText('PRIVATE EXCERPT')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
 })

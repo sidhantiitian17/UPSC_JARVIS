@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useTrackerTableText, type TrackerNotice } from '../i18n/screens/ca-tracker-table'
 import { useGate } from '../gate/gate-host'
 import {
   BillObservationForm,
@@ -102,15 +103,15 @@ const itemKey = (item: Pick<Headline, 'source_id' | 'url'>): string =>
   `${item.source_id}:${item.url}`
 const inIndia = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
 const sortOptions = [
-  ['saved', 'Saved order'],
-  ['published_desc', 'Recently published'],
-  ['published_asc', 'Oldest published'],
-  ['title', 'Headline A–Z'],
-  ['year_desc', 'Year (newest first)'],
-  ['rank_asc', 'Rank (lowest first)'],
-  ['reporting_body', 'Reporting body A–Z']
+  'saved',
+  'published_desc',
+  'published_asc',
+  'title',
+  'year_desc',
+  'rank_asc',
+  'reporting_body'
 ] as const
-type SortKey = (typeof sortOptions)[number][0]
+type SortKey = (typeof sortOptions)[number]
 function searchText(item: Tracked): string {
   const d = item.structured
   return [
@@ -170,6 +171,7 @@ function TrackerForm({
   busy: boolean
   save: (body: TrackEdit) => void
 }): React.JSX.Element {
+  const t = useTrackerTableText()
   const [category, setCategory] = useState<Category | ''>(previous?.category ?? '')
   const [note, setNote] = useState(previous?.note ?? '')
   const [reviewOn, setReviewOn] = useState(previous?.review_on ?? '')
@@ -219,7 +221,7 @@ function TrackerForm({
       }}
     >
       <label className="block text-sm">
-        My category
+        {t('category')}
         <select
           className={field}
           required
@@ -230,16 +232,16 @@ function TrackerForm({
             setCategory(value ?? '')
           }}
         >
-          <option value="">Choose a category</option>
+          <option value="">{t('chooseCategory')}</option>
           {categories.map((name) => (
             <option key={name} value={name}>
-              {name}
+              {t(name)}
             </option>
           ))}
         </select>
       </label>
       <label className="block text-sm">
-        Revisit date (IST, optional)
+        {t('revisitDate')}
         <input
           className={field}
           type="date"
@@ -248,7 +250,7 @@ function TrackerForm({
         />
       </label>
       <label className="block text-sm">
-        Tracker note (optional)
+        {t('note')}
         <textarea
           className={field}
           rows={2}
@@ -260,7 +262,7 @@ function TrackerForm({
       {capable && (
         <section
           className="space-y-2 rounded border border-line p-2"
-          aria-label="Structured owner revision details"
+          aria-label={t('detailsRegion')}
         >
           <Button
             type="button"
@@ -269,19 +271,14 @@ function TrackerForm({
             aria-expanded={detailOpen}
             onClick={() => setDetailOpen(!detailOpen)}
           >
-            {detailOpen
-              ? 'Hide structured revision fields'
-              : 'Add structured revision details (optional)'}
+            {t(detailOpen ? 'hideDetails' : 'addDetails')}
           </Button>
           {detailOpen && !clearDetails && (
             <>
-              <p className="text-xs text-muted">
-                Enter only facts you choose to record. Blank means unknown; no official fact, rank
-                or scheme status is inferred.
-              </p>
+              <p className="text-xs text-muted">{t('detailsHelp')}</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="text-sm">
-                  Name (optional)
+                  {t('optionalName')}
                   <input
                     className={field}
                     value={details.name}
@@ -291,7 +288,7 @@ function TrackerForm({
                   />
                 </label>
                 <label className="text-sm">
-                  Edition (optional)
+                  {t('optionalEdition')}
                   <input
                     className={field}
                     value={details.edition}
@@ -301,7 +298,7 @@ function TrackerForm({
                   />
                 </label>
                 <label className="text-sm">
-                  Year (1800–2100, optional)
+                  {t('optionalYear')}
                   <input
                     className={field}
                     type="number"
@@ -314,7 +311,7 @@ function TrackerForm({
                   />
                 </label>
                 <label className="text-sm">
-                  Reporting body (optional)
+                  {t('optionalBody')}
                   <input
                     className={field}
                     value={details.reporting_body}
@@ -325,7 +322,7 @@ function TrackerForm({
                 </label>
                 {(category === 'index' || details.rank) && (
                   <label className="text-sm">
-                    Index rank (optional)
+                    {t('optionalRank')}
                     <input
                       className={field}
                       type="number"
@@ -339,7 +336,7 @@ function TrackerForm({
                   </label>
                 )}
                 <label className="text-sm">
-                  Value (decimal, optional)
+                  {t('optionalValue')}
                   <input
                     className={field}
                     inputMode="decimal"
@@ -350,7 +347,7 @@ function TrackerForm({
                   />
                 </label>
                 <label className="text-sm">
-                  Value units (optional)
+                  {t('optionalUnits')}
                   <input
                     className={field}
                     maxLength={40}
@@ -361,10 +358,7 @@ function TrackerForm({
                 </label>
               </div>
               {!validDetails(details, category) && (
-                <p className="text-xs text-muted">
-                  Year and rank must use valid whole numbers. Rank is index-only; a decimal value
-                  needs units (or leave both blank).
-                </p>
+                <p className="text-xs text-muted">{t('invalidDetails')}</p>
               )}
             </>
           )}
@@ -378,7 +372,7 @@ function TrackerForm({
             disabled={busy || sourceBusy}
             onChange={(event) => setClearDetails(event.target.checked)}
           />
-          Clear structured details explicitly on save
+          {t('clearDetails')}
         </label>
       )}
       {capable && !clearPassage && (
@@ -403,34 +397,35 @@ function TrackerForm({
               setAttachment(undefined)
             }}
           />
-          Remove the saved passage receipt explicitly on save
+          {t('clearPassage')}
         </label>
       )}
       {!compatible && (
         <p role="alert" className="text-sm">
-          The selected category cannot retain the existing rank, structured details or source. Clear
-          incompatible fields explicitly before saving.
+          {t('incompatible')}
         </p>
       )}
       <Button type="submit" disabled={busy || !formValid}>
-        Save tracker entry
+        {t('save')}
       </Button>
     </form>
   )
 }
 
 export function TrackerPanel({ entries }: { entries: readonly Headline[] }): React.JSX.Element {
+  const t = useTrackerTableText()
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain)
     return (
-      <Card role="region" aria-label="Manual tracker">
-        <p>Tracker hidden pending privacy verification.</p>
+      <Card role="region" aria-label={t('tracker')}>
+        <p>{t('privacy')}</p>
       </Card>
     )
   return <TrackerPanelCurrent key={privacyRevision} entries={entries} />
 }
 
 function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): React.JSX.Element {
+  const t = useTrackerTableText()
   const [items, setItems] = useState<Tracked[]>([])
   const [selected, setSelected] = useState('')
   const [filter, setFilter] = useState('')
@@ -441,7 +436,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
   const [loaded, setLoaded] = useState(false)
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<TrackerNotice | null>(null)
   const options = new Map([...entries, ...items].map((item) => [itemKey(item), item]))
   const entry = options.get(selected)
   const previous = items.find((item) => itemKey(item) === selected)
@@ -459,11 +454,11 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
           setItems(response.items.map(normalizeTracked))
           setLoaded(true)
           setStale(false)
-          setError('')
+          setError(null)
         }
       })
       .catch(() => {
-        if (current) setError('Your local tracker could not load.')
+        if (current) setError({ key: 'loadError' })
       })
     return () => {
       current = false
@@ -473,14 +468,14 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
   async function action(request: () => Promise<void>): Promise<void> {
     if (busy || stale) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await request()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) setStale(true)
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-      setError(typeof detail === 'string' ? detail : 'Your tracker could not be changed.')
+      setError(typeof detail === 'string' ? detail : { key: 'changeError' })
     } finally {
       setBusy(false)
     }
@@ -512,16 +507,13 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
   }
 
   return (
-    <Card role="region" aria-label="Manual tracker">
-      <h2 className="text-lg font-semibold">Manual tracker</h2>
-      <p className="mt-1 text-sm text-muted">
-        Organize saved headlines with your own categories. The app does not infer article facts or
-        legal status. Revisit dates are in-app cues, not notifications.
-      </p>
+    <Card role="region" aria-label={t('tracker')}>
+      <h2 className="text-lg font-semibold">{t('tracker')}</h2>
+      <p className="mt-1 text-sm text-muted">{t('intro')}</p>
       {error && (
         <div className="mt-3">
           <p className="text-sm text-danger" role="alert">
-            {error}
+            {typeof error === 'string' ? error : t(error.key)}
           </p>
           <Button
             variant="ghost"
@@ -529,7 +521,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
             disabled={busy}
             onClick={() => setReload((value) => value + 1)}
           >
-            Reload saved tracker
+            {t('reload')}
           </Button>
         </div>
       )}
@@ -537,14 +529,14 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
         <div className="mt-3 grid items-start gap-4 lg:grid-cols-2">
           <div>
             <label className="block text-sm">
-              Track a saved headline
+              {t('track')}
               <select
                 className={field}
                 value={selected}
                 disabled={busy || stale}
                 onChange={(event) => setSelected(event.currentTarget.value)}
               >
-                <option value="">Choose a saved headline</option>
+                <option value="">{t('choose')}</option>
                 {[...options].map(([key, option]) => (
                   <option value={key} key={key}>
                     {option.title} · {option.source_name}
@@ -574,73 +566,70 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
           <div>
             <div className="grid gap-2 sm:grid-cols-3">
               <label className="block text-sm">
-                Filter tracker category
+                {t('filter')}
                 <select
                   className={field}
                   value={filter}
                   onChange={(event) => setFilter(event.currentTarget.value)}
                 >
-                  <option value="">All owner categories</option>
+                  <option value="">{t('all')}</option>
                   {categories.map((name) => (
                     <option key={name} value={name}>
-                      {name}
+                      {t(name)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="block text-sm">
-                Search tracker
+                {t('search')}
                 <input
                   className={field}
                   type="search"
                   value={search}
-                  placeholder="Name, body, year, rank…"
+                  placeholder={t('placeholder')}
                   onChange={(event) => setSearch(event.currentTarget.value)}
                 />
               </label>
               <label className="block text-sm">
-                Sort tracker
+                {t('sort')}
                 <select
                   className={field}
                   value={sort}
                   onChange={(event) => {
-                    const value = sortOptions.find(([key]) => key === event.currentTarget.value)
-                    if (value) setSort(value[0])
+                    const value = sortOptions.find((key) => key === event.currentTarget.value)
+                    if (value) setSort(value)
                   }}
                 >
-                  {sortOptions.map(([key, label]) => (
+                  {sortOptions.map((key) => (
                     <option key={key} value={key}>
-                      {label}
+                      {t(key)}
                     </option>
                   ))}
                 </select>
               </label>
             </div>
-            {shown.length === 0 && (
-              <p className="mt-3 text-sm text-muted">No tracked headlines in this view.</p>
-            )}
+            {shown.length === 0 && <p className="mt-3 text-sm text-muted">{t('empty')}</p>}
             {shown.length > 0 && (
               <div className="mt-3 overflow-x-auto">
-                <table
-                  aria-label="Scheme, index and report tracker table"
-                  className="w-full border-collapse text-left text-xs"
-                >
+                <table aria-label={t('table')} className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-line">
-                      {[
-                        'Headline',
-                        'Category',
-                        'Name',
-                        'Edition',
-                        'Reporting body',
-                        'Year',
-                        'Rank (owner-entered)',
-                        'Value / units',
-                        'Revisit',
-                        'Actions'
-                      ].map((heading) => (
-                        <th key={heading} scope="col" className="p-2 font-semibold">
-                          {heading}
+                      {(
+                        [
+                          'headline',
+                          'categoryColumn',
+                          'name',
+                          'edition',
+                          'body',
+                          'year',
+                          'rank',
+                          'value',
+                          'revisit',
+                          'actions'
+                        ] as const
+                      ).map((heading) => (
+                        <th key={t(heading)} scope="col" className="p-2 font-semibold">
+                          {t(heading)}
                         </th>
                       ))}
                     </tr>
@@ -666,23 +655,31 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                                 {item.source_name} · {inIndia.format(new Date(item.published_at))}
                               </p>
                             </td>
-                            <td className={cell}>Owner category: {item.category}</td>
-                            <td className={cell}>{details?.name ?? 'Unknown'}</td>
-                            <td className={cell}>{details?.edition ?? 'Unknown'}</td>
-                            <td className={cell}>{details?.reporting_body ?? 'Unknown'}</td>
-                            <td className={cell}>{details?.year ?? 'Unknown'}</td>
                             <td className={cell}>
-                              {item.category === 'index' ? (details?.rank ?? 'Unknown') : 'Unknown'}
+                              {t('ownerCategory', {
+                                category: categories.includes(item.category)
+                                  ? t(item.category)
+                                  : item.category
+                              })}
+                            </td>
+                            <td className={cell}>{details?.name ?? t('unknown')}</td>
+                            <td className={cell}>{details?.edition ?? t('unknown')}</td>
+                            <td className={cell}>{details?.reporting_body ?? t('unknown')}</td>
+                            <td className={cell}>{details?.year ?? t('unknown')}</td>
+                            <td className={cell}>
+                              {item.category === 'index'
+                                ? (details?.rank ?? t('unknown'))
+                                : t('unknown')}
                             </td>
                             <td className={cell}>
                               {details?.value == null
-                                ? 'Unknown'
+                                ? t('unknown')
                                 : `${details.value} ${details.units ?? ''}`.trim()}
                             </td>
                             <td className={cell}>
                               {item.review_on
-                                ? `${item.due ? 'Revisit due: ' : 'Revisit on: '}${item.review_on} IST`
-                                : 'Unknown'}
+                                ? t(item.due ? 'revisitDue' : 'revisitOn', { day: item.review_on })
+                                : t('unknown')}
                             </td>
                             <td className={cell}>
                               <div className="flex flex-wrap gap-2">
@@ -694,7 +691,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                                       disabled={busy || stale}
                                       onClick={() => remove(item)}
                                     >
-                                      Remove tracker and note
+                                      {t('delete')}
                                     </Button>
                                     <Button
                                       type="button"
@@ -702,7 +699,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                                       disabled={busy || stale}
                                       onClick={() => setConfirm('')}
                                     >
-                                      Keep tracker
+                                      {t('keep')}
                                     </Button>
                                   </>
                                 ) : (
@@ -713,7 +710,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                                       disabled={busy || stale}
                                       onClick={() => setSelected(key)}
                                     >
-                                      Edit tracker
+                                      {t('edit')}
                                     </Button>
                                     {!item.bill && (
                                       <Button
@@ -722,7 +719,7 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                                         disabled={busy || stale}
                                         onClick={() => setConfirm(key)}
                                       >
-                                        Remove from tracker
+                                        {t('remove')}
                                       </Button>
                                     )}
                                   </>
@@ -739,14 +736,9 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
                               )}
                               {structuredCategory(item.category) && (
                                 <div className="mt-2 space-y-2">
-                                  <p className="text-xs text-muted">
-                                    Owner-entered structured revision details; not independently
-                                    validated.
-                                  </p>
+                                  <p className="text-xs text-muted">{t('detailsDisclaimer')}</p>
                                   {!item.structured && (
-                                    <p className="text-xs text-muted">
-                                      No structured details saved; fields remain unknown.
-                                    </p>
+                                    <p className="text-xs text-muted">{t('noDetails')}</p>
                                   )}
                                   <StructuredRevisionUse
                                     key={`${item.record_id}:${item.revision}:${reload}`}

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,7 +13,12 @@ import type { components } from '@jarvis/shared'
 import type { BackgroundProgressApi } from '@jarvis/shared/src/ipc-ext/background-progress'
 import { api, listDocuments } from '../api/client'
 import { getMaterial } from '../api/telegram'
-import type { BackgroundTask, BackgroundTaskKind } from './progress-model'
+import {
+  formatTerminalAnnouncement,
+  type BackgroundTask,
+  type BackgroundTaskKind
+} from './progress-model'
+import { useLocale } from '../i18n/locale-context'
 
 export const BACKGROUND_PROGRESS_EVENT = 'jarvis:background-progress'
 export const BACKGROUND_PROGRESS_REFRESH_EVENT = 'jarvis:background-progress-refresh'
@@ -89,6 +95,13 @@ export function BackgroundProgressProvider({
 }: {
   children: ReactNode
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  // Keep the poller and transitions independent of presentation preferences.
+  // Translate a terminal announcement once, when it happens, not on locale changes.
+  const announcementLocale = useRef(locale)
+  useLayoutEffect(() => {
+    announcementLocale.current = locale
+  }, [locale])
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
   const [historyMs, setHistoryMs] = useState<Partial<Record<BackgroundTaskKind, number>>>({})
   const [announcement, setAnnouncement] = useState('')
@@ -144,7 +157,9 @@ export function BackgroundProgressProvider({
         const previous = idx === -1 ? undefined : prev[idx]
         if (previous?.state === 'running' && incoming.state !== 'running') {
           if (incoming.state === 'completed') recordDuration(previous, incoming.updatedAt)
-          setAnnouncement(`${incoming.title}: ${incoming.state}`)
+          setAnnouncement(
+            formatTerminalAnnouncement(incoming.title, incoming.state, announcementLocale.current)
+          )
         }
         if (idx === -1) return [...prev, incoming]
         const copy = prev.slice()
@@ -164,7 +179,10 @@ export function BackgroundProgressProvider({
         const target = prev.find((t) => t.id === id)
         if (!target) return prev
         if (target.state === 'running' && state === 'completed') recordDuration(target, now)
-        if (target.state === 'running') setAnnouncement(`${target.title}: ${state}`)
+        if (target.state === 'running')
+          setAnnouncement(
+            formatTerminalAnnouncement(target.title, state, announcementLocale.current)
+          )
         return prev.map((t) =>
           t.id === id ? { ...t, state, updatedAt: now, ...(error ? { error } : {}) } : t
         )

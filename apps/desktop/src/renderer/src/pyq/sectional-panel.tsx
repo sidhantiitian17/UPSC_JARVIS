@@ -15,43 +15,48 @@ import {
   type PyqSectionalTopic
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useTimedMocksText, type TimedMocksText } from '../i18n/screens/pyq-timed-mocks'
+import { useLocale } from '../i18n/locale-context'
 import { Card } from '../components/ui/card'
 
 const letters = ['a', 'b', 'c', 'd'] as const
 const sizes = [5, 10, 20] as const
-const rubricLabel = {
-  negative_third: '+2 correct, −2/3 incorrect, 0 skipped',
-  no_penalty: '+2 correct, 0 incorrect or skipped'
-}
-
-function describe(e: unknown): string {
+type MiniMessage = { key: 'sectionalError' } | { detail: string }
+function describe(e: unknown): MiniMessage | null {
   if (e instanceof ApiError) {
     const message = (e.body as { detail?: unknown } | null)?.detail
-    if (typeof message === 'string') return message
+    if (typeof message === 'string') return message ? { detail: message } : null
   }
-  return 'Could not update the local mini-mock. Try again.'
+  return { key: 'sectionalError' }
 }
 
 function points(thirds: number): string {
   return thirds % 3 === 0 ? String(thirds / 3) : (thirds / 3).toFixed(2)
 }
 
-function accuracy(pct: number | null): string {
-  return pct === null ? 'no attempted answers yet' : `${pct}% accuracy`
+function accuracy(pct: number | null, text: TimedMocksText): string {
+  return pct === null ? text('noAttempts') : text('accuracy', { pct })
 }
 
-function accuracyOf(totals: {
-  accuracy_pct: number | null
-  correct: number
-  attempted: number
-}): string {
+function accuracyOf(
+  totals: {
+    accuracy_pct: number | null
+    correct: number
+    attempted: number
+  },
+  text: TimedMocksText
+): string {
   return totals.accuracy_pct === null
-    ? 'no attempted answers yet'
-    : `${totals.accuracy_pct}% accuracy (${totals.correct} of ${totals.attempted} attempted)`
+    ? text('noAttempts')
+    : text('accuracyOf', {
+        pct: totals.accuracy_pct,
+        correct: totals.correct,
+        attempted: totals.attempted
+      })
 }
 
-function historyDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-IN', {
+function historyDate(iso: string, locale: 'en' | 'hi'): string {
+  return new Date(iso).toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     timeZone: 'Asia/Kolkata',
     day: 'numeric',
     month: 'short',
@@ -59,15 +64,17 @@ function historyDate(iso: string): string {
   })
 }
 
-function perQuestion(seconds: number | null): string {
-  return seconds === null ? 'no timed questions yet' : `${seconds}s per question`
+function perQuestion(seconds: number | null, text: TimedMocksText): string {
+  return seconds === null ? text('noTimed') : text('secondsPer', { seconds })
 }
 
 export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = useTimedMocksText()
+  const { locale } = useLocale()
   const [topics, setTopics] = useState<PyqSectionalTopic[]>([])
   const [run, setRun] = useState<PyqSectionalRun | null>(null)
   const [aggregate, setAggregate] = useState<PyqSectionalAggregate | null>(null)
-  const [aggregateError, setAggregateError] = useState<string | null>(null)
+  const [aggregateError, setAggregateError] = useState(false)
   const [topic, setTopic] = useState('')
   const [size, setSize] = useState<PyqSectionalStart['size']>(5)
   const [rubric, setRubric] = useState<PyqSectionalStart['rubric']>('negative_third')
@@ -77,20 +84,17 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
   const [loading, setLoading] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [reload, setReload] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MiniMessage | null>(null)
 
   async function loadAggregate(isAlive: () => boolean = () => true): Promise<void> {
     try {
       const history = await getSectionalAggregate()
       if (!isAlive()) return
       setAggregate(history)
-      setAggregateError(null)
+      setAggregateError(false)
     } catch {
       // History is supplementary: its failure must not blank the mini-mock panel.
-      if (isAlive())
-        setAggregateError(
-          'Sectional history is unavailable right now. You can still start a mini-mock.'
-        )
+      if (isAlive()) setAggregateError(true)
     }
   }
 
@@ -172,28 +176,25 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
   }
 
   return (
-    <section aria-label="Sectional mini-mock" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('sectionalHeading')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <Button disabled={busy} onClick={onBack}>
-          Back to PYQ Lab
+          {text('backLab')}
         </Button>
-        <h1 className="text-xl font-semibold">Sectional mini-mock</h1>
+        <h1 className="text-xl font-semibold">{text('sectionalHeading')}</h1>
         {active && (
-          <time aria-label="Mini-mock time remaining" className="ml-auto font-mono tabular-nums">
+          <time aria-label={text('miniRemaining')} className="ml-auto font-mono tabular-nums">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
           </time>
         )}
       </header>
 
-      <p className="text-sm text-muted">
-        Local practice from verified questions with an owner-confirmed answer. Not an official score
-        or a predicted UPSC mark. The rest of your library remains available during practice.
-      </p>
-      {loading && <p role="status">Loading your local mini-mock…</p>}
+      <p className="text-sm text-muted">{text('miniIntro')}</p>
+      {loading && <p role="status">{text('loadingMini')}</p>}
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'detail' in error ? error.detail : text(error.key)}
           </p>
           {!loaded && (
             <Button
@@ -203,7 +204,7 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
                 setReload((n) => n + 1)
               }}
             >
-              Try again
+              {text('retry')}
             </Button>
           )}
         </div>
@@ -212,28 +213,26 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
       {loaded && !run && (
         <Card className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
-            Syllabus topic
+            {text('topic')}
             <select
               className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
               value={topic}
               disabled={busy}
               onChange={(e) => setTopic(e.target.value)}
             >
-              <option value="">Choose a topic</option>
+              <option value="">{text('chooseTopic')}</option>
               {topics.map((t) => (
                 <option key={t.topic_id} value={t.topic_id} disabled={t.eligible < 5}>
-                  {t.title} · {t.eligible} available
+                  {text('topicAvailable', { title: t.title, eligible: t.eligible })}
                 </option>
               ))}
             </select>
           </label>
           {topics.every((t) => t.eligible < 5) && (
-            <p className="text-sm text-muted">
-              No topic has five eligible questions. Verify more PYQs and accept their topics first.
-            </p>
+            <p className="text-sm text-muted">{text('noTopic')}</p>
           )}
           <label className="flex flex-col gap-1 text-sm">
-            Questions
+            {text('questions')}
             <select
               className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
               value={size}
@@ -242,21 +241,21 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
             >
               {sizes.map((n) => (
                 <option key={n} value={n} disabled={n > available}>
-                  {n} questions · {(n * 72) / 60} min
+                  {text('sizeDuration', { count: n, minutes: (n * 72) / 60 })}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Practice marking
+            {text('practiceMarking')}
             <select
               className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
               value={rubric}
               disabled={busy}
               onChange={(e) => setRubric(e.target.value as PyqSectionalStart['rubric'])}
             >
-              <option value="negative_third">{rubricLabel.negative_third}</option>
-              <option value="no_penalty">{rubricLabel.no_penalty}</option>
+              <option value="negative_third">{text('negative_third')}</option>
+              <option value="no_penalty">{text('no_penalty')}</option>
             </select>
           </label>
           <div>
@@ -265,7 +264,7 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
               disabled={busy || !topic || size > available}
               onClick={() => void begin()}
             >
-              Start mini-mock
+              {text('startMini')}
             </Button>
           </div>
         </Card>
@@ -274,14 +273,18 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
       {run && active && (
         <>
           <p className="text-sm text-muted">
-            {run.topic_title} · {run.items.filter((x) => x.choice !== null).length} of {run.size}{' '}
-            saved · {rubricLabel[run.rubric]}
+            {text('miniProgress', {
+              title: run.topic_title,
+              saved: run.items.filter((x) => x.choice !== null).length,
+              size: run.size,
+              rubric: text(run.rubric)
+            })}
           </p>
-          <div aria-label="Choose question" className="flex flex-wrap gap-2">
+          <div aria-label={text('chooseQuestion')} className="flex flex-wrap gap-2">
             {run.items.map((q) => (
               <Button
                 key={q.position}
-                aria-label={`Question ${q.position}`}
+                aria-label={text('questionNumber', { number: q.position })}
                 aria-pressed={q.position === position}
                 disabled={busy}
                 onClick={() => setPosition(q.position)}
@@ -311,23 +314,23 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
                 ))}
               </fieldset>
               <p className="mt-2 text-sm text-muted">
-                Recorded citation: {item.year} · Question {item.number} · Page {item.page}
+                {text('citation', { year: item.year, number: item.number, page: item.page })}
               </p>
             </Card>
           )}
           <div className="flex flex-wrap gap-2">
             {item?.choice && (
               <Button disabled={busy || seconds === 0} onClick={() => void save(null)}>
-                Clear answer
+                {text('clearAnswer')}
               </Button>
             )}
             <Button variant="primary" disabled={busy} onClick={() => void finish()}>
-              {seconds > 0 ? 'Finish mini-mock' : 'Finish timed-out mini-mock'}
+              {text(seconds > 0 ? 'finishMini' : 'finishTimed')}
             </Button>
           </div>
           {seconds === 0 && (
             <p role="status" className="text-sm text-muted">
-              Time is up. Only already saved choices can count.
+              {text('miniTimeout')}
             </p>
           )}
         </>
@@ -339,32 +342,38 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
             {run.status === 'invalidated' && (
               <>
                 <p className="font-semibold">
-                  {run.invalidated_reason === 'missing_timing'
-                    ? 'No score: some saved choices did not include timing evidence.'
-                    : 'No score: question revisions changed.'}
+                  {text(
+                    run.invalidated_reason === 'missing_timing'
+                      ? 'missingTiming'
+                      : 'changedQuestion'
+                  )}
                 </p>
                 <p className="text-sm text-muted">
-                  Affected positions: {run.invalidated_items.join(', ')}. The full denominator was
-                  not reduced.
+                  {text('invalidatedItems', { items: run.invalidated_items.join(', ') })}
                 </p>
               </>
             )}
             {run.result && (
               <>
                 <h2 className="font-semibold">
-                  Local practice score: {points(run.result.points_thirds)} of{' '}
-                  {points(run.result.max_points_thirds)}
+                  {text('localScore', {
+                    points: points(run.result.points_thirds),
+                    max: points(run.result.max_points_thirds)
+                  })}
                 </h2>
                 {run.result.points_thirds % 3 !== 0 && (
-                  <p className="text-sm text-muted">Exact points: {run.result.points_thirds}/3</p>
+                  <p className="text-sm text-muted">
+                    {text('exactPoints', { thirds: run.result.points_thirds })}
+                  </p>
                 )}
                 <p>
-                  {run.result.correct} correct · {run.result.incorrect} incorrect ·{' '}
-                  {run.result.skipped} skipped
+                  {text('miniCounts', {
+                    correct: run.result.correct,
+                    incorrect: run.result.incorrect,
+                    skipped: run.result.skipped
+                  })}
                 </p>
-                {run.status === 'timed_out' && (
-                  <p>Time expired. Only choices saved before the deadline were scored.</p>
-                )}
+                {run.status === 'timed_out' && <p>{text('scoredDeadline')}</p>}
                 <ul className="flex flex-col gap-2 text-sm">
                   {run.result.answers.map((answer) => {
                     const original = run.items.find((q) => q.position === answer.position)
@@ -374,9 +383,16 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
                           {answer.position}. {original?.stem}
                         </p>
                         <p className="text-muted">
-                          {answer.outcome} · Owner-confirmed choice{' '}
-                          {answer.correct_choice.toUpperCase()}:{' '}
-                          {original?.options[letters.indexOf(answer.correct_choice)]}
+                          {text('ownerChoice', {
+                            outcome:
+                              answer.outcome === 'correct' ||
+                              answer.outcome === 'incorrect' ||
+                              answer.outcome === 'skipped'
+                                ? text(answer.outcome)
+                                : answer.outcome,
+                            letter: answer.correct_choice.toUpperCase(),
+                            option: original?.options[letters.indexOf(answer.correct_choice)] ?? ''
+                          })}
                         </p>
                       </li>
                     )
@@ -386,74 +402,80 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
             )}
           </Card>
           <div>
-            <Button onClick={() => setRun(null)}>Set up another mini-mock</Button>
+            <Button onClick={() => setRun(null)}>{text('anotherMini')}</Button>
           </div>
         </>
       )}
 
       {aggregateError && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-semibold">Sectional history</h2>
+          <h2 className="font-semibold">{text('sectionalHistory')}</h2>
           <p role="alert" className="text-sm text-danger">
-            {aggregateError}
+            {text('aggregateError')}
           </p>
           <div>
-            <Button onClick={() => void loadAggregate()}>Retry history</Button>
+            <Button onClick={() => void loadAggregate()}>{text('retryHistory')}</Button>
           </div>
         </Card>
       )}
 
       {aggregate && aggregate.history.length === 0 && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-semibold">Sectional history</h2>
-          <p className="text-sm text-muted">
-            No finished mini-mocks yet. Finish one to see per-topic accuracy and time per question
-            here.
-          </p>
+          <h2 className="font-semibold">{text('sectionalHistory')}</h2>
+          <p className="text-sm text-muted">{text('emptyHistory')}</p>
         </Card>
       )}
 
       {aggregate && aggregate.history.length > 0 && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-semibold">Sectional history</h2>
+          <h2 className="font-semibold">{text('sectionalHistory')}</h2>
           <p className="text-sm">
-            {aggregate.combined.scored_runs} scored mini-mock
-            {aggregate.combined.scored_runs === 1 ? '' : 's'} ·{' '}
-            {accuracy(aggregate.combined.accuracy_pct)} ({aggregate.combined.correct} correct,{' '}
-            {aggregate.combined.incorrect} incorrect, {aggregate.combined.skipped} skipped) ·{' '}
-            {perQuestion(aggregate.combined.avg_seconds_per_question)}
+            {text(aggregate.combined.scored_runs === 1 ? 'scoredOne' : 'scoredMany', {
+              runs: aggregate.combined.scored_runs
+            })}{' '}
+            · {accuracy(aggregate.combined.accuracy_pct, text)}{' '}
+            {text('combinedCounts', {
+              correct: aggregate.combined.correct,
+              incorrect: aggregate.combined.incorrect,
+              skipped: aggregate.combined.skipped
+            })}{' '}
+            · {perQuestion(aggregate.combined.avg_seconds_per_question, text)}
             {aggregate.combined.invalidated_runs > 0 &&
-              ` · ${aggregate.combined.invalidated_runs} invalidated (not counted)`}
+              text('invalidated', { runs: aggregate.combined.invalidated_runs })}
           </p>
           <ul className="flex flex-col gap-1 text-sm">
             {aggregate.topics.map((topic) => (
               <li key={topic.topic_id}>
-                {topic.topic_title}: {accuracyOf(topic)} ·{' '}
-                {perQuestion(topic.avg_seconds_per_question)} · {topic.scored_runs} scored
+                {text('topicHistory', {
+                  title: topic.topic_title,
+                  accuracy: accuracyOf(topic, text),
+                  seconds: perQuestion(topic.avg_seconds_per_question, text),
+                  runs: topic.scored_runs
+                })}
               </li>
             ))}
           </ul>
           <ul className="flex flex-col gap-2 text-sm">
             {aggregate.history.map((entry) => (
               <li key={entry.run_id} className="rounded-lg border border-line p-2">
-                {historyDate(entry.finished_at)} · {entry.topic_title} · {entry.size} questions ·{' '}
+                {historyDate(entry.finished_at, locale)} · {entry.topic_title} ·{' '}
+                {text('historyQuestions', { size: entry.size })} ·{' '}
                 {entry.result
-                  ? `practice score ${points(entry.result.points_thirds)} of ${points(
-                      entry.result.max_points_thirds
-                    )}, ${accuracy(entry.accuracy_pct)}`
-                  : 'no score (invalidated)'}{' '}
+                  ? text('historyScore', {
+                      points: points(entry.result.points_thirds),
+                      max: points(entry.result.max_points_thirds),
+                      accuracy: accuracy(entry.accuracy_pct, text)
+                    })
+                  : text('invalidatedScore')}{' '}
                 ·{' '}
                 {entry.seconds_per_question === null
-                  ? 'time per question unavailable'
-                  : `${entry.seconds_per_question}s per question`}
-                {entry.status === 'timed_out' ? ' · timed out' : ''}
+                  ? text('noTime')
+                  : text('secondsPer', { seconds: entry.seconds_per_question })}
+                {entry.status === 'timed_out' ? text('timedOut') : ''}
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted">
-            Accuracy counts correct over attempted answers; skipped questions are shown separately.
-            Time per question counts only time inside the deadline.
-          </p>
+          <p className="text-sm text-muted">{text('historyIntro')}</p>
         </Card>
       )}
     </section>

@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PyqTrendsCard } from './pyq-trends'
@@ -98,4 +99,23 @@ it.each([
   render(<PyqTrendsCard />)
   expect(await screen.findByText(/tag inventory unavailable/i)).toBeInTheDocument()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
+
+it('keeps accepted source labels and count cells while changing chart controls between languages', async () => {
+  const api = mockApi(200, report)
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PyqTrendsCard />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await screen.findByLabelText('Federalism, 2022: 3')
+  rerender(view('hi'))
+  fireEvent.click(screen.getByRole('button', { name: 'तालिका दिखाएँ' }))
+  const table = screen.getByRole('table', { name: 'टॉपिक और वर्ष के अनुसार प्रश्न' })
+  expect(within(table).getByText('Federalism')).toBeVisible()
+  expect(within(table).getByRole('cell', { name: '0.5' })).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByRole('table', { name: 'Questions per topic and year' })).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
 })

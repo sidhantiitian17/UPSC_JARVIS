@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
+import { BackupPanel } from './backup-panel'
 import { PrivacyPanel } from './privacy-panel'
 
 type Result = { kind: string; path?: string }
@@ -74,4 +76,36 @@ describe('Privacy desktop backup', () => {
     await act(async () => respond({ kind: 'cancelled' }))
     expect(action).toBeEnabled()
   })
+})
+
+it('switches backup locale while native choice is pending without another file action', async () => {
+  let respond!: (answer: Result) => void
+  const exportStudyBackup = vi.fn(
+    () =>
+      new Promise<Result>((resolve) => {
+        respond = resolve
+      })
+  )
+  ;(window as unknown as { jarvis: unknown }).jarvis = { exportStudyBackup }
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BackupPanel />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  view.rerender(show('hi'))
+  expect(screen.getByRole('heading', { name: 'निजी अध्ययन बैकअप' })).toBeInTheDocument()
+  expect(screen.getByText(/बिना एन्क्रिप्शन की ZIP/)).toBeInTheDocument()
+  expect(exportStudyBackup).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'निजी अध्ययन बैकअप निर्यात करें' }))
+  expect(screen.getByRole('button', { name: 'निजी अध्ययन बैकअप निर्यात करें' })).toBeDisabled()
+  view.rerender(show('en'))
+  expect(screen.getByRole('button', { name: 'Export private study backup' })).toBeDisabled()
+  expect(exportStudyBackup).toHaveBeenCalledExactlyOnceWith()
+  await act(async () => respond({ kind: 'saved', path: '/fake/अध्ययन.zip' }))
+  expect(screen.getByText('Backup saved')).toBeInTheDocument()
+  view.rerender(show('hi'))
+  expect(screen.getByText('बैकअप सहेजा गया')).toBeInTheDocument()
+  expect(screen.getByText('/fake/अध्ययन.zip')).toBeInTheDocument()
+  expect(exportStudyBackup).toHaveBeenCalledExactlyOnceWith()
 })

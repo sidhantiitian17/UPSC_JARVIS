@@ -1,3 +1,4 @@
+import { usePracticeText, type PracticeKey } from '../i18n/screens/insights-practice'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -16,7 +17,7 @@ const CAP = 30
 type Snapshot =
   | { state: 'loading' }
   | { state: 'ready'; cards: ReviewCard[] }
-  | { state: 'error'; message: string }
+  | { state: 'error'; message: PracticeKey }
 
 function choiceExists(card: ReviewCard, index: number): boolean {
   return (
@@ -46,15 +47,14 @@ function practiceCards(queue: ReviewCard[]): ReviewCard[] {
 }
 
 export function ConsolidationPractice(): React.JSX.Element {
+  const t = usePracticeText()
   const activeTimer = useTimer().state.status !== 'idle'
   const { annotationsLocked } = useGate()
   const blocked = activeTimer || annotationsLocked
   return blocked ? (
-    <section aria-label="Weekly consolidation" className="mt-4 border-t border-line pt-4">
-      <h3 className="font-semibold">Weekly consolidation</h3>
-      <p className="mt-1 text-sm text-muted">
-        Available when your timer and recall gate are clear.
-      </p>
+    <section aria-label={t('practiceTitle')} className="mt-4 border-t border-line pt-4">
+      <h3 className="font-semibold">{t('practiceTitle')}</h3>
+      <p className="mt-1 text-sm text-muted">{t('timerBlocked')}</p>
     </section>
   ) : (
     <ConsolidationPanel />
@@ -62,19 +62,17 @@ export function ConsolidationPractice(): React.JSX.Element {
 }
 
 function ConsolidationPanel(): React.JSX.Element {
+  const t = usePracticeText()
   const [open, setOpen] = useState(false)
   return (
-    <section aria-label="Weekly consolidation" className="mt-4 border-t border-line pt-4">
+    <section aria-label={t('practiceTitle')} className="mt-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-lg">
-          <h3 className="font-semibold">Weekly consolidation</h3>
-          <p className="mt-1 text-sm text-muted">
-            Practise up to 30 recorded questions from today’s eligible review queue. No scheduling
-            ratings, study credit or XP. Served reveals only mark exposure.
-          </p>
+          <h3 className="font-semibold">{t('practiceTitle')}</h3>
+          <p className="mt-1 text-sm text-muted">{t('practiceHint')}</p>
         </div>
         <Button aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Close consolidation practice' : 'Start consolidation practice'}
+          {open ? t('practiceClose') : t('practiceStart')}
         </Button>
       </div>
       {open && <PracticeRound />}
@@ -83,6 +81,7 @@ function ConsolidationPanel(): React.JSX.Element {
 }
 
 function PracticeRound(): React.JSX.Element {
+  const t = usePracticeText()
   const [snapshot, setSnapshot] = useState<Snapshot>({ state: 'loading' })
   const [index, setIndex] = useState(0)
   const [retry, setRetry] = useState(0)
@@ -105,8 +104,7 @@ function PracticeRound(): React.JSX.Element {
         if (alive) setSnapshot({ state: 'ready', cards: practiceCards(queue) })
       })
       .catch(() => {
-        if (alive)
-          setSnapshot({ state: 'error', message: 'Could not load your current review queue.' })
+        if (alive) setSnapshot({ state: 'error', message: 'practiceQueueError' })
       })
     return () => {
       alive = false
@@ -149,7 +147,7 @@ function PracticeRound(): React.JSX.Element {
       if (fresh.length !== 1 || reviewCardIdentity(fresh[0]) !== reviewCardIdentity(card)) {
         setSnapshot({
           state: 'error',
-          message: 'This question changed or is no longer eligible. Restart from the current queue.'
+          message: 'practiceChanged'
         })
         return
       }
@@ -162,7 +160,7 @@ function PracticeRound(): React.JSX.Element {
       if (ticket === request.current) {
         setSnapshot({
           state: 'error',
-          message: 'Could not recheck this question. No answer was revealed.'
+          message: 'practiceCheckError'
         })
       }
     } finally {
@@ -184,40 +182,42 @@ function PracticeRound(): React.JSX.Element {
 
   return (
     <div ref={region} className="mt-4 space-y-3">
-      {snapshot.state === 'loading' && <p role="status">Loading eligible practice cards…</p>}
+      {snapshot.state === 'loading' && <p role="status">{t('practiceLoading')}</p>}
       {snapshot.state === 'error' && (
         <>
           <p role="alert" className="text-danger">
-            {snapshot.message}
+            {t(snapshot.message)}
           </p>
-          <Button onClick={restart}>Restart practice</Button>
+          <Button onClick={restart}>{t('practiceRestart')}</Button>
         </>
       )}
       {snapshot.state === 'ready' && (
         <p className="text-sm text-muted">
-          {snapshot.cards.length} of {CAP} practice cards available.
+          {t('practiceCount', { count: snapshot.cards.length, cap: CAP })}
         </p>
       )}
       {finished && (
         <p role="status" ref={result} tabIndex={-1} className="font-medium">
-          {correct} of {snapshot.cards.length} correct in this practice set.
+          {t('practiceResult', { correct, total: snapshot.cards.length })}
         </p>
       )}
       {snapshot.state === 'ready' && snapshot.cards.length === 0 && (
-        <p className="text-sm text-muted">
-          No eligible review cards under the current daily allowance.
-        </p>
+        <p className="text-sm text-muted">{t('practiceEmpty')}</p>
       )}
       {card && snapshot.state === 'ready' && (
         <div className="border-l-2 border-accent bg-surface-2 p-4">
           <p className="text-sm text-muted">
-            Card {index + 1} of {snapshot.cards.length} · {card.subject}
+            {t('practiceCard', {
+              index: index + 1,
+              count: snapshot.cards.length,
+              subject: card.subject
+            })}
           </p>
           <h4 ref={question} tabIndex={-1} className="mt-2 font-semibold">
             {card.stem}
           </h4>
           <fieldset disabled={checking || Boolean(verified)} className="my-3 space-y-2">
-            <legend className="sr-only">Choose a practice answer</legend>
+            <legend className="sr-only">{t('practiceChoose')}</legend>
             {card.options.map((option, position) => (
               <label key={position} className="flex min-h-11 cursor-pointer items-center gap-2">
                 <input
@@ -232,14 +232,14 @@ function PracticeRound(): React.JSX.Element {
           </fieldset>
           {checking && (
             <p role="status" className="mb-2 text-sm text-muted">
-              Checking the current queue…
+              {t('practiceChecking')}
             </p>
           )}
           {verified ? (
             <div className="space-y-2 border-t border-line pt-3">
               <p role="status" ref={verdict} tabIndex={-1} className="font-semibold">
-                {chosen === verified.answer_index ? 'Correct.' : 'Incorrect.'} Recorded answer:{' '}
-                {verified.options[verified.answer_index]}
+                {chosen === verified.answer_index ? t('correct') : t('incorrect')}{' '}
+                {t('recordedAnswer', { answer: verified.options[verified.answer_index] })}
               </p>
               {verified.explanation && <p>{verified.explanation}</p>}
               {verified.source_quote && (
@@ -250,7 +250,10 @@ function PracticeRound(): React.JSX.Element {
                   className="block text-sm text-info underline underline-offset-2"
                   to={`/pyq/question/${encodeURIComponent(verified.pyq_source.question_id)}?revision=${encodeURIComponent(verified.pyq_source.revision)}`}
                 >
-                  Open recorded {verified.pyq_source.year} {verified.pyq_source.paper} PYQ
+                  {t('practicePyq', {
+                    year: verified.pyq_source.year,
+                    paper: verified.pyq_source.paper
+                  })}
                 </Link>
               )}
               <Button
@@ -260,12 +263,12 @@ function PracticeRound(): React.JSX.Element {
                   setVerified(null)
                 }}
               >
-                {index + 1 === snapshot.cards.length ? 'Finish practice' : 'Next practice card'}
+                {index + 1 === snapshot.cards.length ? t('practiceFinish') : t('practiceNext')}
               </Button>
             </div>
           ) : (
             <Button disabled={checking || chosen === null} onClick={check}>
-              Check practice answer
+              {t('practiceCheck')}
             </Button>
           )}
         </div>

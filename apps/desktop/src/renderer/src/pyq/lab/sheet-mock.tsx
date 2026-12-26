@@ -27,10 +27,12 @@ const PENALTIES = [
 export function SheetMock({
   sheet,
   hindi,
+  solutionHindi,
   onDone
 }: {
   sheet: Sheet
   hindi: boolean
+  solutionHindi: boolean
   onDone: (attempt?: Attempt) => void
 }): React.JSX.Element {
   const { title, bytes, book, count, minutes } = sheet
@@ -146,7 +148,12 @@ export function SheetMock({
           className="max-h-[70vh] self-start overflow-auto lg:sticky lg:top-2 rounded-lg border border-line p-2"
         >
           {study ? (
-            <SheetReview study hindi={hindi} attempt={{ title, at: 0, ids, picks: {}, keys: {} }} />
+            <SheetReview
+              study
+              hindi={hindi}
+              solutionHindi={solutionHindi}
+              attempt={{ title, at: 0, ids, picks: {}, keys: {} }}
+            />
           ) : (
             ids.map((id, i) => (
               <div

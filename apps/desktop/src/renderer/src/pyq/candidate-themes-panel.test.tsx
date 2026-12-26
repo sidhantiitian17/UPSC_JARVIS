@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { components } from '@jarvis/shared'
+import { LocaleProvider } from '../i18n/locale-context'
 import { CandidateThemesPanel } from './candidate-themes-panel'
 
 type Report = components['schemas']['CandidateThemesOut']
@@ -173,4 +174,48 @@ it('shows qualitative band, distractor terms and an ephemeral template hypothesi
     path: '/pyq/candidate-themes/hypothesis',
     body: { node_id: 'micro', year_from: 2021, year_to: 2024, use_ai: true }
   })
+})
+
+it('switches EN-HI-EN preserving sample denominators, theme identity and exact revision link, without requesting a hypothesis', async () => {
+  const bridge = vi.fn(async ({ path }: { path: string }) => ({
+    status: 200,
+    body: path.includes('/question/')
+      ? {
+          question_id: 'Q/1',
+          year: 2024,
+          number: 7,
+          page: 3,
+          stem: 'Recorded prompt',
+          options: ['One', 'Two', 'Three', 'Four']
+        }
+      : report
+  }))
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api: bridge }
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <CandidateThemesPanel onBack={vi.fn()} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await userEvent.type(screen.getByLabelText('From year (optional)'), '2021')
+  await userEvent.type(screen.getByLabelText('To year (optional)'), '2024')
+  await userEvent.click(screen.getByRole('button', { name: 'Check local recurrence' }))
+  expect(await screen.findByText(/12 distinct questions with structural tag matches/)).toBeVisible()
+  rerender(view('hi'))
+  expect(screen.getByText(/12 अलग प्रश्नों में संरचनात्मक टैग मेल/)).toBeVisible()
+  expect(screen.getByLabelText('वर्ष से (वैकल्पिक)')).toHaveValue('2021')
+  expect(screen.getByRole('heading', { name: 'Polity' })).toBeVisible()
+  expect(bridge).toHaveBeenCalledTimes(1)
+  await userEvent.click(screen.getByText(/दर्ज स्थानीय प्रश्न/))
+  await userEvent.click(screen.getByRole('button', { name: /2024 Q7/ }))
+  expect(await screen.findByText('Recorded prompt')).toBeVisible()
+  expect(bridge).toHaveBeenLastCalledWith({
+    method: 'GET',
+    path: '/pyq/candidate-themes/question/Q%2F1?node_id=micro&revision=' + 'a'.repeat(64),
+    body: undefined
+  })
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'Back to candidate themes' })).toBeVisible()
+  expect(screen.getByText('Recorded prompt')).toBeVisible()
+  expect(bridge).toHaveBeenCalledTimes(2)
 })

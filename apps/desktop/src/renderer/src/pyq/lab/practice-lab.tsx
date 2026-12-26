@@ -8,6 +8,8 @@ import {
 } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
+import { useLocale } from '../../i18n/locale-context'
+import { usePyqLabText } from '../../i18n/screens/pyq-lab'
 import { Clock } from './clock'
 import {
   CHOICES,
@@ -102,6 +104,8 @@ const without = (picks: Picks, id: string): Picks => {
 }
 
 export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const { locale } = useLocale()
+  const text = usePyqLabText()
   const { data, error, update, reload } = useJournal()
   const [bank, setBank] = useState<LabQuestion[] | null>(null)
   const [bankError, setBankError] = useState(false)
@@ -131,7 +135,16 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
     }
   }, [bankTry])
 
-  const hindi = data?.hindi ?? false
+  // App chrome follows the global preference. Journal.hindi remains the
+  // explicitly saved language of the bundled bilingual worked solutions.
+  const hindi = locale === 'hi'
+  const solutionHindi = data?.hindi ?? false
+  const errorText =
+    error &&
+    [
+      error.detail ?? text(error.kind === 'load' ? 'loadFailed' : 'saveFailed'),
+      ...(error.kind === 'save' ? [text('notSaved')] : [])
+    ].join(' ')
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
   const running = test !== null && !test.reviewing
 
@@ -147,10 +160,10 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
   if (!data)
     return (
       <Card className="flex max-w-xl flex-col gap-3">
-        {error ? <p role="alert">{error}</p> : <p role="status">Loading your practice history…</p>}
+        {error ? <p role="alert">{errorText}</p> : <p role="status">{text('loading')}</p>}
         <div className="flex gap-2">
-          {error && <Button onClick={reload}>Try again</Button>}
-          <Button onClick={onBack}>Back to PYQ Lab</Button>
+          {error && <Button onClick={reload}>{text('retry')}</Button>}
+          <Button onClick={onBack}>{text('backLab')}</Button>
         </div>
       </Card>
     )
@@ -161,6 +174,7 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
       <SheetMock
         sheet={sheet}
         hindi={hindi}
+        solutionHindi={solutionHindi}
         onDone={(attempt) => {
           setSheet(null)
           if (!attempt) return
@@ -256,13 +270,17 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
   }
 
   return (
-    <section aria-label="PYQ practice lab" className="flex max-w-5xl min-w-0 flex-col gap-4">
+    <section aria-label={text('heading')} className="flex max-w-5xl min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold">
           {tr('PYQ practice lab', 'पीवाईक्यू अभ्यास')}
         </h1>
-        <Button onClick={() => update((j) => ({ hindi: !j.hindi }))}>
-          {hindi ? 'English' : 'हिन्दी'}
+        <Button
+          aria-pressed={solutionHindi}
+          title={text('workedHelp')}
+          onClick={() => update((j) => ({ hindi: !j.hindi }))}
+        >
+          {text(solutionHindi ? 'workedHindi' : 'workedEnglish')}
         </Button>
         <Button disabled={running} onClick={onBack}>
           {tr('Back to PYQ Lab', 'पीवाईक्यू लैब पर वापस')}
@@ -270,7 +288,7 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
       </header>
       {error && (
         <div role="alert" className="flex items-center gap-3 rounded-lg border border-danger p-3">
-          <p className="mr-auto text-sm text-danger">{error}</p>
+          <p className="mr-auto text-sm text-danger">{errorText}</p>
           <Button onClick={reload}>{tr('Reload saved history', 'सहेजा इतिहास फिर खोलें')}</Button>
         </div>
       )}
@@ -296,6 +314,7 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
         <History
           history={journal.history}
           hindi={hindi}
+          solutionHindi={solutionHindi}
           onDelete={(at) => update((j) => ({ history: j.history.filter((a) => a.at !== at) }))}
         />
       )}
@@ -706,10 +725,12 @@ function MockLine({
 function History({
   history,
   hindi,
+  solutionHindi,
   onDelete
 }: {
   history: Attempt[]
   hindi: boolean
+  solutionHindi: boolean
   onDelete: (at: number) => void
 }): React.JSX.Element {
   const [ranked, setRanked] = useState(false)
@@ -751,7 +772,7 @@ function History({
                 {tr('unscored', 'बिना अंक')}
                 {mock && <MockLine result={mock} total={a.ids.length} tr={tr} />}
               </summary>
-              <SheetReview attempt={a} hindi={hindi} />
+              <SheetReview attempt={a} hindi={hindi} solutionHindi={solutionHindi} />
             </details>
             <div>
               {asking === a.at ? (

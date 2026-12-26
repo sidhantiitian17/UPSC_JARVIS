@@ -7,19 +7,20 @@ export type Journal = components['schemas']['LabJournal']
 // One queue for the whole window, so writes stay ordered across screen changes.
 let pending: Promise<unknown> = Promise.resolve()
 
-const detail = (e: unknown, fallback: string): string => {
+type JournalError = { kind: 'load' | 'save'; detail: string | null }
+const detail = (e: unknown): string | null => {
   const text = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : null
-  return typeof text === 'string' ? text : fallback
+  return typeof text === 'string' ? text : null
 }
 
 export function useJournal(): {
   data: Journal | null
-  error: string | null
+  error: JournalError | null
   update: (change: (journal: Journal) => Partial<Journal>) => void
   reload: () => void
 } {
   const [data, setData] = useState<Journal | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<JournalError | null>(null)
   const [attempt, setAttempt] = useState(0)
   // Latest accepted local state; null blocks writes until a fresh load.
   const current = useRef<Journal | null>(null)
@@ -34,7 +35,7 @@ export function useJournal(): {
         setData(journal)
         setError(null)
       })
-      .catch((e) => active && setError(detail(e, 'Could not load your practice history.')))
+      .catch((e) => active && setError({ kind: 'load', detail: detail(e) }))
     return () => {
       active = false
     }
@@ -53,7 +54,7 @@ export function useJournal(): {
         await api('PUT', '/pyq/lab/journal', body)
       } catch (e) {
         current.current = null
-        setError(`${detail(e, 'Could not save.')} Your latest change was not saved.`)
+        setError({ kind: 'save', detail: detail(e) })
       }
     })
   }, [])

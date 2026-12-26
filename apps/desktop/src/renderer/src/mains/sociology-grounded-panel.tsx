@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  MAINS_SOCIOLOGY_MESSAGES,
+  type MainsSociologyMessageKey
+} from '../i18n/screens/mains-sociology'
+import { screenText } from '../i18n/screens/types'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -27,10 +33,10 @@ type Evidence = Node & {
 }
 type Preview = { paper: SociologyPaper; receipt: string; sources: Evidence[] }
 const PATH = '/mains/sociology/grounded'
-const ROLES: { role: Role; label: string }[] = [
-  { role: 'theory', label: 'Theory / thinker' },
-  { role: 'counterpoint', label: 'Optional counterpoint' },
-  { role: 'indian-context', label: 'Indian context (Paper II)' }
+const ROLES: { role: Role; label: MainsSociologyMessageKey }[] = [
+  { role: 'theory', label: 'roleTheory' },
+  { role: 'counterpoint', label: 'roleCounter' },
+  { role: 'indian-context', label: 'roleContext' }
 ]
 
 type Props = {
@@ -43,19 +49,17 @@ type Props = {
 type Pick = { role: Role; node_id: string }
 
 export function SociologyGroundedPanel(props: Props): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsSociologyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_SOCIOLOGY_MESSAGES, locale, key, vars)
   const { privacyRevision = 0, privacyPending = false, privacyUncertain = false } = useGate()
   if (privacyPending || privacyUncertain || props.disabled) {
     return (
-      <section
-        aria-label="Grounded Sociology source scaffold"
-        className="rounded-card border border-line p-3"
-      >
-        <h3 className="font-semibold">Grounded local thinker / context comparison</h3>
-        <Button disabled>Load mapped Sociology topics</Button>
+      <section aria-label={m('groundedRegion')} className="rounded-card border border-line p-3">
+        <h3 className="font-semibold">{m('groundedHeading')}</h3>
+        <Button disabled>{m('loadMapped')}</Button>
         <p role="status">
-          {privacyPending || privacyUncertain
-            ? 'Private source state unavailable until deletion is resolved.'
-            : 'Source review unavailable until the answer editor is active.'}
+          {privacyPending || privacyUncertain ? m('privacyUnavailable') : m('editorUnavailable')}
         </p>
       </section>
     )
@@ -71,6 +75,9 @@ function ActiveSociologyGroundedPanel({
   remaining,
   onAppend
 }: Props): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsSociologyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_SOCIOLOGY_MESSAGES, locale, key, vars)
   const [catalogue, setCatalogue] = useState<Node[] | null>(null)
   const [selection, setSelection] = useState<Record<Role, string>>({
     theory: '',
@@ -79,7 +86,7 @@ function ActiveSociologyGroundedPanel({
   })
   const [review, setReview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<MainsSociologyMessageKey | ''>('')
   const seq = useRef(0)
   const mounted = useRef(false)
   useLayoutEffect(() => {
@@ -107,7 +114,7 @@ function ActiveSociologyGroundedPanel({
     } catch {
       if (id === seq.current && mounted.current) {
         setReview(null)
-        setMessage('Current mapping, paper, source or review changed. Check again.')
+        setMessage('mappingChanged')
       }
     } finally {
       if (id === seq.current && mounted.current) setBusy(false)
@@ -155,26 +162,19 @@ function ActiveSociologyGroundedPanel({
     })
   }
   return (
-    <section
-      aria-label="Grounded Sociology source scaffold"
-      className="rounded-card border border-line p-3"
-    >
-      <h3 className="font-semibold">Grounded local thinker / context comparison</h3>
-      <p className="text-xs text-muted">
-        Choose your own source roles from mapped Paper {paper} topics, with Paper II Indian context.
-        Owner mapping and local PDF proof are not scholar attribution, factual verification,
-        official answer or grade.
-      </p>
+    <section aria-label={m('groundedRegion')} className="rounded-card border border-line p-3">
+      <h3 className="font-semibold">{m('groundedHeading')}</h3>
+      <p className="text-xs text-muted">{m('sourceInstructions', { paper })}</p>
       <Button disabled={busy} onClick={load}>
-        Load mapped Sociology topics
+        {m('loadMapped')}
       </Button>
       {catalogue && (
         <>
           {ROLES.map(({ role, label }) => (
             <label key={role} className="mt-2 block text-sm">
-              {label}
+              {m(label)}
               <select
-                aria-label={label}
+                aria-label={m(label)}
                 className="block w-full rounded border border-line bg-app-bg p-2"
                 disabled={busy}
                 value={selection[role]}
@@ -186,32 +186,38 @@ function ActiveSociologyGroundedPanel({
                   setMessage('')
                 }}
               >
-                <option value="">Choose a mapped topic</option>
+                <option value="">{m('chooseMapped')}</option>
                 {catalogue
                   .filter((n) => n.paper === (role === 'indian-context' ? 'II' : paper))
                   .map((n) => (
                     <option key={n.node_id} value={n.node_id}>
-                      {n.title} · {n.reviewed ? 'owner reviewed' : 'unreviewed roster'} · {n.kind}
+                      {n.title} · {n.reviewed ? m('ownerReviewed') : m('notReviewedRoster')} ·{' '}
+                      {n.kind}
                     </option>
                   ))}
               </select>
             </label>
           ))}
           <Button disabled={busy || !eligible} onClick={preview}>
-            Verify selected local passages
+            {m('verify')}
           </Button>
           {review && (
             <>
               <div className="grid gap-2 md:grid-cols-3">
                 {review.sources.map((e) => (
                   <article key={e.role} className="rounded border border-line p-2">
-                    <h4 className="font-medium">{ROLES.find((r) => r.role === e.role)?.label}</h4>
+                    <h4 className="font-medium">
+                      {m(ROLES.find((r) => r.role === e.role)!.label)}
+                    </h4>
                     <p>{e.title}</p>
                     <p className="text-xs text-muted">
-                      Paper {e.paper} ·{' '}
-                      {e.reviewed ? 'reviewed by owner' : 'unreviewed syllabus roster'} · PDF{' '}
-                      {e.source.document_id}, page {e.source.page} · edition{' '}
-                      {e.source.book_sha256.slice(0, 12)}…
+                      {m('sourceMeta', {
+                        paper: e.paper,
+                        review: m(e.reviewed ? 'reviewedByOwner' : 'notReviewedSyllabus'),
+                        doc: e.source.document_id,
+                        page: e.source.page,
+                        edition: e.source.book_sha256.slice(0, 12)
+                      })}
                     </p>
                     <blockquote className="whitespace-pre-wrap break-words text-sm">
                       {e.source.quote}
@@ -229,22 +235,20 @@ function ActiveSociologyGroundedPanel({
                 onInvalid={() => {
                   if (!mounted.current) return
                   setReview(null)
-                  setMessage('Current mapping, paper, source or review changed. Check again.')
+                  setMessage('mappingChanged')
                 }}
                 onAppend={(chosen, expectedDraft) => {
                   if (!mounted.current) return
                   onAppend(chosen, expectedDraft)
-                  setMessage(
-                    'Current source editions rechecked. Your own note was appended; its claims were not verified. Review the unsaved answer; Save draft remains separate.'
-                  )
+                  setMessage('appended')
                 }}
               />
             </>
           )}
         </>
       )}
-      {busy && <p role="status">Checking local Sociology sources…</p>}
-      {message && <p role="status">{message}</p>}
+      {busy && <p role="status">{m('checking')}</p>}
+      {message && <p role="status">{m(message)}</p>}
     </section>
   )
 }
@@ -266,6 +270,9 @@ function AppendOwnNote({
   onAppend: Props['onAppend']
   onInvalid: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsSociologyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_SOCIOLOGY_MESSAGES, locale, key, vars)
   const [note, setNote] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -314,9 +321,9 @@ function AppendOwnNote({
   return (
     <>
       <label className="block text-sm">
-        Your short own note
+        {m('ownNote')}
         <textarea
-          aria-label="Your short own note"
+          aria-label={m('ownNote')}
           rows={3}
           maxLength={600}
           className="block w-full rounded border border-line bg-app-bg p-2"
@@ -338,15 +345,15 @@ function AppendOwnNote({
             if (mounted.current && !inFlight.current) setConfirmed(e.currentTarget.checked)
           }}
         />{' '}
-        I reviewed this own note and want to append only my writing, not automatic quotes.
+        {m('ownConsent')}
       </label>
       <Button
         disabled={busy || !confirmed || !note.trim() || note.length > remaining}
         onClick={() => void append()}
       >
-        Recheck sources and append own note
+        {m('appendOwn')}
       </Button>
-      {busy && <p role="status">Checking local Sociology sources…</p>}
+      {busy && <p role="status">{m('checking')}</p>}
     </>
   )
 }

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api/client'
+import {
+  PYQ_PROGRESSION_MESSAGES,
+  usePyqProgressionText,
+  type ProgressionMessage
+} from '../i18n/screens/pyq-progression'
 import { Button } from '../components/ui/button'
 
 type Notes = {
@@ -33,11 +38,12 @@ type BrowseEntry = {
 }
 
 export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX.Element {
+  const text = usePyqProgressionText()
   const [snapshot, setSnapshot] = useState<Notes | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<ProgressionMessage | ''>('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const path = `/pyq/practice/${encodeURIComponent(attemptId)}/distractors`
   async function request(save: boolean): Promise<void> {
@@ -62,16 +68,16 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
         Object.fromEntries(result.options.filter((o) => o.note).map((o) => [o.choice, o.note]))
       )
       setConfirmed(false)
-      if (save) setStatus('Private reasons saved.')
+      if (save) setStatus('notesSaved')
     } catch (error) {
       if (error instanceof ApiError && [409, 422].includes(error.status)) {
         setSnapshot(null)
         setEdits({})
         setConfirmed(false)
         setDraft(null)
-        setStatus('The receipt or notes changed. Reopen before editing.')
+        setStatus('notesChanged')
       } else {
-        setStatus('Private reasons could not be loaded or saved. Try again.')
+        setStatus('notesFailed')
       }
     } finally {
       setBusy(false)
@@ -85,7 +91,7 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
       // Ephemeral and unverified: shown read-only, never copied into my reasons.
       setDraft(await api<Draft>('POST', `${path}/draft`, { confirmed: true }))
     } catch {
-      setStatus('The AI draft could not be loaded. Your saved reasons are unchanged.')
+      setStatus('draftFailed')
     } finally {
       setBusy(false)
     }
@@ -100,16 +106,10 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
         version: snapshot.version,
         confirmed: true
       })
-      setStatus(
-        result.already_enrolled
-          ? 'Already in Review — the same card will come back.'
-          : 'Added to Review. This question will come back for revision.'
-      )
+      setStatus(result.already_enrolled ? 'alreadyReview' : 'addedReview')
     } catch (error) {
       setStatus(
-        error instanceof ApiError && error.status === 409
-          ? 'Notes changed. Reopen before adding them to Review.'
-          : 'Could not add these notes to Review. Try again.'
+        error instanceof ApiError && error.status === 409 ? 'reviewChanged' : 'reviewFailed'
       )
     } finally {
       setBusy(false)
@@ -117,17 +117,14 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
   }
   const hasSaved = snapshot?.options.some((option) => option.note) ?? false
   return (
-    <section aria-label="Private distractor notes" className="space-y-2">
+    <section aria-label={text('privateNotes')} className="space-y-2">
       {!snapshot ? (
         <Button disabled={busy} onClick={() => void request(false)}>
-          Open private distractor notes
+          {text('openNotes')}
         </Button>
       ) : (
         <fieldset className="space-y-2" disabled={busy}>
-          <p className="text-sm text-muted">
-            Write your own reasons. These notes do not affect your score, and they enter Review only
-            if you add them below.
-          </p>
+          <p className="text-sm text-muted">{text('notesIntro')}</p>
           {snapshot.options.map((option) => (
             <label key={option.choice} className="block text-sm">
               {option.choice.toUpperCase()}. {option.text}
@@ -145,20 +142,22 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
             />{' '}
-            These are my own reasons
+            {text('notesConsent')}
           </label>
           <div className="flex flex-wrap gap-2">
             <Button disabled={!confirmed} onClick={() => void request(true)}>
-              Save my reasons
+              {text('saveNotes')}
             </Button>
-            <Button onClick={() => void askDraft()}>Get unverified AI draft</Button>
-            {hasSaved && (
-              <Button onClick={() => void enroll()}>Add my saved notes to Review</Button>
-            )}
+            <Button onClick={() => void askDraft()}>{text('getDraft')}</Button>
+            {hasSaved && <Button onClick={() => void enroll()}>{text('addReview')}</Button>}
           </div>
           {draft && (
             <div className="space-y-1 rounded border border-line p-2 text-sm">
-              <p className="font-semibold">{draft.label}</p>
+              <p className="font-semibold">
+                {draft.label === PYQ_PROGRESSION_MESSAGES.en.draftLabel
+                  ? text('draftLabel')
+                  : draft.label}
+              </p>
               {draft.notice && <p>{draft.notice}</p>}
               {draft.options
                 .filter((option) => option.draft)
@@ -171,16 +170,17 @@ export function DistractorNotes({ attemptId }: { attemptId: string }): React.JSX
           )}
         </fieldset>
       )}
-      <p role="status">{status}</p>
+      <p role="status">{status && text(status)}</p>
     </section>
   )
 }
 
 export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = usePyqProgressionText()
   const [entries, setEntries] = useState<BrowseEntry[] | null>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<ProgressionMessage | ''>('')
   async function load(search: string): Promise<void> {
     setBusy(true)
     setStatus('')
@@ -190,7 +190,7 @@ export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): Reac
       setEntries(result.entries)
     } catch {
       setEntries([])
-      setStatus('Saved distractor notes could not be loaded. Try again.')
+      setStatus('browseFailed')
     } finally {
       setBusy(false)
     }
@@ -204,7 +204,7 @@ export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): Reac
       .catch(() => {
         if (live) {
           setEntries([])
-          setStatus('Saved distractor notes could not be loaded. Try again.')
+          setStatus('browseFailed')
         }
       })
     return () => {
@@ -212,18 +212,15 @@ export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): Reac
     }
   }, [])
   return (
-    <section aria-label="My distractor notes" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('browseNotes')} className="flex max-w-3xl flex-col gap-4">
       <div className="flex items-center gap-3">
-        <Button onClick={onBack}>Back</Button>
-        <h1 className="text-2xl font-semibold">My distractor notes</h1>
+        <Button onClick={onBack}>{text('back')}</Button>
+        <h1 className="text-2xl font-semibold">{text('browseNotes')}</h1>
       </div>
-      <p className="text-sm text-muted">
-        Only reasons you wrote and saved, on the current version of each question. AI drafts are
-        never saved, so they never appear here.
-      </p>
+      <p className="text-sm text-muted">{text('browseIntro')}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-sm">
-          Search my distractor notes
+          {text('searchNotes')}
           <input
             className="block rounded border border-line bg-surface-2 p-2"
             value={query}
@@ -231,13 +228,13 @@ export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): Reac
           />
         </label>
         <Button disabled={busy} onClick={() => void load(query)}>
-          Search
+          {text('search')}
         </Button>
       </div>
       {entries === null ? (
-        <p role="status">Loading…</p>
+        <p role="status">{text('loading')}</p>
       ) : entries.length === 0 ? (
-        <p>No saved distractor notes match.</p>
+        <p>{text('noNotes')}</p>
       ) : (
         <ul className="space-y-3">
           {entries.map((entry) => (
@@ -258,7 +255,7 @@ export function DistractorNotesBrowser({ onBack }: { onBack: () => void }): Reac
           ))}
         </ul>
       )}
-      <p role="status">{status}</p>
+      <p role="status">{status && text(status)}</p>
     </section>
   )
 }

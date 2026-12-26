@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { FullPaperPanel } from './full-paper-panel'
 import { clearPaperEditor } from './full-paper-draft-cache'
 import type { components } from '@jarvis/shared'
@@ -257,4 +258,90 @@ it('a conservative countdown reaching zero permits status-only refresh without l
   )
   expect(screen.getByLabelText('Paper answer draft')).toHaveValue('Keep my unsaved wording')
   expect(api).toHaveBeenCalledTimes(3)
+})
+
+it('keeps the exact active clock and unsaved answer across EN-HI-EN and saves only on the Hindi action', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.path === `${PATH}/current`) return { status: 200, body: paper }
+    if (req.path === PATH && req.method === 'GET') return { status: 200, body: [] }
+    if (req.method === 'PUT')
+      return {
+        status: 200,
+        body: {
+          ...paper,
+          revision: 1,
+          remaining_ms: 10798000,
+          slots: slots.map((slot, i) =>
+            i === 0 ? { ...slot, answer: 'Exact private draft', skipped: true } : slot
+          )
+        }
+      }
+    throw Error('unexpected call')
+  })
+  vi.stubGlobal('jarvis', { api })
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <FullPaperPanel />
+    </LocaleProvider>
+  )
+  try {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open full-paper practice' }))
+    })
+    expect(screen.getByRole('timer', { name: 'Full paper time remaining' })).toHaveTextContent(
+      '180:00'
+    )
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByRole('timer', { name: 'Full paper time remaining' })).toHaveTextContent(
+      '179:59'
+    )
+    fireEvent.change(screen.getByLabelText('Paper answer draft'), {
+      target: { value: 'Exact private draft' }
+    })
+    expect(screen.getByRole('button', { name: /Question 2,/ })).toBeDisabled()
+    expect(api).toHaveBeenCalledTimes(2)
+    mounted.rerender(
+      <LocaleProvider locale="hi">
+        <FullPaperPanel />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('timer', { name: 'पूरे पेपर का शेष समय' })).toHaveTextContent('179:59')
+    expect(screen.getByLabelText('पेपर उत्तर का ड्राफ्ट')).toHaveValue('Exact private draft')
+    expect(screen.getByText('Synthetic prompt 1')).toBeVisible()
+    expect(screen.getByText(/Synthetic$/)).toBeVisible()
+    expect(screen.getByRole('button', { name: /प्रश्न 2,/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'पूरा पेपर समाप्त करें' })).toBeDisabled()
+    expect(api).toHaveBeenCalledTimes(2)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByRole('timer', { name: 'पूरे पेपर का शेष समय' })).toHaveTextContent('179:58')
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'सहेजें और दोबारा देखने के लिए चिह्नित करें' })
+      )
+    )
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'PUT',
+      path: `${PATH}/${id}/slots/0`,
+      body: { revision: 0, answer: 'Exact private draft', skipped: true }
+    })
+    expect(api).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole('button', { name: /प्रश्न 2,/ })).toBeEnabled()
+    mounted.rerender(
+      <LocaleProvider locale="en">
+        <FullPaperPanel />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('timer', { name: 'Full paper time remaining' })).toHaveTextContent(
+      '179:58'
+    )
+    expect(screen.getByLabelText('Paper answer draft')).toHaveValue('Exact private draft')
+    expect(
+      screen.getByRole('button', { name: 'Question 1, 10 marks, revisit, draft saved' })
+    ).toHaveAttribute('aria-current', 'true')
+    expect(api).toHaveBeenCalledTimes(3)
+  } finally {
+    mounted.unmount()
+    vi.useRealTimers()
+  }
 })

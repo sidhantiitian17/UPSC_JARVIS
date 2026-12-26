@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
+import { useStudyBriefText, type CaStudyBriefKey } from '../i18n/screens/ca-study-brief'
 import { Button } from '../components/ui/button'
 
 const PATH = '/current-affairs/edition'
@@ -82,11 +83,12 @@ export function EditionConfirmation({
   tag: EditionTag
   onRefresh: () => void
 }): React.JSX.Element {
+  const t = useStudyBriefText()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [mode, setMode] = useState<'preview' | 'revoke' | null>(null)
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaStudyBriefKey | null>(null)
   const [stale, setStale] = useState(false)
   const sequence = useRef(0)
   const active = useRef(false)
@@ -107,7 +109,7 @@ export function EditionConfirmation({
   function invalidate(): void {
     clear()
     setStale(true)
-    setMessage('Edition or saved link changed. Refresh the study brief before reviewing again.')
+    setMessage('editionChanged')
     onRefresh()
   }
   async function run(work: (stillCurrent: () => boolean) => Promise<void>): Promise<void> {
@@ -116,7 +118,7 @@ export function EditionConfirmation({
     const seq = ++sequence.current
     const current = (): boolean => sequence.current === seq
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     try {
       await work(current)
     } catch (error) {
@@ -124,7 +126,7 @@ export function EditionConfirmation({
         if (error instanceof ApiError && error.status === 409) invalidate()
         else {
           clear()
-          setMessage('Could not verify this request. Refresh the study brief before trying again.')
+          setMessage('editionError')
           setStale(true)
           onRefresh()
         }
@@ -203,33 +205,25 @@ export function EditionConfirmation({
     tag.edition?.reason === 'source_or_link_changed'
   return (
     <section
-      aria-label={`Edition review for ${tag.title}`}
+      aria-label={t('editionRegion', { title: tag.title })}
       className="space-y-2 rounded border border-line p-2 text-sm"
     >
       <p className="font-medium">{tag.title}</p>
       {verified ? (
         <p className="text-xs text-muted">
-          Owner reconfirmed the current loaded local edition · {tag.edition?.confirmed_at}
+          {t('reconfirmed', { when: tag.edition?.confirmed_at ?? '' })}
         </p>
       ) : (
-        <p className="text-xs text-muted">
-          Pending edition reconfirmation. Owner-linked stored ID; current ontology edition not
-          reverified.
-        </p>
+        <p className="text-xs text-muted">{t('editionPending')}</p>
       )}
-      {blocked && (
-        <p className="text-xs text-muted">
-          Current source, link or ontology membership is unavailable. Refresh the saved material
-          before attempting reconfirmation.
-        </p>
-      )}
+      {blocked && <p className="text-xs text-muted">{t('editionBlocked')}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           disabled={busy || stale || blocked || !nodeId(tag.node_id)}
           onClick={requestPreview}
         >
-          Preview current edition for {tag.title}
+          {t('preview', { title: tag.title })}
         </Button>
         {hex(revision) && (
           <Button
@@ -241,35 +235,33 @@ export function EditionConfirmation({
               setMode('revoke')
             }}
           >
-            Review revocation for {tag.title}
+            {t('reviewRevoke', { title: tag.title })}
           </Button>
         )}
       </div>
       {mode === 'preview' && preview && (
         <section
           className="rounded border border-line p-2 space-y-2"
-          aria-label={`Exact edition preview for ${tag.title}`}
+          aria-label={t('previewRegion', { title: tag.title })}
         >
-          <h4 className="font-semibold">Review the current loaded local edition</h4>
+          <h4 className="font-semibold">{t('reviewCurrent')}</h4>
           <dl className="break-words space-y-1">
-            <dt className="font-medium">Saved source snapshot</dt>
+            <dt className="font-medium">{t('sourceSnapshot')}</dt>
             <dd>
               {preview.headline.source_name} · {preview.headline.title}
             </dd>
             <dd>{preview.headline.url}</dd>
             <dd>
               {preview.headline.published_at} ·{' '}
-              {preview.headline.provenance === 'publisher_feed'
-                ? 'Live feed'
-                : 'Owner-supplied snapshot'}
+              {t(preview.headline.provenance === 'publisher_feed' ? 'liveFeed' : 'ownerSnapshot')}
             </dd>
-            <dt className="font-medium">Current local ontology generation</dt>
+            <dt className="font-medium">{t('generation')}</dt>
             <dd className="font-mono break-all text-xs">{preview.ontology_generation}</dd>
-            <dt className="font-medium">Roster SHA-256</dt>
+            <dt className="font-medium">{t('roster')}</dt>
             <dd className="font-mono break-all text-xs">{preview.roster_sha256}</dd>
-            <dt className="font-medium">Lineage SHA-256</dt>
+            <dt className="font-medium">{t('lineage')}</dt>
             <dd className="font-mono break-all text-xs">{preview.lineage_sha256}</dd>
-            <dt className="font-medium">Exact proposed local path</dt>
+            <dt className="font-medium">{t('path')}</dt>
             <dd>
               <ol className="list-decimal pl-5">
                 {preview.node_path.map((node) => (
@@ -279,7 +271,7 @@ export function EditionConfirmation({
                 ))}
               </ol>
             </dd>
-            <dt className="font-medium">Preview expires</dt>
+            <dt className="font-medium">{t('expiry')}</dt>
             <dd>{preview.expires_at}</dd>
           </dl>
           <label className="flex gap-2">
@@ -289,22 +281,19 @@ export function EditionConfirmation({
               disabled={busy}
               onChange={(event) => setApproved(event.target.checked)}
             />
-            I reviewed this exact saved source and local ontology path
+            {t('confirmConsent')}
           </label>
           <Button type="button" disabled={busy || !approved} onClick={confirm}>
-            Confirm current edition
+            {t('confirm')}
           </Button>
         </section>
       )}
       {mode === 'revoke' && (
         <section
           className="rounded border border-line p-2 space-y-2"
-          aria-label={`Review edition revocation for ${tag.title}`}
+          aria-label={t('revokeRegion', { title: tag.title })}
         >
-          <p>
-            Remove the saved edition confirmation for this link only. The stored headline and
-            syllabus link remain unchanged.
-          </p>
+          <p>{t('revokeHelp')}</p>
           <label className="flex gap-2">
             <input
               type="checkbox"
@@ -312,24 +301,21 @@ export function EditionConfirmation({
               disabled={busy}
               onChange={(event) => setApproved(event.target.checked)}
             />
-            I confirm revocation of this saved edition receipt
+            {t('revokeConsent')}
           </label>
           <Button type="button" disabled={busy || !approved} onClick={revoke}>
-            Revoke edition confirmation
+            {t('revoke')}
           </Button>
         </section>
       )}
       {mode && (
         <Button type="button" variant="ghost" disabled={busy} onClick={clear}>
-          Cancel edition review
+          {t('cancel')}
         </Button>
       )}
-      {busy && <p role="status">Checking saved edition evidence…</p>}
-      {message && <p role="alert">{message}</p>}
-      <p className="text-xs text-muted">
-        Local edition confirmation only: no article verification, official syllabus claim, topic
-        coverage or study credit.
-      </p>
+      {busy && <p role="status">{t('checking')}</p>}
+      {message && <p role="alert">{t(message)}</p>}
+      <p className="text-xs text-muted">{t('editionDisclaimer')}</p>
     </section>
   )
 }

@@ -2,6 +2,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Journal } from './use-journal'
+import { LocaleProvider } from '../../i18n/locale-context'
+import { solutions } from './solutions'
 import { PracticeLab } from './practice-lab'
 
 vi.mock('../booklet-viewer', () => ({ default: () => <div aria-label="Synthetic pages" /> }))
@@ -186,9 +188,9 @@ it('shows labelled bilingual working and deletes an attempt after confirmation',
   saved.add('gs24')
   journal.history = [{ title: 'Old', at: 5, ids: ['PDF-1'], picks: {}, keys: {} }]
   render(<PracticeLab onBack={() => undefined} />)
-  await click('हिन्दी')
-  await click('मूल प्रश्नपत्र')
-  await click('English')
+  await click('Worked solutions: English')
+  await waitFor(() => expect(journal.hindi).toBe(true))
+  expect(screen.getByRole('button', { name: 'Original papers' })).toBeVisible()
   await userEvent.selectOptions(await screen.findByLabelText('Year'), '2025')
   saved.add('cs25')
   await click('Download 2025 CSAT')
@@ -196,7 +198,11 @@ it('shows labelled bilingual working and deletes an attempt after confirmation',
   await click('Study & review')
   expect(screen.getByText(/unofficial and may contain mistakes/)).toBeInTheDocument()
   expect(screen.getAllByText('Worked solution').length).toBeGreaterThan(0)
+  expect(screen.getByText(solutions['cs25-25'][1])).toHaveAttribute('lang', 'hi')
+  expect(screen.queryByText(solutions['cs25-25'][0])).not.toBeInTheDocument()
   await click('Back')
+  await click('Worked solutions: Hindi')
+  await waitFor(() => expect(journal.hindi).toBe(false))
   await click('History')
   await click('Delete attempt: Old')
   expect(journal.history).toHaveLength(1)
@@ -243,4 +249,54 @@ it('shows the CSAT qualifying line and no penalty for an unscored paper', async 
   await userEvent.selectOptions(await screen.findByLabelText('Year'), '2024')
   await click('Open 2024 GS I')
   expect(screen.queryByLabelText('Negative marking')).toBeNull()
+})
+
+it('global EN-HI-EN changes Lab chrome, not saved worked-solution language, question text, or journal/network calls', async () => {
+  journal.hindi = true
+  const onBack = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PracticeLab onBack={onBack} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'place 1')
+  expect(await screen.findByText('Which rivers meet at place 1?')).toBeVisible()
+  const n = calls.length
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'PYQ अभ्यास लैब' })).toBeVisible()
+  expect(screen.getByRole('searchbox', { name: 'प्रश्न, नोट्स या विषय खोजें' })).toHaveValue(
+    'place 1'
+  )
+  expect(screen.getByText('Which rivers meet at place 1?')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'विस्तृत हल: हिन्दी' })).toBeVisible()
+  expect(journal.hindi).toBe(true)
+  expect(calls).toHaveLength(n)
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'Worked solutions: Hindi' })).toBeVisible()
+  expect(screen.getByRole('searchbox')).toHaveValue('place 1')
+  expect(calls).toHaveLength(n)
+  expect(journal.version).toBe(0)
+})
+
+it('localizes journal load refusal before preferences load without retrying or writing on locale change', async () => {
+  override = (req) => (req.path === '/pyq/lab/journal' ? { status: 503, body: null } : undefined)
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PracticeLab onBack={vi.fn()} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not load your practice history.'
+  )
+  rerender(view('hi'))
+  expect(screen.getByRole('alert')).toHaveTextContent('अभ्यास इतिहास लोड नहीं हुआ।')
+  expect(screen.getByRole('button', { name: 'फिर कोशिश करें' })).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load your practice history.')
+  expect(calls.filter((c) => c.path === '/pyq/lab/journal')).toEqual([
+    { method: 'GET', path: '/pyq/lab/journal' }
+  ])
 })

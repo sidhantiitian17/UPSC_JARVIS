@@ -1,3 +1,4 @@
+import { useMockText, type MockTextKey } from '../i18n/screens/insights-mocks'
 import { useState, useRef } from 'react'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -25,13 +26,14 @@ const path = '/mock-calendar'
 const control = 'mt-1 block w-full rounded-md border border-line bg-surface p-2'
 
 export function MockCalendar(): React.JSX.Element {
+  const t = useMockText()
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<Snapshot | null>(null)
   const [fields, setFields] = useState<Fields>(blank)
   const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: MockTextKey } | { raw: string } | null>(null)
   const lock = useRef(false)
   function reset(): void {
     setFields(blank)
@@ -42,7 +44,7 @@ export function MockCalendar(): React.JSX.Element {
     if (lock.current) return
     lock.current = true
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       setData(await work())
       reset()
@@ -50,9 +52,7 @@ export function MockCalendar(): React.JSX.Element {
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown })?.detail : null
       const message =
-        typeof detail === 'string'
-          ? detail
-          : 'Calendar could not be updated. Reload to confirm the latest saved state.'
+        typeof detail === 'string' ? { raw: detail } : { key: 'calendarError' as const }
       if (!(failure instanceof ApiError && failure.status === 422)) setData(null)
       setError(message)
     } finally {
@@ -76,10 +76,8 @@ export function MockCalendar(): React.JSX.Element {
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Mock and test calendar</h2>
-          <p className="text-sm text-muted">
-            Owner-entered dates, not attendance records or official scores.
-          </p>
+          <h2 className="text-xl font-semibold">{t('calendarTitle')}</h2>
+          <p className="text-sm text-muted">{t('calendarHint')}</p>
         </div>
         <Button
           disabled={busy}
@@ -89,19 +87,17 @@ export function MockCalendar(): React.JSX.Element {
             if (!open) reload()
           }}
         >
-          {open ? 'Close calendar' : 'Open mock calendar'}
+          {open ? t('calendarClose') : t('calendarOpen')}
         </Button>
       </div>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Times use the fixed UTC offset you enter, not a device timezone or automatic
-            daylight-saving rules. Saving here never commits your planner, starts a test, or sends
-            reminders.
-          </p>
-          {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">Updating local calendar…</p>}
-          {!data && !busy && <Button onClick={reload}>Reload calendar</Button>}
+          <p className="text-sm text-muted">{t('calendarCaution')}</p>
+          {error && ('key' in error || error.raw) && (
+            <p role="alert">{'raw' in error ? error.raw : t(error.key)}</p>
+          )}
+          {busy && <p role="status">{t('calendarUpdating')}</p>}
+          {!data && !busy && <Button onClick={reload}>{t('calendarReload')}</Button>}
           {data && (
             <>
               <form
@@ -113,10 +109,10 @@ export function MockCalendar(): React.JSX.Element {
               >
                 <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <legend className="font-semibold">
-                    {editing ? 'Edit planned event' : 'Add planned event'}
+                    {editing ? t('calendarEditLegend') : t('calendarAdd')}
                   </legend>
                   <label>
-                    Event title
+                    {t('calendarFieldTitle')}
                     <input
                       className={control}
                       required
@@ -126,7 +122,7 @@ export function MockCalendar(): React.JSX.Element {
                     />
                   </label>
                   <label>
-                    Event kind
+                    {t('calendarFieldKind')}
                     <select
                       className={control}
                       value={fields.kind}
@@ -134,12 +130,12 @@ export function MockCalendar(): React.JSX.Element {
                         setFields({ ...fields, kind: e.target.value === 'test' ? 'test' : 'mock' })
                       }
                     >
-                      <option value="mock">Mock</option>
-                      <option value="test">Test</option>
+                      <option value="mock">{t('calendarKindMock')}</option>
+                      <option value="test">{t('calendarKindTest')}</option>
                     </select>
                   </label>
                   <label>
-                    Local date
+                    {t('calendarFieldDate')}
                     <input
                       type="date"
                       className={control}
@@ -151,7 +147,7 @@ export function MockCalendar(): React.JSX.Element {
                     />
                   </label>
                   <label>
-                    Local time
+                    {t('calendarFieldTime')}
                     <input
                       type="time"
                       className={control}
@@ -161,7 +157,7 @@ export function MockCalendar(): React.JSX.Element {
                     />
                   </label>
                   <label>
-                    Fixed UTC offset
+                    {t('calendarFieldOffset')}
                     <input
                       className={control}
                       required
@@ -173,7 +169,7 @@ export function MockCalendar(): React.JSX.Element {
                     />
                   </label>
                   <label>
-                    Duration (minutes)
+                    {t('calendarFieldDuration')}
                     <input
                       type="number"
                       className={control}
@@ -189,24 +185,34 @@ export function MockCalendar(): React.JSX.Element {
                 </fieldset>
                 <div className="flex gap-2">
                   <Button type="submit" disabled={busy}>
-                    {editing ? 'Save event changes' : 'Save planned event'}
+                    {editing ? t('calendarSaveChanges') : t('calendarSave')}
                   </Button>
                   {editing && (
                     <Button disabled={busy} onClick={reset}>
-                      Cancel editing
+                      {t('calendarEditCancel')}
                     </Button>
                   )}
                 </div>
               </form>
-              <h3 className="font-semibold">Planned events ({data.items.length})</h3>
-              {!data.items.length && <p className="text-muted">No planned events.</p>}
+              <h3 className="font-semibold">{t('calendarCount', { count: data.items.length })}</h3>
+              {!data.items.length && <p className="text-muted">{t('calendarEmpty')}</p>}
               <ol className="space-y-2">
                 {data.items.map((event) => (
                   <li key={event.id} className="rounded-lg border border-line p-3">
                     <p className="font-medium">{event.title}</p>
                     <p className="text-sm text-muted">
-                      {event.kind} · {event.local_date} {event.local_time} (UTC{event.utc_offset}) ·{' '}
-                      {event.duration_minutes} min · Planned only
+                      {t('calendarRow', {
+                        kind:
+                          event.kind === 'mock'
+                            ? t('calendarValueMock')
+                            : event.kind === 'test'
+                              ? t('calendarValueTest')
+                              : event.kind,
+                        date: event.local_date,
+                        time: event.local_time,
+                        offset: event.utc_offset,
+                        minutes: event.duration_minutes
+                      })}
                     </p>
                     <div className="mt-2 flex gap-2">
                       <Button
@@ -232,7 +238,7 @@ export function MockCalendar(): React.JSX.Element {
                           setRemoving(null)
                         }}
                       >
-                        Edit {event.title}
+                        {t('calendarEdit', { title: event.title })}
                       </Button>
                       {removing === event.id ? (
                         <>
@@ -248,15 +254,15 @@ export function MockCalendar(): React.JSX.Element {
                               )
                             }
                           >
-                            Confirm remove {event.title}
+                            {t('calendarRemoveConfirm', { title: event.title })}
                           </Button>
                           <Button disabled={busy} onClick={() => setRemoving(null)}>
-                            Cancel removal
+                            {t('calendarCancelRemove')}
                           </Button>
                         </>
                       ) : (
                         <Button disabled={busy} onClick={() => setRemoving(event.id)}>
-                          Remove {event.title}
+                          {t('calendarRemove', { title: event.title })}
                         </Button>
                       )}
                     </div>

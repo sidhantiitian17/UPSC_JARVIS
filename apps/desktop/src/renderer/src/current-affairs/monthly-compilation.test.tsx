@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { webcrypto, createHash } from 'node:crypto'
 import { it, expect, vi, afterEach } from 'vitest'
 import { MonthlyCompilation } from './monthly-compilation'
+import { LocaleProvider } from '../i18n/locale-context'
 const month = '2027-01',
   markdown = '# Monthly fictional metadata\n',
   digest = createHash('sha256').update(markdown).digest('hex')
@@ -102,4 +103,48 @@ it('rejects an impossible urls_withheld count', async () => {
   expect(
     screen.queryByRole('button', { name: 'Confirm save complete month' })
   ).not.toBeInTheDocument()
+})
+
+it('switches EN–HI–EN without refetch or altering the exact reviewed vault receipt', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  const api = vi.fn(async ({ method }: { method: string }) =>
+    method === 'GET' ? { status: 200, body: fixture } : { status: 201, body: { filename, digest } }
+  )
+  vi.stubGlobal('jarvis', { api })
+  const user = userEvent.setup()
+  const { rerender } = render(
+    <LocaleProvider locale="en">
+      <MonthlyCompilation month={month} />
+    </LocaleProvider>
+  )
+  await user.click(screen.getByRole('button', { name: 'Preview complete month' }))
+  expect(await screen.findByLabelText('Complete month Markdown preview')).toHaveValue(markdown)
+  rerender(
+    <LocaleProvider locale="hi">
+      <MonthlyCompilation month={month} />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('पूरे महीने का Markdown पूर्वावलोकन')).toHaveValue(markdown)
+  expect(screen.getByText(new RegExp(filename.replaceAll('.', '\\.')))).toBeVisible()
+  expect(screen.getByRole('button', { name: 'पूरे महीने को सहेजने की पुष्टि करें' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(1)
+  await user.click(
+    screen.getByRole('checkbox', {
+      name: /मैंने इस पूरे महीने के ठीक इसी स्नैपशॉट की समीक्षा की है/
+    })
+  )
+  await user.click(screen.getByRole('button', { name: 'पूरे महीने को सहेजने की पुष्टि करें' }))
+  expect(await screen.findByText(`नई स्थानीय फ़ाइल सहेजी गई: ${filename}।`)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/current-affairs/monthly/compilation',
+    body: { month, digest, save_token: token, confirmed: true }
+  })
+  rerender(
+    <LocaleProvider locale="en">
+      <MonthlyCompilation month={month} />
+    </LocaleProvider>
+  )
+  expect(screen.getByText(`Saved new local file: ${filename}.`)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
 })

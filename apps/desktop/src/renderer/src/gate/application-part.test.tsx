@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
 import { ApplicationPanel, useApplicationPart, type ApplicationPart } from './application-part'
 import { EARLY_MS, EarlyApplication } from './early-application'
@@ -178,4 +179,37 @@ describe('application retry', () => {
     expect(await screen.findByText(/correct/i)).toBeInTheDocument()
     expect(answers).toBe(2)
   })
+})
+
+it('switches optional application practice en → hi → en without resubmitting or translating evidence', async () => {
+  const api = mockApi()
+  const fixture = part({ note: 'Study AI is off.' })
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ApplicationPanel part={fixture} />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  expect(screen.getByRole('heading', { name: 'Application practice' })).toBeInTheDocument()
+  view.rerender(show('hi'))
+  expect(screen.getByRole('heading', { name: 'अनुप्रयोग अभ्यास' })).toBeInTheDocument()
+  expect(screen.getByText('A new case arises. What follows?')).toBeInTheDocument()
+  expect(screen.getByText(/Study AI is off\./)).toBeInTheDocument()
+  expect(screen.queryByText(/exact sentence/i)).not.toBeInTheDocument()
+  expect(api).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'One' }))
+  expect(await screen.findByText('✕ गलत। सही उत्तर: Two')).toBeInTheDocument()
+  expect(screen.getByText('The rule settles it.')).toBeInTheDocument()
+  expect(screen.getByText(/The exact sentence\./)).toBeInTheDocument()
+  expect(screen.getByText('स्रोत: पृष्ठ 12, अनुच्छेद 2')).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText('✕ Incorrect. Correct answer: Two')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Two' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(1)
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: '/sessions/3/gate/application/8/answer',
+      body: { chosen_index: 0 }
+    })
+  )
 })

@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { ValueBank } from './value-bank'
 
 const id = 'a'.repeat(32)
@@ -199,4 +200,52 @@ it('searches metadata and attests only after explicit owner attestation', async 
     body: { version: 1, source_digest: passage.source_digest, attested: true }
   })
   await screen.findByText(/Owner-attested against the exact source/)
+})
+
+it('switches the bank EN–HI–EN and preserves quoted passage, private note and explicit source check bytes', async () => {
+  const api = setup()
+  const insert = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ValueBank onInsert={insert} remaining={1000} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open value-addition bank' }))
+  const entry = await screen.findByRole('group', {
+    name: /Entry 1 · quote · Local study book · page 2/
+  })
+  expect(screen.queryByText(quote)).not.toBeInTheDocument()
+  rerender(view('hi'))
+  expect(
+    screen.getByRole('group', { name: /प्रविष्टि 1 · उद्धरण · Local study book · पेज 2/ })
+  ).toBeInTheDocument()
+  expect(screen.queryByText(quote)).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(2)
+  rerender(view('en'))
+  await user.click(within(entry).getByRole('button', { name: /Review source for entry/ }))
+  await screen.findByText(quote)
+  rerender(view('hi'))
+  expect(screen.getByLabelText('आपका निजी नोट')).toHaveValue('Private note')
+  expect(screen.getByText(quote)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'स्वयं प्रमाणित करें' })).toBeDisabled()
+  expect(insert).not.toHaveBeenCalled()
+  expect(api).toHaveBeenCalledTimes(3)
+  rerender(view('en'))
+  expect(screen.getByLabelText('Private owner note')).toHaveValue('Private note')
+  rerender(view('hi'))
+  await user.click(screen.getByRole('button', { name: 'फिर जाँचें और ड्राफ्ट में जोड़ें' }))
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: `/mains/value-bank/${id}/use`,
+    body: { version: 1, source_digest: passage.source_digest, confirmed: true }
+  })
+  expect(insert).toHaveBeenCalledExactlyOnceWith(`\n\n${quote}\n[Source: Local study book, p. 2]`)
+  expect(
+    screen.getByText('बिना सहेजे उत्तर में जोड़ा गया। तैयार होने पर ड्राफ्ट सहेजें।')
+  ).toBeInTheDocument()
+  rerender(view('en'))
+  expect(screen.getByText('Appended to unsaved answer. Save draft when ready.')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(4)
 })

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type PracticeSources } from '../api/client'
 import { PracticeSourcePanel } from './practice-source-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const mock = vi.hoisted(() => ({ find: vi.fn(), openPage: vi.fn() }))
 vi.mock('../api/client', async (importOriginal) => ({
@@ -76,4 +77,29 @@ describe('receipt-bound reader handoff', () => {
     expect(mock.openPage).not.toHaveBeenCalled()
     expect(screen.queryByText('Synthetic reading candidate.')).not.toBeInTheDocument()
   })
+})
+
+it('switches receipt-bound candidate and refusal EN-HI-EN while preserving original source bytes and recheck', async () => {
+  mock.find
+    .mockReset()
+    .mockResolvedValueOnce(response)
+    .mockResolvedValueOnce({ ...response, suggestions: [] })
+  mock.openPage.mockReset()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PracticeSourcePanel attemptId="receipt-1" questionId="question-1" />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await userEvent.click(screen.getByRole('button', { name: 'Find local reading candidates' }))
+  expect(await screen.findByText('Synthetic reading candidate.')).toBeVisible()
+  rerender(view('hi'))
+  expect(screen.getByText('Synthetic reading candidate.')).toBeVisible()
+  expect(mock.find).toHaveBeenCalledTimes(1)
+  await userEvent.click(screen.getByRole('button', { name: 'फिर जाँचें और पृष्ठ 3 खोलें' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('चुना गया स्रोत बदल गया है।')
+  expect(mock.find.mock.calls).toEqual([['receipt-1'], ['receipt-1']])
+  expect(mock.openPage).not.toHaveBeenCalled()
+  rerender(view('en'))
+  expect(screen.getByRole('alert')).toHaveTextContent('The selected source candidate changed.')
 })

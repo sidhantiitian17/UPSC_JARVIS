@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
+import { useCaPracticeText, type CaPracticePromptKey } from '../i18n/screens/ca-practice-prompts'
 import { Button } from '../components/ui/button'
 import type { Headline } from './edition-confirmation'
 
@@ -86,14 +87,22 @@ function validPreview(p: Preview, input: Input, node: Target, chunk: Target): bo
   )
 }
 function Citation({ title, passage }: { title: string; passage: Passage }): React.JSX.Element {
+  const t = useCaPracticeText()
   return (
     <div className="rounded border border-line p-2 space-y-1">
       <h4 className="font-medium text-sm">{title}</h4>
       <p className="text-xs text-muted">
-        PDF {passage.document_id} · Page {passage.page} · Passage {passage.chunk_id} · Characters{' '}
-        {passage.char_start}–{passage.char_end}
+        {t('passageMeta', {
+          document: passage.document_id,
+          page: passage.page,
+          chunk: passage.chunk_id,
+          start: passage.char_start,
+          end: passage.char_end
+        })}
       </p>
-      <p className="text-xs text-muted break-all">Edition SHA-256: {passage.book_sha256}</p>
+      <p className="text-xs text-muted break-all">
+        {t('editionHash', { hash: passage.book_sha256 })}
+      </p>
       <blockquote className="text-sm whitespace-pre-wrap break-words">{passage.quote}</blockquote>
     </div>
   )
@@ -108,6 +117,7 @@ export function CaMainsPromptPanel({
   url: string
   saved: Target[]
 }): React.JSX.Element {
+  const t = useCaPracticeText()
   const nodes = saved.filter((t) => t.kind === 'node' && nodeId(t.target_id))
   const chunks = saved.filter((t) => t.kind === 'chunk' && chunkId(t.target_id))
   const [open, setOpen] = useState(false)
@@ -118,7 +128,7 @@ export function CaMainsPromptPanel({
   const [preview, setPreview] = useState<Preview | null>(null)
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaPracticePromptKey | null>(null)
   const [success, setSuccess] = useState(false)
   const operation = useRef(false)
   const sequence = useRef(0)
@@ -131,7 +141,7 @@ export function CaMainsPromptPanel({
   function clear(): void {
     setPreview(null)
     setApproved(false)
-    setMessage('')
+    setMessage(null)
     setSuccess(false)
   }
   function close(): void {
@@ -188,25 +198,18 @@ export function CaMainsPromptPanel({
         )
           throw Error('invalid save')
         setSuccess(true)
-        setMessage('Saved a private manual practice question in your Mains question bank.')
+        setMessage('saveOk')
       }
     } catch (error) {
       if (seq === sequence.current)
-        setMessage(
-          error instanceof ApiError && error.status === 409
-            ? 'Source or link not current. Reconfirm the headline edition and both local passages, then preview again.'
-            : 'Could not verify this request. No success claimed; refresh before retrying.'
-        )
+        setMessage(error instanceof ApiError && error.status === 409 ? 'stale' : 'mainsError')
     } finally {
       operation.current = false
       if (seq === sequence.current) setBusy(false)
     }
   }
   return (
-    <section
-      className="rounded border border-line p-3 space-y-3"
-      aria-label="Current affairs Mains practice"
-    >
+    <section className="rounded border border-line p-3 space-y-3" aria-label={t('mainsRegion')}>
       {!open ? (
         <Button
           variant="secondary"
@@ -215,19 +218,15 @@ export function CaMainsPromptPanel({
             setOpen(true)
           }}
         >
-          Build linked Mains practice prompt
+          {t('build')}
         </Button>
       ) : (
         <>
-          <p className="text-sm text-muted">
-            Choose a currently reconfirmed headline microtheme and a distinct saved local CA
-            passage. Review both exact PDF excerpts. Headline metadata is context, not verified
-            fact; this is an offline template, not an official question or automatic grading.
-          </p>
+          <p className="text-sm text-muted">{t('mainsHelp')}</p>
           <label className="block text-sm">
-            Static microtheme
+            {t('staticNode')}
             <select
-              aria-label="Static microtheme"
+              aria-label={t('staticNode')}
               className="block w-full bg-app-bg border border-line rounded p-2"
               value={node}
               disabled={busy}
@@ -236,7 +235,7 @@ export function CaMainsPromptPanel({
                 setNode(e.target.value)
               }}
             >
-              <option value="">Choose saved link</option>
+              <option value="">{t('savedLink')}</option>
               {nodes.map((t) => (
                 <option key={t.target_id} value={t.target_id}>
                   {t.title}
@@ -245,9 +244,9 @@ export function CaMainsPromptPanel({
             </select>
           </label>
           <label className="block text-sm">
-            Current affairs passage
+            {t('caPassage')}
             <select
-              aria-label="Current affairs passage"
+              aria-label={t('caPassage')}
               className="block w-full bg-app-bg border border-line rounded p-2"
               value={chunk}
               disabled={busy}
@@ -256,18 +255,18 @@ export function CaMainsPromptPanel({
                 setChunk(e.target.value)
               }}
             >
-              <option value="">Choose saved PDF passage</option>
-              {chunks.map((t) => (
-                <option key={t.target_id} value={t.target_id}>
-                  {t.title} · Page {t.page}
+              <option value="">{t('savedPassage')}</option>
+              {chunks.map((target) => (
+                <option key={target.target_id} value={target.target_id}>
+                  {target.title} · {t('page', { page: target.page ?? '' })}
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm">
-            Practice directive
+            {t('directive')}
             <select
-              aria-label="Practice directive"
+              aria-label={t('directive')}
               className="block w-full bg-app-bg border border-line rounded p-2"
               value={directive}
               disabled={busy}
@@ -276,14 +275,14 @@ export function CaMainsPromptPanel({
                 setDirective(e.target.value === 'Analyse' ? 'Analyse' : 'Discuss')
               }}
             >
-              <option>Discuss</option>
-              <option>Analyse</option>
+              <option value="Discuss">{t('Discuss')}</option>
+              <option value="Analyse">{t('Analyse')}</option>
             </select>
           </label>
           <label className="block text-sm">
-            Practice marks
+            {t('marks')}
             <select
-              aria-label="Practice marks"
+              aria-label={t('marks')}
               className="block w-full bg-app-bg border border-line rounded p-2"
               value={marks}
               disabled={busy}
@@ -297,20 +296,23 @@ export function CaMainsPromptPanel({
             </select>
           </label>
           <Button disabled={!input() || busy} onClick={() => void run('preview')}>
-            Preview linked practice question
+            {t('preview')}
           </Button>
           {preview && (
             <div className="space-y-2">
               <p className="text-xs text-muted">
-                Headline context (not verified fact): {preview.headline.title}
+                {t('context', { title: preview.headline.title })}
               </p>
               <p className="font-medium break-words">{preview.prompt}</p>
               <p className="text-xs text-muted">
-                {preview.marks} marks · {preview.target_words} words ·{' '}
-                {preview.duration_seconds / 60} minutes
+                {t('timing', {
+                  marks: preview.marks,
+                  words: preview.target_words,
+                  minutes: preview.duration_seconds / 60
+                })}
               </p>
-              <Citation title="Exact static microtheme passage" passage={preview.static_source} />
-              <Citation title="Exact current-affairs passage" passage={preview.ca_source} />
+              <Citation title={t('staticCitation')} passage={preview.static_source} />
+              <Citation title={t('caCitation')} passage={preview.ca_source} />
               <label className="flex gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -318,20 +320,20 @@ export function CaMainsPromptPanel({
                   onChange={(e) => setApproved(e.target.checked)}
                   disabled={busy}
                 />
-                I reviewed the exact prompt and both local passages and may use them privately.
+                {t('privateConsent')}
               </label>
               <Button disabled={!approved || busy} onClick={() => void run('save')}>
-                Save private Mains practice question
+                {t('privateSave')}
               </Button>
             </div>
           )}
           {message && (
             <p role={success ? 'status' : 'alert'} className="text-sm">
-              {message}
+              {t(message)}
             </p>
           )}
           <Button variant="ghost" disabled={busy} onClick={close}>
-            Close linked practice prompt
+            {t('close')}
           </Button>
         </>
       )}

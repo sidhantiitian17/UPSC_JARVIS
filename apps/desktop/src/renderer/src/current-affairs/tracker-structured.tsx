@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
+import { useTrackerProofText, type CaTrackerProofKey } from '../i18n/screens/ca-tracker-proof'
 import { Button } from '../components/ui/button'
 import { complete, type Preview } from './tracker-passage-proof'
 
@@ -21,19 +22,23 @@ export type TrackerFields = { structured?: Structured | null; passage_ref?: Pass
 type Used = Preview & { structured: Structured | null }
 const PATH = '/current-affairs/tracker'
 export function Quote({ passage }: { passage: Passage }): React.JSX.Element {
+  const t = useTrackerProofText()
   return (
     <div className="space-y-1 rounded border border-line p-2 text-sm">
       <blockquote className="whitespace-pre-wrap break-words">{passage.quote}</blockquote>
       <p className="text-xs text-muted">
-        Local PDF document {passage.document_id} · page {passage.page} · characters{' '}
-        {passage.char_start}–{passage.char_end} (end exclusive)
+        {t('document', {
+          id: passage.document_id,
+          page: passage.page,
+          start: passage.char_start,
+          end: passage.char_end
+        })}
       </p>
-      <p className="text-xs break-all text-muted">PDF SHA-256 {passage.book_sha256}</p>
-      <p className="text-xs break-all text-muted">Exact passage digest {passage.source_digest}</p>
-      <p className="text-xs text-muted">
-        Checked local text only. This does not validate owner-entered fields or article, scheme,
-        rank or legal facts.
+      <p className="text-xs break-all text-muted">{t('bookHash', { hash: passage.book_sha256 })}</p>
+      <p className="text-xs break-all text-muted">
+        {t('exactDigest', { digest: passage.source_digest })}
       </p>
+      <p className="text-xs text-muted">{t('quoteDisclaimer')}</p>
     </div>
   )
 }
@@ -44,25 +49,26 @@ export function StructuredSummary({
   value: Structured
   showRank?: boolean
 }): React.JSX.Element {
+  const t = useTrackerProofText()
   return (
     <dl className="grid grid-cols-2 gap-x-2 gap-y-1 rounded border border-line p-2 text-xs">
-      <dt>Name</dt>
-      <dd className="break-words">{value.name ?? 'Unknown'}</dd>
-      <dt>Edition</dt>
-      <dd className="break-words">{value.edition ?? 'Unknown'}</dd>
-      <dt>Year</dt>
-      <dd>{value.year ?? 'Unknown'}</dd>
-      <dt>Reporting body</dt>
-      <dd className="break-words">{value.reporting_body ?? 'Unknown'}</dd>
+      <dt>{t('name')}</dt>
+      <dd className="break-words">{value.name ?? t('unknown')}</dd>
+      <dt>{t('edition')}</dt>
+      <dd className="break-words">{value.edition ?? t('unknown')}</dd>
+      <dt>{t('year')}</dt>
+      <dd>{value.year ?? t('unknown')}</dd>
+      <dt>{t('reportingBody')}</dt>
+      <dd className="break-words">{value.reporting_body ?? t('unknown')}</dd>
       {(showRank || value.rank !== null) && (
         <>
-          <dt>Rank (owner-entered)</dt>
-          <dd>{value.rank ?? 'Unknown'}</dd>
+          <dt>{t('rank')}</dt>
+          <dd>{value.rank ?? t('unknown')}</dd>
         </>
       )}
-      <dt>Value / units</dt>
+      <dt>{t('valueUnits')}</dt>
       <dd className="break-words">
-        {value.value === null ? 'Unknown' : `${value.value} ${value.units ?? ''}`}
+        {value.value === null ? t('unknown') : `${value.value} ${value.units ?? ''}`}
       </dd>
     </dl>
   )
@@ -80,6 +86,7 @@ export function TrackerPassagePicker({
   onAttach: (value: PassageRef | undefined) => void
   onBusy: (value: boolean) => void
 }): React.JSX.Element {
+  const t = useTrackerProofText()
   const [targets, setTargets] = useState<
     { target_id: string; title: string; page: number | null }[] | null
   >(null)
@@ -87,7 +94,7 @@ export function TrackerPassagePicker({
   const [preview, setPreview] = useState<Preview | null>(null)
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaTrackerProofKey | null>(null)
   const request = useRef(0)
   const lock = useRef(false)
   useEffect(
@@ -108,12 +115,12 @@ export function TrackerPassagePicker({
     const active = (): boolean => request.current === id
     setBusy(true)
     onBusy(true)
-    setMessage('')
+    setMessage(null)
     clear()
     try {
       await work(active)
     } catch {
-      if (active()) setMessage('Could not verify this saved local passage. No source was attached.')
+      if (active()) setMessage('verifyError')
     } finally {
       lock.current = false
       if (active()) {
@@ -152,35 +159,25 @@ export function TrackerPassagePicker({
         })
         if (!active()) return
         if (!complete(result, selected)) {
-          setMessage(
-            'Pending: exact currently linked PDF text could not be verified. No source was attached.'
-          )
+          setMessage('previewPending')
           return
         }
         setPreview(result)
       })
   }
   return (
-    <section
-      aria-label="Attach checked local tracker passage"
-      className="space-y-2 rounded border border-line p-2"
-    >
-      <p className="text-xs text-muted">
-        Optional source: only an existing owner-linked PDF chunk. Select and check it before
-        attaching; nothing is inferred from the headline.
-      </p>
+    <section aria-label={t('attachRegion')} className="space-y-2 rounded border border-line p-2">
+      <p className="text-xs text-muted">{t('pickerHelp')}</p>
       <Button type="button" variant="secondary" disabled={disabled || busy} onClick={load}>
-        {targets ? 'Reload linked passages' : 'Find saved linked passages'}
+        {t(targets ? 'reload' : 'find')}
       </Button>
       {targets &&
         (!targets.length ? (
-          <p className="text-xs text-muted">
-            No saved linked passages. Use Local study links to select a passage first.
-          </p>
+          <p className="text-xs text-muted">{t('noSaved')}</p>
         ) : (
           <>
             <label className="block text-sm">
-              Linked local passage
+              {t('linked')}
               <select
                 className="mt-1 w-full rounded border border-line bg-app-bg p-2"
                 value={selected}
@@ -190,23 +187,23 @@ export function TrackerPassagePicker({
                   clear()
                 }}
               >
-                <option value="">Choose saved passage</option>
+                <option value="">{t('choose')}</option>
                 {targets.map((target) => (
                   <option key={target.target_id} value={target.target_id}>
                     {target.title}
-                    {target.page ? ` · page ${target.page}` : ''}
+                    {target.page ? ` · ${t('page', { page: target.page })}` : ''}
                   </option>
                 ))}
               </select>
             </label>
             <Button type="button" disabled={disabled || busy || !selected} onClick={check}>
-              Preview exact tracker passage
+              {t('preview')}
             </Button>
           </>
         ))}
       {busy && (
         <p role="status" className="text-sm">
-          Checking local PDF…
+          {t('checking')}
         </p>
       )}
       {preview?.passage && (
@@ -226,13 +223,13 @@ export function TrackerPassagePicker({
                 )
               }}
             />
-            Attach this exact checked passage on save
+            {t('attach')}
           </label>
         </>
       )}
       {message && (
         <p role="status" className="text-xs text-muted">
-          {message}
+          {t(message)}
         </p>
       )}
     </section>
@@ -259,10 +256,11 @@ export function StructuredRevisionUse({
   }
   disabled: boolean
 }): React.JSX.Element {
+  const t = useTrackerProofText()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [used, setUsed] = useState<Used | null>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaTrackerProofKey | null>(null)
   const seq = useRef(0)
   const lock = useRef(false)
   useEffect(
@@ -278,7 +276,7 @@ export function StructuredRevisionUse({
     setBusy(true)
     setConfirm(false)
     setUsed(null)
-    setMessage('')
+    setMessage(null)
     try {
       const result = await api<Used>('POST', `${PATH}/structured/use`, {
         source_id: item.source_id,
@@ -294,34 +292,21 @@ export function StructuredRevisionUse({
         result.receipt !== item.passage_ref.receipt ||
         !sameStructured(result.structured, item.structured ?? null)
       ) {
-        setMessage(
-          'Pending: source or saved tracker changed. No checked passage available; refresh and preview again.'
-        )
+        setMessage('sourceChanged')
         return
       }
       setUsed(result)
     } catch {
-      if (seq.current === request)
-        setMessage(
-          'Pending: the current tracker or source could not be checked. Reload before another use.'
-        )
+      if (seq.current === request) setMessage('recheckError')
     } finally {
       lock.current = false
       if (seq.current === request) setBusy(false)
     }
   }
-  if (!item.passage_ref)
-    return (
-      <p className="text-xs text-muted">
-        No saved local passage receipt. Owner-entered details are not independently verified.
-      </p>
-    )
+  if (!item.passage_ref) return <p className="text-xs text-muted">{t('noReceipt')}</p>
   return (
-    <section aria-label="Recheck saved tracker source for revision" className="space-y-2">
-      <p className="text-xs text-muted">
-        Saved source receipt · recheck exact current link and file before each revision use. No
-        automatic fact verification or study credit.
-      </p>
+    <section aria-label={t('recheckRegion')} className="space-y-2">
+      <p className="text-xs text-muted">{t('recheckHelp')}</p>
       <label className="flex gap-2 text-sm">
         <input
           type="checkbox"
@@ -330,29 +315,27 @@ export function StructuredRevisionUse({
           onChange={(event) => {
             setConfirm(event.target.checked)
             setUsed(null)
-            setMessage('')
+            setMessage(null)
           }}
         />
-        I want to recheck this saved source for my local revision
+        {t('confirmRecheck')}
       </label>
       <Button type="button" disabled={disabled || busy || !confirm} onClick={() => void use()}>
-        Recheck saved tracker passage
+        {t('recheck')}
       </Button>
       {busy && (
         <p role="status" className="text-sm">
-          Rechecking exact local text…
+          {t('rechecking')}
         </p>
       )}
       {message && (
         <p role="status" className="text-xs text-muted">
-          {message}
+          {t(message)}
         </p>
       )}
       {!disabled && used?.passage && (
         <div className="space-y-1">
-          <p className="text-xs text-muted">
-            Checked for this explicit revision request. No grades or coverage recorded.
-          </p>
+          <p className="text-xs text-muted">{t('explicitRevision')}</p>
           <Quote passage={used.passage} />
         </div>
       )}
