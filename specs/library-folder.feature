@@ -43,6 +43,14 @@ Feature: Library folder, book topics, removal and first run
     And nothing is sent when study AI is off
     And a suggestion counts only after the owner accepts it, and never as study time or coverage
 
+  Scenario: A fourth owner-accepted edition produces a nonblocking topic budget warning
+    Given three distinct current library editions are accepted for a syllabus topic
+    When the owner accepts the topic for a fourth edition in the library
+    Then the Library shows the actual accepted count and the suggested limit of three
+    And pending suggestions, duplicate editions and sources of other topics are not counted
+    And the warning never changes a topic decision, removes a book or blocks any action
+    And after a topic link or edition is removed the warning reflects the remaining sources
+
   # Removing a book
   Scenario: The owner sees what goes with a book before it is removed
     Given a book with sessions, cards, highlights and notes
