@@ -46,7 +46,8 @@ class TopicPlace(BaseModel):
 class BookPlaces(BaseModel):
     document_id: int
     status: Literal["found", "guess", "not_found", "no_text"]
-    """guess: a Hindi and an English book, compared by common terms and numbers only."""
+    """guess: the topic may be another, related one, or a Hindi and an English book are compared.
+    not_found: `places` then holds only the nearest page, if there is one."""
     places: list[TopicPlace]
 
 
@@ -174,5 +175,14 @@ class TopicFinder:
                 beside = [text for texts in near.values() for text in texts]
                 start = same_topic.topic_start(wanted, other, ranked[0], beside)
                 places.append(TopicPlace(page=place.page, words=_first_words(start), paragraph=start))
-        status = "not_found" if not places else "guess" if from_hindi != other.hindi else "found"
+        if not places:
+            return BookPlaces(document_id=other_id, status="not_found", places=[])
+        status = "guess"  # a few common terms cannot tell more between a Hindi and an English book
+        if from_hindi == other.hindi:
+            there = self.topic(conn, other_id, places[0].page, "")
+            sure = same_topic.sureness(wanted, page, self.book(conn, doc_id), there, other)
+            if sure >= same_topic.SURE:
+                status = "found"
+            elif sure < same_topic.DOUBTFUL:
+                status, places = "not_found", places[:1]
         return BookPlaces(document_id=other_id, status=status, places=places)

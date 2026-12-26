@@ -71,7 +71,7 @@ export function BookSwitcher({
     if (found === 'failed') return txt('failed')
     const first = found.places[0]
     if (found.status === 'no_text') return txt('noText')
-    if (!first) return txt('notFound')
+    if (found.status === 'not_found' || !first) return txt('notFound')
     return txt(found.status === 'guess' ? 'guess' : 'found', {
       page: first.page,
       words: first.words
@@ -79,7 +79,13 @@ export function BookSwitcher({
   }
   const absent = (id: number, hasText: boolean): boolean => {
     const found = known.get(id)
-    return !left(id) && (!hasText || (!!found && found !== 'failed' && !found.places.length))
+    if (left(id)) return false
+    if (!hasText) return true
+    return !!found && found !== 'failed' && (found.status === 'not_found' || !found.places.length)
+  }
+  const nearest = (id: number): number | undefined => {
+    const found = known.get(id)
+    return found && found !== 'failed' ? found.places[0]?.page : undefined
   }
 
   return (
@@ -155,6 +161,22 @@ export function BookSwitcher({
                           </span>
                           <span className="text-xs text-muted">
                             {status(book.document_id, book.has_text)}{' '}
+                            {nearest(book.document_id) !== undefined && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="underline underline-offset-2"
+                                  aria-label={txt('nearestAria', {
+                                    title: book.title,
+                                    page: nearest(book.document_id)!
+                                  })}
+                                  onClick={() => onChoose(book.document_id)}
+                                >
+                                  {txt('nearest', { page: nearest(book.document_id)! })}
+                                </button>
+                                {' · '}
+                              </>
+                            )}
                             <button
                               type="button"
                               className="underline underline-offset-2"

@@ -30,6 +30,11 @@ ENOUGH = 0.125  # share of the page's telling words that the pages of a place mu
 ENOUGH_ACROSS = 0.20  # the same between a Hindi and an English book, where few words can be compared
 NEXT_PLACE = 0.5  # a further place must score this share of the best one
 APART = 4  # pages between two places that count as different
+# How sure a place is, fitted on the first six books: see "Is it really the same topic?" in the document.
+HERE = 8  # pages around the open page that belong to its own topic
+BACK = 5  # a place that leads back this near to the open page agrees with it
+SURE = 0.2  # from here a place is shown plainly
+DOUBTFUL = -0.57  # below it the topic counts as missing, and the place is only the nearest one
 
 _NUMBERED = frozenset(
     "article amendment section schedule part act chapter list rule entry clause plan census "
@@ -135,18 +140,31 @@ class Place:
     held: float  # share of the topic's words that stand there
 
 
-def _scores(terms: dict[str, float], book: Book) -> dict[int, float]:
+def _scores(gains: dict[str, float], book: Book, leave: range = range(0)) -> dict[int, float]:
     average = sum(book.counts.values()) / len(book.counts)
     scores: dict[int, float] = {}
-    for term, weight in terms.items():
-        gain = weight * book.rarity(term) * (K1 + 1)
-        for page, times in zip(*book.where[term], strict=True):
-            if page in book.lists:
+    for term, gain in gains.items():
+        for page, times in zip(*book.where.get(term, ((), ())), strict=True):
+            if page in book.lists or page in leave:
                 continue
             length = 1 - B + B * book.counts[page] / average
             fit = gain * times / (times + K1 * length)
             scores[page] = scores.get(page, 0) + (fit * THIN if page in book.thin else fit)
     return scores
+
+
+def _runs(scores: dict[int, float]) -> dict[int, float]:
+    return {
+        page: sum(
+            share * (scores.get(page - far, 0) + (scores.get(page + far, 0) if far else 0))
+            for far, share in RUN.items()
+        )
+        for page in scores
+    }
+
+
+def _telling(wanted: dict[str, float]) -> dict[str, float]:
+    return dict(sorted(wanted.items(), key=lambda item: (-item[1], item[0]))[:MAX_TERMS])
 
 
 def find(wanted: dict[str, float], book: Book, *, from_hindi: bool = False) -> list[Place]:
@@ -157,17 +175,10 @@ def find(wanted: dict[str, float], book: Book, *, from_hindi: bool = False) -> l
     known = sorted((t for t in wanted if t in book.where), key=lambda t: (-wanted[t], t))[:MAX_TERMS]
     if not known:
         return []
-    terms = {term: wanted[term] for term in known}
-    scores = _scores(terms, book)
-    runs = {
-        page: sum(
-            share * (scores.get(page - far, 0) + (scores.get(page + far, 0) if far else 0))
-            for far, share in RUN.items()
-        )
-        for page in scores
-    }
+    scores = _scores({term: wanted[term] * book.rarity(term) for term in known}, book)
+    runs = _runs(scores)
     # Words the other book never uses count against it here, so a missing topic is not mistaken for a match.
-    telling = dict(sorted(wanted.items(), key=lambda item: (-item[1], item[0]))[:MAX_TERMS])
+    telling = _telling(wanted)
     whole = sum(telling.values())
 
     def pages_of(term: str) -> Iterable[int]:
@@ -186,6 +197,36 @@ def find(wanted: dict[str, float], book: Book, *, from_hindi: bool = False) -> l
         if held >= enough:
             places.append(Place(page, held))
     return places
+
+
+def sureness(
+    wanted: dict[str, float], page: int, source: Book, there: dict[str, float], other: Book
+) -> float:
+    """How likely the best place in `other` has the topic of the open page and not just a related one.
+
+    `there` describes that place as `topic` does. Three signs: how much of the topic stands there, whether
+    that is more than what the rest of the open book has on it, and whether the place leads back.
+    """
+
+    def match(terms: dict[str, float], own: Book, book: Book, leave: range = range(0)) -> dict[int, float]:
+        gains = {term: weight * own.rarity(term) for term, weight in _telling(terms).items()}
+        whole = sum(gains.values()) or 1
+        return {at: run / whole for at, run in _runs(_scores(gains, book, leave)).items()}
+
+    found = max(match(wanted, source, other).values(), default=0)
+    related = max(match(wanted, source, source, range(page - HERE, page + HERE + 1)).values(), default=0)
+    back = match(there, other, source)
+    near = max((run for at, run in back.items() if abs(at - page) <= BACK), default=0)
+
+    def sign(value: float, against: float = 1) -> float:
+        return math.log(min(3, max(0.02, value / against if against else 3)))
+
+    return (
+        1.27
+        + 0.58 * sign(found)
+        + 0.95 * sign(found, related)
+        + 1.79 * sign(near, max(back.values(), default=0))
+    )
 
 
 def _fit(text: str, wanted: dict[str, float], book: Book) -> float:

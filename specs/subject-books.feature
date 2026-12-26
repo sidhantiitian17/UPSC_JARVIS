@@ -36,6 +36,12 @@ Feature: Read the same topic in another book of the subject with one click
       | the other book has nothing close to this page | This topic was not found here |
       | the other book is a scan whose text was not read yet | No text yet |
 
+  Scenario: The topic may be another one
+    Given a book has a page on something related, and it is not clear that it is the same topic
+    Then the dropdown shows that page as "maybe"
+    But when the signs are weaker still, it says "This topic was not found here"
+    And the nearest page is offered under that name only, never as the topic itself
+
   Scenario: Several places fit
     Given a topic stands in more than one part of the other book
     Then the best one opens first
@@ -43,7 +49,7 @@ Feature: Read the same topic in another book of the subject with one click
 
   Scenario: A Hindi book and an English book
     Then they are compared by common syllabus terms and numbers only
-    And the place is marked as a guess
+    And the place is always marked as "maybe"
 
   Scenario: Reading stays locked
     Given the focus time is over or a recall check is open

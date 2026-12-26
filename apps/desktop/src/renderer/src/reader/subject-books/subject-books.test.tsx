@@ -74,6 +74,7 @@ let shelves: Record<string, unknown>[]
 let lines: Record<string, unknown>[]
 let answer: Record<string, unknown>
 let hint: string | null
+let unsure: boolean
 let user: ReturnType<typeof userEvent.setup>
 let api: ReturnType<typeof vi.fn<(req: Req) => Promise<{ status: number; body: unknown }>>>
 const calls = (part: string): Req[] =>
@@ -85,6 +86,7 @@ beforeEach(() => {
   shelves = [shelf(1, 2, 3, 4)]
   lines = []
   hint = null
+  unsure = false
   answer = { points: [], passages: [], missing: [], notice: null, dropped: 0, model: null }
   const ok = (body: unknown): { status: number; body: unknown } => ({ status: 200, body })
   api = vi.fn(async ({ method, path, body }: Req) => {
@@ -103,12 +105,13 @@ beforeEach(() => {
       return ok(shelves)
     }
     if (path === '/subject-books/places') {
-      if (body!.book_id === 3) return ok({ document_id: 3, status: 'not_found', places: [] })
+      if (body!.book_id === 3)
+        return ok({ document_id: 3, status: 'not_found', places: unsure ? [place(11, 'x')] : [] })
       const places =
         body!.document_id === 1
           ? [place(6, 'Money bill again'), place(20, 'Money bill in')]
           : [place(9, 'Rivers')]
-      return ok({ document_id: body!.book_id, status: 'found', places })
+      return ok({ document_id: body!.book_id, status: unsure ? 'guess' : 'found', places })
     }
     if (path === '/subject-books/ask') return ok(answer)
     if (path === '/doubt/hint') return ok({ text: hint })
@@ -257,6 +260,20 @@ describe('other books of the subject', () => {
     expect(calls('/subject-books')).toContainEqual(
       expect.objectContaining({ method: 'POST', body: { name: 'Polity', document_ids: [1, 2] } })
     )
+  })
+
+  it('says when a place is unsure, and offers the nearest page of a book without the topic', async () => {
+    unsure = true
+    await openBook('Polity One')
+    await showBooks()
+    await within(books()).findByRole('button', {
+      name: /Polity Two.*maybe p\. 6 · Money bill again/
+    })
+    await user.click(
+      await within(books()).findByRole('button', { name: 'Open Atlas at the nearest page, 11' })
+    )
+    await screen.findByRole('heading', { name: 'Atlas', level: 1 })
+    expect(pageNow()).toBe('11')
   })
 
   it('closes the list with Escape and leaves the book as it is', async () => {

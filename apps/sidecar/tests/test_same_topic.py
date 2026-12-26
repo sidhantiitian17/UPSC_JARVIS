@@ -1,9 +1,10 @@
 """Finding the page of a topic in another book, without AI (specs/subject-books.feature)."""
 
+import math
 import textwrap
 
 from jarvis.library.hindi_terms import hindi_stem, to_shared_terms
-from jarvis.library.same_topic import build, find, terms_of, topic, topic_start
+from jarvis.library.same_topic import DOUBTFUL, SURE, build, find, sureness, terms_of, topic, topic_start
 
 TOPICS = {
     "bill": "A money bill deals only with taxation, borrowing and the consolidated fund. The "
@@ -121,3 +122,24 @@ def test_the_paragraph_opens_where_the_topic_begins():
     header = topic_start(wanted, other, f"Some Reader 41\n{bill}", ["Some Reader 42\nWomen and the vote"])
     assert header.startswith("Taxation and borrowing")
     assert topic_start({}, other, "No words fit here.") == "No words fit here."
+
+
+def test_a_page_that_only_shares_a_word_is_doubtful():
+    own = {
+        n: [text]
+        for n, text in enumerate([*FILLER, TOPICS["bill"], *FILLER, TOPICS["emergency"], *FILLER], 1)
+    }
+    source, page = build(own), len(FILLER) + 1
+    wanted = topic(source, {page: own[page]}, page)
+
+    def judge(*texts):
+        pages = {n: [text] for n, text in enumerate([*FILLER, *texts, *FILLER], 1)}
+        other = build(pages)
+        found = find(wanted, other)
+        if not found:
+            return -math.inf
+        place = found[0].page
+        return sureness(wanted, page, source, topic(other, {place: pages[place]}, place), other)
+
+    assert judge(OTHER["bill"], OTHER["emergency"]) >= SURE
+    assert judge("The fund of the club pays for taxation advice and for borrowing chairs.") < DOUBTFUL

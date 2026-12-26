@@ -106,8 +106,9 @@ def _passages(state: AppState, finder: TopicFinder, ask: Ask, others: list[int])
     for doc_id in others:
         if doc_id not in titles:
             continue
-        found = finder.places(conn, ask.document_id, ask.page, ask.line or ask.focus, doc_id).places
-        if not found:
+        looked = finder.places(conn, ask.document_id, ask.page, ask.line or ask.focus, doc_id)
+        found = looked.places
+        if looked.status in ("not_found", "no_text"):
             missing.append(titles[doc_id])
             continue
         page = found[0].page

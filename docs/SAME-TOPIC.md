@@ -12,7 +12,8 @@ How the reader opens another book of the subject at the topic of the open page (
    because a topic fills a run of pages. Question, reference and index pages count less.
 3. The best page opens at the paragraph that says most about the topic. Up to three further places, at least
    four pages apart, are one press away.
-4. When the pages of a place hold too few of the telling words, the book says "not found" and does not jump.
+4. The best place is then judged: is it the same topic, or only a related one? It is shown plainly, as
+   "maybe", or as "not found" with the nearest page offered under that name only.
 
 Word tables are built from the index when needed and live only in memory.
 
@@ -26,15 +27,30 @@ on the same subject, or one page beside it. The numbers in the code were chosen 
 | Six books used for tuning | 809 | 78% | 93% | 2% | 4% |
 | Four books kept aside | 377 | 77% | 93% | 2% | 5% |
 
-- A book on an unrelated subject: 12% of the pages still found a place (71 of 568).
-- The same subject, with the topic's chapter taken out: 87% still jumped to the nearest related page. Words
-  alone cannot tell "related" from "the same". So the list shows the first words of the paragraph it leads to.
 - Hindi to Hindi: 83% right at the first jump (two halves of the same articles, so easier than real books).
 - Hindi to English and back: 53 to 59% at the first jump, about 70% within four. Only common UPSC terms and
   numbers can be compared, so these places are marked "maybe".
 - First look at a book of 650 to 1460 pages: 0.6 to 2.4 seconds on the build machine, then ready.
 
 Not measured: real UPSC books, their Hindi editions, books whose text comes from OCR, and low-spec PCs.
+
+## Is it really the same topic?
+
+Three signs decide: how much of the topic stands at the place, whether that is more than what the rest of the
+open book has on it, and whether the place leads back to the open page. Their weights and the two limits were
+fitted on the six tuning books; the numbers below are from the four books kept aside (every second page).
+
+| Case | Pages | Shown plainly | "maybe" | "not found" |
+| --- | --- | --- | --- | --- |
+| The first place is right | 167 | 64% | 22% | 14%, still offered as the nearest page |
+| The first place is another section | 51 | 45% | 20% | 35% |
+| The topic's chapter was taken out of the book | 218 | 17% | 27% | 56% |
+| A book on another subject (all books) | 568 | 0% | 1% | 99% |
+
+- Hindi to Hindi, with the article taken out: 1 of 106 pages was shown plainly; all 35 right places were.
+- What still cannot be told apart: a chapter that uses the same terms at length for a neighbouring topic.
+  About one missing topic in six is still shown plainly. The first words of the paragraph in the list are the
+  owner's check.
 
 ## Limits
 

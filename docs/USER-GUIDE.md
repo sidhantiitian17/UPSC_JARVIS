@@ -77,7 +77,7 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 5. **Ask what these books say** saari books ke points laata hai, book aur page ke saath.
 
 - **AI kab chalta hai:** sirf jab aap poochte ho, aur sirf wahi AI jo aapne Settings mein chuna hai. Topic dhoondhne mein AI ya internet nahi lagta. AI band ho to books ki wahi jagahen dikhti hain.
-- **Kab galat ho sakta hai:** khuli textbooks par 100 mein lagbhag 77 baar pehli koshish sahi rahi. Hindi aur English book ke beech page sirf andaaza hai, isliye "maybe" likha aata hai.
+- **Kab galat ho sakta hai:** khuli textbooks par 100 mein lagbhag 77 baar pehli koshish sahi rahi. App ko pakka na ho to "maybe" likhti hai, aur Hindi aur English book ke beech hamesha. Topic na mile to saaf likhti hai, aur sirf sabse paas ka page dikhane ko kehti hai. Phir bhi milte julte chapter par kabhi kabhi galat page pakka dikh sakta hai, isliye list mein us jagah ke pehle shabd dekho.
 - **Scanned book:** pehle uska OCR karo. Uski line par bookmark ya doubt abhi nahi lagta.
 
 ---
