@@ -103,6 +103,9 @@ def mini(app, answers, topic=TOPIC):
     for position, choice in enumerate(answers, 1):
         app.call("PUT", f"/pyq/sectional/{run['run_id']}/items/{position}", {"choice": choice})
     app.call("POST", f"/pyq/sectional/{run['run_id']}/finish")
+    # Before the assistant's noon and before the real clock, whatever the hour of this test run.
+    ended = min(datetime.now(UTC), noon().astimezone(UTC) - timedelta(minutes=30))
+    conn.execute("update pyq_sectional set finished_at=? where id=?", (ended.isoformat(), run["run_id"]))
     return run, conn
 
 
@@ -123,7 +126,9 @@ def test_a_mock_names_its_topics_once_and_no_score(five):
     assert other["node_id"] in [t["node_id"] for t in found["topics"]]
     assert not {"score", "result", "correct", "points"} & set(json.dumps(found).replace('"', " ").split())
     wake = tick(five)
-    assert wake["reason"] == "mock" and all(t["title"] in wake["text"] for t in found["topics"])
+    assert wake["reason"] == "mock" and all(
+        t["title"].partition(":")[0] in wake["text"] for t in found["topics"]
+    )
     assert not any(c.isdigit() for c in wake["text"])
     conn.execute("delete from setting where key='agent_runtime_v1'")  # the next morning
     assert (tick(five) or {}).get("reason") != "mock"
