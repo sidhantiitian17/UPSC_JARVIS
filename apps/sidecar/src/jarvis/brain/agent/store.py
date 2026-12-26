@@ -20,7 +20,7 @@ RUNTIME_KEY = "agent_runtime_v1"
 LOG_KEY = "agent_log_v1"
 MAX_LOG = 200
 
-EngineName = Literal["off", "local", "router", "omniroute", "gemini"]
+EngineName = Literal["off", "local", "router", "omniroute", "gemini", "claude", "chatgpt"]
 Origin = Literal["owner", "agent", "proactive"]
 Status = Literal["done", "waiting", "refused", "failed", "rejected", "undone"]
 

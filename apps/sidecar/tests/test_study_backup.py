@@ -329,7 +329,7 @@ def test_coach_and_speech_setup_are_local_only_and_not_restored(tmp_path):
     assert target.app.state.jarvis.secrets.values() == []
 
 
-@pytest.mark.parametrize("key", TRANSPORT_SETTINGS)
+@pytest.mark.parametrize("key", [*TRANSPORT_SETTINGS, "own_plans_v1"])
 def test_rejects_forged_restore_with_any_local_transport_setting(tmp_path, key):
     source = tmp_path / "source"
     TestClient(create_app(TOKEN, data_dir=source))

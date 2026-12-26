@@ -106,3 +106,7 @@ jobs:
         working-directory: apps/desktop
         timeout-minutes: 3
         run: xvfb-run -a node e2e/agent-smoke.mjs
+      - name: Own AI plan smoke (a stand-in program, nothing is sent)
+        working-directory: apps/desktop
+        timeout-minutes: 3
+        run: xvfb-run -a node e2e/own-plans-smoke.mjs

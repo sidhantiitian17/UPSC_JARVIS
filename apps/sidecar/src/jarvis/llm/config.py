@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-Kind = Literal["recurring_free", "one_time_credit", "local"]
+# own_plan: the owner's own subscription through the company's own program (brain/agent/plans.py).
+Kind = Literal["recurring_free", "one_time_credit", "local", "own_plan"]
 
 # M1.3 tiered routing (docs/03-FREE-AI-STRATEGY.md): T0 code (no LLM), then the
 # local model, then free cloud, then vision/heavy. A task's `tier` is its floor:
@@ -33,7 +34,7 @@ def is_literal_loopback_url(url: str | None) -> bool:
 
 
 class ProviderSpec(BaseModel):
-    type: Literal["openai_compat", "gemini"] = "openai_compat"
+    type: Literal["openai_compat", "gemini", "own_plan"] = "openai_compat"
     kind: Kind
     base_url: str | None = None
     api_key_secret: str | None = None

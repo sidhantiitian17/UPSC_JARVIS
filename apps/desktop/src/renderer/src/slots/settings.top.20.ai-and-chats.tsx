@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useAgent } from '../agent/agent-context'
 import { AgentSettings } from '../agent/agent-settings'
 import { AI_AND_CHATS } from '../agent/engines'
+import { OwnPlansCard } from '../agent/own-plans-card'
 import { SavedChatsCard } from '../agent/saved-chats-card'
 
 /** The one place for which AI the agent uses, what may be sent to it, and the saved chats. */
@@ -32,6 +33,7 @@ export default function AiAndChats(): React.JSX.Element {
           {error}
         </p>
       )}
+      {state?.own_plans && <OwnPlansCard />}
       {state && <AgentSettings key={state.revision} state={state} />}
       <SavedChatsCard />
     </section>

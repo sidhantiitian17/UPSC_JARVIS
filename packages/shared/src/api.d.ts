@@ -247,6 +247,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Own Plans */
+        get: operations["list_own_plans_agent_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect Own Plan
+         * @description Forgets the program. The company's own sign-in stays until the owner signs out there.
+         */
+        delete: operations["disconnect_own_plan_agent_plans__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{name}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Own Plan
+         * @description Also checks again. Starts the chosen program twice: for its version and its sign-in state.
+         */
+        post: operations["connect_own_plan_agent_plans__name__connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{name}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose Own Plan Model */
+        put: operations["choose_own_plan_model_agent_plans__name__model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{name}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Own Plan Sign In */
+        post: operations["open_own_plan_sign_in_agent_plans__name__sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/preferences": {
         parameters: {
             query?: never;
@@ -8888,7 +8979,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
             /**
              * Evening Time
              * @default 20:30
@@ -8928,6 +9019,11 @@ export interface components {
              * @description Newest first
              */
             log: components["schemas"]["AgentLogOut"][];
+            /**
+             * Own Plans
+             * @description Whether this computer may use the owner's own AI plans
+             */
+            own_plans: boolean;
             /** Paused Until */
             paused_until: string | null;
             /** Pending */
@@ -10862,7 +10958,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -16122,6 +16218,70 @@ export interface components {
             /** Normal Plan */
             normal_plan: boolean;
         };
+        /** OwnPlanOut */
+        OwnPlanOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Company */
+            company: string;
+            /**
+             * Found
+             * @description Where the program was found, before the owner chose it
+             */
+            found: string | null;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "claude" | "chatgpt";
+            /** Install Page */
+            install_page: string;
+            /**
+             * Login
+             * @enum {string}
+             */
+            login: "plan" | "billed" | "out" | "unknown";
+            /** Model */
+            model: string | null;
+            /**
+             * Path
+             * @description The program the owner chose
+             */
+            path: string | null;
+            /**
+             * Problem
+             * @description Why it cannot answer yet
+             */
+            problem: string | null;
+            /** Program */
+            program: string;
+            /** Sign In Command */
+            sign_in_command: string;
+            /** Sign Out Command */
+            sign_out_command: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string | null;
+        };
+        /** OwnPlanSignInOut */
+        OwnPlanSignInOut: {
+            /**
+             * Opened
+             * @description false when the owner has to type the command
+             */
+            opened: boolean;
+        };
+        /** OwnPlansOut */
+        OwnPlansOut: {
+            /**
+             * Available
+             * @description false unless this computer's data folder switches it on
+             */
+            available: boolean;
+            /** Plans */
+            plans: components["schemas"]["OwnPlanOut"][];
+        };
         /** OwnerStatus */
         OwnerStatus: {
             /** Available */
@@ -16761,12 +16921,28 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** PlanConnectIn */
+        PlanConnectIn: {
+            /**
+             * Path
+             * @description The program the owner chose
+             */
+            path: string;
+        };
         /** PlanIn */
         PlanIn: {
             /** Free Hours */
             free_hours: number;
             /** Weak Subject */
             weak_subject?: string | null;
+        };
+        /** PlanModelIn */
+        PlanModelIn: {
+            /**
+             * Model
+             * @description null is the plan's usual model
+             */
+            model: string | null;
         };
         /** PlanOut */
         PlanOut: {
@@ -17091,7 +17267,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
             /**
              * Evening Time
              * @default 20:30
@@ -23351,6 +23527,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_own_plans_agent_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+        };
+    };
+    disconnect_own_plan_agent_plans__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_own_plan_agent_plans__name__connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanConnectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_own_plan_model_agent_plans__name__model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_own_plan_sign_in_agent_plans__name__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlanSignInOut"];
                 };
             };
             /** @description Validation Error */
