@@ -52,8 +52,8 @@ PROVIDER_NOTICE = (
 
 REASONS = {
     "off": "Study AI is switched off in Settings.",
-    "offline": "The offline switch is on, so only a model on this computer can be used and nothing "
-    "was sent online.",
+    "offline": "The offline switch is on, so only a model on this computer can be used. "
+    "No further online requests are allowed.",
     "consent_required": "Online study AI needs your consent in Settings before anything is sent.",
     "no_provider": "No AI model is set up for this. Add a local model, a free router or a Gemini key in "
     "Settings.",

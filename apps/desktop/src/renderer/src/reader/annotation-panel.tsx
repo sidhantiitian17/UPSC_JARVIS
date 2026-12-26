@@ -6,7 +6,7 @@ import { paragraphNotesChanged } from './use-page-marks'
 
 type State = components['schemas']['AnnotationState']
 type Source = components['schemas']['AnnotationSource']
-type Saved = components['schemas']['AnnotationOut']
+type Saved = NonNullable<State['annotation']>
 
 export function AnnotationPanel({
   documentId,

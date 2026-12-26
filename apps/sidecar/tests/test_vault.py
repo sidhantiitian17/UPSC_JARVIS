@@ -198,3 +198,50 @@ def test_a_card_that_cannot_be_written_is_reported(tmp_path):
     writer = VaultWriter(vault, secrets=lambda: [])
     warning = mirror_after_gate(client.app.state.jarvis.conn, writer, sid)
     assert warning is not None and "card" in warning.lower()
+
+
+def test_write_atomic_retries_a_transient_permission_error(tmp_path, monkeypatch):
+    # Windows: Obsidian/OneDrive holding the note makes os.replace raise
+    # PermissionError; a bounded retry rides out the transient lock.
+    import jarvis.vault.writer as writer
+
+    real_replace = writer.os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError(13, "held by another process")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(writer.os, "replace", flaky)
+    monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
+    target = tmp_path / "Dashboard data.md"
+    write_atomic(target, "fresh")
+    assert target.read_text(encoding="utf-8") == "fresh"
+    assert calls["n"] == 3
+
+
+def test_write_atomic_gives_up_bounded_and_leaves_no_temp(tmp_path, monkeypatch):
+    import jarvis.vault.writer as writer
+
+    calls = {"n": 0}
+
+    def locked(src, dst):
+        calls["n"] += 1
+        raise PermissionError(13, "held by another process")
+
+    monkeypatch.setattr(writer.os, "replace", locked)
+    monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
+    with pytest.raises(PermissionError):
+        write_atomic(tmp_path / "Dashboard data.md", "fresh")
+    assert 1 < calls["n"] <= 6
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_managed_file_state_tolerates_a_file_vanishing_mid_check(tmp_path, monkeypatch):
+    import jarvis.vault.writer as writer
+
+    monkeypatch.setattr(writer.os.path, "lexists", lambda _p: True)
+    w = VaultWriter(tmp_path, secrets=lambda: [])
+    assert w.managed_file_state("JARVIS/Dashboard data.md", "vault-dashboard-data-v1") == "absent"

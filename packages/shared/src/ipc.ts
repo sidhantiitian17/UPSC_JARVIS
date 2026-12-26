@@ -24,6 +24,8 @@ export type PetApi = {
 export type FocusApi = {
   setEnabled: (on: boolean) => Promise<void>
   setSession: (on: boolean) => Promise<void>
+  /** Re-read the saved opt-ins, app rules and planned window from the sidecar. */
+  sync: () => Promise<void>
 }
 
 /** Native-dialog-only private ZIP export. No destination or backup capability is accepted from the renderer. */

@@ -167,3 +167,11 @@ def test_duplicate_raw_answer_is_not_marked_correct():
     trial = run_trial([CASE], Script([raw, raw]), model="fixture", endpoint="http://127.0.0.1/v1")
     row = trial.results[0]
     assert row.status == "schema_invalid" and not row.schema_valid and not row.score.passed
+
+
+def test_successful_repair_uses_all_call_totals_and_terminal_status():
+    provider = Script(["invalid", reply()])
+    result = run_trial([CASE], provider, model="fixture", endpoint="http://127.0.0.1/v1").results[0]
+    assert result.schema_valid and result.score.passed
+    assert len(provider.calls) == 2
+    assert (result.tokens_in, result.tokens_out, result.status) == (14, 8, "ok")

@@ -46,8 +46,21 @@ class CoachAskIn(BaseModel):
     approved: StrictBool
 
 
+class CoachGrounding(BaseModel):
+    """What the coach was actually based on: today's counts, never the books (M1.6)."""
+
+    verified_minutes_today: int
+    due_reviews: int
+    recall_waiting: bool
+    notice: str = (
+        "Based only on today's counts shown here. This is not grounded in your books; "
+        "no book text was sent. For a book-grounded answer, ask your books instead."
+    )
+
+
 class CoachAnswer(BaseModel):
     answer: str
+    grounding: CoachGrounding
 
 
 def secret_in_coach_route(state: AppState, value: str) -> bool:
@@ -135,6 +148,11 @@ def build_router(state: AppState) -> APIRouter:
             scoped = SecretStore()
             scoped.set("study_coach_router_key", key)
             snapshot = dashboard_today(state.conn)
+            counts = {
+                "verified_minutes_today": snapshot["verified_minutes_today"],
+                "due_reviews": min(snapshot["due_cards"], snapshot["review_remaining_today"]),
+                "recall_waiting": snapshot["awaiting_gate_session_id"] is not None,
+            }
         # The owner may change settings or use the rest of JARVIS while the provider waits.
         # Only metadata ledger writes take the shared database lock.
         try:
@@ -144,9 +162,9 @@ def build_router(state: AppState) -> APIRouter:
                 CoachRoute(setup.base_url, setup.model),
                 body.question,
                 approved=True,
-                verified_minutes=snapshot["verified_minutes_today"],
-                due_reviews=min(snapshot["due_cards"], snapshot["review_remaining_today"]),
-                recall_waiting=snapshot["awaiting_gate_session_id"] is not None,
+                verified_minutes=counts["verified_minutes_today"],
+                due_reviews=counts["due_reviews"],
+                recall_waiting=counts["recall_waiting"],
                 record_lock=state.lock,
                 policy=state.ai_policy,
             )
@@ -167,6 +185,6 @@ def build_router(state: AppState) -> APIRouter:
                 raise HTTPException(409, "Router settings changed")
             if any(secret in reply for secret in state.secrets.values()):
                 raise HTTPException(502, "Coach router returned an unsafe reply")
-            return CoachAnswer(answer=reply)
+            return CoachAnswer(answer=reply, grounding=CoachGrounding(**counts))
 
     return router

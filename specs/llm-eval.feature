@@ -46,3 +46,15 @@ Feature: LLM golden evaluation harness
     And conflicting scopes, copied instructions and missing arithmetic operands cannot be treated as support
     And the passage and question are the only case data sent to the model, without IDs or oracle labels
     And no benchmark is presented as external or UPSC accuracy
+
+  Scenario: A golden case must name the prompt version its task actually sends
+    Given a golden case whose prompt_version differs from the task's declared version
+    When the harness runs the case
+    Then the case fails with a prompt_version mismatch and no provider is called
+    And every checked-in golden case names its task's declared version
+
+  Scenario: Prompt text cannot change silently
+    Given the checked-in prompt manifest with a hash per task
+    When a prompt template, schema or prompt_version changes
+    Then the offline manifest test fails until the manifest is regenerated
+    And live-provider evaluation runs only on a schedule or manual dispatch, never as a pull-request gate

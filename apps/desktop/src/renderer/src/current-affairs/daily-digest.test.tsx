@@ -215,7 +215,9 @@ it('runs the quiz and shows the exact source only after submitting', async () =>
       {
         stem: 'Fill in the blank: The plan covers _____ states.',
         options: ['12', '13', '14', '15'],
-        by: 'ai'
+        by: 'ai',
+        kind: 'cloze',
+        origin: 'prior_week'
       }
     ],
     results: [],
@@ -251,6 +253,8 @@ it('runs the quiz and shows the exact source only after submitting', async () =>
   expect(await within(quiz).findByText('Practice score: 1 of 1')).toBeVisible()
   expect(within(quiz).getByText('The plan covers 13 states.')).toBeVisible()
   expect(within(quiz).getByText('13 (your choice) (in the source)')).toBeVisible()
+  expect(within(quiz).getByText(/Fill in the blank · Top-up from the previous week/)).toBeVisible()
+  expect(within(quiz).getByText(/AI-generated choices are not\s+verified/)).toBeVisible()
   expect(api).toHaveBeenCalledWith('POST', '/current-affairs/daily/quiz', {
     day: DAY,
     use_ai: false,

@@ -1,6 +1,8 @@
 /** Focus Guard window classification: simple rules, applied in memory. Titles are never stored. */
 export type FocusCategory = 'study' | 'neutral' | 'distraction'
 export type WindowInfo = { app: string; title?: string; path?: string }
+/** One owner-defined app classification (M13.3); wins over the built-in rules. */
+export type FocusAppRule = { app: string; category: FocusCategory }
 
 const norm = (s: string | undefined): string => (s ?? '').toLowerCase()
 
@@ -20,10 +22,12 @@ const DISTRACTION_TITLE =
   /\b(youtube|instagram|facebook|netflix|prime video|hotstar|reddit|twitter|tiktok|snapchat|9gag|disney|twitch|shorts|reels)\b/
 
 /** Returns null for windows that must be ignored (JARVIS, OpenPets). */
-export function classifyWindow(w: WindowInfo): FocusCategory | null {
+export function classifyWindow(w: WindowInfo, rules: FocusAppRule[] = []): FocusCategory | null {
   const app = norm(w.app)
   const path = norm(w.path)
   if (SELF.test(app) || SELF.test(path) || SELF.test(norm(w.title))) return null
+  const custom = rules.find((r) => r.app.trim().toLowerCase() === app.trim())
+  if (custom) return custom.category
   if (DISTRACTION_APPS.test(app)) return 'distraction'
   if (STUDY_APPS.test(app)) return 'study'
   if (BROWSERS.test(app) || BROWSERS.test(path)) {
