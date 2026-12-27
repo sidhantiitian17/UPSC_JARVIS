@@ -62,7 +62,16 @@ const api = (win, method, route, body) =>
   })
 const modLocale = async (win, from, to) => {
   await go(win, from, 'mods')
-  const preview = from === 'en' ? 'Preview Hindi controls' : 'अंग्रेज़ी नियंत्रणों का पूर्वावलोकन'
+  // The panel loads its state only after this explicit open/refresh click;
+  // the locale preview buttons do not exist before it.
+  await win
+    .getByRole('button', {
+      name: from === 'en' ? /^(Open|Refresh) experience mods$/ : /^मॉड्स (खोलें|ताज़ा करें)$/
+    })
+    .click()
+  // The Hindi preview button's accessible name carries its "(हिन्दी)" suffix.
+  const preview =
+    from === 'en' ? 'Preview Hindi controls (हिन्दी)' : 'अंग्रेज़ी नियंत्रणों का पूर्वावलोकन'
   await button(win, preview).click()
   const dialog = win.getByRole('region', {
     name: from === 'en' ? 'Review proposed change' : 'प्रस्तावित बदलाव की समीक्षा करें',
