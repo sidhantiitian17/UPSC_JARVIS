@@ -1,5 +1,5 @@
 {
-  "description": "UPSC JARVIS MCP interview prototype v0.2.4 (prepared, not deployed). Fake-DAF trial only (125/125 tests); OAuth resource-server build with consent field-scope, owner-scoping, delete-all, hourly sweep; trial guard refuses candidate own until Sidhant + owner sign-off. No credentials in code.",
+  "description": "UPSC JARVIS MCP interview prototype v0.2.4 (prepared, not deployed). Fake-DAF trial only (136/136 tests); OAuth resource-server build with consent field-scope, owner-scoping, delete-all, hourly sweep; trial guard refuses candidate own until owner sign-off. No credentials in code.",
   "engines": {
     "node": ">=20"
   },

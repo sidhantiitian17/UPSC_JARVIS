@@ -1,5 +1,5 @@
 # UPSC JARVIS MCP interview — FAKE-DATA trial Worker (prepared 2026-12-26).
-# Deploy only after Sidhant/owner approval + Cloudflare login; see
+# Deploy only after owner approval + Cloudflare login; see
 # deploy/README.md. Free plan only: no paid bindings, no custom domain.
 # Secrets NEVER go in this file — use `wrangler secret put` (names in
 # .dev.vars.example).
