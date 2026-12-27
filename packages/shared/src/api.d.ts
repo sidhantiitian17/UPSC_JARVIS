@@ -11946,6 +11946,11 @@ export interface components {
              * @enum {string}
              */
             engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2" | "google";
+            /**
+             * Native Model
+             * @description One of OpenCode's own free models writes the mod; `engine` then waits unused
+             */
+            native_model?: ("opencode/deepseek-v4.1-flash-free" | "opencode/hy4-flash-free") | null;
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -17057,6 +17062,22 @@ export interface components {
              * @description Steps missed equally often
              */
             steps: number[];
+        };
+        /**
+         * NativeChoice
+         * @description One of OpenCode's own free models. Both are listed by OpenCode as kept by nobody and not trained on.
+         */
+        NativeChoice: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "opencode/deepseek-v4.1-flash-free" | "opencode/hy4-flash-free";
+            /**
+             * Title
+             * @description The name OpenCode gives the model, without the word free
+             */
+            title: string;
         };
         /** NextBlock */
         NextBlock: {
@@ -23875,6 +23896,11 @@ export interface components {
             installed: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobView"][];
+            /**
+             * Native Models
+             * @description OpenCode's own free models the owner can choose
+             */
+            native_models: components["schemas"]["NativeChoice"][];
             /** Program */
             program: string | null;
             /**

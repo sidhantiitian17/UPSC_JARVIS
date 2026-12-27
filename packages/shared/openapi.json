@@ -6401,6 +6401,22 @@
             ],
             "title": "Engine",
             "type": "string"
+          },
+          "native_model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opencode/deepseek-v4.1-flash-free",
+                  "opencode/hy4-flash-free"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of OpenCode's own free models writes the mod; `engine` then waits unused",
+            "title": "Native Model"
           }
         },
         "title": "Config",
@@ -20750,6 +20766,30 @@
           "missed"
         ],
         "title": "MostMissed",
+        "type": "object"
+      },
+      "NativeChoice": {
+        "description": "One of OpenCode's own free models. Both are listed by OpenCode as kept by nobody and not trained on.",
+        "properties": {
+          "id": {
+            "enum": [
+              "opencode/deepseek-v4.1-flash-free",
+              "opencode/hy4-flash-free"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "The name OpenCode gives the model, without the word free",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "NativeChoice",
         "type": "object"
       },
       "NextBlock": {
@@ -40163,6 +40203,14 @@
             "title": "Jobs",
             "type": "array"
           },
+          "native_models": {
+            "description": "OpenCode's own free models the owner can choose",
+            "items": {
+              "$ref": "#/components/schemas/NativeChoice"
+            },
+            "title": "Native Models",
+            "type": "array"
+          },
           "program": {
             "anyOf": [
               {
@@ -40194,6 +40242,7 @@
           "install_hint",
           "config",
           "builder",
+          "native_models",
           "engine_problem",
           "destination",
           "source_problem",

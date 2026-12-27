@@ -21,6 +21,7 @@ import tempfile
 import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import islice
 from pathlib import Path
@@ -32,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jarvis.brain.agent import engine, plans
 from jarvis.brain.agent.store import EngineName
-from jarvis.brain.upgrades import opencode, own_plan, source
+from jarvis.brain.upgrades import opencode, opencode2, own_plan, source
 from jarvis.brain.upgrades.opencode import Progress, RunError, Stopped
 from jarvis.brain.upgrades.source import SourceError
 from jarvis.llm.coach_router import load_saved_route
@@ -41,7 +42,7 @@ from jarvis.llm.policy import REASONS
 from jarvis.mods.packages import EXAMPLES, MANIFEST_NAME, ModError, ModId, ModStore, Package, load_package
 from jarvis.state import AppState
 
-PLAN_VERSION = 5
+PLAN_VERSION = 6
 LOCAL_START_TTL = 300
 MAX_JOBS = 20
 MOD_SECONDS = 15 * 60
@@ -50,7 +51,7 @@ PREFIX = "jarvis-upgrade-"
 GUIDE = Path(__file__).resolve().parents[2] / "mods" / "GUIDE.md"
 EXAMPLE = EXAMPLES / "study-pulse"
 INSTALL_HINT = (
-    "OpenCode is not on this PC. Install it from opencode.ai (for example: npm install -g opencode-ai), "
+    "OpenCode is not on this PC. Install it from opencode.ai (for example: npm install -g @opencode/cli), "
     "then check again. Nothing was downloaded."
 )
 
@@ -100,6 +101,24 @@ class Config(BaseModel):
     developer_mode: bool = False
     allow_local_mods: StrictBool = False
     allow_router_mods: StrictBool = False
+    native_model: opencode2.NativeModel | None = Field(
+        default=None,
+        description="One of OpenCode's own free models writes the mod; `engine` then waits unused",
+    )
+
+
+@dataclass(frozen=True)
+class NativeRoute:
+    """One of OpenCode's own free models. It has no address and no key of the owner."""
+
+    model: opencode2.NativeModel
+
+    @property
+    def destination(self) -> str:
+        return opencode2.native_destination(self.model)
+
+
+Route = engine.Route | NativeRoute
 
 
 class CheckResult(BaseModel):
@@ -166,6 +185,9 @@ class UpgradesView(BaseModel):
     install_hint: str
     config: Config
     builder: str = Field(description="OpenCode, or the company plan that writes the mod")
+    native_models: list[opencode2.NativeChoice] = Field(
+        description="OpenCode's own free models the owner can choose"
+    )
     engine_problem: str | None
     destination: str | None
     source_problem: str | None = Field(description="Why source changes are not possible here, if so")
@@ -251,15 +273,17 @@ class UpgradeService:
 
     # --- what the owner sees --------------------------------------------------------------------
 
-    def _route(self) -> engine.Route | str:
+    def _route(self) -> Route | str:
+        native = self._saved.config.native_model
         chosen = self._saved.config.engine
-        if chosen == "off":
+        if chosen == "off" and native is None:
             return "Choose which AI builds it, under App upgrades on the Agent screen."
         # OpenCode runs as a subprocess; its network use cannot be bounded to this PC,
         # so the offline switch stops upgrades even on a local engine.
         if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
             return REASONS[reason]
-        return engine.find_route(self.state, chosen)
+        # A chosen free model never falls back to the engine that was chosen before it.
+        return NativeRoute(native) if native else engine.find_route(self.state, chosen)
 
     def _source_problem(self) -> str | None:
         return source.why_not(self.live_root)
@@ -284,9 +308,19 @@ class UpgradeService:
             return None
         return saved.revision, self.state.secrets.generation(saved.secret_name)
 
-    def _local_mod_problem(self, route: engine.Route | str) -> str | None:
+    def _authority(self, route: Route | str) -> int | tuple[str, int] | None:
+        """What the owner saved for this route; it changes with every save, so an old plan ends."""
+        if isinstance(route, str | NativeRoute):
+            return None
+        if route.engine == "local":
+            return self.state.local_model.revision
+        return self._router_binding(route) if route.engine == "router" else None
+
+    def _local_mod_problem(self, route: Route | str) -> str | None:
         if isinstance(route, str):
             return route
+        if isinstance(route, NativeRoute):
+            return self.mods_problem()
         if route.engine == "local":
             if (
                 not self._saved.config.allow_local_mods
@@ -314,13 +348,15 @@ class UpgradeService:
 
     def _own_plan(self) -> bool:
         """The owner's own Claude or ChatGPT plan writes the mod, without OpenCode."""
-        return self._saved.config.engine in plans.ACCOUNTS
+        return self._saved.config.native_model is None and self._saved.config.engine in plans.ACCOUNTS
 
     def _builder(self) -> str:
         return plans.plan_of(self._saved.config.engine).title if self._own_plan() else "OpenCode"
 
     def _local_mod_mode(self, kind: Kind) -> bool:
         config = self._saved.config
+        if config.native_model is not None:
+            return kind == "mod"
         return (
             kind == "mod"
             and opencode.isolation_problem() is not None
@@ -337,7 +373,7 @@ class UpgradeService:
         mod_id: str | None,
         *,
         approved_old: Package | None = None,
-        bound: tuple[engine.Route | str, Path | None] | None = None,
+        bound: tuple[Route | str, Path | None] | None = None,
     ) -> Plan:
         """The exact effect of a start. `digest` changes when anything in it does."""
         with self.state.lock, self._lock:
@@ -345,6 +381,7 @@ class UpgradeService:
             if self._own_plan():
                 return self._own_plan_plan(kind, requirement, mod_id, route, approved_old)
             local_mod = self._local_mod_mode(kind)
+            native = isinstance(route, NativeRoute)
             identity = None
             old_digest = None
             problem = None
@@ -367,6 +404,8 @@ class UpgradeService:
                             old_digest = (approved_old or self._mods().files_of(mod_id)).digest
                     except (RunError, ModError):
                         problem = "Local mod input or executable could not be verified."
+            elif native:
+                problem = "OpenCode's own free models write mods only and never change the app's own source."
             elif why := opencode.isolation_problem():
                 problem = why
             where = "the AI you choose" if isinstance(route, str) else route.destination
@@ -387,18 +426,21 @@ class UpgradeService:
                 f"requests that this app's daily limits do not count. No study data is sent. {then}"
             )
             if local_mod and problem is None:
-                router_notice = (
-                    f" Exact router endpoint {route.spec.base_url}, model {route.model}. "
-                    "The router may pass requests to other providers that may retain or train on them. "
-                    "Only the selected router credential is provided to the actual OpenCode run. "
-                    if route.engine == "router"
-                    else ""
-                )
+                if isinstance(route, NativeRoute):
+                    notice = opencode2.native_notice(route.model)
+                elif not isinstance(route, str) and route.engine == "router":
+                    notice = (
+                        f"Exact router endpoint {route.spec.base_url}, model {route.model}. "
+                        "The router may pass requests to other providers that may retain or train on them. "
+                        "Only the selected router credential is provided to the actual OpenCode run. "
+                    )
+                else:
+                    notice = ""
                 text = (
                     f"Start the installed OpenCode on this PC to {does}: “{requirement}”. "
                     f"Only {sent} and the bundled example are provided to {where}; "
                     "nothing from your study library is added. "
-                    f"{router_notice}"
+                    f"{notice}"
                     "The installed OpenCode's file-tool policy must pass its self-check first. "
                     "This is not an operating-system sandbox: trust your installed CLI and selected model; "
                     "it runs with your PC rights. The app cannot enforce its network behavior or count "
@@ -407,18 +449,19 @@ class UpgradeService:
                 )
             elif blocked := opencode.isolation_problem():
                 text = f"Draft only: {requirement}. {problem or blocked}"
-            spec = "" if isinstance(route, str) else route.spec.model_dump_json() + route.model
+            if isinstance(route, str):
+                spec = ""
+            elif isinstance(route, NativeRoute):
+                spec = route.model
+            else:
+                spec = route.spec.model_dump_json() + route.model
             fields = [PLAN_VERSION, kind, requirement, mod_id, text, spec, str(exe), problem]
             if local_mod:
                 fields.extend(
                     [
                         identity,
                         old_digest,
-                        self.state.local_model.revision
-                        if not isinstance(route, str) and route.engine == "local"
-                        else self._router_binding(route)
-                        if not isinstance(route, str) and route.engine == "router"
-                        else None,
+                        self._authority(route),
                         self.state.interview_privacy_revision,
                         self._saved.config.allow_local_mods,
                         self._saved.config.allow_router_mods,
@@ -490,6 +533,7 @@ class UpgradeService:
                 install_hint=INSTALL_HINT,
                 config=self._saved.config,
                 builder=self._builder(),
+                native_models=opencode2.CHOICES,
                 engine_problem=(
                     self.mods_problem()
                     if self._own_plan()
@@ -594,8 +638,9 @@ class UpgradeService:
                 del self._start_tickets[job.id]
             elif plan.digest != digest:
                 raise UpgradeError("The plan changed since you saw it. Read it again.")
-            assert isinstance(route, engine.Route) and (exe is not None or self._own_plan())
-            key = self.state.secrets.get(route.spec.api_key_secret) if route.spec.api_key_secret else None
+            assert not isinstance(route, str) and (exe is not None or self._own_plan())
+            secret = None if isinstance(route, NativeRoute) else route.spec.api_key_secret
+            key = self.state.secrets.get(secret) if secret else None
             self._drop_workspace(job)
             self._patch_file(job).unlink(missing_ok=True)
             workspace = Path(tempfile.mkdtemp(prefix=PREFIX, dir=Path(tempfile.gettempdir()).resolve()))
@@ -920,7 +965,7 @@ class UpgradeService:
         job: Job,
         workspace: Path,
         exe: Path,
-        route: engine.Route,
+        route: Route,
         fingerprint: str,
         approved_old: Package | None,
         selected_key: str | None,
@@ -976,6 +1021,7 @@ class UpgradeService:
                 for name, value in env.items():
                     if secret in value and not (
                         actual_run
+                        and isinstance(route, engine.Route)
                         and name == opencode.KEY_ENV
                         and route.engine == "router"
                         and secret_name == route.spec.api_key_secret
@@ -986,7 +1032,7 @@ class UpgradeService:
         launch = opencode.LocalModLaunch(
             exe,
             room,
-            route.spec,
+            None if isinstance(route, NativeRoute) else route.spec,
             route.model,
             admit,
             selected_key=selected_key,
