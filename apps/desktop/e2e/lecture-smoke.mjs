@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
-// Linux smoke: after build, run from apps/sidecar with
-// uv run --managed-python node ../desktop/e2e/lecture-smoke.mjs [optional screenshot folder]
-import { execFileSync } from 'node:child_process'
+// After build and sidecar uv sync, run from apps/desktop with
+// Linux: xvfb-run -a node e2e/lecture-smoke.mjs [optional screenshot folder]
+// Windows: node e2e/lecture-smoke.mjs [optional screenshot folder]
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,17 +12,18 @@ import { _electron as electron } from 'playwright-core'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-lecture-smoke-'))
-const app = await electron.launch({
-  env: { ...process.env, JARVIS_SIDECAR_BIN: path.join(root, 'e2e', 'lecture_fixture.py') },
-  executablePath: createRequire(import.meta.url)('electron'),
-  args: [
-    root,
-    `--user-data-dir=${userData}`,
-    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
-  ],
-  cwd: root
-})
+let app
 try {
+  app = await electron.launch({
+    env: { ...process.env, JARVIS_SIDECAR_BIN: path.join(root, 'e2e', 'lecture_fixture.py') },
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [
+      root,
+      `--user-data-dir=${userData}`,
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
+    ],
+    cwd: root
+  })
   const win = await app.firstWindow()
   win.setDefaultTimeout(10000)
   await win.getByRole('link', { name: 'Focus Browser' }).click()
@@ -54,12 +55,8 @@ try {
     await box.press('Enter')
     await win.getByText('Page opened').waitFor()
   }
-  const nativeId = await app.evaluate(({ BrowserWindow }) =>
-    String(BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readUInt32LE())
-  )
-  const screenshot = (name) => {
-    if (process.argv[2])
-      execFileSync('import', ['-window', nativeId, path.join(process.argv[2], name + '.png')])
+  const screenshot = async (name) => {
+    if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], name + '.png') })
   }
   const click = (name) => win.getByRole('button', { name, exact: true }).click()
   await open('https://youtu.be/fixture0001')
@@ -72,7 +69,7 @@ try {
     ),
     true
   )
-  screenshot('gate')
+  await screenshot('gate')
   await click('Allow channel')
   await win.getByText('Sources saved').waitFor()
   await click('Check relevance')
@@ -99,7 +96,7 @@ try {
     ),
     false
   )
-  screenshot('lecture')
+  await screenshot('lecture')
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]
       .contentView.children.at(-1)
@@ -152,11 +149,15 @@ try {
       'Part III'
     ].join('\n')
   )
-  screenshot('assist')
+  await screenshot('assist')
 } catch (error) {
-  console.log((await app.windows()[0].locator('body').innerText()).slice(-900))
+  const win = app?.windows()[0]
+  if (win) console.log((await win.locator('body').innerText()).slice(-900))
   throw error
 } finally {
-  await app.close()
-  rmSync(userData, { recursive: true, force: true })
+  try {
+    await app?.close()
+  } finally {
+    rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
+  }
 }

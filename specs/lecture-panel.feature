@@ -22,3 +22,10 @@ Feature: Lecture desk
     Given a visible assistant paragraph followed by a table and a closing line
     When I press Capture
     Then the Markdown includes the paragraph, table headers and cells, and closing line in order
+
+  Scenario: Launch the isolated lecture fixture on a source app
+    Given a source checkout and an absolute Python lecture fixture path containing spaces
+    When the native smoke starts the sidecar
+    Then the locked sidecar project's Python runs the fixture without a shell or file association
+    And the loopback port is passed as an argument, never a secret
+    And ordinary binary overrides and packaged sidecar launch stay unchanged

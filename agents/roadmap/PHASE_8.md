@@ -42,5 +42,7 @@ Full-auto web-chat automation (experimental flag only, default OFF, separate dec
 | WU-P08-010 | Focus player | Isolated search, music across screens, lecture gate and JARVIS feed slot | desktop | WU-P08-009 | Vitest + Electron player smoke | ready-for-review | — |
 | WU-P08-011 | Focus defaults | Shared opt-in for Shorts; intercept lecture autoplay and hide suggestions | desktop | WU-P08-010 | Settings, shell primary action and player tests + Electron smoke | ready-for-review | — |
 
+| WU-P08-012 | Portable lecture smoke fixture (student-journey prerequisite) | Source app runs the locked Python fixture via uv, without Unix executable shebang or Windows file association; optional screenshot uses Playwright | Source launcher and lecture smoke only | WU-P08-005/006 | Node launch-contract regression RED then GREEN; native Windows/Linux smoke pending | ready-for-review | this WU |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
