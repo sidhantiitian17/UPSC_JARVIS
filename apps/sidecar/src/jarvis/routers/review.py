@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from jarvis.brain.decisions import DecisionClient, DecisionInput, StudyDecision
 from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review import calibration, fsrs_service, personal, phone_export
+from jarvis.review import calibration, fsrs_service, full_personal, personal, phone_export
 from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
@@ -463,6 +463,24 @@ def build_router(state: AppState) -> APIRouter:
     def set_schedule(body: personal.PersonalAction) -> personal.PersonalSchedule:
         with review_access(state), transaction(state.conn):
             return personal.change(state.conn, body, fsrs_service._utc(None))
+
+    @router.get("/personal/full", response_model=full_personal.FullView)
+    def full_schedule(response: Response) -> full_personal.FullView:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state):
+            return personal.full_status(state.conn)
+
+    @router.post("/personal/full", response_model=full_personal.FullView)
+    def set_full_schedule(body: full_personal.FullAction, response: Response) -> full_personal.FullView:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state), transaction(state.conn):
+            try:
+                return personal.change_full(
+                    state.conn, body, fsrs_service._utc(None),
+                    f"{id(state)}:{id(state.conn)}:{state.interview_privacy_revision}",
+                )
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
 
     @router.get("/calibration", response_model=calibration.CalibrationOut)
     def calibration_report(response: Response) -> calibration.CalibrationOut:

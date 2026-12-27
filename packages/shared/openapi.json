@@ -13559,6 +13559,37 @@
         "title": "FrozenSlot",
         "type": "object"
       },
+      "FullAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "preview",
+              "apply",
+              "rollback"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FullAction",
+        "type": "object"
+      },
       "FullCopyCreateIn": {
         "additionalProperties": false,
         "properties": {
@@ -14423,6 +14454,146 @@
           "attempts_b"
         ],
         "title": "FullExamStrategyIn",
+        "type": "object"
+      },
+      "FullView": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "candidate_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Brier"
+          },
+          "candidate_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Loss"
+          },
+          "candidate_train_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Train Loss"
+          },
+          "current_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Brier"
+          },
+          "current_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Loss"
+          },
+          "default_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Brier"
+          },
+          "default_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Loss"
+          },
+          "default_train_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Train Loss"
+          },
+          "heldout_cards": {
+            "default": 0,
+            "title": "Heldout Cards",
+            "type": "integer"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameters"
+          },
+          "reason": {
+            "default": "Full-weight fit not active",
+            "title": "Reason",
+            "type": "string"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "train_cards": {
+            "default": 0,
+            "title": "Train Cards",
+            "type": "integer"
+          }
+        },
+        "title": "FullView",
         "type": "object"
       },
       "GateMix": {
@@ -68947,6 +69118,66 @@
           }
         },
         "summary": "Set Schedule",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/personal/full": {
+      "get": {
+        "operationId": "full_schedule_review_personal_full_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Full Schedule",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "operationId": "set_full_schedule_review_personal_full_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Full Schedule",
         "tags": [
           "review"
         ]
