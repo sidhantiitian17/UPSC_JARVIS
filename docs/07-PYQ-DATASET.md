@@ -293,3 +293,24 @@ presented as text ready to verify. Manual comparison decisions for this lane
 are deliberately **not** recorded in the app. The report, PDF and database
 remain unchanged; this is only a private view for human inspection, not a
 change to the shipped corpus or an answer source.
+
+### Owner-selected rectangle diagnostic (local preview only)
+
+When automatic split detection abstains, the local Python helper
+`pyq.local_selected_block.preview_selected_block` accepts an explicitly authorized
+single rectangle from an exact pinned booklet and one exact physical-page render.
+Supply the source SHA-256, page number, DPI, actual raster size and integer
+pixel rectangle and `raster_sha256(image)` digest from the owner's selection;
+coordinates are top-left raster pixels, not PDF points. Same-size but different
+rendered pixels refuse. It returns a distinct private, in-memory
+`private_owner_rectangle_v1` comparison receipt, with OCR word and line bounds
+relative to the crop. Outside the selection is **unprocessed**. No automatic
+gutter repair, cross-rectangle stitching, database write or verification occurs.
+
+This is a diagnostic developer helper, not an app UI or corpus import feature.
+A draft requires a complete ordered A–D and a unique consecutive closing
+number inside the same rectangle and native OCR block, with valid
+nonoverlapping OCR evidence.
+Compare every proposed stem and choice with the entire original source page:
+a structurally valid OCR proposal can still be wrong or incomplete. Do not
+rename or adapt this receipt into the owner-review import format.
