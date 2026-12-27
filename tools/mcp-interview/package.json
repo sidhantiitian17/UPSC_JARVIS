@@ -1,0 +1,14 @@
+{
+  "description": "UPSC JARVIS MCP interview prototype v0.2.0 (prepared, not yet deployed; live trial is pre-0.2.0). Fake-DAF trial at https://<worker-name>.<account-subdomain>.workers.dev/mcp (89/89 tests; tolerant adapter default, DAF caps 200, advanced mock>=50 gate OFF by default for app parity with board-ready mock>=60 kept, silent-voice rule injected server-side as rules[0]). Real DAF gated behind OAuth + explicit sign-off; no credentials in code.",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "upsc-jarvis-mcp-interview-prototype",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.local.js",
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.2.0"
+}

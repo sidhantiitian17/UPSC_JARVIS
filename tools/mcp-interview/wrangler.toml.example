@@ -1,0 +1,19 @@
+# PLACEHOLDER SKETCH ONLY — DO NOT DEPLOY.
+# No Cloudflare account/deploy without owner/project-lead's explicit yes.
+# All ids below are fake placeholders; secrets never belong in this file
+# (use `wrangler secret put`). See DESIGN.md.
+
+name = "upsc-jarvis-mcp-interview-prototype"
+main = "src/http.js"
+compatibility_date = "2026-12-26"
+
+# Speaker state (ephemeral, TTL'd) — create only after approval:
+# [[kv_namespaces]]
+# binding = "SPEAKER_KV"
+# id = "PLACEHOLDER_NOT_A_REAL_ID"
+
+# Sessions + results — create only after approval:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "upsc-jarvis-interview"
+# database_id = "PLACEHOLDER_NOT_A_REAL_ID"

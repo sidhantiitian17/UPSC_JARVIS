@@ -1,0 +1,5 @@
+.dev.vars
+.wrangler/
+.local-store.json
+node_modules/
+deploy-bundle/
