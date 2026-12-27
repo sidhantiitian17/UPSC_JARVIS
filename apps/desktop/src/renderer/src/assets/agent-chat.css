@@ -36,16 +36,71 @@
   width: 100%;
   margin-inline: auto;
 }
-/* While something is said the picture makes room for it. */
-:root[data-pictures]
-  .shell:has([data-on='work']):has(.chat-page[data-talk][data-page='chat']):not(:has(.look-quiet)) {
-  --band: clamp(4.5rem, 11vh, 6.5rem);
+
+/* ---------- the owner's picture is the page ---------- */
+/* It fills the window behind the chat. A thin veil of the look's own colour keeps every word readable;
+   what is written in or waits for an answer stands on glass. */
+[data-on='chat'] {
+  .look-photo {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    background: var(--photo) var(--photo-at, 50% 50%) / cover no-repeat;
+  }
+  &::after {
+    position: absolute;
+    inset: 0;
+    background: var(--veil);
+    content: '';
+  }
+  .look-emblem {
+    z-index: 1;
+    top: 50%;
+    left: calc(50% + var(--rail, 0px) / 2);
+    height: min(30rem, 62vh);
+    opacity: var(--mark, 0.1);
+    transform: translate(-50%, -50%);
+  }
 }
-:root[data-look='kaanch'] .shell:has(.chat-page):has([data-on='work']) .look-sheet {
-  display: flex;
-  width: 100%;
-  max-width: none;
-  padding: 0.75rem 1rem;
+/* A new chat has room for the emblem itself, above the greeting. */
+.shell:has(.chat-page[data-page='chat']:not([data-talk])) [data-on='chat'] .look-emblem {
+  opacity: 0;
+}
+.chat-emblem {
+  display: none;
+  height: clamp(5rem, 17vh, 9.5rem);
+  aspect-ratio: 2120 / 2776;
+  margin: 0 auto 1rem;
+  background: var(--app-emblem);
+  mask: var(--look-emblem) center / contain no-repeat;
+  :root[data-pictures~='emblem'] & {
+    display: block;
+  }
+}
+:root[data-pictures~='graphite']:not([data-look='kaanch']) [data-on='chat'] {
+  --photo: var(--look-graphite);
+  --veil: linear-gradient(rgb(29 30 33 / 0.5), rgb(29 30 33 / 0.62));
+}
+:root[data-pictures~='graphite'][data-look='black'] [data-on='chat'] {
+  --veil: linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.74));
+}
+:root[data-look='kaanch'] {
+  .shell:has([data-on='chat']) .chat-page {
+    --app-muted: #213845;
+  }
+  &[data-pictures~='kaanch'] [data-on='chat'] {
+    --photo: var(--look-kaanch);
+    --photo-at: 27% 50%;
+    --veil: linear-gradient(rgb(232 241 248 / 0.6), rgb(232 241 248 / 0.72));
+  }
+  .shell:has([data-on='chat']) .shell-main > :not(.look-sheet, .look-band) {
+    border-radius: 18px;
+    background: var(--app-bg);
+  }
+}
+.chat-page {
+  --glass: color-mix(in srgb, var(--app-surface) 82%, transparent);
+  --glass-2: color-mix(in srgb, var(--app-surface-2) 80%, transparent);
 }
 
 /* ---------- small controls ---------- */
@@ -263,7 +318,8 @@
   max-width: min(85%, 36rem);
   align-self: flex-end;
   border-radius: 18px 18px 6px 18px;
-  background: var(--app-surface-2);
+  background: var(--glass-2);
+  backdrop-filter: blur(14px);
   padding: 0.625rem 1rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -508,7 +564,8 @@
   overflow: auto;
   border: 1px solid color-mix(in srgb, var(--app-warning) 55%, var(--app-line));
   border-radius: 18px;
-  background: var(--app-surface);
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.2);
   padding: 0.75rem 1rem;
 }
 .chat-card {
@@ -528,7 +585,8 @@
   gap: 0.5rem;
   border: 1px solid var(--app-line);
   border-radius: 22px;
-  background: var(--app-surface);
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.2);
   padding: 0.625rem;
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
   &:has(textarea:focus-visible) {
@@ -632,7 +690,7 @@
 }
 .chat-greeting {
   text-align: center;
-  p:first-child {
+  p:first-of-type {
     font-size: 1.875rem;
     font-weight: 600;
     letter-spacing: -0.02em;

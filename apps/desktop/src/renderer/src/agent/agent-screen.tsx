@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { PanelLeft, SquarePen } from 'lucide-react'
+import { Maximize2, Minimize2, PanelLeft, SquarePen } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { useLocale } from '../i18n/locale-context'
 import type { AgentChatKey } from '../i18n/screens/agent-chat'
+import { useFrame } from '../timer/distraction-free'
 import { useAgent } from './agent-context'
 import { ChatList } from './chat-list'
 import { useChatText } from './chat-text'
@@ -66,6 +67,8 @@ export function AgentScreen(): React.JSX.Element {
   const say = useChatText()
   const { t } = useLocale()
   const list = useChatList()
+  const frame = useFrame()
+  const FrameIcon = frame?.active ? Minimize2 : Maximize2
   const [page, setPage] = useState<Page>('chat')
   const inChat = page === 'chat'
 
@@ -127,14 +130,26 @@ export function AgentScreen(): React.JSX.Element {
             </button>
           ))}
         </div>
+        <span className="ml-auto" />
         {state && !inBox && (
           <Button
             variant={state.running ? 'ghost' : 'secondary'}
-            className="ml-auto min-h-9 px-3"
+            className="min-h-9 px-3"
             onClick={() => void control('PUT', '/agent/running', { running: !state.running })}
           >
             {say(state.running ? 'stop' : 'start')}
           </Button>
+        )}
+        {frame && (
+          <button
+            type="button"
+            aria-label={say(frame.active ? 'leaveFullScreen' : 'fullScreen')}
+            title={say(frame.active ? 'leaveFullScreen' : 'fullScreen')}
+            onClick={frame.active ? frame.leave : frame.enter}
+            className="chat-icon"
+          >
+            <FrameIcon aria-hidden size={17} />
+          </button>
         )}
       </header>
       {error && (

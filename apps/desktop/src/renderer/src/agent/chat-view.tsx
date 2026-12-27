@@ -253,6 +253,7 @@ function Messages(): React.JSX.Element {
         )}
         {lines.length === 0 && (
           <div className="chat-greeting">
+            <div aria-hidden className="chat-emblem" />
             <p>{say(greeting(new Date().getHours()))}</p>
             <p>{say('greetingBody')}</p>
           </div>
