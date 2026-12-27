@@ -530,9 +530,12 @@ export const TOOL_DEFINITIONS = [
     name: "set_current_speaker",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description:
-      "Signal which board member is about to ask, and the exact question " +
-      "(at most 600 characters). Call immediately BEFORE speaking each " +
-      "question. Use member null while the candidate answers. The app polls " +
+      "Signal which board member is about to speak, with question set " +
+      "to the exact full text about to be spoken, including any " +
+      "greeting/welcome (at most 600 characters) - e.g. the " +
+      "Chairperson's opening welcome and first question together in " +
+      "one call, never the question alone. Call immediately BEFORE " +
+      "speaking. Use member null while the candidate answers. The app polls " +
       "this as GET /app/now; seq grows with each call. " +
       SILENT_VOICE_SUMMARY,
     inputSchema: {
@@ -542,7 +545,7 @@ export const TOOL_DEFINITIONS = [
         session_id: { type: "string", description: "Legacy prototype alias." },
         member: { type: ["string", "null"], description: "Board member id from the setup, or null while the candidate answers." },
         member_id: { type: "string", description: "Legacy alias for member (\"none\" clears)." },
-        question: { type: "string", maxLength: 600, description: "Exact question text about to be spoken." },
+        question: { type: "string", maxLength: 600, description: "Exact full text about to be spoken, including any greeting/welcome (welcome + first question together); never the question alone." },
         seq: { type: "integer", minimum: 1, description: "Optional; server assigns a growing seq if omitted." },
       },
       required: ["member"],
