@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PROFILE_CHANGED } from '../profile/profile-panel'
 import { InterviewRoomPanel } from './panel'
+import { LocaleProvider } from '../../i18n/locale-context'
+import { INTERVIEW_PANEL_ROOM_MESSAGES } from '../../i18n/screens/interview-panel-room'
 
 const gate = vi.hoisted(() => ({
   privacyRevision: 0,
@@ -334,4 +336,62 @@ it('asks before it deletes what the server holds', async () => {
   await waitFor(() =>
     expect(calls).toContainEqual({ method: 'DELETE', path: '/interview/room/data' })
   )
+})
+
+it('keeps every authored interview-panel placeholder across English and Hindi', () => {
+  const { en, hi } = INTERVIEW_PANEL_ROOM_MESSAGES
+  expect(Object.keys(hi).sort()).toEqual(Object.keys(en).sort())
+  for (const key of Object.keys(en) as (keyof typeof en)[]) {
+    expect(hi[key].match(/\{\w+\}/g)?.sort() ?? []).toEqual(en[key].match(/\{\w+\}/g)?.sort() ?? [])
+    expect(hi[key]).toMatch(/[\u0900-\u097f]/)
+  }
+})
+
+it('switches local interview labels without changing the draft or sending the DAF or consent', async () => {
+  status = { ...ready, consent: false, code_set: false, blocked: 'Accept the notice first.' }
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter>
+        <InterviewRoomPanel />
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  fireEvent.change(await screen.findByLabelText('Code of the server'), {
+    target: { value: 'fixture-code' }
+  })
+  fireEvent.change(screen.getByLabelText(/Topics, separated/), {
+    target: { value: 'Water, Panchayati Raj' }
+  })
+  const before = calls.slice()
+  rerender(view('hi'))
+  expect(screen.getByRole('heading', { name: 'पैनल कक्ष' })).toBeInTheDocument()
+  expect(screen.getByLabelText('सर्वर का कोड')).toHaveValue('fixture-code')
+  expect(screen.getByLabelText('विषय, कॉमा से अलग करें')).toHaveValue('Water, Panchayati Raj')
+  expect(screen.getByLabelText('मेरा DAF भी भेजें: Chess')).toBeChecked()
+  expect(screen.getByRole('button', { name: 'इंटरव्यू तैयार करें' })).toBeDisabled()
+  expect(calls).toEqual(before)
+  expect(setCode).not.toHaveBeenCalled()
+  fireEvent.click(await button('ये विकल्प सहेजें'))
+  expect(await screen.findByText(ready.notice[0])).toBeInTheDocument()
+  expect(sent('/interview/room/settings')).toEqual({
+    settings: { ...settings, topics: ['Water', 'Panchayati Raj'] },
+    consent: false
+  })
+  expect(setCode).toHaveBeenCalledTimes(1)
+  expect(setCode).toHaveBeenCalledWith('interview_room_code', 'fixture-code')
+  const savedCalls = calls.slice()
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'I agree' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+  expect(calls).toEqual(savedCalls)
+  fireEvent.click(await button('I agree'))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeEnabled()
+  )
+  expect(calls.filter((c) => c.path === '/interview/room/settings').map((c) => c.body)).toEqual([
+    { settings: { ...settings, topics: ['Water', 'Panchayati Raj'] }, consent: false },
+    { settings: { ...settings, topics: ['Water', 'Panchayati Raj'] }, consent: true }
+  ])
+  expect(calls.some((c) => c.path === '/interview/room/prepare')).toBe(false)
 })

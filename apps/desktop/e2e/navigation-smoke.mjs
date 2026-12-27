@@ -99,7 +99,7 @@ try {
   assert.equal(await show.evaluate((el) => el === document.activeElement), true)
   await app.close()
   app = await launch()
-  const again = await app.firstWindow()
+  let again = await app.firstWindow()
   const back = again.getByRole('button', { name: 'Show side panel' })
   await back.waitFor()
   assert.equal(await again.getByRole('navigation', { name: 'Main' }).count(), 0)
@@ -109,6 +109,22 @@ try {
   console.log(
     'PASS side panel: one button hides it, a restart keeps it hidden, the button shows it'
   )
+
+  // The app is killed one second after the choice, while something keeps saving as the study timer does.
+  await again.evaluate(() => {
+    setInterval(() => localStorage.setItem('smoke-timer', String(Date.now())), 1000)
+  })
+  await again.waitForTimeout(12000)
+  await again.getByRole('button', { name: 'Hide side panel' }).click()
+  await again.waitForTimeout(1000)
+  const ended = new Promise((resolve) => app.process().once('exit', resolve))
+  app.process().kill('SIGKILL')
+  await ended
+  app = await launch()
+  again = await app.firstWindow()
+  await again.getByRole('button', { name: 'Show side panel' }).click()
+  await again.getByRole('navigation', { name: 'Main' }).waitFor()
+  console.log('PASS side panel: the choice is kept even when the app is killed a second later')
 
   // Hidden text low on a long screen once stretched the window itself: the whole app could be
   // scrolled away, leaving an empty window.

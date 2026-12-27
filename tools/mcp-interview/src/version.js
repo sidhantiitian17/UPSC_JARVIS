@@ -18,4 +18,9 @@
 // result and re-arms, so expiry no longer depends on a request
 // arriving. Prepared locally, NOT deployed (live trial stays 0.2.1
 // until review, per Claude 2026-12-27).
-export const APP_VERSION = "0.2.2";
+// 0.2.3 (2026-12-27): greeting full-text rule - set_current_speaker
+// question must carry the exact full spoken text including any
+// greeting/welcome (opening welcome + first question in one call),
+// in rules[0], the summary and the tool description, so the panel
+// has the greeting text to animate. Prepared locally, NOT deployed.
+export const APP_VERSION = "0.2.3";

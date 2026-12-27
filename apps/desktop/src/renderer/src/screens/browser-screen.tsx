@@ -1,3 +1,4 @@
+import { useBrowserCopy } from '../i18n/screens/browser-lecture'
 import { cn } from '../lib/utils'
 import { ShortsToggle } from '../shorts-toggle'
 import { YouTubeHome } from '../lecture/youtube-home'
@@ -9,14 +10,7 @@ import { LecturePanel } from '../lecture/lecture-panel'
 import { FullPageBar, FullScreenButton } from './full-page'
 import { FULL_PANE, useFullPage } from './use-full-page'
 
-const messages = {
-  shorts: 'Shorts blocked. Choose a lecture instead.',
-  idle: 'Open a study page to begin. Site data stays in memory until you quit.',
-  loading: 'Loading…',
-  opened: 'Page opened',
-  blocked: 'Use a public HTTPS address without credentials or a custom port.',
-  unavailable: 'Could not open this page. Check the address and your connection.'
-}
+type StudyState = 'shorts' | 'idle' | 'loading' | 'opened' | 'blocked' | 'unavailable'
 
 function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   const rect = pane.getBoundingClientRect()
@@ -38,20 +32,17 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-// Behind the page, so it is read only while the page itself is hidden.
-const NOTHING_SHOWN =
-  'The page is loading, or a lecture waits for your check. Leave full screen to check it.'
-
 function clock(ms: number): string {
   const seconds = Math.ceil(ms / 1000)
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
 export function BrowserScreen(): React.JSX.Element {
+  const t = useBrowserCopy()
   const [tab, setTab] = useState<'web' | PlayerSource>('web')
   return (
     <>
-      <div className="mb-3 flex gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         {(['web', 'youtube', 'music'] as const).map((id) => (
           <Button
             key={id}
@@ -59,7 +50,7 @@ export function BrowserScreen(): React.JSX.Element {
             variant={tab === id ? 'secondary' : 'ghost'}
             onClick={() => setTab(id)}
           >
-            {{ web: 'Study web', youtube: 'YouTube', music: 'YouTube Music' }[id]}
+            {{ web: t('studyWeb'), youtube: 'YouTube', music: 'YouTube Music' }[id]}
           </Button>
         ))}
       </div>
@@ -69,11 +60,12 @@ export function BrowserScreen(): React.JSX.Element {
 }
 
 function StudyWeb(): React.JSX.Element {
+  const t = useBrowserCopy()
   const api = window.jarvis?.ext?.['focus-browser']
   const pane = useRef<HTMLDivElement>(null)
   const request = useRef(0)
   const [url, setUrl] = useState('')
-  const [state, setState] = useState<keyof typeof messages>('idle')
+  const [state, setState] = useState<StudyState>('idle')
   const [pauseAds, setPauseAds] = useState(false)
   const [time, setTime] = useState<{ remaining: number; cooldown: number }>()
   const syncBreak = useCallback(
@@ -96,7 +88,7 @@ function StudyWeb(): React.JSX.Element {
     }
   }, [syncBreak])
   const active = state === 'opened' || state === 'loading'
-  const full = useFullPage(active, api?.onEscape)
+  const full = useFullPage(active, api?.onEscape, api?.onFullscreenToggle)
   useEffect(
     () =>
       api?.onShorts(() => {
@@ -157,16 +149,16 @@ function StudyWeb(): React.JSX.Element {
 
   return (
     <section className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3 [&>*:not(:nth-last-child(-n+2))]:col-span-full">
-      <h1 className="text-2xl font-semibold">Focus Browser</h1>
+      <h1 className="text-2xl font-semibold">{t('focusHeading')}</h1>
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault()
           void open()
         }}
       >
         <input
-          aria-label="Study URL"
+          aria-label={t('studyUrl')}
           placeholder="https://upsc.gov.in"
           spellCheck={false}
           className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm"
@@ -178,7 +170,7 @@ function StudyWeb(): React.JSX.Element {
           variant="primary"
           disabled={!api || !url.trim() || state === 'loading'}
         >
-          Open
+          {t('open')}
         </Button>
         <Button
           disabled={!active}
@@ -190,45 +182,41 @@ function StudyWeb(): React.JSX.Element {
             )
           }}
         >
-          Close page
+          {t('closePage')}
         </Button>
         {active && <FullScreenButton full={full} />}
       </form>
       <FullPageBar label={url} full={full}>
         {time && time.remaining > 0 && (
           <Button variant="danger" onClick={() => void syncBreak('end')}>
-            End break · {clock(time.remaining)}
+            {t('endBreak', { time: clock(time.remaining) })}
           </Button>
         )}
       </FullPageBar>
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={active}
-          title="Close the page to change ad filtering for incompatible sites"
-          onClick={() => setPauseAds(!pauseAds)}
-        >
-          {pauseAds ? 'Ads: allowed' : 'Ads: blocked'}
+        <Button disabled={active} title={t('adTitle')} onClick={() => setPauseAds(!pauseAds)}>
+          {pauseAds ? t('adsAllowed') : t('adsBlocked')}
         </Button>
         {time &&
           (time.remaining > 0 ? (
             <Button variant="danger" onClick={() => void syncBreak('end')}>
-              End break · {clock(time.remaining)}
+              {t('endBreak', { time: clock(time.remaining) })}
             </Button>
           ) : time.cooldown > 0 ? (
-            <span className="text-sm text-muted">Cooldown · {clock(time.cooldown)}</span>
+            <span className="text-sm text-muted">
+              {t('cooldown', { time: clock(time.cooldown) })}
+            </span>
           ) : (
             <Button disabled={active} onClick={() => void syncBreak('start')}>
-              5 min break
+              {t('break')}
             </Button>
           ))}
         <span className="text-sm text-muted">
-          {time?.remaining
-            ? 'Free browsing · page closes when break ends'
-            : 'Break cost: 25 min cooldown · close page to change controls'}
+          {time?.remaining ? t('freeBrowsing') : t('breakCost')}
         </span>
       </div>
       <p role="status" className="text-sm text-muted">
-        {api ? messages[state] : 'Focus Browser is unavailable.'}
+        {api ? t(state) : t('focusUnavailable')}
       </p>
       <div
         ref={pane}
@@ -237,18 +225,16 @@ function StudyWeb(): React.JSX.Element {
           full.active
             ? FULL_PANE
             : cn(
-                'grid h-[calc(100vh-280px-var(--band,0px))] min-h-48 place-items-center rounded-lg border border-line bg-surface-2',
+                'grid h-[calc(100vh-280px-var(--band,0px))] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2',
                 active && 'look-quiet'
               )
         }
       >
-        {full.active && NOTHING_SHOWN}
+        {full.active && t('fullLoading')}
         {!active && (
           <div data-testid="empty-state" className="p-6 text-center">
-            <h2 className="font-semibold">No page open</h2>
-            <p className="mt-2 text-sm text-muted">
-              Enter a study URL above. Pop-ups, downloads and site permissions are blocked.
-            </p>
+            <h2 className="font-semibold">{t('noPage')}</h2>
+            <p className="mt-2 text-sm text-muted">{t('emptyPage')}</p>
           </div>
         )}
       </div>
@@ -258,14 +244,24 @@ function StudyWeb(): React.JSX.Element {
 }
 
 function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
+  const t = useBrowserCopy()
   const api = window.jarvis?.ext?.player
   const pane = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PlayerResult[]>([])
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<
+    | ''
+    | 'playerDisplay'
+    | 'playerOpening'
+    | 'playerSearching'
+    | 'playerUnavailable'
+    | 'playerLocked'
+    | 'playerEmpty'
+    | 'playerFailed'
+  >('')
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState(false)
-  const full = useFullPage(opened, api?.onEscape)
+  const full = useFullPage(opened, api?.onEscape, api?.onFullscreenToggle)
   useEffect(() => {
     if (!api) return
     let previous = ''
@@ -276,7 +272,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       const key = JSON.stringify(rect)
       if (previous !== key) {
         previous = key
-        void api.display(source, rect).catch(() => setMessage('Display unavailable'))
+        void api.display(source, rect).catch(() => setMessage('playerDisplay'))
       }
       frame = requestAnimationFrame(sync)
     }
@@ -289,22 +285,20 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
   async function run(item?: PlayerResult): Promise<void> {
     if (!api || busy) return
     setBusy(true)
-    setMessage(item ? 'Opening…' : 'Searching…')
+    setMessage(item ? 'playerOpening' : 'playerSearching')
     setResults([])
     try {
       if (item) {
         const state = await api.open(source, item.videoId)
         setOpened(!!state)
-        setMessage(
-          !state ? 'Player unavailable' : state.locked ? 'Check relevance in the lecture desk.' : ''
-        )
+        setMessage(!state ? 'playerUnavailable' : state.locked ? 'playerLocked' : '')
       } else {
         const items = await api.search(source, query)
         setResults(items)
-        setMessage(items.length ? '' : 'No playable results. Try another search.')
+        setMessage(items.length ? '' : 'playerEmpty')
       }
     } catch {
-      setMessage('Could not reach the player. Try again.')
+      setMessage('playerFailed')
     } finally {
       setBusy(false)
     }
@@ -316,7 +310,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       <FullPageBar label={lecture ? 'YouTube' : 'YouTube Music'} full={full} />
       <ShortsToggle onChange={() => setResults([])} disabled={busy} />
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           void run()
@@ -324,19 +318,19 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       >
         <input
           type="search"
-          aria-label="Search player"
-          placeholder={lecture ? 'Find a lecture' : 'Find a song'}
+          aria-label={t('playerSearch')}
+          placeholder={lecture ? t('findLecture') : t('findSong')}
           className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3"
           maxLength={200}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <Button type="submit" variant="primary" disabled={!api || busy || !query.trim()}>
-          Search
+          {t('search')}
         </Button>
         {opened && <FullScreenButton full={full} />}
       </form>
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{t(message)}</p>}
       {lecture && <YouTubeHome />}
       {results.length > 0 && (
         <div className="grid max-h-44 gap-1 overflow-auto">
@@ -358,14 +352,10 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
           className={
             full.active
               ? FULL_PANE
-              : 'look-quiet grid h-[calc(100vh-320px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2 text-sm text-muted'
+              : 'look-quiet grid h-[calc(100vh-320px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
           }
         >
-          {full.active
-            ? NOTHING_SHOWN
-            : lecture
-              ? 'Choose a lecture and approve it before playing.'
-              : 'Choose a song. Music continues on other screens.'}
+          {full.active ? t('fullLoading') : lecture ? t('chooseLecture') : t('chooseSong')}
         </div>
         {lecture && <LecturePanel />}
       </div>

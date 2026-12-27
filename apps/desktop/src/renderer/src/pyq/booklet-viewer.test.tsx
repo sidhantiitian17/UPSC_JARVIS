@@ -115,7 +115,8 @@ it('cancels a pending render and never publishes its stale canvas', async () => 
 it('caps aggregate PDF.js scratch canvases and reclaims their budget', async () => {
   const context = vi
     .spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue({} as CanvasRenderingContext2D)
+    // getContext has several overloads and their order differs between machines, so name none.
+    .mockReturnValue({} as never)
   fixture(1)
   try {
     render(<BookletViewer bytes={new ArrayBuffer(1)} />)

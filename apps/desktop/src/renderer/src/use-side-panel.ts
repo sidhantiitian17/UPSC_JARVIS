@@ -19,6 +19,7 @@ export function useSidePanel(): { hidden: boolean; toggle: () => void } {
     try {
       if (next) localStorage.setItem(SIDE_PANEL_KEY, '1')
       else localStorage.removeItem(SIDE_PANEL_KEY)
+      void window.jarvis?.ext?.['keep-choices']?.now().catch(() => undefined)
     } catch {
       // Without storage the choice only lasts until the app closes.
     }
