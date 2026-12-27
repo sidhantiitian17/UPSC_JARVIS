@@ -1,3 +1,4 @@
+import type { AgentChatKey } from '../i18n/screens/agent-chat'
 import type { AgentPreferences, AgentState } from './agent-context'
 
 type Engine = [AgentPreferences['engine'], string]
@@ -9,6 +10,15 @@ const ENGINES: Engine[] = [
   ['omniroute', 'OmniRoute'],
   ['gemini', 'Google Gemini key']
 ]
+
+/** The same choices in the owner's language; a plan keeps the name that the owner gave it. */
+export const ENGINE_WORDS: Partial<Record<AgentPreferences['engine'], AgentChatKey>> = {
+  off: 'engineOff',
+  local: 'engineLocal',
+  router: 'engineRouter',
+  omniroute: 'engineOmni',
+  gemini: 'engineGemini'
+}
 
 /** The owner's own subscriptions, one entry for each account; none unless this computer has them on. */
 export const ownPlans = (state: AgentState | null): Engine[] =>

@@ -8,6 +8,8 @@ import { GateProvider } from '../gate/gate-host'
 import { AgentProvider, type AgentState, type AgentTurn } from './agent-context'
 import { AgentScreen } from './agent-screen'
 import { AgentWakeCard } from './agent-wake-card'
+import { CHAT_LIST_KEY } from './use-chat-list'
+import { LocaleProvider } from '../i18n/locale-context'
 import AiAndChats from '../slots/settings.top.20.ai-and-chats'
 
 // Typing through user-event is slow when the whole suite shares a busy machine.
@@ -104,21 +106,23 @@ function Where(): React.JSX.Element {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 
-function show(clock = timer(), at = '/agent'): void {
+function show(clock = timer(), at = '/agent', locale: 'en' | 'hi' = 'en'): void {
   render(
-    <TimerContext.Provider value={clock}>
-      <MemoryRouter initialEntries={[at]}>
-        <AgentProvider>
-          <Where />
-          <AgentWakeCard />
-          <Routes>
-            <Route path="/agent" element={<AgentScreen />} />
-            <Route path="/settings" element={<AiAndChats />} />
-            <Route path="*" element={<p>other screen</p>} />
-          </Routes>
-        </AgentProvider>
-      </MemoryRouter>
-    </TimerContext.Provider>
+    <LocaleProvider locale={locale}>
+      <TimerContext.Provider value={clock}>
+        <MemoryRouter initialEntries={[at]}>
+          <AgentProvider>
+            <Where />
+            <AgentWakeCard />
+            <Routes>
+              <Route path="/agent" element={<AgentScreen />} />
+              <Route path="/settings" element={<AiAndChats />} />
+              <Route path="*" element={<p>other screen</p>} />
+            </Routes>
+          </AgentProvider>
+        </MemoryRouter>
+      </TimerContext.Provider>
+    </LocaleProvider>
   )
 }
 
@@ -126,6 +130,7 @@ beforeEach(() => {
   state = base()
   replies = {}
   api.mockClear()
+  localStorage.clear()
   vi.stubGlobal('jarvis', { api })
 })
 afterEach(() => {
@@ -644,4 +649,157 @@ it('settings delete every chat only through the privacy dialog', async () => {
   await userEvent.click(within(dialog).getByRole('button', { name: /delete/i }))
   expect(await screen.findByText(/were deleted/)).toBeInTheDocument()
   expect(sent(path)).toHaveLength(1)
+})
+
+const list = (updated: [string, string][]): void => {
+  replies['GET /agent/chats?q='] = () => ({
+    chats: updated.map(([title, updated_at], i) => ({
+      id: String(i).repeat(32),
+      title,
+      updated_at,
+      messages: 2
+    }))
+  })
+}
+
+it('groups saved chats under the day of their last message', async () => {
+  const at = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
+  list([
+    ['Now', at(0)],
+    ['Before', at(1)],
+    ['Some days', at(4)],
+    ['Long ago', at(40)]
+  ])
+  show()
+  const chats = await screen.findByRole('navigation', { name: 'Saved chats' })
+  const under = async (day: string, title: string): Promise<void> => {
+    const group = await within(chats).findByRole('region', { name: day })
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual([title])
+  }
+  await under('Today', 'Now')
+  await under('Yesterday', 'Before')
+  await under('Last 7 days', 'Some days')
+  await under('Older', 'Long ago')
+})
+
+it('hides the saved chats, keeps them hidden, and still starts a new chat', async () => {
+  listOne()
+  show()
+  await openSaved()
+  await screen.findByText('Two levels')
+  await userEvent.click(screen.getByRole('button', { name: 'Hide saved chats' }))
+  expect(screen.queryByRole('navigation', { name: 'Saved chats' })).toBeNull()
+  expect(localStorage.getItem(CHAT_LIST_KEY)).toBe('1')
+  await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+  expect(screen.queryByText('Two levels')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Show saved chats' }))
+  expect(screen.getByRole('navigation', { name: 'Saved chats' })).toBeInTheDocument()
+  expect(localStorage.getItem(CHAT_LIST_KEY)).toBeNull()
+})
+
+it('in a small window the saved chats open over the chat and close after a pick', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined
+  }))
+  listOne()
+  show()
+  await userEvent.click(await screen.findByRole('button', { name: 'Show saved chats' }))
+  await openSaved()
+  await screen.findByText('Two levels')
+  expect(screen.queryByRole('navigation', { name: 'Saved chats' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Show saved chats' }))
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('navigation', { name: 'Saved chats' })).toBeNull()
+  // The choice for a wide window is another one.
+  expect(localStorage.getItem(CHAT_LIST_KEY)).toBeNull()
+})
+
+it('a new chat offers questions that are sent word for word', async () => {
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'Nothing is due' })
+  show()
+  const starters = await screen.findByRole('list', { name: 'Questions to start with' })
+  await screen.findByText(/no AI/)
+  await userEvent.click(within(starters).getByRole('button', { name: 'What are my due cards?' }))
+  expect(await screen.findByText('Nothing is due')).toBeInTheDocument()
+  expect(sent('/agent/chat')[0].body).toMatchObject({ message: 'What are my due cards?' })
+  expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull()
+})
+
+it('sets the answer of an AI as text, and shows the app’s own answer letter for letter', async () => {
+  replies['POST /agent/chat'] = () =>
+    turnOf({ source: 'ai', model: 'Gemini', reply: '**Two** levels' })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'a{Enter}')
+  expect((await screen.findByText('Two')).tagName).toBe('STRONG')
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'Opened **Polity**' })
+  await userEvent.type(box, 'b{Enter}')
+  expect(await screen.findByText('Opened **Polity**')).toBeInTheDocument()
+})
+
+it('asks again only when the last answer changed nothing', async () => {
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'first' })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'explain{Enter}')
+  await screen.findByText('first')
+  replies['POST /agent/chat'] = () =>
+    turnOf({
+      steps: [
+        { ...entry, lines: [], log_id: 'log1' },
+        { ...entry, summary: 'waits', undoable: false, status: 'waiting', lines: [], log_id: null }
+      ]
+    })
+  await userEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+  expect(await screen.findByText('waits')).toBeInTheDocument()
+  expect(sent('/agent/chat').map((r) => r.body?.message)).toEqual(['explain', 'explain'])
+  expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull()
+})
+
+it('has one Stop and one Start, in the message box while it matters', async () => {
+  replies['POST /agent/chat'] = () => new Promise(() => undefined)
+  replies['PUT /agent/running'] = () => (state = { ...state, running: !state.running })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  const form = box.closest('form') as HTMLElement
+  expect(within(form).queryByRole('button', { name: 'Stop agent' })).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Stop agent' })).toHaveLength(1)
+  await userEvent.type(box, 'go{Enter}')
+  await userEvent.click(await within(form).findByRole('button', { name: 'Stop agent' }))
+  await within(form).findByRole('button', { name: 'Start agent' })
+  expect(screen.getAllByRole('button', { name: /^(Stop|Start) agent$/ })).toHaveLength(1)
+  // On another page of this screen the switch is in the top row.
+  await userEvent.click(screen.getByRole('button', { name: 'Activity log' }))
+  expect(screen.getAllByRole('button', { name: 'Start agent' })).toHaveLength(1)
+})
+
+it('keeps a half-written message while the activity log is open, and undoes from the log', async () => {
+  state.log = [entry]
+  replies['POST /agent/log/log1/undo'] = () => turnOf({ reply: 'undone' })
+  show()
+  await userEvent.type(await screen.findByLabelText('Message to the agent'), 'half')
+  await userEvent.click(screen.getByRole('button', { name: 'Activity log' }))
+  await userEvent.click(screen.getByRole('button', { name: `Undo from log: ${entry.summary}` }))
+  expect(sent('/agent/log/log1/undo')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Chat' }))
+  expect(screen.getByLabelText('Message to the agent')).toHaveValue('half')
+})
+
+it('speaks Hindi when the app does', async () => {
+  state.pending = [card]
+  show(timer(), '/agent', 'hi')
+  expect(await screen.findByRole('region', { name: 'आपकी हाँ चाहिए' })).toBeInTheDocument()
+  expect(screen.getByLabelText('एजेंट को संदेश')).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'बिना AI, सिर्फ़ तय नियम' })).toBeInTheDocument()
+  // A starter shows Hindi and sends what the fixed rules know.
+  await userEvent.click(screen.getByRole('button', { name: 'आज कौन से कार्ड दोहराने हैं?' }))
+  await waitFor(() =>
+    expect(sent('/agent/chat')[0].body).toMatchObject({ message: 'What are my due cards?' })
+  )
 })

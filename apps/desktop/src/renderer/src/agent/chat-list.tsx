@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react'
-import { SquarePen } from 'lucide-react'
+import { Search, SquarePen } from 'lucide-react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
-import { Button } from '../components/ui/button'
-import { cn } from '../lib/utils'
+import type { AgentChatKey } from '../i18n/screens/agent-chat'
 import { useAgent } from './agent-context'
+import { dayOf } from './chat-day'
+import { useChatText } from './chat-text'
 
 type Summary = components['schemas']['ChatSummary']
 const SEARCH_MS = 200
 
-const day = (iso: string): string =>
-  new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' })
-
 /** Every saved chat, newest first, with search in titles and messages. */
-export function ChatList(): React.JSX.Element {
+export function ChatList({ onPick }: { onPick: () => void }): React.JSX.Element {
   const { chat, chatsRevision, newChat, openChat } = useAgent()
+  const say = useChatText()
   const [query, setQuery] = useState('')
   const [chats, setChats] = useState<Summary[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -40,48 +39,63 @@ export function ChatList(): React.JSX.Element {
     }
   }, [words, chatsRevision])
 
+  const days: { day: AgentChatKey; chats: Summary[] }[] = []
+  for (const item of chats ?? []) {
+    const day = dayOf(item.updated_at)
+    if (days.at(-1)?.day === day) days.at(-1)?.chats.push(item)
+    else days.push({ day, chats: [item] })
+  }
+
   return (
-    <nav
-      aria-label="Saved chats"
-      className="flex w-60 shrink-0 flex-col gap-3 max-[1100px]:max-h-56 max-[1100px]:w-full"
-    >
-      <Button onClick={newChat}>
+    <nav id="agent-chats" aria-label={say('savedChats')} className="chat-list">
+      <button
+        type="button"
+        className="chat-row font-semibold"
+        onClick={() => {
+          newChat()
+          onPick()
+        }}
+      >
         <SquarePen aria-hidden size={16} />
-        New chat
-      </Button>
-      <input
-        type="search"
-        aria-label="Search chats"
-        placeholder="Search chats"
-        value={query}
-        maxLength={200}
-        onChange={(event) => setQuery(event.target.value)}
-        className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
-      />
-      {failed && <p className="text-sm text-danger">The saved chats could not be loaded.</p>}
+        {say('newChat')}
+      </button>
+      <label className="chat-search">
+        <Search aria-hidden size={15} className="shrink-0 text-muted" />
+        <input
+          type="search"
+          aria-label={say('searchChats')}
+          placeholder={say('searchChats')}
+          value={query}
+          maxLength={200}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {failed && <p className="px-3 text-sm text-danger">{say('chatsFailed')}</p>}
       {chats?.length === 0 && (
-        <p className="text-sm text-muted">
-          {words ? 'No chat has these words.' : 'Your chats will be listed here.'}
-        </p>
+        <p className="px-3 text-sm text-muted">{say(words ? 'noMatch' : 'noChats')}</p>
       )}
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
-        {chats?.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              aria-current={item.id === chat?.id ? 'true' : undefined}
-              onClick={() => void openChat(item.id)}
-              className={cn(
-                'flex min-h-10 w-full items-baseline justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm',
-                item.id === chat?.id ? 'bg-surface-2 font-semibold' : 'hover:bg-surface'
-              )}
-            >
-              <span className="truncate">{item.title || 'Untitled chat'}</span>
-              <span className="shrink-0 text-xs text-muted">{day(item.updated_at)}</span>
-            </button>
-          </li>
+      <div className="chat-days">
+        {days.map(({ day, chats: items }, i) => (
+          <section key={`${day}${i}`} aria-label={say(day)}>
+            <h3 className="px-3 pt-3 pb-1 text-xs text-muted">{say(day)}</h3>
+            <ul>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item.id === chat?.id ? 'true' : undefined}
+                    title={item.title}
+                    onClick={() => void openChat(item.id).then((ok) => ok && onPick())}
+                    className="chat-row"
+                  >
+                    <span className="truncate">{item.title || say('untitled')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </nav>
   )
 }

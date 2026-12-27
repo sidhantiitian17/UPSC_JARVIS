@@ -78,7 +78,8 @@ SYSTEM = (
     "Actions marked confirm wait for the owner's tap in the app; you cannot approve them, so say that "
     "they are waiting. Never say that something was done unless its result says done. Never invent study "
     "minutes, scores, syllabus coverage or answers. Answer briefly, in the "
-    "owner's language (English or Hinglish)."
+    "owner's language (English or Hinglish). The reply may use simple Markdown (short headings, lists, a "
+    "table) where that is easier to read."
 )
 
 FAILED = (

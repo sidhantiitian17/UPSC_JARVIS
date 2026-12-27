@@ -4,6 +4,7 @@
 @import '@fontsource/noto-sans-devanagari/600.css';
 @import '@fontsource-variable/source-serif-4';
 @import './looks.css';
+@import './agent-chat.css';
 
 /* The owner's three looks (specs/premium-looks.feature). Graphite is the app's own look; the others come
    with <html data-look>. design/tokens.ts and the service's ui_theme.py hold the same values.

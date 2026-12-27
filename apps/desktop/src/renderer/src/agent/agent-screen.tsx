@@ -1,110 +1,162 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { PanelLeft, SquarePen } from 'lucide-react'
 import { Button } from '../components/ui/button'
-import { SCREEN_META } from '../screens'
+import { useLocale } from '../i18n/locale-context'
+import type { AgentChatKey } from '../i18n/screens/agent-chat'
 import { useAgent } from './agent-context'
 import { ChatList } from './chat-list'
+import { useChatText } from './chat-text'
 import { ChatView } from './chat-view'
-import { STATUS_WORDS } from './status-words'
+import { useChatList } from './use-chat-list'
 
-const ORIGIN = { owner: 'You', agent: 'Agent, for you', proactive: 'Agent, by itself' } as const
+const ORIGIN = { owner: 'byOwner', agent: 'byAgent', proactive: 'byItself' } as const
+const PAGES = ['chat', 'upgrades', 'log'] as const
+type Page = (typeof PAGES)[number]
+const PAGE_WORDS: Record<Page, AgentChatKey> = { chat: 'chat', upgrades: 'upgrades', log: 'log' }
+
 const time = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
 function ActivityLog(): React.JSX.Element {
   const { state, busy, undo } = useAgent()
+  const say = useChatText()
   const log = state?.log ?? []
   return (
-    <details className="rounded-lg border border-line bg-surface p-3">
-      <summary className="min-h-8 cursor-pointer font-semibold">Activity log</summary>
-      <p className="my-2 text-sm text-muted">
-        Every step on this PC, newest first. Delete it in Settings with “AI cache and usage log”.
-      </p>
+    <div className="mx-auto w-full max-w-3xl pt-4">
+      <h2 className="text-lg font-semibold">{say('log')}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted">{say('logHint')}</p>
       {log.length === 0 ? (
-        <p className="text-sm">No steps yet.</p>
+        <p className="text-sm">{say('logEmpty')}</p>
       ) : (
-        <ul className="flex max-h-96 flex-col gap-2 overflow-auto" aria-label="Agent activity">
+        <ul className="chat-log-list" aria-label={say('logList')}>
           {log.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="break-words">
+            <li key={entry.id}>
+              <div className="min-w-0 flex-1">
+                <p className="wrap-anywhere">
                   <span className="font-semibold">
-                    {entry.status === 'waiting' ? 'Asked' : STATUS_WORDS[entry.status]}
+                    {say(entry.status === 'waiting' ? 'asked' : entry.status)}
                   </span>{' '}
-                  · {entry.summary}
+                  {entry.summary}
                 </p>
                 <p className="text-xs text-muted">
-                  {entry.title} · {ORIGIN[entry.origin]} · {time(entry.at)}
+                  {entry.title}, {say(ORIGIN[entry.origin])}, {time(entry.at)}
                 </p>
               </div>
               {entry.undoable && (
-                <Button
+                <button
+                  type="button"
+                  className="chat-text-button"
                   disabled={busy}
-                  aria-label={`Undo from log: ${entry.summary}`}
+                  aria-label={say('undoLog', { step: entry.summary })}
                   onClick={() => void undo(entry.id)}
                 >
-                  Undo
-                </Button>
+                  {say('undo')}
+                </button>
               )}
             </li>
           ))}
         </ul>
       )}
-    </details>
+    </div>
   )
 }
 
 export function AgentScreen(): React.JSX.Element {
-  const { state, error, refresh, control } = useAgent()
-  const meta = SCREEN_META.agent
+  const { state, lines, busy, error, refresh, control, newChat } = useAgent()
+  const say = useChatText()
+  const { t } = useLocale()
+  const list = useChatList()
+  const [page, setPage] = useState<Page>('chat')
+  const inChat = page === 'chat'
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
   const status = !state
-    ? 'Loading…'
+    ? say('loading')
     : !state.running
-      ? 'Stopped. Nothing runs until you start it.'
+      ? say('stopped')
       : state.paused_until
-        ? `Suggestions paused until ${time(state.paused_until)}. Chat still works.`
+        ? say('paused', { time: time(state.paused_until) })
         : state.ai_ready
-          ? `Ready, using ${state.destination}.`
-          : `Ready with fixed rules, no AI.${state.ai_problem ? ` ${state.ai_problem}` : ''}`
+          ? say('ready', { ai: state.destination ?? 'AI' })
+          : [say('readyPlain'), state.ai_problem].filter(Boolean).join(' ')
+  // While the message box holds Stop or Start, this one would only be a second copy.
+  const inBox = inChat && (busy || !state?.running)
 
   return (
-    <section className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{meta.label}</h1>
-          <p role="status" className="mt-1 text-sm text-muted">
-            {status}
-          </p>
+    <section
+      className="chat-page"
+      data-page={page}
+      data-talk={lines.length > 0 || undefined}
+      onKeyDown={(event) => event.key === 'Escape' && list.picked()}
+    >
+      <header className="chat-head">
+        {inChat && (
+          <>
+            <button
+              type="button"
+              aria-label={say(list.open ? 'hideChats' : 'showChats')}
+              title={say(list.open ? 'hideChats' : 'showChats')}
+              aria-expanded={list.open}
+              aria-controls={list.open ? 'agent-chats' : undefined}
+              onClick={list.toggle}
+              className="chat-icon"
+            >
+              <PanelLeft aria-hidden size={18} />
+            </button>
+            {!list.open && (
+              <button
+                type="button"
+                aria-label={say('newChat')}
+                title={say('newChat')}
+                onClick={newChat}
+                className="chat-icon"
+              >
+                <SquarePen aria-hidden size={17} />
+              </button>
+            )}
+          </>
+        )}
+        <h1 className="mr-2 text-base font-semibold">{t('navAgent')}</h1>
+        <div role="group" aria-label={say('pages')} className="chat-pages">
+          {PAGES.map((id) => (
+            <button key={id} type="button" aria-pressed={id === page} onClick={() => setPage(id)}>
+              {say(PAGE_WORDS[id])}
+            </button>
+          ))}
         </div>
-        {state && (
+        {state && !inBox && (
           <Button
-            variant={state.running ? 'danger' : 'secondary'}
+            variant={state.running ? 'ghost' : 'secondary'}
+            className="ml-auto min-h-9 px-3"
             onClick={() => void control('PUT', '/agent/running', { running: !state.running })}
           >
-            {state.running ? 'Stop agent' : 'Start agent'}
+            {say(state.running ? 'stop' : 'start')}
           </Button>
         )}
       </header>
       {error && (
-        <p
-          role="alert"
-          className="sticky top-0 z-10 rounded-lg border border-line bg-surface p-3 text-sm text-danger"
-        >
+        <p role="alert" className="chat-error sticky top-0 z-10 text-sm text-danger">
           {error}
         </p>
       )}
-      <div className="flex h-[calc(100vh-10rem-var(--band,0px))] min-h-[28rem] gap-6 max-[1100px]:h-auto max-[1100px]:flex-col">
-        <ChatList />
-        <ChatView />
+      {/* Kept while another page is open, so a half-written message is still there afterwards. */}
+      <div className="chat-body" hidden={!inChat}>
+        {list.open && <ChatList onPick={list.picked} />}
+        {list.open && list.over && (
+          <button
+            type="button"
+            aria-hidden
+            tabIndex={-1}
+            onClick={list.picked}
+            className="chat-veil"
+          />
+        )}
+        <ChatView status={status} />
       </div>
-      <ActivityLog />
+      {page === 'log' && <ActivityLog />}
     </section>
   )
 }

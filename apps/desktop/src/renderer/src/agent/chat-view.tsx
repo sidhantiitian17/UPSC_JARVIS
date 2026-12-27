@@ -1,24 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Paperclip, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Download,
+  FileText,
+  Paperclip,
+  PencilLine,
+  Play,
+  RotateCcw,
+  Settings2,
+  Square,
+  Trash2,
+  X
+} from 'lucide-react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { STARTERS } from '../i18n/screens/agent-chat'
 import { download } from '../lib/download'
-import { SCREEN_META } from '../screens'
-import { useAgent, type AgentPreferences, type ChatFile } from './agent-context'
+import { useAgent, type AgentPreferences, type AgentTurn, type ChatFile } from './agent-context'
 import { AgentSteps } from './agent-steps'
+import { AnswerText } from './answer-text'
+import { useChatText } from './chat-text'
 import { ConfirmCards } from './confirm-cards'
 import { ConsentBox } from './consent-box'
-import { AI_AND_CHATS, enginesFor } from './engines'
+import { CopyButton } from './copy-button'
+import { AI_AND_CHATS, ENGINE_WORDS, enginesFor } from './engines'
 
 type Schemas = components['schemas']
-const meta = SCREEN_META.agent
 const size = (bytes: number): string =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`
-const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
 async function saveCopy(file: ChatFile): Promise<void> {
   const found = await api<Schemas['ChatFileContent']>('GET', `/agent/files/${file.id}`)
@@ -27,6 +42,7 @@ async function saveCopy(file: ChatFile): Promise<void> {
 }
 
 function SentFiles({ files }: { files: ChatFile[] }): React.JSX.Element {
+  const say = useChatText()
   const [failed, setFailed] = useState(false)
   return (
     <span className="mt-2 flex flex-wrap gap-2">
@@ -34,29 +50,30 @@ function SentFiles({ files }: { files: ChatFile[] }): React.JSX.Element {
         <button
           key={file.id}
           type="button"
-          aria-label={`Save a copy of ${file.name}`}
+          aria-label={say('saveCopy', { name: file.name })}
           onClick={() => {
             setFailed(false)
             saveCopy(file).catch(() => setFailed(true))
           }}
-          className="flex min-h-8 max-w-full items-center gap-2 rounded-lg border border-line px-2 text-xs"
+          className="chat-file"
         >
           <FileText aria-hidden size={14} className="shrink-0" />
           <span className="truncate">{file.name}</span>
           <span className="shrink-0 text-muted">{size(file.bytes)}</span>
         </button>
       ))}
-      {failed && <span className="text-xs text-danger">The file could not be opened.</span>}
+      {failed && <span className="text-xs text-danger">{say('fileFailed')}</span>}
     </span>
   )
 }
 
 function ChatHeader(): React.JSX.Element {
   const { chat, busy, renameChat, deleteChat } = useAgent()
+  const say = useChatText()
   const [name, setName] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
   const [failed, setFailed] = useState(false)
-  if (!chat?.title) return <h2 className="text-lg font-semibold">New chat</h2>
+  if (!chat?.title) return <h2 className="sr-only">{say('newChat')}</h2>
 
   const exportChat = async (): Promise<void> => {
     setFailed(false)
@@ -70,7 +87,7 @@ function ChatHeader(): React.JSX.Element {
   if (name !== null)
     return (
       <form
-        className="flex flex-wrap items-center gap-2"
+        className="chat-title"
         onSubmit={(event) => {
           event.preventDefault()
           void renameChat(name).then((ok) => ok && setName(null))
@@ -78,148 +95,237 @@ function ChatHeader(): React.JSX.Element {
       >
         <input
           autoFocus
-          aria-label="Chat name"
+          aria-label={say('chatName')}
           value={name}
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
-          className="min-h-10 min-w-48 flex-1 rounded-lg border border-line bg-app-bg px-3"
+          onKeyDown={(event) => event.key === 'Escape' && setName(null)}
+          className="min-h-9 min-w-40 flex-1 rounded-lg border border-line bg-app-bg px-3 text-sm"
         />
-        <Button type="submit" disabled={!name.trim()}>
-          Save name
-        </Button>
-        <Button variant="ghost" onClick={() => setName(null)}>
-          Cancel
-        </Button>
+        <button type="submit" className="chat-text-button" disabled={!name.trim()}>
+          {say('saveName')}
+        </button>
+        <button type="button" className="chat-text-button" onClick={() => setName(null)}>
+          {say('cancel')}
+        </button>
       </form>
     )
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="min-w-0 truncate text-lg font-semibold">{chat.title}</h2>
-      {asking ? (
-        <div
-          role="group"
-          aria-label="Delete this chat"
-          className="flex flex-wrap items-center gap-2"
+  if (asking)
+    return (
+      <div role="group" aria-label={say('deleteGroup')} className="chat-title flex-wrap">
+        <span className="min-w-0 flex-1 text-sm">{say('deleteAsk')}</span>
+        <Button
+          variant="danger"
+          className="min-h-9"
+          onClick={() => void deleteChat(chat.id).then(() => setAsking(false))}
         >
-          <span className="text-sm">Delete this chat and its files for good?</span>
-          <Button
-            variant="danger"
-            onClick={() => void deleteChat(chat.id).then(() => setAsking(false))}
+          {say('deleteYes')}
+        </Button>
+        <Button className="min-h-9" onClick={() => setAsking(false)}>
+          {say('deleteNo')}
+        </Button>
+      </div>
+    )
+  const tools = [
+    ['rename', PencilLine, () => setName(chat.title), false],
+    ['saveAsFile', Download, () => void exportChat(), false],
+    ['delete', Trash2, () => setAsking(true), busy]
+  ] as const
+  return (
+    <div className="chat-title">
+      <h2 title={chat.title} className="min-w-0 truncate text-sm font-semibold">
+        {chat.title}
+      </h2>
+      <div className="flex shrink-0">
+        {tools.map(([key, Icon, run, disabled]) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={say(key)}
+            title={say(key)}
+            disabled={disabled}
+            onClick={run}
+            className="chat-icon"
           >
-            Yes, delete
-          </Button>
-          <Button onClick={() => setAsking(false)}>Keep it</Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-1">
-          <Button variant="ghost" onClick={() => setName(chat.title)}>
-            Rename
-          </Button>
-          <Button variant="ghost" onClick={() => void exportChat()}>
-            Save as file
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={() => setAsking(true)}>
-            Delete
-          </Button>
-        </div>
-      )}
-      {failed && <p className="text-sm text-danger">The chat could not be saved as a file.</p>}
+            <Icon aria-hidden size={15} />
+          </button>
+        ))}
+      </div>
+      {failed && <p className="text-xs text-danger">{say('exportFailed')}</p>}
     </div>
   )
 }
 
-function Messages(): React.JSX.Element {
-  const { chat, lines, busy, showEarlier } = useAgent()
-  const end = useRef<HTMLDivElement>(null)
-  const newest = lines.at(-1)?.id
+const greeting = (hour: number): 'morning' | 'afternoon' | 'evening' =>
+  hour >= 4 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening'
 
+/** Asking again must not do something twice, so it is offered only when nothing was changed or waits. */
+const repeatable = ({ steps = [] }: AgentTurn): boolean =>
+  steps.every((step) => !step.undoable && !['waiting', 'undone', 'rejected'].includes(step.status))
+
+function Answer({ turn, again }: { turn: AgentTurn; again?: () => void }): React.JSX.Element {
+  const say = useChatText()
+  const steps = turn.steps ?? []
+  const ai = turn.source === 'ai'
+  // Without AI the answer is often the result of the one step, which stands right below.
+  const said = steps.length === 1 && steps[0].summary === turn.reply
+  return (
+    <>
+      {turn.notice && <p className="text-sm text-muted">{turn.notice}</p>}
+      <span className="sr-only">{say('agent')}</span>
+      {!said &&
+        (ai ? (
+          <AnswerText text={turn.reply} />
+        ) : (
+          <p className="answer wrap-anywhere whitespace-pre-wrap">{turn.reply}</p>
+        ))}
+      <AgentSteps steps={steps} open={!ai} />
+      <div className="chat-under">
+        <CopyButton text={turn.reply} label="copy" />
+        {again && (
+          <button
+            type="button"
+            aria-label={say('again')}
+            title={say('again')}
+            onClick={again}
+            className="chat-icon"
+          >
+            <RotateCcw aria-hidden size={15} />
+          </button>
+        )}
+        <span className="ml-1 text-xs text-muted">
+          {ai ? say('answeredBy', { model: turn.model ?? 'AI' }) : say('answeredPlain')}
+        </span>
+      </div>
+    </>
+  )
+}
+
+function Messages(): React.JSX.Element {
+  const { state, chat, lines, busy, send, showEarlier } = useAgent()
+  const say = useChatText()
+  const log = useRef<HTMLDivElement>(null)
+  const [away, setAway] = useState(false)
+  const last = lines.at(-1)
+  const asked = lines.at(-2)
+  const newest = last?.id
+
+  const look = (): void => {
+    const box = log.current
+    if (box) setAway(box.scrollHeight - box.scrollTop - box.clientHeight > 80)
+  }
+  // A new answer is read from its question on; a saved chat opens at its end.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [newest, busy])
+    const box = log.current
+    if (!box || newest === undefined) return
+    const rows = box.querySelectorAll<HTMLElement>('[data-from]')
+    const end = rows[rows.length - 1]
+    const before = rows[rows.length - 2]
+    const start = end?.dataset.from === 'agent' && before?.dataset.from === 'owner' ? before : end
+    box.scrollTop = newest < 0 && start ? start.offsetTop - 12 : box.scrollHeight
+    look()
+  }, [newest])
+
+  const canAsk = !busy && state?.running && asked?.from === 'owner' && last?.from === 'agent'
+  const again =
+    canAsk && repeatable(last.turn)
+      ? () => void send(asked.text, chat?.switch ? false : undefined)
+      : undefined
 
   return (
-    <div
-      role="log"
-      aria-label="Chat with the agent"
-      tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto rounded-lg p-1"
-    >
-      {chat?.earlier && (
-        <Button variant="ghost" className="self-center" onClick={() => void showEarlier()}>
-          Show earlier messages
-        </Button>
-      )}
-      {lines.length === 0 && (
-        <div className="m-auto max-w-prose text-center">
-          <p className="font-semibold">{meta.emptyTitle}</p>
-          <p className="text-sm text-muted">{meta.emptyBody}</p>
-        </div>
-      )}
-      {lines.map((line) =>
-        line.from === 'owner' ? (
-          <div
-            key={line.id}
-            className="max-w-[85%] self-end rounded-lg bg-surface-2 p-3 break-words whitespace-pre-wrap"
+    <div className="chat-log-box">
+      <div
+        ref={log}
+        role="log"
+        aria-label={say('chatLog')}
+        tabIndex={0}
+        onScroll={look}
+        className="chat-log"
+      >
+        {chat?.earlier && (
+          <button
+            type="button"
+            className="chat-text-button self-center"
+            onClick={() => void showEarlier()}
           >
-            <span className="sr-only">You: </span>
-            {line.text}
-            {line.files && line.files.length > 0 && <SentFiles files={line.files} />}
+            {say('earlier')}
+          </button>
+        )}
+        {lines.length === 0 && (
+          <div className="chat-greeting">
+            <p>{say(greeting(new Date().getHours()))}</p>
+            <p>{say('greetingBody')}</p>
           </div>
-        ) : (
-          <div key={line.id} className="flex max-w-prose flex-col gap-2">
-            {line.turn.notice && <p className="text-sm text-muted">{line.turn.notice}</p>}
-            <p className="break-words whitespace-pre-wrap">
-              <span className="sr-only">Agent: </span>
-              {line.turn.reply}
-            </p>
-            <AgentSteps steps={line.turn.steps ?? []} />
-            <p className="text-xs text-muted">
-              {line.turn.source === 'ai'
-                ? `Answered by ${line.turn.model ?? 'AI'}`
-                : 'Answered without AI'}
-            </p>
-          </div>
-        )
+        )}
+        {lines.map((line) =>
+          line.from === 'owner' ? (
+            <div key={line.id} data-from="owner" className="chat-owner">
+              <span className="sr-only">{say('you')}</span>
+              {line.text}
+              {line.files && line.files.length > 0 && <SentFiles files={line.files} />}
+            </div>
+          ) : (
+            <div key={line.id} data-from="agent" className="chat-answer">
+              <Answer turn={line.turn} again={line === last ? again : undefined} />
+            </div>
+          )
+        )}
+        {busy && lines.length > 0 && (
+          <p role="status" className="chat-working">
+            {say('working')}
+          </p>
+        )}
+      </div>
+      {away && (
+        <button
+          type="button"
+          aria-label={say('newest')}
+          title={say('newest')}
+          onClick={() => log.current && (log.current.scrollTop = log.current.scrollHeight)}
+          className="chat-newest"
+        >
+          <ArrowDown aria-hidden size={17} />
+        </button>
       )}
-      {busy && (
-        <p role="status" className="text-sm text-muted">
-          Working…
-        </p>
-      )}
-      {/* The message box floats over the end when notices push the chat down. */}
-      <div ref={end} className="scroll-mb-52" />
     </div>
   )
 }
 
 function ModelPicker(): React.JSX.Element | null {
   const { state, busy, control } = useAgent()
+  const say = useChatText()
   if (!state) return null
   return (
-    <select
-      aria-label="AI for this chat"
-      disabled={busy}
-      value={state.preferences.engine}
-      onChange={(event) =>
-        void control('PUT', '/agent/preferences', {
-          ...state.preferences,
-          engine: event.target.value as AgentPreferences['engine'],
-          expected_revision: state.revision
-        })
-      }
-      className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
-    >
-      {enginesFor(state).map(([id, label]) => (
-        <option key={id} value={id}>
-          {label}
-        </option>
-      ))}
-    </select>
+    <span className="chat-model">
+      <select
+        aria-label={say('whichAi')}
+        disabled={busy}
+        value={state.preferences.engine}
+        onChange={(event) =>
+          void control('PUT', '/agent/preferences', {
+            ...state.preferences,
+            engine: event.target.value as AgentPreferences['engine'],
+            expected_revision: state.revision
+          })
+        }
+      >
+        {enginesFor(state).map(([id, label]) => {
+          const key = ENGINE_WORDS[id]
+          return (
+            <option key={id} value={id}>
+              {key ? say(key) : label}
+            </option>
+          )
+        })}
+      </select>
+      <ChevronDown aria-hidden size={14} />
+    </span>
   )
 }
 
 function Composer(): React.JSX.Element {
-  const { state, chat, busy, send, attach, detach } = useAgent()
+  const { state, chat, busy, send, attach, detach, control } = useAgent()
+  const say = useChatText()
   const [draft, setDraft] = useState('')
   /** The chat and AI the owner said yes for; any other pair starts at no. */
   const [carryFor, setCarryFor] = useState<string | null>(null)
@@ -264,38 +370,37 @@ function Composer(): React.JSX.Element {
         event.preventDefault()
         if (!stopped) void add(Array.from(event.dataTransfer.files))
       }}
-      // Stays in view when notices above push the chat down.
-      className="sticky bottom-0 z-10 flex flex-col gap-3 rounded-lg border border-line bg-surface p-3"
+      className="chat-box"
     >
       <ConsentBox onlyWhenNeeded />
       {change && (
         <fieldset className="flex flex-col gap-1 rounded-lg border border-line p-3 text-sm">
-          <legend className="px-1 font-semibold">Earlier part of this chat</legend>
-          <p className="text-muted">What may {change.destination} get?</p>
+          <legend className="px-1 font-semibold">{say('carryTitle')}</legend>
+          <p className="text-muted">{say('carryAsk', { ai: change.destination })}</p>
           <label className="flex min-h-8 items-center gap-2">
             <input type="radio" name="carry" checked={!carry} onChange={() => setCarryFor(null)} />
-            Only what I send from now on
+            {say('carryNo')}
           </label>
           <label className="flex min-h-8 items-center gap-2">
             <input type="radio" name="carry" checked={carry} onChange={() => setCarryFor(asked)} />
-            Also the earlier part: {count(change.messages, 'message')} and{' '}
-            {count(change.files, 'file')}
+            {say('carryYes', {
+              messages:
+                change.messages === 1 ? say('oneMessage') : say('messages', { n: change.messages }),
+              files: change.files === 1 ? say('oneFile') : say('files', { n: change.files })
+            })}
           </label>
         </fieldset>
       )}
       {(files.length > 0 || adding > 0) && (
-        <ul aria-label="Files to send" className="flex flex-wrap gap-2">
+        <ul aria-label={say('filesToSend')} className="flex flex-wrap gap-2">
           {files.map((file) => (
-            <li
-              key={file.id}
-              className="flex max-w-full items-center gap-2 rounded-lg border border-line pl-2 text-xs"
-            >
+            <li key={file.id} className="chat-file">
               <FileText aria-hidden size={14} className="shrink-0" />
               <span className="truncate">{file.name}</span>
               <span className="shrink-0 text-muted">{size(file.bytes)}</span>
               <button
                 type="button"
-                aria-label={`Remove ${file.name}`}
+                aria-label={say('removeFile', { name: file.name })}
                 disabled={busy}
                 onClick={() => void detach(file)}
                 className="flex min-h-8 min-w-8 items-center justify-center"
@@ -306,15 +411,15 @@ function Composer(): React.JSX.Element {
           ))}
           {adding > 0 && (
             <li role="status" className="text-xs text-muted">
-              Reading the file…
+              {say('readingFile')}
             </li>
           )}
         </ul>
       )}
       <textarea
-        aria-label="Message to the agent"
-        placeholder="Message the agent. Shift+Enter starts a new line."
-        rows={2}
+        aria-label={say('message')}
+        placeholder={say('placeholder')}
+        rows={1}
         value={draft}
         maxLength={4000}
         disabled={stopped}
@@ -325,7 +430,6 @@ function Composer(): React.JSX.Element {
           event.preventDefault()
           void submit()
         }}
-        className="max-h-48 min-h-16 resize-y rounded-lg border border-line bg-app-bg px-3 py-2"
       />
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -333,7 +437,7 @@ function Composer(): React.JSX.Element {
           type="file"
           hidden
           multiple
-          aria-label="Files for this chat"
+          aria-label={say('filesInput')}
           accept=".pdf,.txt,.md,.csv"
           onChange={(event) => {
             const chosen = Array.from(event.target.files ?? [])
@@ -341,34 +445,96 @@ function Composer(): React.JSX.Element {
             void add(chosen)
           }}
         />
-        <Button disabled={stopped || busy || adding > 0} onClick={() => picker.current?.click()}>
-          <Paperclip aria-hidden size={16} />
-          Attach file
-        </Button>
+        <button
+          type="button"
+          aria-label={say('attach')}
+          title={say('attach')}
+          disabled={stopped || busy || adding > 0}
+          onClick={() => picker.current?.click()}
+          className="chat-icon"
+        >
+          <Paperclip aria-hidden size={18} />
+        </button>
         <ModelPicker />
         <Link
           to="/settings"
           state={{ section: AI_AND_CHATS }}
-          className="text-sm text-muted underline hover:text-fg"
+          aria-label={say('settings')}
+          title={say('settings')}
+          className="chat-icon"
         >
-          AI and chat settings
+          <Settings2 aria-hidden size={18} />
         </Link>
-        <Button type="submit" variant="primary" className="ml-auto" disabled={cannotSend}>
-          {meta.primaryAction}
-        </Button>
+        {stopped ? (
+          <button
+            type="button"
+            className="chat-send chat-start"
+            onClick={() => void control('PUT', '/agent/running', { running: true })}
+          >
+            <Play aria-hidden size={15} />
+            {say('start')}
+          </button>
+        ) : busy ? (
+          <button
+            type="button"
+            aria-label={say('stop')}
+            title={say('stop')}
+            className="chat-send"
+            onClick={() => void control('PUT', '/agent/running', { running: false })}
+          >
+            <Square aria-hidden size={13} fill="currentColor" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            aria-label={say('send')}
+            title={say('send')}
+            className="chat-send"
+            disabled={cannotSend}
+          >
+            <ArrowUp aria-hidden size={18} />
+          </button>
+        )}
       </div>
     </form>
   )
 }
 
-export function ChatView(): React.JSX.Element {
-  const { chat } = useAgent()
+function Starters(): React.JSX.Element {
+  const { state, busy, send } = useAgent()
+  const say = useChatText()
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+    <ul aria-label={say('starters')} className="chat-starters">
+      {STARTERS.map(({ label, message }) => (
+        <li key={label}>
+          <button
+            type="button"
+            disabled={busy || !state?.running}
+            onClick={() => void send(message)}
+          >
+            {say(label)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function ChatView({ status }: { status: string }): React.JSX.Element {
+  const { state, chat, lines } = useAgent()
+  const fresh = lines.length === 0
+  return (
+    <div className="chat-view" data-fresh={fresh || undefined}>
       <ChatHeader key={chat?.id ?? 'new'} />
       <Messages />
-      <ConfirmCards />
-      <Composer />
+      <div className="chat-foot">
+        <ConfirmCards />
+        <Composer />
+        {fresh && <Starters />}
+        <p role="status" data-running={state?.running} className="chat-status">
+          {status}
+        </p>
+      </div>
     </div>
   )
 }
