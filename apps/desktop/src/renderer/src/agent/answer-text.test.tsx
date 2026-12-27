@@ -48,6 +48,29 @@ it('sets headings, lists, tables, quotes and rules', () => {
   expect(screen.getByRole('separator')).toBeInTheDocument()
 })
 
+it('keeps every cell of a table row that is wider than its heading', () => {
+  render(
+    <AnswerText
+      text={[
+        '| A | B |',
+        '|---|---|',
+        '| first | second | important caveat |',
+        'Note: x | y is not a row'
+      ].join('\n')}
+    />
+  )
+  expect(screen.getByText('important caveat')).toBeInTheDocument()
+  expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+    'first',
+    'second',
+    'important caveat'
+  ])
+  // The pipe-bearing line after the table is a paragraph, not another row.
+  const note = screen.getByText('Note: x | y is not a row')
+  expect(note.tagName).toBe('P')
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+})
+
 it('keeps line breaks in a paragraph and starts a new one after an empty line', () => {
   expect(html('one\ntwo\n\nthree').match(/<p/g)).toHaveLength(2)
 })

@@ -33,6 +33,13 @@ Feature: The Agent chat is a calm place to talk
     Then they are listed under the day of their last message, with search
     And the list can be hidden, and stays hidden after a restart
     And in a small window it opens over the chat and closes when a chat is picked
+    And while it lies over the chat, Tab cannot reach the covered chat behind it
+    And closing it, by a pick or by Esc, puts the keyboard back on the saved-chats button
+
+  Scenario: A table that does not fit its heading
+    Given an AI answer has a table row with more cells than its heading
+    Then every cell is shown, none is dropped
+    And a paragraph after the table that holds a "|" stays a paragraph
 
   Scenario: Long chats
     Given an answer longer than the window

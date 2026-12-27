@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Maximize2, Minimize2, PanelLeft, SquarePen } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { useLocale } from '../i18n/locale-context'
@@ -71,10 +71,21 @@ export function AgentScreen(): React.JSX.Element {
   const FrameIcon = frame?.active ? Minimize2 : Maximize2
   const [page, setPage] = useState<Page>('chat')
   const inChat = page === 'chat'
+  const toggle = useRef<HTMLButtonElement>(null)
+  const overOpen = list.open && list.over
+  const wasOverOpen = useRef(false)
 
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  // When the saved chats close from over the chat, whatever held the keyboard is gone
+  // with the list; put it back on the button that opens them.
+  useEffect(() => {
+    if (wasOverOpen.current && !overOpen && document.activeElement === document.body)
+      toggle.current?.focus()
+    wasOverOpen.current = overOpen
+  }, [overOpen])
 
   const status = !state
     ? say('loading')
@@ -88,17 +99,41 @@ export function AgentScreen(): React.JSX.Element {
   // While the message box holds Stop or Start, this one would only be a second copy.
   const inBox = inChat && (busy || !state?.running)
 
+  // While the saved chats lie over the chat, Tab stays with them and their button:
+  // the covered chat is inert, and this keeps the cycle closed around the overlay.
+  const keepTab = (event: React.KeyboardEvent): void => {
+    if (!overOpen || event.key !== 'Tab') return
+    const nav = document.getElementById('agent-chats')
+    const stops = [
+      toggle.current,
+      ...(nav?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      ) ?? [])
+    ].filter((stop): stop is HTMLButtonElement => Boolean(stop))
+    if (!stops.length) return
+    const at = stops.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.shiftKey
+      ? stops[at <= 0 ? stops.length - 1 : at - 1]
+      : stops[at === stops.length - 1 || at < 0 ? 0 : at + 1]
+    event.preventDefault()
+    next.focus()
+  }
+
   return (
     <section
       className="chat-page"
       data-page={page}
       data-talk={lines.length > 0 || undefined}
-      onKeyDown={(event) => event.key === 'Escape' && list.picked()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') list.picked()
+        keepTab(event)
+      }}
     >
       <header className="chat-head">
         {inChat && (
           <>
             <button
+              ref={toggle}
               type="button"
               aria-label={say(list.open ? 'hideChats' : 'showChats')}
               title={say(list.open ? 'hideChats' : 'showChats')}
@@ -169,7 +204,7 @@ export function AgentScreen(): React.JSX.Element {
             className="chat-veil"
           />
         )}
-        <ChatView status={status} />
+        <ChatView status={status} covered={overOpen} />
       </div>
       {page === 'log' && <ActivityLog />}
     </section>

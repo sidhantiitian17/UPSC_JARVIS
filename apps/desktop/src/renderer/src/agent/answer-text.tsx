@@ -145,16 +145,29 @@ function blocks(text: string, depth: number): ReactNode[] {
     if (line.includes('|') && DIVIDER.test(lines[i + 1] ?? '') && lines[i + 1].includes('|')) {
       flush()
       const head = cells(line)
+      // A heading written with a leading "|" has rows written the same way; a later line
+      // without one is a paragraph again, even when it holds a "|" of its own.
+      const edged = line.trimStart().startsWith('|')
       const rows: string[][] = []
-      for (i += 2; i < lines.length && lines[i].includes('|'); i++) rows.push(cells(lines[i]))
+      for (
+        i += 2;
+        i < lines.length &&
+        lines[i].includes('|') &&
+        (!edged || lines[i].trimStart().startsWith('|'));
+        i++
+      )
+        rows.push(cells(lines[i]))
+      // A row wider than its heading keeps every cell: the table grows to fit it.
+      const width = Math.max(head.length, ...rows.map((row) => row.length))
+      const columns = Array.from({ length: width }, (_, n) => n)
       out.push(
         <div className="answer-table" tabIndex={0} role="group">
           <table>
             <thead>
               <tr>
-                {head.map((cell, n) => (
+                {columns.map((n) => (
                   <th key={n} scope="col">
-                    {inline(cell)}
+                    {inline(head[n] ?? '')}
                   </th>
                 ))}
               </tr>
@@ -162,7 +175,7 @@ function blocks(text: string, depth: number): ReactNode[] {
             <tbody>
               {rows.map((row, r) => (
                 <tr key={r}>
-                  {head.map((_, n) => (
+                  {columns.map((n) => (
                     <td key={n}>{inline(row[n] ?? '')}</td>
                   ))}
                 </tr>

@@ -521,11 +521,18 @@ function Starters(): React.JSX.Element {
   )
 }
 
-export function ChatView({ status }: { status: string }): React.JSX.Element {
+export function ChatView({
+  status,
+  covered = false
+}: {
+  status: string
+  /** The saved chats lie over this chat in a small window: nothing under them takes the keyboard. */
+  covered?: boolean
+}): React.JSX.Element {
   const { state, chat, lines } = useAgent()
   const fresh = lines.length === 0
   return (
-    <div className="chat-view" data-fresh={fresh || undefined}>
+    <div className="chat-view" data-fresh={fresh || undefined} inert={covered}>
       <ChatHeader key={chat?.id ?? 'new'} />
       <Messages />
       <div className="chat-foot">

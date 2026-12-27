@@ -720,6 +720,43 @@ it('in a small window the saved chats open over the chat and close after a pick'
   expect(localStorage.getItem(CHAT_LIST_KEY)).toBeNull()
 })
 
+it('in a small window Tab cannot reach the chat under the saved chats, and closing gives focus back', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined
+  }))
+  listOne()
+  show()
+  const user = userEvent.setup()
+  const toggle = await screen.findByRole('button', { name: 'Show saved chats' })
+  await user.click(toggle)
+  const chats = await screen.findByRole('navigation', { name: 'Saved chats' })
+  // The covered chat is inert: its message box and Send are out of the Tab order.
+  const box = screen.getByLabelText('Message to the agent')
+  expect(box.closest('[inert]')).not.toBeNull()
+  const inList = within(chats).getAllByRole('button')
+  inList[inList.length - 1].focus()
+  await user.tab()
+  expect(box.closest('[inert]')?.contains(document.activeElement)).toBe(false)
+  expect(document.activeElement).not.toBe(box)
+  await user.tab({ shift: true })
+  expect(document.activeElement).not.toBe(box)
+  // Picking a chat closes the list and puts the keyboard back on the toggle.
+  await user.click(within(chats).getByRole('button', { name: /^Federalism/ }))
+  await screen.findByText('Two levels')
+  expect(screen.queryByRole('navigation', { name: 'Saved chats' })).toBeNull()
+  expect(box.closest('[inert]')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show saved chats' }))
+  // The same after Esc from inside the list.
+  await user.click(screen.getByRole('button', { name: 'Show saved chats' }))
+  const again = await screen.findByRole('navigation', { name: 'Saved chats' })
+  within(again).getAllByRole('button')[0].focus()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('navigation', { name: 'Saved chats' })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show saved chats' }))
+})
+
 it('a new chat offers questions that are sent word for word', async () => {
   replies['POST /agent/chat'] = () => turnOf({ reply: 'Nothing is due' })
   show()
