@@ -8,12 +8,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from jarvis.brain.agent import engine, store
+from jarvis.brain.agent import chats, engine, plans, store
 from jarvis.brain.agent.registry import ActionInfo, UiState, build_registry
 from jarvis.brain.agent.service import (
     AgentBusy,
     AgentService,
     AgentStopped,
+    ChatId,
     ConfirmIn,
     OnlyTrue,
     PendingOut,
@@ -31,8 +32,13 @@ class In(BaseModel):
 
 
 class ChatIn(In):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=4000)
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = Field(default=None, description="null continues the last chat of this run")
+    file_ids: list[ChatId] = Field(default_factory=list, max_length=chats.MAX_FILES)
+    carry: bool | None = Field(
+        default=None, description="true lets an AI that is new to this chat see its earlier part"
+    )
 
 
 class TickIn(In):
@@ -44,10 +50,12 @@ class RunIn(In):
     action: str = Field(max_length=64)
     args: dict = Field(default_factory=dict)
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = None
 
 
 class UndoIn(In):
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = None
 
 
 class AgentPreferencesIn(store.Preferences):
@@ -81,6 +89,29 @@ class WakeCheckOut(BaseModel):
     open: bool = Field(description="false once what the suggestion asks for is done")
 
 
+class WakeAnswerIn(In):
+    reason: str = Field(min_length=1, max_length=40)
+    used: bool = Field(description="true when a button of the suggestion was used, false when dismissed")
+
+
+class WakeOtherIn(In):
+    reason: str = Field(min_length=1, max_length=40)
+    ui: UiState = Field(default_factory=UiState)
+
+
+class WakeKindIn(In):
+    kind: str = Field(min_length=1, max_length=40)
+
+
+class WakeTipOut(BaseModel):
+    text: str | None
+
+
+class SilencedOut(BaseModel):
+    kind: str
+    until: AwareDatetime
+
+
 class AgentLogOut(BaseModel):
     id: str
     at: AwareDatetime
@@ -93,6 +124,11 @@ class AgentLogOut(BaseModel):
     undoable: bool
 
 
+class OwnPlanChoice(BaseModel):
+    id: plans.AccountId
+    label: str
+
+
 class AgentStateOut(BaseModel):
     preferences: store.Preferences
     revision: str
@@ -103,8 +139,12 @@ class AgentStateOut(BaseModel):
     destination: str | None
     consent: ConsentOffer | None
     calls_today: int
+    silenced: list[SilencedOut] = Field(description="Kinds of suggestion dismissed three times in a row")
     pending: list[PendingOut]
     log: list[AgentLogOut] = Field(description="Newest first")
+    own_plans: list[OwnPlanChoice] = Field(
+        description="The owner's own AI plans; empty unless this computer has them switched on"
+    )
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -118,6 +158,8 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(423, str(error)) from None
         except (AgentBusy, store.Conflict) as error:
             raise HTTPException(409, str(error)) from None
+        except chats.ChatError as error:
+            raise HTTPException(error.status, str(error)) from None
 
     def view() -> AgentStateOut:
         with state.lock:
@@ -146,11 +188,15 @@ def build_router(state: AppState) -> APIRouter:
                 destination=route.destination if route else None,
                 consent=offer,
                 calls_today=min(store.runtime(state.conn, now).calls, config.daily_cap),
+                silenced=[SilencedOut(kind=k, until=u) for k, u in agent.silenced().items()],
                 pending=agent.pending(),
                 log=[
                     AgentLogOut(**e.model_dump(exclude={"undo"}), undoable=e.undo is not None)
                     for e in reversed(store.log(state.conn)[-60:])
                 ],
+                own_plans=[OwnPlanChoice(id=a, label=label) for a, label in plans.choices(state.conn)]
+                if plans.switched_on(state.data_dir)
+                else [],
             )
 
     @router.get("/state", response_model=AgentStateOut)
@@ -168,7 +214,9 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/chat", response_model=Turn)
     def chat(body: ChatIn) -> Turn:
-        return mapped(lambda: agent.chat(body.message, body.ui))
+        return mapped(
+            lambda: agent.chat(body.message, body.ui, body.chat_id, tuple(body.file_ids), body.carry)
+        )
 
     @router.post("/chat/reset", response_model=AgentStateOut)
     def reset() -> AgentStateOut:
@@ -177,7 +225,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/run", response_model=Turn)
     def run(body: RunIn) -> Turn:
-        return mapped(lambda: agent.run_suggestion(body.action, body.args, body.ui))
+        return mapped(lambda: agent.note(agent.run_suggestion(body.action, body.args, body.ui), body.chat_id))
 
     @router.post("/tick", response_model=Wake | None)
     def tick(body: TickIn) -> Wake | None:
@@ -187,9 +235,27 @@ def build_router(state: AppState) -> APIRouter:
     def check_wake(reason: Annotated[str, Query(max_length=40)]) -> WakeCheckOut:
         return WakeCheckOut(open=agent.wake_open(reason))
 
+    @router.post("/wake/tip", response_model=WakeTipOut)
+    def tip(reason: Annotated[str, Query(max_length=40)]) -> WakeTipOut:
+        return WakeTipOut(text=agent.tip(reason))
+
+    @router.post("/wake/answer", response_model=AgentStateOut)
+    def answer(body: WakeAnswerIn) -> AgentStateOut:
+        agent.answer_wake(body.reason, body.used)
+        return view()
+
+    @router.post("/wake/other", response_model=Wake | None)
+    def other(body: WakeOtherIn) -> Wake | None:
+        return agent.another(body.reason, body.ui)
+
+    @router.post("/wake/bring-back", response_model=AgentStateOut)
+    def bring_back(body: WakeKindIn) -> AgentStateOut:
+        agent.bring_back(body.kind)
+        return view()
+
     @router.post("/pending/{pending_id}/confirm", response_model=Turn)
     def confirm(pending_id: str, body: ConfirmIn) -> Turn:
-        return mapped(lambda: agent.confirm(pending_id, body))
+        return mapped(lambda: agent.note(agent.confirm(pending_id, body), body.chat_id))
 
     @router.post("/pending/{pending_id}/reject", response_model=AgentStateOut)
     def reject(pending_id: str, body: RejectIn) -> AgentStateOut:
@@ -198,14 +264,17 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/log/{log_id}/undo", response_model=Turn)
     def undo(log_id: str, body: UndoIn) -> Turn:
-        return mapped(lambda: agent.undo(log_id, body.ui))
+        return mapped(lambda: agent.note(agent.undo(log_id, body.ui), body.chat_id))
 
     @router.put("/preferences", response_model=AgentStateOut)
     def preferences(body: AgentPreferencesIn) -> AgentStateOut:
         def save() -> None:
             with state.lock:
                 values = store.Preferences(**body.model_dump(exclude={"expected_revision"}))
+                narrower = store.load(state.conn).share_text and not values.share_text
                 store.update(state.conn, body.expected_revision, values)
+                if narrower:
+                    chats.forget_sharing(state.conn)
 
         mapped(save)
         return view()
@@ -227,6 +296,7 @@ def build_router(state: AppState) -> APIRouter:
     def withdraw() -> AgentStateOut:
         with state.lock:
             store.set_consent(state.conn, None)
+            chats.forget_sharing(state.conn)
         return view()
 
     @router.post("/pause", response_model=AgentStateOut)

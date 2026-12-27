@@ -7,12 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.gate.evidence import SOURCE_TEXT_RESULT
 from jarvis.interview import room as rules
 from jarvis.llm import policy
+from jarvis.syllabus.ontology import FlatNode, sync_ontology
 
 AUTH = {"Authorization": "Bearer " + "x" * 32}
 CODE = "room-code-not-real-0123456789"
 ADDRESS = "https://room.example.test"
+NAME = "Asha Example"
 SETTINGS = {
     "address": ADDRESS,
     "language": "hinglish",
@@ -20,6 +23,8 @@ SETTINGS = {
     "minutes": 20,
     "topics": ["Panchayati Raj"],
     "send_profile": True,
+    "send_coverage": True,
+    "trial": False,
 }
 CARD = {
     "criteria": [
@@ -66,7 +71,7 @@ def app(tmp_path, server):
     client.state.run_in_background = lambda work: None
     client.state.interview_room.transport = httpx.MockTransport(server)
     set_mode(client, mode="local")
-    client.put("/interview/profile", json={"hobbies": ["Chess"], "state": "Bihar"})
+    client.put("/interview/profile", json={"name": NAME, "hobbies": ["Chess"], "state": "Bihar"})
     return client
 
 
@@ -172,11 +177,15 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     interview = prepare(app)
     sent = server.setup
     assert set(sent) == {
-        "version", "interview_id", "language", "style", "minutes", "topics", "profile", "board", "rubric",
-        "rules",
+        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "daf",
+        "profile", "board", "rubric", "rules",
     }  # fmt: skip
     assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
-    assert sent["profile"] == [{"about": "state", "line": "Bihar"}, {"about": "hobbies", "line": "Chess"}]
+    assert sent["candidate"] == "own"
+    assert sent["daf"] == {"name": NAME, "home_state": "Bihar", "hobbies": ["Chess"]}
+    preparation = app.get("/interview/room").json()["preparation"]
+    assert preparation["level"] is None and "No level yet" in preparation["why"]  # so none was sent
+    assert sent["profile"] == []
     assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
     assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
     request = server.seen[0]
@@ -184,10 +193,208 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     assert CODE not in str(request.url) and CODE not in request.content.decode()
 
 
+def test_a_trial_sends_the_name_and_an_invented_person_marked_fake(app, server):
+    status = agree(app, trial=True)
+    said = " ".join(status["notice"])
+    assert status["name"] == NAME and NAME in said and "invented" in said
+    prepare(app)
+    assert server.setup["candidate"] == "fake" and server.setup["daf"].pop("name") == NAME
+    assert server.setup["daf"]["home_state"] == "Madhya Pradesh"
+    assert server.setup["syllabus_coverage"]["overall_coverage_pct"] == 45
+    assert server.setup["preparation_level"]["level"] == "developing"
+    assert "daf.name" in " ".join(server.setup["rules"])
+    body = server.seen[-1].content.decode()
+    assert "Bihar" not in body and "Chess" not in body
+
+
+def test_a_profile_without_a_name_sends_an_empty_one(app, server):
+    app.put("/interview/profile", json={"hobbies": ["Chess"]})
+    status = agree(app, trial=True)
+    assert "name" not in " ".join(status["notice"]).lower()
+    prepare(app)
+    assert "name" not in server.setup["daf"]
+
+
+@pytest.mark.parametrize("trial", [True, False])
+def test_a_changed_name_needs_a_new_consent(app, server, trial):
+    agree(app, trial=trial, send_profile=False)
+    app.put("/interview/profile", json={"name": "Ravi Example"})
+    assert app.get("/interview/room").json()["consent"] is False
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert not server.seen
+
+
+def test_a_trial_is_the_choice_until_the_owner_ends_it(app, server):
+    assert app.get("/interview/room").json()["settings"]["trial"] is True
+
+
+def test_ending_the_trial_needs_a_new_consent(app, server):
+    agree(app, trial=True)
+    body = {"settings": {**SETTINGS, "send_profile": False}, "consent": False}
+    assert app.put("/interview/room/settings", json=body).json()["consent"] is False
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert not server.seen
+
+
+@pytest.mark.parametrize("trial", [True, False])
+def test_the_trial_cannot_be_switched_over_a_prepared_interview(app, server, trial):
+    agree(app, trial=trial)
+    interview = prepare(app)
+    server.now = speaker(interview)
+    body = {"settings": {**SETTINGS, "trial": not trial}, "consent": True}
+    refused = app.put("/interview/room/settings", json=body)
+    assert refused.status_code == 409 and "delete" in refused.json()["detail"].lower()
+    status = app.get("/interview/room").json()
+    assert status["settings"]["trial"] is trial and status["prepared"] is True
+    # The old one goes first, and then only the new kind is sent.
+    assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
+    assert app.put("/interview/room/settings", json=body).status_code == 200
+    assert app.get("/interview/room/now").status_code == 409  # nothing prepared to follow
+    assert prepare(app) != interview
+    assert server.setup["candidate"] == ("own" if trial else "fake")
+    assert ("Chess" in json.dumps(server.setup)) is trial
+
+
+def test_an_interview_prepared_before_trials_existed_is_not_followed_as_one(app, server):
+    agree(app, trial=False)
+    server.now = speaker(prepare(app))
+    with app.state.lock:
+        row = app.state.conn.execute(
+            "select value_json from setting where key=?", (rules.SETTING,)
+        ).fetchone()
+        old = json.loads(row["value_json"])
+        del old["trial"], old["settings"]["trial"]
+        app.state.conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(old), rules.SETTING)
+        )
+        app.state.conn.commit()
+    agreed = {"settings": SETTINGS | {"trial": True}, "consent": True}
+    assert app.put("/interview/room/settings", json=agreed).status_code == 409
+    assert app.get("/interview/room/now").status_code == 409
+    assert app.delete("/interview/room/data").status_code == 204
+    assert app.put("/interview/room/settings", json=agreed).status_code == 200
+
+
+def test_a_yes_given_before_the_trial_choice_existed_does_not_count(app, server):
+    agree(app, trial=True)
+    with app.state.lock:
+        row = app.state.conn.execute(
+            "select value_json from setting where key=?", (rules.SETTING,)
+        ).fetchone()
+        old = json.loads(row["value_json"])
+        del old["settings"]["trial"]
+        old["consent"] = "0" * 64
+        app.state.conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(old), rules.SETTING)
+        )
+        app.state.conn.commit()
+    status = app.get("/interview/room").json()
+    assert status["settings"]["trial"] is True and status["consent"] is False
+
+
+def test_the_agent_is_told_to_change_voice_without_saying_so(app, server):
+    agree(app)
+    prepare(app)
+    said = " ".join(server.setup["rules"])
+    for part in (
+        "change it silently",
+        "begin with the question",
+        "Never say who is speaking",
+        "Only the chair greets",
+    ):
+        assert part in said
+
+
 def test_the_profile_stays_here_when_it_is_not_ticked(app, server):
     agree(app, send_profile=False)
     prepare(app)
-    assert server.setup["profile"] == [] and "Chess" not in json.dumps(server.setup)
+    assert server.setup["daf"] == {"name": NAME} and "Chess" not in json.dumps(server.setup)
+
+
+def test_the_whole_daf_goes_in_the_shape_of_the_server(app, server):
+    app.put(
+        "/interview/profile",
+        json={
+            "graduation": "Civil engineering",
+            "education": ["Class 12, Example School, 2015"],
+            "optional": "Sociology",
+            "work": ["Bridge inspector, 2 years"],
+            "hobbies": ["k" * 150],
+            "achievements": ["District chess prize"],
+            "services": ["IAS", "s" * 90],
+            "cadres": ["Kerala"],
+            "attempts": 0,
+            "motivation": "To work\nclose to people.",
+        },
+    )
+    status = agree(app)
+    assert {"Sociology", "Earlier attempts: 0", "To work close to people."} <= set(status["profile_lines"])
+    prepare(app)
+    assert server.setup["daf"] == {
+        "education": [{"degree": "Civil engineering"}, {"degree": "Class 12, Example School, 2015"}],
+        "optional_subject": "Sociology",
+        "work_experience": [{"role": "Bridge inspector, 2 years"}],
+        "hobbies": ["k" * 100],
+        "achievements": ["District chess prize"],
+        "service_preference": ["IAS", "s" * 50],
+        "previous_attempts": 0,
+        "motivation": "To work close to people.",
+    }
+    assert server.setup["profile"] == [{"about": "cadres", "line": "Kerala"}]
+
+
+def study_something(app):
+    """One passed reading of one part of a small syllabus."""
+    nodes = [
+        ("s", None, "Polity", "subject"),
+        ("s.a", "s", "Judiciary", "topic"),
+        ("s.b", "s", "Parties", "topic"),
+    ]
+    with app.state.lock:
+        conn = app.state.conn
+        sync_ontology(
+            conn,
+            [
+                FlatNode(id, up, title, kind, "GS2", at, None, False, "draft")
+                for at, (id, up, title, kind) in enumerate(nodes)
+            ],
+        )
+        book = conn.execute(
+            "insert into document(sha256,path,title,added_at) values ('a','p','B','x')"
+        ).lastrowid
+        at = "2026-12-20T10:00:00+00:00"
+        sid = conn.execute(
+            "insert into study_session(document_id,started_at,status) values (?,?,'done')", (book, at)
+        ).lastrowid
+        conn.execute(
+            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,finished_at,"
+            "evidence_status) values (?,5,5,100,1,0,?,?)",
+            (sid, at, SOURCE_TEXT_RESULT),
+        )
+        conn.execute(
+            "insert into link(src_type,src_id,dst_type,dst_id,kind) values ('session',?,'node',?,'tag')",
+            (str(sid), "s.a"),
+        )
+        conn.commit()
+
+
+def test_what_was_studied_goes_with_the_level(app, server):
+    study_something(app)
+    agree(app)
+    prepare(app)
+    [subject] = server.setup["syllabus_coverage"]["subjects"]
+    assert subject["covered_topics"] == ["Judiciary"]
+    assert server.setup["syllabus_coverage"]["overall_coverage_pct"] == 50
+    level = server.setup["preparation_level"]
+    assert level["level"] == "foundation" and level["basis"]["coverage_pct"] == 50
+
+
+def test_the_study_record_stays_here_when_it_is_not_ticked(app, server):
+    study_something(app)
+    status = agree(app, send_coverage=False)
+    assert "covered" not in " ".join(status["notice"])
+    prepare(app)
+    assert not {"syllabus_coverage", "preparation_level"} & set(server.setup)
 
 
 @pytest.mark.parametrize(("code", "kind"), [(302, "answer"), (401, "code"), (403, "code"), (500, "answer")])
@@ -308,8 +515,111 @@ def test_deleting_there_still_works_after_the_profile_changed(app, server):
     assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
 
 
+def test_a_second_press_never_loses_a_result(app, server):
+    agree(app)
+    first = prepare(app)
+    server.result = result(first)
+    for _ in range(2):  # not looked at yet, then looked at and not saved
+        again = app.post("/interview/room/prepare")
+        assert again.status_code == 409 and "result" in again.json()["detail"]
+        assert server.setup["interview_id"] == first
+        assert app.get("/interview/room/result").json()["interview_id"] == first
+    turns = [{"question": "Why the service?", "answer": "To work in a district."}]
+    assert app.post("/interview/room/save", json={"turns": turns, "score": False}).status_code == 201
+    assert prepare(app) != first and len(app.get("/interview/room/results").json()) == 1
+
+
+def test_a_result_seen_here_survives_when_the_server_lost_it(app, server):
+    agree(app)
+    server.result = result(prepare(app))
+    assert app.get("/interview/room/result").status_code == 200
+    server.result = None
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert app.post("/interview/room/save", json={"turns": [], "score": False}).status_code == 201
+
+
+def test_a_second_press_never_breaks_a_running_interview(app, server):
+    agree(app)
+    first = prepare(app)
+    server.now = speaker(first)
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert server.setup["interview_id"] == first
+    assert app.delete("/interview/room/data").status_code == 204
+    assert prepare(app) != first
+
+
+def test_a_result_saved_here_does_not_hold_back_the_next_interview(app, server):
+    agree(app)
+    first = prepare(app)
+    server.result = result(first)
+    app.get("/interview/room/result")
+    body = {"turns": [], "score": False, "delete_there": False}
+    assert app.post("/interview/room/save", json=body).status_code == 201
+    assert prepare(app) != first
+
+
+def test_a_setup_nobody_used_is_replaced(app, server):
+    agree(app)
+    first = prepare(app)
+    assert prepare(app) != first
+
+
+def test_no_answer_about_the_last_interview_keeps_it(app, server):
+    agree(app)
+    first = prepare(app)
+    server.status["GET /app/result"] = 500
+    assert app.post("/interview/room/prepare").status_code == 502
+    server.status.clear()
+    server.result = result(first)
+    assert app.get("/interview/room/result").json()["interview_id"] == first
+
+
 def test_the_results_are_a_privacy_category(app):
     assert "interview_room" in {c["id"] for c in app.get("/privacy/summary").json()["categories"]}
+
+
+ASSESSED = {
+    "assessed_preparation_level": "developing",
+    "coverage_gaps": ["The 73rd Amendment was shaky"],
+    "strong_areas": ["Fundamental Rights"],
+}
+
+
+@pytest.mark.parametrize("trial", [True, False])
+def test_the_agents_judgement_is_kept_and_a_trial_does_not_count(app, server, trial):
+    agree(app, trial=trial)
+    server.result = result(prepare(app), assessment=ASSESSED)
+    seen = app.get("/interview/room/result").json()["assessment"]
+    assert seen == {**ASSESSED, "note": None}
+    body = {"turns": [], "score": False, "delete_there": True}
+    kept = app.post("/interview/room/save", json=body).json()["result"]
+    assert kept["assessment"] == seen and kept["trial"] is trial
+    status = app.get("/interview/room").json()
+    basis = status["preparation"]["basis"]
+    if trial:
+        assert status["last"] is None and basis["mocks_taken"] == 0 and basis["mock_score_pct"] is None
+    else:
+        assert status["last"] == kept and basis["mocks_taken"] == 1 and basis["mock_score_pct"] == 55
+
+
+@pytest.mark.parametrize(
+    "bad", [{"assessed_preparation_level": "genius"}, {"coverage_gaps": ["x"] * 21}, {"rank": 1}]
+)
+def test_a_judgement_that_does_not_fit_is_refused(app, server, bad):
+    agree(app)
+    server.result = result(prepare(app), assessment={**ASSESSED, **bad})
+    assert app.get("/interview/room/result").status_code == 502
+
+
+def test_a_score_saved_before_judgements_existed_is_still_shown(app):
+    with app.state.lock:
+        app.state.conn.execute(
+            "insert into interview_room_result(interview_id,scorecard_json,created_at) values ('a',?,'x')",
+            (json.dumps(CARD),),
+        )
+        app.state.conn.commit()
+    [kept] = app.get("/interview/room/results").json()
+    assert kept["overall"] == 55 and kept["assessment"] is None and kept["trial"] is False
 
 
 def test_the_code_is_in_no_file_or_answer(app, server, tmp_path):

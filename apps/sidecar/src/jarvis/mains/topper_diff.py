@@ -3,8 +3,9 @@
 Privacy: bytes live only in the local SQLite database; there is no URL fetch,
 no sharing/export path and no verified-topper label. The owner attests rights
 and that the copy is not paywalled/scraped; the app cannot verify that claim.
-Images are stored as-is (no OCR claim): diffing an image needs the owner's
-own transcript in ``reference_text``. PDFs use the Library text extractor.
+Diffing needs text in ``reference_text``: the owner's own transcript, the
+Library extractor for PDFs, or local OCR read as a machine suggestion that
+is persisted only when the owner corrects it and explicitly saves it.
 """
 
 from __future__ import annotations
@@ -14,12 +15,15 @@ import difflib
 import hashlib
 import re
 import sqlite3
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.library.extract import extract_pages
+from jarvis.mains import ocr
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_ENCODED = 4 * ((MAX_BYTES + 2) // 3)
@@ -54,6 +58,26 @@ class UploadIn(BaseModel):
 class DiffIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     attempt_id: int = Field(ge=1, le=2**63 - 1)
+
+
+class ReferenceTextIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    reference_text: str = Field(min_length=1, max_length=MAX_TEXT)
+    # Saving corrected OCR/transcript text is explicit, never a side effect.
+    confirm: Literal[True]
+
+
+class OcrSuggestionOut(BaseModel):
+    copy_id: int
+    text: str = Field(min_length=1, max_length=MAX_TEXT)
+    status: Literal["machine-suggestion"] = "machine-suggestion"
+    limitations: Literal[
+        "Local OCR machine suggestion, correct before saving. Nothing is saved until you "
+        "press Save corrected text."
+    ] = (
+        "Local OCR machine suggestion, correct before saving. Nothing is saved until you "
+        "press Save corrected text."
+    )
 
 
 class AnnotationIn(BaseModel):
@@ -275,8 +299,8 @@ def diff(conn: sqlite3.Connection, copy_id: int, body: DiffIn) -> DiffOut:
         raise NoReferenceText("Submit the answer before comparing it.")
     if not copy["reference_text"]:
         raise NoReferenceText(
-            "This copy has no diffable text yet. Add your own transcript as reference text; "
-            "the app does not OCR or verify it."
+            "This copy has no diffable text yet. Add your own transcript, or read this copy "
+            "with local OCR and save the corrected text; the app does not verify it."
         )
     mine, reference = _paragraphs(attempt["answer"]), _paragraphs(copy["reference_text"])
     paragraphs: list[ParagraphDiff] = []
@@ -364,3 +388,49 @@ def save_annotation(conn: sqlite3.Connection, copy_id: int, body: AnnotationIn) 
         (copy_id, body.attempt_id, text, now),
     )
     return TopperAnnotationOut(copy_id=copy_id, attempt_id=body.attempt_id, annotation=text, updated_at=now)
+
+
+def ocr_text_for_copy(conn: sqlite3.Connection, copy_id: int) -> OcrSuggestionOut:
+    """Local OCR machine suggestion for one saved copy; persists nothing.
+
+    PDFs go through the bounded OCR preview; PNG/JPEG bytes are written to a
+    temporary file for the single-block image reader under the same OCR
+    lease, with a bounded timeout. The owner must correct the suggestion and
+    explicitly save it via :func:`save_reference_text` before it can diff.
+    """
+    row = conn.execute("select kind, content from topper_copy where id = ?", (copy_id,)).fetchone()
+    if row is None:
+        raise KeyError(copy_id)
+    raw = bytes(row["content"])
+    if row["kind"] == "pdf":
+        text = ocr.preview(raw).text
+    else:
+        suffix = ".png" if row["kind"] == "png" else ".jpg"
+        with ocr.preview_lease(), tempfile.TemporaryDirectory(prefix="jarvis-topper-ocr-") as directory:
+            path = Path(directory) / f"copy{suffix}"
+            path.write_bytes(raw)
+            text = ocr.recognise(path, single_block=True, timeout=25).text
+    cleaned = _clean_text(text)
+    if cleaned is None:
+        raise TopperError("Local OCR could not read any text from this copy.")
+    return OcrSuggestionOut(copy_id=copy_id, text=cleaned)
+
+
+def save_reference_text(conn: sqlite3.Connection, copy_id: int, body: ReferenceTextIn) -> CopyOut:
+    """Persist owner-corrected reference text; only on explicit confirm."""
+    cleaned = _clean_text(body.reference_text)
+    if cleaned is None:
+        raise TopperError("Write the corrected reference text first.")
+    if (
+        conn.execute(
+            "update topper_copy set reference_text = ? where id = ?", (cleaned, copy_id)
+        ).rowcount
+        == 0
+    ):
+        raise KeyError(copy_id)
+    row = conn.execute(
+        "select id,title,kind,sha256,byte_size,reference_text is not null as has_reference_text,"
+        "source_declaration,rights_attested_at,created_at from topper_copy where id = ?",
+        (copy_id,),
+    ).fetchone()
+    return _row_out(row)

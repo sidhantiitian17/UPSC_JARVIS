@@ -8,12 +8,12 @@ import {
   type PlayerState
 } from '@jarvis/shared'
 import type { MainExtension } from '../extensions'
-import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest'
+import { bounds, focusCSS, isolatedSession, onEscape, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
 import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
 
-type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'>
+type WindowPlayer = Omit<DesktopPlayerApi, 'shorts' | 'onEscape'>
 type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate }
 type Pane = { source: PlayerSource; rect: Rectangle }
 
@@ -21,7 +21,11 @@ function read<T>(view: WebContentsView, code: string): Promise<T> {
   return view.webContents.executeJavaScriptInIsolatedWorld(1002, [{ code }])
 }
 
-function create(window: BrowserWindow, session: () => Electron.Session): WindowPlayer {
+function create(
+  window: BrowserWindow,
+  session: () => Electron.Session,
+  escaped: () => void
+): WindowPlayer {
   let current: Track | undefined
   let pane: Pane | undefined
   let searching: WebContentsView | undefined
@@ -153,6 +157,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
       const view = guest((address) => !!watchId(source, address))
       const gate = source === 'youtube' ? new LectureGate(view) : undefined
       current = { source, view, gate }
+      onEscape(view.webContents, escaped)
       window.contentView.addChildView(view)
       show()
       try {
@@ -179,7 +184,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
   }
 }
 
-const start: MainExtension = ({ handle }) => {
+const start: MainExtension = ({ handle, send }) => {
   const players = new WeakMap<BrowserWindow, WindowPlayer>()
   let partition: Electron.Session | undefined
   function get(window: BrowserWindow): WindowPlayer {
@@ -187,7 +192,8 @@ const start: MainExtension = ({ handle }) => {
     if (!player) {
       player = create(
         window,
-        () => (partition ??= isolatedSession(new Set(), () => false, 'focus-player'))
+        () => (partition ??= isolatedSession(new Set(), () => false, 'focus-player')),
+        () => send(window, 'escape')
       )
       players.set(window, player)
     }

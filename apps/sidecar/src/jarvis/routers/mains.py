@@ -962,6 +962,31 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
             },
         )
 
+    @router.post(
+        "/topper-copies/{copy_id}/ocr-preview", response_model=topper_diff.OcrSuggestionOut
+    )
+    async def topper_copy_ocr_preview(copy_id: AttemptId, response: Response):
+        # Suggestion only: nothing is persisted; saving needs the PUT below.
+        # Runs in the threadpool without state.lock so a bounded OCR read
+        # does not block the rest of the sidecar; the OCR lease bounds it.
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await run_in_threadpool(topper_diff.ocr_text_for_copy, state.conn, copy_id)
+        except KeyError:
+            raise HTTPException(404, "That local copy or attempt is not available.") from None
+        except ocr.OcrBusy as exc:
+            raise HTTPException(429, str(exc)) from None
+        except ocr.OcrUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
+        except topper_diff.TopperError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local topper-diff library is unavailable.") from None
+
+    @router.put("/topper-copies/{copy_id}/reference-text", response_model=topper_diff.CopyOut)
+    def topper_copy_reference_text(copy_id: AttemptId, body: topper_diff.ReferenceTextIn):
+        return run_topper(lambda: topper_diff.save_reference_text(state.conn, copy_id, body))
+
     @router.post("/topper-copies/{copy_id}/diff", response_model=topper_diff.DiffOut)
     def topper_copy_diff(copy_id: AttemptId, body: topper_diff.DiffIn):
         return run_topper(lambda: topper_diff.diff(state.conn, copy_id, body))
