@@ -1,25 +1,31 @@
 import { useRef, useState } from 'react'
 import type { BackupExportResult } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { PRIVACY_BACKUP_MESSAGES, type PrivacyBackupKey } from '../i18n/screens/privacy-backup'
+import { screenText } from '../i18n/screens/types'
 
-function errorOf(result: BackupExportResult): string | null {
+function errorOf(result: BackupExportResult): PrivacyBackupKey | null {
   switch (result.kind) {
     case 'exists':
-      return 'Choose a new ZIP filename. Backups never overwrite an existing file.'
+      return 'backupExists'
     case 'invalid':
-      return 'Choose an ordinary absolute ZIP path in a private local folder.'
+      return 'backupInvalid'
     case 'busy':
-      return 'A backup is already in progress.'
+      return 'backupBusy'
     case 'unavailable':
-      return 'The local backup service is unavailable. Check the chosen location before retrying.'
+      return 'backupUnavailable'
     case 'error':
-      return 'Could not confirm the backup. Check the chosen location before retrying.'
+      return 'backupError'
     default:
       return null
   }
 }
 
 export function BackupPanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (key: PrivacyBackupKey, vars?: Record<string, string | number>): string =>
+    screenText(PRIVACY_BACKUP_MESSAGES, locale, key, vars)
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<BackupExportResult | null>(null)
@@ -46,40 +52,32 @@ export function BackupPanel(): React.JSX.Element {
       className="flex flex-col items-start gap-3 rounded-lg border border-line p-4"
     >
       <h3 id="private-backup-heading" className="font-semibold">
-        Private study backup
+        {t('backupHeading')}
       </h3>
-      <p className="text-sm text-muted">
-        The unencrypted ZIP contains answers and excerpts, study history and document paths.
-        Original PDF files, vault files and stored credential files are not copied; temporary AI
-        records, local-model/Focus Guard consent, coach and speech router settings, and the local
-        lecture list are excluded. Sensitive material pasted into your study records remains in the
-        ZIP.
-      </p>
-      <p className="text-sm text-muted">
-        Choose a private local folder, not a synced or shared location.
-      </p>
+      <p className="text-sm text-muted">{t('backupExplanation')}</p>
+      <p className="text-sm text-muted">{t('privateFolder')}</p>
       <Button onClick={() => void run()} disabled={busy}>
-        Export private study backup
+        {t('backupExport')}
       </Button>
       {busy && (
         <p role="status" className="text-sm text-muted">
-          Waiting for your choice or saving the backup…
+          {t('backupWaiting')}
         </p>
       )}
       {result?.kind === 'cancelled' && (
         <p role="status" className="text-sm text-muted">
-          Backup cancelled.
+          {t('backupCancelled')}
         </p>
       )}
       {result?.kind === 'saved' && (
         <div role="status" className="text-sm">
-          <p className="font-semibold">Backup saved</p>
+          <p className="font-semibold">{t('backupSaved')}</p>
           <code className="break-all">{result.path}</code>
         </div>
       )}
       {message && (
         <p role="alert" className="text-sm text-danger">
-          {message}
+          {t(message)}
         </p>
       )}
     </section>

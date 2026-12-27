@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/button'
+import { usePyqExamText, privateMockError } from '../i18n/screens/pyq-exams'
 import { Card } from '../components/ui/card'
 import {
   parsePrivateMock,
@@ -23,6 +24,7 @@ const letters = ['A', 'B', 'C', 'D']
 const field = 'rounded-lg border border-line bg-surface-2 p-2 text-fg'
 
 export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = usePyqExamText()
   const [source, setSource] = useState('')
   const [allowed, setAllowed] = useState(false)
   const [error, setError] = useState('')
@@ -88,15 +90,12 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
   const item = items[active]
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Private custom mock">
+    <section className="flex flex-col gap-4" aria-label={text('privateHeading')}>
       <header className="flex flex-wrap items-center gap-3">
-        <Button onClick={onBack}>Close and discard mock</Button>
-        <h2 className="text-xl font-semibold">Private custom mock</h2>
+        <Button onClick={onBack}>{text('discard')}</Button>
+        <h2 className="text-xl font-semibold">{text('privateHeading')}</h2>
       </header>
-      <p className="text-sm text-muted">
-        Questions and answers stay in this open screen. Nothing is saved, sent to AI, or added to
-        PYQ history.
-      </p>
+      <p className="text-sm text-muted">{text('privateIntro')}</p>
       {stage === 'setup' && (
         <Card className="flex flex-col gap-3 p-4">
           <div>
@@ -107,11 +106,11 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
                 setError('')
               }}
             >
-              Load a format example
+              {text('example')}
             </Button>
           </div>
           <label className="grid gap-1 text-sm">
-            Questions as JSON (answerIndex: A=0, B=1, C=2, D=3)
+            {text('json')}
             <textarea
               autoComplete="off"
               className={field}
@@ -138,22 +137,22 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
                 }
               }}
             />
-            I wrote these questions or have permission to use them.
+            {text('authorize')}
           </label>
           <div>
             <Button disabled={!allowed} onClick={preview}>
-              Validate and preview
+              {text('validate')}
             </Button>
           </div>
           {error && (
             <p role="alert" className="text-sm text-danger">
-              {error}
+              {privateMockError(error, text)}
             </p>
           )}
           {!!items.length && (
             <details open className="rounded-lg border border-line p-3">
               <summary className="cursor-pointer font-semibold">
-                {items.length} validated {items.length === 1 ? 'question' : 'questions'}
+                {text(items.length === 1 ? 'validOne' : 'validMany', { count: items.length })}
               </summary>
               <ol className="grid gap-3 whitespace-pre-wrap break-words pt-3">
                 {items.map((entry, index) => (
@@ -165,7 +164,7 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
                       {entry.options.map((option, i) => (
                         <li key={i}>
                           {letters[i]}. {option}
-                          {i === entry.answerIndex && ' (your answer key)'}
+                          {i === entry.answerIndex && text('answerKey')}
                         </li>
                       ))}
                     </ol>
@@ -176,7 +175,7 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
           )}
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="grid gap-1 text-sm">
-              Minutes (blank for untimed)
+              {text('minutes')}
               <input
                 className={field}
                 inputMode="numeric"
@@ -185,7 +184,7 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
               />
             </label>
             <label className="grid gap-1 text-sm">
-              Marks for a correct answer
+              {text('reward')}
               <input
                 className={field}
                 inputMode="decimal"
@@ -200,11 +199,11 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
                   checked={usePenalty}
                   onChange={(event) => setUsePenalty(event.target.checked)}
                 />
-                Deduct marks for a wrong answer
+                {text('usePenalty')}
               </label>
               {usePenalty && (
                 <label className="grid gap-1">
-                  Marks deducted
+                  {text('penalty')}
                   <input
                     className={field}
                     inputMode="decimal"
@@ -215,14 +214,9 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
               )}
             </div>
           </div>
-          {!validDuration && (
-            <p className="text-sm text-danger">Enter a whole number of minutes from 1 to 180.</p>
-          )}
+          {!validDuration && <p className="text-sm text-danger">{text('durationInvalid')}</p>}
           {(!award || penalty === null || penalty > award) && (
-            <p className="text-sm text-danger">
-              Use positive marks up to 100, at most two decimals, and a penalty no larger than the
-              marks awarded.
-            </p>
+            <p className="text-sm text-danger">{text('pointsInvalid')}</p>
           )}
           <div>
             <Button
@@ -237,7 +231,7 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
                 !validDuration
               }
             >
-              Start practice
+              {text('start')}
             </Button>
           </div>
         </Card>
@@ -245,12 +239,12 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
       {stage === 'practice' && item && (
         <Card className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <p>
-              Question {active + 1} of {items.length}
-            </p>
+            <p>{text('question', { number: active + 1, total: items.length })}</p>
             {left !== null && (
               <p role="timer">
-                {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} remaining
+                {text('timer', {
+                  time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+                })}
               </p>
             )}
           </div>
@@ -274,15 +268,15 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
             ))}
           </fieldset>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => choose(null, performance.now())}>Clear answer</Button>
+            <Button onClick={() => choose(null, performance.now())}>{text('clear')}</Button>
             <Button disabled={active === 0} onClick={() => setActive(active - 1)}>
-              Previous
+              {text('previous')}
             </Button>
             <Button disabled={active === items.length - 1} onClick={() => setActive(active + 1)}>
-              Next
+              {text('next')}
             </Button>
             <Button variant="primary" onClick={() => setStage('result')}>
-              Finish and score
+              {text('finish')}
             </Button>
           </div>
         </Card>
@@ -294,22 +288,33 @@ export function PrivateMockPanel({ onBack }: { onBack: () => void }): React.JSX.
           const score = practiceScore(items, answers, award, penalty)
           return (
             <Card className="grid gap-3 p-4">
-              <h3 className="font-semibold">Practice result (using your answer key)</h3>
+              <h3 className="font-semibold">{text('practiceResult')}</h3>
               <p role="status">
-                {(score.points / 100).toFixed(2)} / {((items.length * award) / 100).toFixed(2)}{' '}
-                marks · {score.correct} correct · {score.wrong} wrong · {score.skipped} skipped
+                {text('score', {
+                  points: (score.points / 100).toFixed(2),
+                  total: ((items.length * award) / 100).toFixed(2),
+                  correct: score.correct,
+                  wrong: score.wrong,
+                  skipped: score.skipped
+                })}
               </p>
               <ol className="grid gap-2 whitespace-pre-wrap break-words text-sm">
                 {items.map((entry, index) => (
                   <li key={index}>
-                    {index + 1}. {entry.question} — Your answer:{' '}
-                    {answers[index] == null ? 'Skipped' : letters[answers[index] ?? -1]}; key:{' '}
-                    {letters[entry.answerIndex]}.
+                    {text('answerResult', {
+                      number: index + 1,
+                      question: entry.question,
+                      answer:
+                        answers[index] == null
+                          ? text('skippedAnswer')
+                          : letters[answers[index] ?? -1],
+                      key: letters[entry.answerIndex]
+                    })}
                   </li>
                 ))}
               </ol>
               <div>
-                <Button onClick={() => setStage('setup')}>Edit or practice again</Button>
+                <Button onClick={() => setStage('setup')}>{text('editAgain')}</Button>
               </div>
             </Card>
           )

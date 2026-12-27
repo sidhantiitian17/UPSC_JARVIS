@@ -8,12 +8,19 @@ export type StudyLog = components['schemas']['StudyLogOut']
 export type LogEntry = components['schemas']['LogEntry']
 export type StudyLogCsv = components['schemas']['StudyLogCsv']
 
-export function problem(error: unknown): string {
+export function problemDetail(error: unknown): string | undefined {
   const detail =
     error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : null
   if (typeof detail === 'string') return detail
   if (detail && typeof detail === 'object' && 'message' in detail) return String(detail.message)
-  return 'That did not work. Check that the local service is running, then try again.'
+  return undefined
+}
+
+export function problem(error: unknown): string {
+  return (
+    problemDetail(error) ??
+    'That did not work. Check that the local service is running, then try again.'
+  )
 }
 
 /** The pause record of the running focus block, or undefined when no focus timer ran. */

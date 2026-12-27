@@ -1,10 +1,10 @@
+import { useModPackageText, type ModPackageText } from '../i18n/screens/mod-packages'
 import { useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useModHost } from '../mods/mod-host-context'
 import {
-  CAPABILITY_TEXT,
   disableMod,
   enableMod,
   installMod,
@@ -15,18 +15,10 @@ import {
   type InstalledMod,
   type ModDraft,
   type ModManifest,
-  type ModsView,
-  type VisualSlot
+  type ModsView
 } from '../mods/mod-packages'
 import { ThemeSummary } from '../mods/theme-design'
 import { readTheme, type ThemeV2 } from '../mods/theme-profile'
-import { SCREEN_META } from '../screens'
-
-const SLOT_TEXT: Record<VisualSlot, string> = {
-  dashboard: 'a panel under Today',
-  side: 'a panel beside every screen',
-  band: 'a band above every screen'
-}
 
 /** The service writes these sentences for people and bots; anything else gets a plain fallback. */
 function reason(error: unknown): string {
@@ -34,13 +26,13 @@ function reason(error: unknown): string {
   return typeof detail === 'string' ? detail : 'That did not work. Check the list and try again.'
 }
 
-function uses(manifest: ModManifest): string {
+function uses(manifest: ModManifest, t: ModPackageText): string {
   const parts = [
-    ...manifest.slots.map((slot) => SLOT_TEXT[slot.slot]),
-    ...manifest.commands.map((command) => `the command /${command.name}`),
-    ...(manifest.theme ? ['a theme you can choose'] : [])
+    ...manifest.slots.map((slot) => t(`slot_${slot.slot}`)),
+    ...manifest.commands.map((command) => t('command', { name: command.name })),
+    ...(manifest.theme ? [t('themeUse')] : [])
   ]
-  return parts.length ? `Adds ${parts.join(', ')}.` : 'Runs in the background.'
+  return parts.length ? t('adds', { parts: parts.join(', ') }) : t('background')
 }
 
 function PermissionPrompt({
@@ -56,20 +48,21 @@ function PermissionPrompt({
   onAllow: (capabilities: Capability[]) => void
   onCancel: () => void
 }): React.JSX.Element {
+  const t = useModPackageText()
   const [chosen, setChosen] = useState<Capability[]>(
     mod.enabled ? mod.granted : manifest.capabilities
   )
   return (
     <section
-      aria-label={`Permissions for ${manifest.name}`}
+      aria-label={t('permissionAria', { name: manifest.name })}
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface-2 p-4"
     >
       <h4 className="font-semibold">
-        Let {manifest.name} {manifest.version} run?
+        {t('permitHeading', { name: manifest.name, version: manifest.version })}
       </h4>
       {manifest.capabilities.length ? (
         <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="mb-2">It asks to:</legend>
+          <legend className="mb-2">{t('asks')}</legend>
           {manifest.capabilities.map((capability) => (
             <label key={capability} className="flex items-start gap-2">
               <input
@@ -84,23 +77,29 @@ function PermissionPrompt({
                   )
                 }
               />
-              {CAPABILITY_TEXT[capability]}
+              {t(`cap_${capability}`)}
             </label>
           ))}
         </fieldset>
       ) : (
-        <p className="text-sm">It asks for no access to your study data.</p>
+        <p className="text-sm">{t('noStudyAccess')}</p>
       )}
-      <p className="text-sm text-muted">
-        It cannot read your files, keys or answers, and it has no internet access. This permission
-        is for exactly this version; an update asks again.
-      </p>
+      <p className="text-sm text-muted">{t('permissionDetail')}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={busy} onClick={() => onAllow(chosen)}>
-          Allow and turn on
+        <Button
+          className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          variant="primary"
+          disabled={busy}
+          onClick={() => onAllow(chosen)}
+        >
+          {t('allow')}
         </Button>
-        <Button disabled={busy} onClick={onCancel}>
-          Cancel
+        <Button
+          className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          {t('cancel')}
         </Button>
       </div>
     </section>
@@ -111,6 +110,7 @@ type ThemeProposal = { nonce: string; digest: string; theme: ThemeV2 }
 
 /** Goes through the same proposal and undo history as Experience mods in Settings. */
 function ThemeChoice({ manifest }: { manifest: ModManifest }): React.JSX.Element | null {
+  const t = useModPackageText()
   const [proposal, setProposal] = useState<ThemeProposal | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -161,22 +161,39 @@ function ThemeChoice({ manifest }: { manifest: ModManifest }): React.JSX.Element
         <>
           <ThemeSummary theme={proposal.theme} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={busy} onClick={() => void settle(true)}>
-              Use this theme
+            <Button
+              className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              variant="primary"
+              disabled={busy}
+              onClick={() => void settle(true)}
+            >
+              {t('themeConfirm')}
             </Button>
-            <Button disabled={busy} onClick={() => void settle(false)}>
-              Keep my current theme
+            <Button
+              className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              disabled={busy}
+              onClick={() => void settle(false)}
+            >
+              {t('themeKeep')}
             </Button>
           </div>
         </>
       ) : (
-        <Button className="self-start" disabled={busy} onClick={() => void preview()}>
-          Preview theme
+        <Button
+          className="self-start max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          disabled={busy}
+          onClick={() => void preview()}
+        >
+          {t('themePreview')}
         </Button>
       )}
       {note && (
         <p role="status" className="text-sm text-muted">
-          {note}
+          {note === 'Theme saved. To go back, use Undo under Experience mods in Settings.'
+            ? t('themeSaved')
+            : note === 'That did not work. Check the list and try again.'
+              ? t('failed')
+              : note}
         </p>
       )}
     </div>
@@ -184,7 +201,7 @@ function ThemeChoice({ manifest }: { manifest: ModManifest }): React.JSX.Element
 }
 
 export function ModsScreen(): React.JSX.Element {
-  const m = SCREEN_META.mods
+  const t = useModPackageText()
   const { view, loadError, failures, refresh, change, restart, openCommands } = useModHost()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -220,16 +237,16 @@ export function ModsScreen(): React.JSX.Element {
     const name = manifest?.name ?? mod.id
     const stopped = Object.keys(failures).some((key) => key.startsWith(`${mod.id}|`))
     const status = mod.damaged
-      ? 'Damaged'
+      ? t('damaged')
       : manifest?.entry
         ? mod.enabled
           ? view?.safe_mode
-            ? 'Paused by safe mode'
+            ? t('paused')
             : stopped
-              ? 'Stopped after an error'
-              : 'On'
-          : 'Off'
-        : 'Theme only'
+              ? t('stopped')
+              : t('on')
+          : t('off')
+        : t('themeOnly')
     return (
       <li key={mod.id}>
         <Card>
@@ -245,34 +262,31 @@ export function ModsScreen(): React.JSX.Element {
               <>
                 <p className="wrap-anywhere">{manifest.description}</p>
                 <p className="text-sm text-muted">
-                  {uses(manifest)}
-                  {manifest.author && ` Made by ${manifest.author}.`}
+                  {uses(manifest, t)}
+                  {manifest.author && t('maker', { author: manifest.author })}
                 </p>
                 {mod.enabled && (
                   <p className="text-sm text-muted">
-                    Allowed:{' '}
-                    {mod.granted.length
-                      ? mod.granted.map((capability) => CAPABILITY_TEXT[capability]).join('; ')
-                      : 'no access'}
-                    .
+                    {t('allowed', {
+                      access: mod.granted.length
+                        ? mod.granted.map((capability) => t(`cap_${capability}`)).join('; ')
+                        : t('noAccess')
+                    })}
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-sm text-danger">
-                Its files changed or are missing, so it does not run. Install it again, go back to
-                the earlier version, or remove it.
-              </p>
+              <p className="text-sm text-danger">{t('damagedDetail')}</p>
             )}
             {mod.last_error && (
-              <p className="text-sm text-danger wrap-anywhere">Last error: {mod.last_error}</p>
+              <p className="text-sm text-danger wrap-anywhere">
+                {t('lastError', { error: mod.last_error })}
+              </p>
             )}
             {manifest && <ThemeChoice key={mod.digest} manifest={manifest} />}
             {mod.previous_version && manifest?.capabilities.includes('storage') && (
               <p className="text-sm text-muted">
-                Each version keeps its own saved data. If you go back to {mod.previous_version}, you
-                see what it had saved; anything {manifest.version} saved returns when you come back
-                to {manifest.version}.
+                {t('versionData', { previous: mod.previous_version, current: manifest.version })}
               </p>
             )}
             {asking === mod.id && manifest ? (
@@ -292,52 +306,80 @@ export function ModsScreen(): React.JSX.Element {
               />
             ) : removing === mod.id ? (
               <div className="flex flex-col gap-2">
-                <p className="text-sm">
-                  Remove {name}? Its installed copies, permissions and saved data are deleted. A
-                  folder you added yourself stays where it is.
-                </p>
+                <p className="text-sm">{t('removeWarning', { name })}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
                     variant="danger"
                     disabled={busy}
                     onClick={() =>
                       void run(() => removeMod(mod.id)).then((next) => next && setRemoving(null))
                     }
                   >
-                    Remove {name}
+                    {t('removeNamed', { name })}
                   </Button>
-                  <Button disabled={busy} onClick={() => setRemoving(null)}>
-                    Keep it
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    disabled={busy}
+                    onClick={() => setRemoving(null)}
+                  >
+                    {t('keep')}
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {manifest?.entry && !mod.enabled && (
-                  <Button disabled={busy} onClick={() => setAsking(mod.id)}>
-                    Turn on
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    disabled={busy}
+                    onClick={() => setAsking(mod.id)}
+                  >
+                    {t('turnOn')}
                   </Button>
                 )}
                 {mod.enabled && (
-                  <Button disabled={busy} onClick={() => void run(() => disableMod(mod.id))}>
-                    Turn off
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    disabled={busy}
+                    onClick={() => void run(() => disableMod(mod.id))}
+                  >
+                    {t('turnOff')}
                   </Button>
                 )}
                 {stopped && mod.enabled && !view?.safe_mode && (
-                  <Button onClick={() => restart(mod.id)}>Restart</Button>
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    onClick={() => restart(mod.id)}
+                  >
+                    {t('restart')}
+                  </Button>
                 )}
                 {mod.enabled && !!manifest?.capabilities.length && (
-                  <Button disabled={busy} onClick={() => setAsking(mod.id)}>
-                    Change permissions
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    disabled={busy}
+                    onClick={() => setAsking(mod.id)}
+                  >
+                    {t('changePermissions')}
                   </Button>
                 )}
                 {mod.previous_version && (
-                  <Button disabled={busy} onClick={() => void run(() => rollbackMod(mod.id))}>
-                    Go back to {mod.previous_version}
+                  <Button
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    disabled={busy}
+                    onClick={() => void run(() => rollbackMod(mod.id))}
+                  >
+                    {t('rollback', { version: mod.previous_version })}
                   </Button>
                 )}
-                <Button variant="ghost" disabled={busy} onClick={() => setRemoving(mod.id)}>
-                  Remove
+                <Button
+                  className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setRemoving(mod.id)}
+                >
+                  {t('remove')}
                 </Button>
               </div>
             )}
@@ -358,26 +400,30 @@ export function ModsScreen(): React.JSX.Element {
             <h3 className="font-semibold wrap-anywhere">
               {entry.manifest?.name ?? entry.id}{' '}
               <span className="text-sm font-normal text-muted">
-                {entry.manifest?.version} {entry.source === 'example' ? 'Example' : 'Your folder'}
+                {entry.manifest?.version}{' '}
+                {entry.source === 'example' ? t('example') : t('yourFolder')}
               </span>
             </h3>
             {entry.manifest ? (
               <p className="text-sm text-muted">
-                {entry.manifest.description} {uses(entry.manifest)}
+                {entry.manifest.description} {uses(entry.manifest, t)}
               </p>
             ) : (
               <p className="text-sm text-danger wrap-anywhere">
-                Cannot be installed: {entry.error}
+                {t('cannotInstall', { error: entry.error ?? '' })}
               </p>
             )}
           </div>
           {entry.manifest && (
             <Button
+              className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
               disabled={busy}
-              aria-label={`${entry.status === 'update' ? 'Update' : 'Install'} ${entry.manifest.name}`}
+              aria-label={t(entry.status === 'update' ? 'updateNamed' : 'installNamed', {
+                name: entry.manifest.name
+              })}
               onClick={() => void install({ source: entry.source, id: entry.id })}
             >
-              {entry.status === 'update' ? 'Update' : 'Install'}
+              {t(entry.status === 'update' ? 'update' : 'install')}
             </Button>
           )}
         </section>
@@ -387,33 +433,39 @@ export function ModsScreen(): React.JSX.Element {
 
   const drafts = view?.drafts.filter((entry) => entry.status !== 'installed') ?? []
   return (
-    <section className="flex max-w-3xl flex-col gap-6">
+    <section className="flex min-w-0 max-w-3xl flex-col gap-6 [overflow-wrap:anywhere]">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-        <p className="mt-1 text-muted">{m.description}</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{t('heading')}</h1>
+        <p className="mt-1 text-muted">{t('description')}</p>
       </header>
       {(problem ?? loadError) && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {problem ?? loadError}
+          {(problem ?? loadError) === 'That did not work. Check the list and try again.'
+            ? t('failed')
+            : (problem ?? loadError) === 'The mods list could not be read.'
+              ? t('loadFailed')
+              : (problem ?? loadError)}
         </div>
       )}
-      {!view && !loadError && <p role="status">Loading mods…</p>}
+      {!view && !loadError && <p role="status">{t('loading')}</p>}
       {!view && loadError && (
-        <Button className="self-start" onClick={() => void refresh()}>
-          Try again
+        <Button
+          className="self-start max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          onClick={() => void refresh()}
+        >
+          {t('retry')}
         </Button>
       )}
       {view?.state_unreadable && (
         <p role="alert" className="text-sm text-danger">
-          The saved list of mods could not be read, so no mod runs. Installing a mod starts a new
-          list.
+          {t('unreadable')}
         </p>
       )}
       {view && (
         <>
           <Card>
-            <section aria-label="Safe mode" className="flex flex-col gap-2">
-              <label className="flex items-center gap-3 font-semibold">
+            <section aria-label={t('safeMode')} className="flex flex-col gap-2">
+              <label className="flex items-start gap-3 font-semibold [overflow-wrap:anywhere]">
                 <input
                   type="checkbox"
                   checked={view.safe_mode}
@@ -423,40 +475,52 @@ export function ModsScreen(): React.JSX.Element {
                     void run(() => setModsSafeMode(on))
                   }}
                 />
-                Safe mode: run no mods
+                {t('safeLabel')}
               </label>
               <p className="text-sm text-muted">
-                {view.safe_mode_forced
-                  ? 'The app was started in safe mode. Restart it normally to use mods.'
-                  : 'Your permissions are kept. If a mod ever blocks the app, start it with --jarvis-safe-mode.'}
+                {view.safe_mode_forced ? t('forcedSafe') : t('safeDetail')}
               </p>
             </section>
           </Card>
 
-          <section aria-label="Installed mods" className="flex flex-col gap-3">
+          <section aria-label={t('installedMods')} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-semibold">Installed</h2>
-              <Button onClick={openCommands}>Mod commands (Ctrl+K)</Button>
+              <h2 className="text-xl font-semibold">{t('installed')}</h2>
+              <Button
+                className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                onClick={openCommands}
+              >
+                {t('commands')}
+              </Button>
             </div>
             {view.mods.length ? (
               <ul className="flex flex-col gap-3">{view.mods.map(row)}</ul>
             ) : (
-              <p className="text-muted">No mods yet. Try an example below.</p>
+              <p className="text-muted">{t('noMods')}</p>
             )}
           </section>
 
-          <section aria-label="Ready to install" className="flex flex-col gap-3">
-            <h2 className="text-xl font-semibold">Ready to install</h2>
+          <section aria-label={t('ready')} className="flex flex-col gap-3">
+            <h2 className="text-xl font-semibold">{t('ready')}</h2>
             <p className="text-sm text-muted">
-              Put a mod folder in <code className="wrap-anywhere">{view.folder}</code> or choose
-              one. The format is described in docs/mods.md, which a coding bot can follow.
+              {t('folderPrefix')}
+              <code className="wrap-anywhere">{view.folder}</code>
+              {t('folderSuffix')}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy} onClick={() => void refresh()}>
-                Check the folder again
+              <Button
+                className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                disabled={busy}
+                onClick={() => void refresh()}
+              >
+                {t('checkFolder')}
               </Button>
-              <Button disabled={busy} onClick={() => void pickFolder()}>
-                Choose a mod folder
+              <Button
+                className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                disabled={busy}
+                onClick={() => void pickFolder()}
+              >
+                {t('chooseFolder')}
               </Button>
             </div>
             {drafts.length > 0 && <ul className="flex flex-col gap-3">{drafts.map(draft)}</ul>}

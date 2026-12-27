@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PaperAssociation } from './paper-association'
 import type { ArchiveSlot } from './mains-archive-index'
 
@@ -101,4 +102,62 @@ it('requires owner selection and exact checked confirmation, rechecks saved byte
     expect(gate.requestReader).toHaveBeenCalledExactlyOnceWith({ documentId: 1, page: 1 })
   )
   expect(screen.getByText(/historical edition unverified/i)).toBeVisible()
+})
+
+it('switches association consent and exact preview between languages without resending or mutating', async () => {
+  const api = vi.fn(async ({ method, path }: { method: string; path: string }) => {
+    if (path === '/library/documents')
+      return { status: 200, body: [{ id: 1, title: 'Synthetic local PDF' }] }
+    if (path === base + '/status') return { status: 200, body: initial }
+    if (path === base + '/preview') return { status: 200, body: preview }
+    if (path === base && method === 'PUT') return { status: 200, body: saved }
+    return { status: 404, body: null }
+  })
+  vi.stubGlobal('jarvis', { api })
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <PaperAssociation slot={slot} />
+    </LocaleProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Manage saved Library association' }))
+  await screen.findByRole('option', { name: 'Synthetic local PDF' })
+  fireEvent.change(screen.getByLabelText('Already imported Library PDF'), {
+    target: { value: '1' }
+  })
+  expect(screen.getByRole('button', { name: 'Preview exact paper association' })).toBeDisabled()
+  const count = api.mock.calls.length
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <PaperAssociation slot={slot} />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('Library में पहले से आयातित PDF')).toHaveValue('1')
+  expect(screen.getByRole('option', { name: 'Synthetic local PDF' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'पेपर का सटीक संबंध देखें' })).toBeDisabled()
+  expect(api.mock.calls).toHaveLength(count)
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'मुझे इस PDF के निजी उपयोग और इसी पेपर से जोड़ने की अनुमति है।'
+    })
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'पेपर का सटीक संबंध देखें' }))
+  const save = await screen.findByRole('button', { name: 'स्थानीय पेपर संबंध सहेजें' })
+  expect(save).toBeDisabled()
+  expect(screen.getByText(preview.document_sha256)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: base + '/preview',
+    body: { ...paper, document_id: 1 }
+  })
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'इस सटीक पेपर और Library का संबंध सहेजें।' })
+  )
+  expect(save).toBeEnabled()
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <PaperAssociation slot={slot} />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('button', { name: 'Save local paper association' })).toBeEnabled()
+  expect(api.mock.calls.filter(([req]) => req.method === 'PUT')).toHaveLength(0)
 })

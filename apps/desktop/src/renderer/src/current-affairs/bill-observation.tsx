@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useCaBillText, type CaBillKey } from '../i18n/screens/ca-bills'
 import { useGate } from '../gate/gate-host'
 import { TrackerPassagePicker, type PassageRef, Quote } from './tracker-structured'
 import { complete, type Preview } from './tracker-passage-proof'
@@ -65,19 +66,18 @@ const initial = (x: BillObservation | null | undefined): BillObservation => ({
 })
 
 export function BillObservationSummary({ item }: { item: Existing }): React.JSX.Element {
+  const t = useCaBillText()
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
-  if (privacyPending || privacyUncertain)
-    return (
-      <p className="text-xs text-muted">Bill source review hidden pending privacy verification.</p>
-    )
+  if (privacyPending || privacyUncertain) return <p className="text-xs text-muted">{t('hidden')}</p>
   return <BillObservationSummaryCurrent key={privacyRevision} item={item} />
 }
 
 function BillObservationSummaryCurrent({ item }: { item: Existing }): React.JSX.Element {
+  const t = useCaBillText()
   const [approval, setApproval] = useState(false)
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState<Used | null>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaBillKey | null>(null)
   const request = useRef(0)
   useEffect(
     () => () => {
@@ -86,17 +86,14 @@ function BillObservationSummaryCurrent({ item }: { item: Existing }): React.JSX.
     []
   )
   const bill = initial(item.bill)
-  if (!item.bill)
-    return (
-      <p className="text-xs text-muted">No owner Bill/Act observation; legal status unknown.</p>
-    )
+  if (!item.bill) return <p className="text-xs text-muted">{t('noObservation')}</p>
   const use = async (): Promise<void> => {
     if (!approval || busy || !item.passage_ref) return
     const id = ++request.current
     setBusy(true)
     setApproval(false)
     setChecked(null)
-    setMessage('')
+    setMessage(null)
     try {
       const result = await api<Used>('POST', PATH + '/use', {
         source_id: item.source_id,
@@ -115,31 +112,32 @@ function BillObservationSummaryCurrent({ item }: { item: Existing }): React.JSX.
         throw Error('stale')
       setChecked(result)
     } catch {
-      if (request.current === id)
-        setMessage('Pending: current linked source or observation could not be rechecked.')
+      if (request.current === id) setMessage('recheckError')
     } finally {
       if (request.current === id) setBusy(false)
     }
   }
   return (
     <div className="space-y-2 rounded border border-line p-2 text-sm">
-      <p className="font-semibold">Owner-reported observation, not current legal status</p>
+      <p className="font-semibold">{t('disclaimer')}</p>
       <dl className="grid grid-cols-2 gap-1 text-xs">
-        <dt>Bill / Act name</dt>
-        <dd>{bill.name ?? 'Unknown'}</dd>
-        <dt>House (reported)</dt>
-        <dd>{bill.house ?? 'Unknown'}</dd>
-        <dt>Year</dt>
-        <dd>{bill.year ?? 'Unknown'}</dd>
-        <dt>Stage (reported)</dt>
-        <dd>{bill.stage ?? 'Unknown'}</dd>
-        <dt>Checked date (IST)</dt>
-        <dd>{bill.checked_on ?? 'Unknown'}</dd>
+        <dt>{t('name')}</dt>
+        <dd>{bill.name ?? t('unknown')}</dd>
+        <dt>{t('house')}</dt>
+        <dd>
+          {bill.house ? (houses.includes(bill.house) ? t(bill.house) : bill.house) : t('unknown')}
+        </dd>
+        <dt>{t('year')}</dt>
+        <dd>{bill.year ?? t('unknown')}</dd>
+        <dt>{t('stage')}</dt>
+        <dd>
+          {bill.stage ? (stages.includes(bill.stage) ? t(bill.stage) : bill.stage) : t('unknown')}
+        </dd>
+        <dt>{t('checkedDate')}</dt>
+        <dd>{bill.checked_on ?? t('unknown')}</dd>
       </dl>
       {item.bill_source_current !== true && (
-        <p className="text-xs text-danger">
-          Saved headline changed or cannot be checked; review again.
-        </p>
+        <p className="text-xs text-danger">{t('sourceChanged')}</p>
       )}
       {!!item.passage_ref && (
         <>
@@ -151,20 +149,18 @@ function BillObservationSummaryCurrent({ item }: { item: Existing }): React.JSX.
               onChange={(e) => {
                 setApproval(e.target.checked)
                 setChecked(null)
-                setMessage('')
+                setMessage(null)
               }}
             />{' '}
-            Recheck this saved local source for revision
+            {t('recheckConsent')}
           </label>
           <Button disabled={!approval || busy} onClick={() => void use()}>
-            Recheck Bill passage
+            {t('recheck')}
           </Button>
         </>
       )}
-      {!item.passage_ref && (
-        <p className="text-xs text-muted">No checked local passage attached.</p>
-      )}
-      {message && <p role="status">{message}</p>}
+      {!item.passage_ref && <p className="text-xs text-muted">{t('noPassage')}</p>}
+      {message && <p role="status">{t(message)}</p>}
       {checked?.passage && <Quote passage={checked.passage} />}
     </div>
   )
@@ -180,10 +176,11 @@ export function BillSuggestions({ onAdded }: { onAdded: () => void }): React.JSX
 }
 
 function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX.Element | null {
+  const t = useCaBillText()
   const [items, setItems] = useState<Suggestions['items']>([])
   const [notices, setNotices] = useState<NonNullable<Suggestions['notices']>>([])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CaBillKey | null>(null)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -204,7 +201,7 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
   async function decide(id: string, action: 'add' | 'dismiss' | 'dismiss-notice'): Promise<void> {
     if (busy) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       const result = await api<Suggestions>('POST', `${PATH}/suggestions/${id}`, {
         action,
@@ -215,31 +212,29 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
       setNotices(Array.isArray(result.notices) ? result.notices : [])
       if (action === 'add') onAdded()
     } catch {
-      if (alive.current) setError('This suggestion could not be saved. Reopen the page and retry.')
+      if (alive.current) setError('suggestionError')
     } finally {
       if (alive.current) setBusy(false)
     }
   }
   if (items.length === 0 && notices.length === 0 && !error) return null
   return (
-    <Card role="region" aria-label="Bill suggestions" className="space-y-3">
+    <Card role="region" aria-label={t('suggestions')} className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold">Bill suggestions</h2>
-        <p className="mt-1 text-sm text-muted">
-          Names found by a live check. Adding one saves it to your bill tracker with house and stage
-          unknown; dismissing one hides it for good. Row words and status changes are unconfirmed
-          candidates from the list page, not confirmed facts.
-        </p>
+        <h2 className="text-lg font-semibold">{t('suggestions')}</h2>
+        <p className="mt-1 text-sm text-muted">{t('suggestionsHelp')}</p>
       </div>
       {notices.length > 0 && (
         <ul className="space-y-2">
           {notices.map((notice) => (
             <li key={notice.id} className="space-y-1 rounded border border-line p-2 text-sm">
-              <p className="font-medium">Unconfirmed status change: {notice.title}</p>
+              <p className="font-medium">{t('statusChange', { title: notice.title })}</p>
               <p className="text-xs text-muted">
-                List row said “{notice.previous_status}”, now says “{notice.new_status}” (
-                {notice.source_name}). Your saved observation was not changed; open the bill page to
-                check before recording anything.
+                {t('rowChange', {
+                  previous: notice.previous_status,
+                  next: notice.new_status,
+                  source: notice.source_name
+                })}
               </p>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -248,15 +243,15 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open bill page
+                  {t('openBillPage')}
                 </a>
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  aria-label={`Dismiss status notice: ${notice.title}`}
+                  aria-label={t('dismissNoticeName', { title: notice.title })}
                   onClick={() => void decide(notice.id, 'dismiss-notice')}
                 >
-                  Dismiss notice
+                  {t('dismissNotice')}
                 </Button>
               </div>
             </li>
@@ -265,7 +260,7 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {t(error)}
         </p>
       )}
       <ul className="max-h-96 divide-y divide-line overflow-auto">
@@ -281,23 +276,23 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
             </a>
             <p className="text-xs text-muted">{item.source_name}</p>
             {!!item.row_context && (
-              <p className="text-xs text-muted">Row words (unconfirmed): {item.row_context}</p>
+              <p className="text-xs text-muted">{t('rowWords', { context: item.row_context })}</p>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={busy}
-                aria-label={`Add to bill tracker: ${item.title}`}
+                aria-label={t('addName', { title: item.title })}
                 onClick={() => void decide(item.id, 'add')}
               >
-                Add to bill tracker
+                {t('add')}
               </Button>
               <Button
                 variant="ghost"
                 disabled={busy}
-                aria-label={`Dismiss: ${item.title}`}
+                aria-label={t('dismissName', { title: item.title })}
                 onClick={() => void decide(item.id, 'dismiss')}
               >
-                Dismiss
+                {t('dismiss')}
               </Button>
             </div>
           </li>
@@ -315,11 +310,9 @@ type BillFormProps = {
 }
 
 export function BillObservationForm(props: BillFormProps): React.JSX.Element {
+  const t = useCaBillText()
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
-  if (privacyPending || privacyUncertain)
-    return (
-      <p className="text-xs text-muted">Bill source review hidden pending privacy verification.</p>
-    )
+  if (privacyPending || privacyUncertain) return <p className="text-xs text-muted">{t('hidden')}</p>
   return <BillObservationFormCurrent key={privacyRevision} {...props} />
 }
 
@@ -329,6 +322,7 @@ function BillObservationFormCurrent({
   disabled,
   onChanged
 }: BillFormProps): React.JSX.Element {
+  const t = useCaBillText()
   const [opened, setOpened] = useState(false)
   const [current, setCurrent] = useState<Snapshot | null>(null)
   const [value, setValue] = useState(() => initial(previous?.bill))
@@ -342,7 +336,7 @@ function BillObservationFormCurrent({
   const [sourceBusy, setSourceBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<CaBillKey | null>(null)
   const sequence = useRef(0),
     lock = useRef(false)
   useEffect(
@@ -361,16 +355,14 @@ function BillObservationFormCurrent({
     const id = ++sequence.current,
       alive = (): boolean => sequence.current === id
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     try {
       await fn(alive)
     } catch {
       if (alive()) {
         setStale(true)
         setApproval(false)
-        setMessage(
-          'Could not confirm current Bill register. Close and reopen after refreshing the tracker.'
-        )
+        setMessage('registerError')
       }
     } finally {
       lock.current = false
@@ -405,10 +397,7 @@ function BillObservationFormCurrent({
     disabled || busy || stale || !current || !approval || sourceBusy || !validYear
   const fields = { ...value, name: value.name?.trim() || null, year: year ? Number(year) : null }
   return (
-    <section
-      aria-label="Bill and Act revision register"
-      className="mt-3 rounded border border-line p-3 space-y-2"
-    >
+    <section aria-label={t('register')} className="mt-3 rounded border border-line p-3 space-y-2">
       <Button
         disabled={disabled || busy || sourceBusy}
         aria-expanded={opened}
@@ -420,18 +409,14 @@ function BillObservationFormCurrent({
           } else open()
         }}
       >
-        {opened ? 'Close Bill observation' : 'Review Bill / Act observation'}
+        {t(opened ? 'close' : 'open')}
       </Button>
       {opened && (
         <>
-          <p className="text-xs text-muted">
-            Record only your own review of this saved headline. Unknown fields stay unknown.
-            Conflicting headlines are separate observations, never combined into an official status
-            or timeline.
-          </p>
-          {message && <p role="status">{message}</p>}
+          <p className="text-xs text-muted">{t('formHelp')}</p>
+          {message && <p role="status">{t(message)}</p>}
           <label className="block text-sm">
-            Bill / Act name
+            {t('name')}
             <input
               className={field}
               maxLength={200}
@@ -442,21 +427,23 @@ function BillObservationFormCurrent({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="text-sm">
-              Reported house
+              {t('reportedHouse')}
               <select
                 className={field}
                 value={value.house ?? ''}
                 disabled={busy || stale}
                 onChange={(e) => change('house', houses.find((h) => h === e.target.value) ?? null)}
               >
-                <option value="">Unknown</option>
+                <option value="">{t('unknown')}</option>
                 {houses.map((h) => (
-                  <option key={h}>{h}</option>
+                  <option key={h} value={h}>
+                    {t(h)}
+                  </option>
                 ))}
               </select>
             </label>
             <label className="text-sm">
-              Reported year
+              {t('reportedYear')}
               <input
                 className={field}
                 type="number"
@@ -471,21 +458,23 @@ function BillObservationFormCurrent({
               />
             </label>
             <label className="text-sm">
-              Reported stage
+              {t('reportedStage')}
               <select
                 className={field}
                 value={value.stage ?? ''}
                 disabled={busy || stale}
                 onChange={(e) => change('stage', stages.find((s) => s === e.target.value) ?? null)}
               >
-                <option value="">Unknown</option>
+                <option value="">{t('unknown')}</option>
                 {stages.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {t(s)}
+                  </option>
                 ))}
               </select>
             </label>
             <label className="text-sm">
-              Owner checked date (IST)
+              {t('ownerDate')}
               <input
                 className={field}
                 type="date"
@@ -496,7 +485,7 @@ function BillObservationFormCurrent({
             </label>
           </div>
           <label className="block text-sm">
-            Revisit date (IST, optional)
+            {t('revisit')}
             <input
               className={field}
               type="date"
@@ -509,7 +498,7 @@ function BillObservationFormCurrent({
             />
           </label>
           <label className="block text-sm">
-            Private Bill note
+            {t('note')}
             <textarea
               className={field}
               maxLength={1000}
@@ -543,7 +532,7 @@ function BillObservationFormCurrent({
                   setApproval(false)
                 }}
               />{' '}
-              Clear saved local passage receipt
+              {t('clearReceipt')}
             </label>
           )}
           <label className="flex gap-2 text-sm">
@@ -553,7 +542,7 @@ function BillObservationFormCurrent({
               checked={approval}
               onChange={(e) => setApproval(e.target.checked)}
             />{' '}
-            I confirm these owner-reported fields, not a verified legal status.
+            {t('confirm')}
           </label>
           <Button
             disabled={savingDisabled}
@@ -589,7 +578,7 @@ function BillObservationFormCurrent({
               })
             }
           >
-            Save owner Bill observation
+            {t('save')}
           </Button>
           {previous?.bill &&
             (removing ? (
@@ -615,10 +604,10 @@ function BillObservationFormCurrent({
                     })
                   }
                 >
-                  Confirm removal of Bill observation and note
+                  {t('confirmRemoval')}
                 </Button>
                 <Button disabled={busy} onClick={() => setRemoving(false)}>
-                  Keep observation
+                  {t('keep')}
                 </Button>
               </div>
             ) : (
@@ -629,7 +618,7 @@ function BillObservationFormCurrent({
                   setApproval(false)
                 }}
               >
-                Remove Bill observation
+                {t('remove')}
               </Button>
             ))}
         </>

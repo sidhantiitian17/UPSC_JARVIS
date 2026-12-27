@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { StudyProfileApi, StudyProfileStatus } from '@jarvis/shared/src/ipc-ext/study-profile'
 import { afterEach, beforeEach, expect, it, vi, type Mocked } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { DatabasePanel } from './database-panel'
 import { FullCopyPanel } from './full-copy-panel'
 import { RestorePanel } from './restore-panel'
@@ -131,4 +132,119 @@ it('shows sizes first, then copies only what is ticked and says what was left ou
   await userEvent.click(screen.getByRole('button', { name: 'Save full copy' }))
   expect(api.exportFull).toHaveBeenCalledExactlyOnceWith({ pdfs: false, notes: true })
   expect(await screen.findByText(/0 PDFs and 7 notes copied; 1 left out/)).toBeInTheDocument()
+})
+
+it('keeps restore separate from switching database across locale changes', async () => {
+  restore.mockClear().mockResolvedValueOnce({ kind: 'restored', path: '/fake/नया.db' })
+  api.useRestored.mockResolvedValueOnce({ kind: 'cancelled' })
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <RestorePanel />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  view.rerender(show('hi'))
+  expect(screen.getByRole('heading', { name: 'निजी अध्ययन बैकअप वापस लाएँ' })).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'यह डेटाबेस इस्तेमाल करें और फिर शुरू करें' })
+  ).toBeNull()
+  expect(restore).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'नए डेटाबेस में वापस लाएँ' }))
+  expect(await screen.findByText('नया डेटाबेस वापस आ गया')).toBeInTheDocument()
+  expect(screen.getByText('/fake/नया.db')).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText('Your active profile remains unchanged.')).toBeInTheDocument()
+  expect(restore).toHaveBeenCalledExactlyOnceWith()
+  expect(api.useRestored).not.toHaveBeenCalled()
+  view.rerender(show('hi'))
+  await userEvent.click(
+    screen.getByRole('button', { name: 'यह डेटाबेस इस्तेमाल करें और फिर शुरू करें' })
+  )
+  expect(api.useRestored).toHaveBeenCalledExactlyOnceWith('last')
+  expect(
+    await screen.findByText('डेटाबेस नहीं बदला। वही डेटाबेस इस्तेमाल में है।')
+  ).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText('Not switched. The same database stays in use.')).toBeInTheDocument()
+  expect(api.useRestored).toHaveBeenCalledExactlyOnceWith('last')
+})
+
+it('preserves full-copy preview and exact selected content through locale changes', async () => {
+  api.exportFull.mockResolvedValue({
+    kind: 'saved',
+    path: '/fake/full.zip',
+    pdfs: 0,
+    notes: 7,
+    left_out: 1
+  })
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <FullCopyPanel />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  view.rerender(show('hi'))
+  expect(
+    screen.getByRole('heading', { name: 'PDFs और vault notes सहित पूरी कॉपी' })
+  ).toBeInTheDocument()
+  expect(api.plan).not.toHaveBeenCalled()
+  expect(api.exportFull).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'पहले आकार देखें' }))
+  expect(await screen.findByText('कुल अधिकतम 12.0 MB')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('checkbox', { name: /PDFs: 4/ }))
+  view.rerender(show('en'))
+  expect(screen.getByText('Up to 2.0 MB in total')).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /PDFs: 4/ })).not.toBeChecked()
+  expect(api.plan).toHaveBeenCalledExactlyOnceWith()
+  expect(api.exportFull).not.toHaveBeenCalled()
+  view.rerender(show('hi'))
+  await userEvent.click(screen.getByRole('button', { name: 'पूरी कॉपी सहेजें' }))
+  expect(api.exportFull).toHaveBeenCalledExactlyOnceWith({ pdfs: false, notes: true })
+  expect(await screen.findByText('पूरी कॉपी सहेजी गई')).toBeInTheDocument()
+  expect(screen.getByText('/fake/full.zip')).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText(/0 PDFs and 7 notes copied; 1 left out/)).toBeInTheDocument()
+  expect(api.exportFull).toHaveBeenCalledExactlyOnceWith({ pdfs: false, notes: true })
+})
+
+it('changes database panel locale without choosing files, status refetch or switching databases', async () => {
+  api.use.mockResolvedValueOnce({ kind: 'cancelled' })
+  api.useRestored.mockResolvedValueOnce({ kind: 'invalid', message: 'Raw refusal detail.' })
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <DatabasePanel />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  expect(await screen.findByText('Original database (used before)')).toBeInTheDocument()
+  expect(api.status).toHaveBeenCalledExactlyOnceWith()
+  view.rerender(show('hi'))
+  expect(
+    screen.getByRole('heading', { name: 'इस्तेमाल हो रहा अध्ययन डेटाबेस' })
+  ).toBeInTheDocument()
+  const rows = within(screen.getByRole('list', { name: 'अध्ययन डेटाबेस' })).getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent('मूल डेटाबेस (पहले इस्तेमाल हुआ)')
+  expect(rows[1]).toHaveTextContent('वापस लाया डेटाबेस (इस्तेमाल में)')
+  expect(rows[0]).toHaveTextContent('/app/jarvis.db')
+  expect(rows[1]).toHaveTextContent('/app/profiles/p-1/jarvis.db')
+  expect(within(rows[1]).queryByRole('button')).toBeNull()
+  expect(api.status).toHaveBeenCalledExactlyOnceWith()
+  expect(api.use).not.toHaveBeenCalled()
+  expect(api.useRestored).not.toHaveBeenCalled()
+  await userEvent.click(within(rows[0]).getByRole('button'))
+  expect(api.use).toHaveBeenCalledExactlyOnceWith('original')
+  expect(
+    await screen.findByText('डेटाबेस नहीं बदला। वही डेटाबेस इस्तेमाल में है।')
+  ).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText('Not switched. The same database stays in use.')).toBeInTheDocument()
+  expect(api.use).toHaveBeenCalledTimes(1)
+  expect(api.useRestored).not.toHaveBeenCalled()
+  view.rerender(show('hi'))
+  await userEvent.click(screen.getByRole('button', { name: 'वापस लाया डेटाबेस चुनें' }))
+  expect(api.useRestored).toHaveBeenCalledExactlyOnceWith('choose')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'डेटाबेस नहीं बदला। Raw refusal detail.'
+  )
+  expect(api.status).toHaveBeenCalledExactlyOnceWith()
 })

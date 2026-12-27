@@ -591,16 +591,18 @@ it('opens a verified cited page, highlights only measured text, and clears on na
       resume: () => {},
       stop: () => {}
     }
-    const layout = (state: TimerApi['state']): React.JSX.Element => (
-      <TimerContext.Provider value={{ ...timer, state }}>
-        <ReaderView
-          documentId={7}
-          engine={engine}
-          onBack={() => {}}
-          initialPage={2}
-          initialCitation={citation}
-        />
-      </TimerContext.Provider>
+    const layout = (state: TimerApi['state'], locale: 'en' | 'hi' = 'en'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <TimerContext.Provider value={{ ...timer, state }}>
+          <ReaderView
+            documentId={7}
+            engine={engine}
+            onBack={() => {}}
+            initialPage={2}
+            initialCitation={citation}
+          />
+        </TimerContext.Provider>
+      </LocaleProvider>
     )
     const view = render(layout(IDLE))
     expect(
@@ -613,6 +615,16 @@ it('opens a verified cited page, highlights only measured text, and clears on na
       width: '80px',
       height: '10px'
     })
+    const beforeLocaleSwitch = api.mock.calls.length
+    view.rerender(layout(IDLE, 'hi'))
+    expect(screen.getByRole('region', { name: 'सत्यापित चयनित स्रोत' })).toHaveTextContent(quote)
+    expect(screen.getByTestId('citation-highlight-rect')).toHaveStyle({ left: '10px' })
+    expect(api).toHaveBeenCalledTimes(beforeLocaleSwitch)
+    view.rerender(layout(IDLE))
+    expect(screen.getByRole('region', { name: 'Verified selected source' })).toHaveTextContent(
+      quote
+    )
+    expect(api).toHaveBeenCalledTimes(beforeLocaleSwitch)
     view.rerender(
       layout({ status: 'expired', kind: 'focus', totalMs: 3_000_000, focusedMs: 3_000_000 })
     )

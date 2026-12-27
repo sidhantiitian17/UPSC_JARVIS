@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PrivacyPanel } from './privacy-panel'
 import { FEED_KEY } from '../lecture/feed'
 import { GateProvider, useGate } from '../gate/gate-host'
@@ -372,4 +373,82 @@ it('never exposes a stale summary after remount during an admitted deletion', as
     expect(screen.getByRole('button', { name: 'Delete Library text' })).toBeDisabled()
   )
   expect(api.mock.calls.filter(([req]) => req.method === 'DELETE')).toHaveLength(1)
+})
+
+function localizedPrivacy(locale: 'en' | 'hi'): React.JSX.Element {
+  return (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter>
+        <GateProvider>
+          <main id="main-content" tabIndex={-1}>
+            <PrivacyPanel />
+          </main>
+        </GateProvider>
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+}
+
+it('keeps the exact deletion request and focus across locale switches until explicit confirmation', async () => {
+  const api = setup()
+  const view = render(localizedPrivacy('en'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete Review cards' }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Delete Review cards?' })
+  expect(dialog).toHaveTextContent('Delete Review cards? 40 items will be removed.')
+  expect(dialog).toHaveTextContent('Be careful.')
+  expect(within(dialog).getByRole('button', { name: 'Keep my data' })).toHaveFocus()
+  const before = api.mock.calls.length
+  view.rerender(localizedPrivacy('hi'))
+  const hiDialog = screen.getByRole('alertdialog', { name: 'Review cards हटाएँ?' })
+  expect(hiDialog).toHaveTextContent('Review cards हटाएँ? 40 आइटम हट जाएँगे।')
+  expect(hiDialog).toHaveTextContent('Be careful.')
+  expect(within(hiDialog).getByRole('button', { name: 'मेरा डेटा रखें' })).toHaveFocus()
+  expect(api).toHaveBeenCalledTimes(before)
+  view.rerender(localizedPrivacy('en'))
+  expect(screen.getByRole('alertdialog', { name: 'Delete Review cards?' })).toHaveTextContent(
+    '40 items'
+  )
+  expect(api).toHaveBeenCalledTimes(before)
+  view.rerender(localizedPrivacy('hi'))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'मेरा डेटा रखें' })
+  )
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(api.mock.calls.filter(([req]) => req.method === 'DELETE')).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Review cards हटाएँ' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'स्थायी रूप से हटाएँ' })
+  )
+  await waitFor(() =>
+    expect(api.mock.calls.filter(([req]) => req.method === 'DELETE')).toEqual([
+      [
+        {
+          method: 'DELETE',
+          path: '/privacy/review?confirm=yes',
+          body: undefined
+        }
+      ]
+    ])
+  )
+  expect(await screen.findByText(/^0 आइटम/)).toBeInTheDocument()
+})
+
+it('localizes the local lecture warning but never authorizes a changed list across a locale switch', async () => {
+  const api = setup()
+  localStorage.setItem(FEED_KEY, 'old-list')
+  localStorage.setItem('other-study-state', 'keep')
+  const view = render(localizedPrivacy('en'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Clear local lecture list' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'a list kept with another study database stays with it'
+  )
+  localStorage.setItem(FEED_KEY, 'new-list')
+  view.rerender(localizedPrivacy('hi'))
+  const dialog = screen.getByRole('alertdialog', { name: 'स्थानीय लेक्चर सूची हटाएँ?' })
+  expect(dialog).toHaveTextContent('दूसरे अध्ययन डेटाबेस के साथ सहेजी सूची उसी के साथ रहती है।')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'स्थायी रूप से हटाएँ' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(localStorage.getItem(FEED_KEY)).toBe('new-list')
+  expect(localStorage.getItem('other-study-state')).toBe('keep')
+  expect(api.mock.calls.filter(([req]) => req.method === 'DELETE')).toHaveLength(0)
 })

@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, ApiError } from '../api/client'
+import { useCaPracticeText, type CaPracticePromptKey } from '../i18n/screens/ca-practice-prompts'
 import { Button } from '../components/ui/button'
 
 type Quiz = components['schemas']['DailyQuizOut']
-const ORIGIN = {
-  today: 'From this day',
-  prior_week: 'Top-up from the previous week',
-  prior_30d: 'Top-up from the previous 30 days'
-} as const
+const origins = ['today', 'prior_week', 'prior_30d'] as const
 const QUIZ = '/current-affairs/daily/quiz'
 
 export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
+  const t = useCaPracticeText()
   const [quiz, setQuiz] = useState<Quiz | null>(null)
   const [choices, setChoices] = useState<(number | null)[]>([])
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string | { key: CaPracticePromptKey } | null>(null)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -28,7 +26,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
         setChoices(found?.questions.map(() => null) ?? [])
       })
       .catch(() => {
-        if (mounted.current) setError('Could not load the quiz of this day.')
+        if (mounted.current) setError({ key: 'quizLoadError' })
       })
       .finally(() => {
         if (mounted.current) setReady(true)
@@ -41,7 +39,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
   async function run(path: string, body: object): Promise<void> {
     if (busy) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       const next = await api<Quiz>('POST', path, body)
       if (!mounted.current) return
@@ -51,7 +49,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
       if (!mounted.current) return
       const text =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-      setError(typeof text === 'string' ? text : 'The quiz did not work. Try again.')
+      setError(typeof text === 'string' ? text : { key: 'quizError' })
     } finally {
       if (mounted.current) setBusy(false)
     }
@@ -63,18 +61,14 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
   const answered = choices.filter((choice) => choice !== null).length
 
   return (
-    <section aria-label="Daily quiz" className="space-y-3 border-t border-line pt-3">
+    <section aria-label={t('quiz')} className="space-y-3 border-t border-line pt-3">
       <div>
-        <h3 className="font-semibold">Daily quiz</h3>
-        <p className="mt-1 text-xs text-muted">
-          Ten questions from the exact words of saved news when enough is saved: blanks and headline
-          matches from this day first, topped up from the previous week and then the previous 30
-          days. It checks what the publisher wrote, not whether it is true. No XP or study credit.
-        </p>
+        <h3 className="font-semibold">{t('quiz')}</h3>
+        <p className="mt-1 text-xs text-muted">{t('quizHelp')}</p>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {typeof error === 'string' ? error : t(error.key)}
         </p>
       )}
       {quiz?.notice && (
@@ -84,7 +78,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
       )}
       {done && (
         <p role="status" className="font-medium">
-          Practice score: {quiz.correct} of {quiz.questions.length}
+          {t('score', { correct: quiz.correct ?? '', total: quiz.questions.length })}
         </p>
       )}
       {quiz && (
@@ -109,26 +103,21 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
                       />
                       <span>
                         {option}
-                        {result?.choice === index && ' (your choice)'}
-                        {result?.answer_index === index && ' (in the source)'}
+                        {result?.choice === index && ` ${t('yourChoice')}`}
+                        {result?.answer_index === index && ` ${t('inSource')}`}
                       </span>
                     </label>
                   ))}
                 </fieldset>
                 <p className="text-xs text-muted">
-                  {question.kind === 'headline_match' ? 'Headline match' : 'Fill in the blank'} ·{' '}
-                  {ORIGIN[question.origin]}
+                  {t(question.kind === 'headline_match' ? 'headlineMatch' : 'blank')} ·{' '}
+                  {origins.includes(question.origin) ? t(question.origin) : ''}
                 </p>
-                {question.by === 'ai' && (
-                  <p className="text-xs text-muted">
-                    AI chose this blank and the wrong options; AI-generated choices are not
-                    verified. The answer is from the source.
-                  </p>
-                )}
+                {question.by === 'ai' && <p className="text-xs text-muted">{t('aiDisclosure')}</p>}
                 {result && (
                   <div className="mt-1 text-xs text-muted">
                     <p>
-                      {result.correct ? 'Correct.' : result.choice === null ? 'Skipped.' : 'Wrong.'}
+                      {t(result.correct ? 'correct' : result.choice === null ? 'skipped' : 'wrong')}
                     </p>
                     <blockquote className="mt-1 break-words border-l-2 border-line pl-2">
                       {result.source_quote}
@@ -139,7 +128,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Source: {result.title}
+                      {t('source', { title: result.title })}
                     </a>
                   </div>
                 )}
@@ -155,16 +144,16 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
             disabled={busy || answered === 0}
             onClick={() => void run(`${QUIZ}/answers`, { day, quiz_id: quiz.quiz_id, choices })}
           >
-            Submit {answered} of {quiz.questions.length}
+            {t('submit', { answered, total: quiz.questions.length })}
           </Button>
         )}
         {(!quiz || done) && (
           <>
             <Button variant="primary" disabled={busy || !ready} onClick={() => make(false)}>
-              {busy ? 'Making the quiz…' : quiz ? 'New quiz for this day' : 'Start quiz'}
+              {t(busy ? 'making' : quiz ? 'newQuiz' : 'startQuiz')}
             </Button>
             <Button disabled={busy || !ready} onClick={() => make(true)}>
-              {quiz ? 'New quiz with AI help' : 'Start with AI help'}
+              {t(quiz ? 'newAi' : 'startAi')}
             </Button>
           </>
         )}

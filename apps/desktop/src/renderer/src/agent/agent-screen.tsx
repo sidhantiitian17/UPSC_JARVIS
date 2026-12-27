@@ -100,7 +100,7 @@ export function AgentScreen(): React.JSX.Element {
           {error}
         </p>
       )}
-      <div className="flex h-[calc(100vh-10rem)] min-h-[28rem] gap-6 max-[1100px]:h-auto max-[1100px]:flex-col">
+      <div className="flex h-[calc(100vh-10rem-var(--band,0px))] min-h-[28rem] gap-6 max-[1100px]:h-auto max-[1100px]:flex-col">
         <ChatList />
         <ChatView />
       </div>

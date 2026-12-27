@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { GateProvider, useGate } from '../gate/gate-host'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PyqScreen } from './pyq-screen'
 
 const paper = (over: object = {}): object => ({
@@ -1426,4 +1427,42 @@ describe('PYQ screen', () => {
       .at(-1)?.[0]
     expect(saveRequest?.body).not.toHaveProperty('answer')
   })
+})
+
+it('localizes the PYQ workspace and editor in place without changing the original answer data', async () => {
+  const api = setup({ papers: [paper()], questions: [q()] })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PyqScreen />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Prelims 2023 gs-paper-1' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open question 1' }))
+  expect(screen.getByRole('textbox', { name: 'Question text' })).toHaveValue(
+    'Consider the following trees'
+  )
+  const before = api.mock.calls.length
+  rerender(view('hi'))
+  expect(screen.getByRole('textbox', { name: 'प्रश्न का टेक्स्ट' })).toHaveValue(
+    'Consider the following trees'
+  )
+  expect(screen.getByRole('textbox', { name: 'विकल्प a' })).toHaveValue('Only one')
+  expect(screen.getByText('स्रोत: https://www.upsc.gov.in/x.pdf')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(before)
+  fireEvent.change(screen.getByRole('combobox', { name: 'उत्तर' }), { target: { value: 'b' } })
+  fireEvent.click(screen.getByRole('button', { name: 'सहेजें' }))
+  expect(await screen.findByText('सहेज दिया।')).toBeVisible()
+  expect(api).toHaveBeenCalledWith({
+    method: 'PUT',
+    path: '/pyq/questions/PRE-2023-GS1-001',
+    body: {
+      stem: 'Consider the following trees',
+      options: ['Only one', 'Only two', 'All three', 'None'],
+      answer: 'b'
+    }
+  })
+  rerender(view('en'))
+  expect(screen.getByText('Saved.')).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'Answer' })).toHaveValue('b')
 })

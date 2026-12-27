@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type PyqSource } from '../api/client'
 import { SourcePanel } from './source-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const mock = vi.hoisted(() => ({
   find: vi.fn(),
@@ -141,4 +142,34 @@ describe('saved local source comparison', () => {
     expect(screen.getByRole('button', { name: /find local passages/i })).toBeEnabled()
     expect(screen.queryByText(coast.text)).not.toBeInTheDocument()
   })
+})
+
+it('switches source comparison copy EN-HI-EN without losing selected citations or changing passage text', async () => {
+  mock.find.mockResolvedValue({ saved: [coast, water], suggestions: [unsaved] })
+  mock.compare.mockResolvedValue(record)
+  mock.locked = false
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SourcePanel questionId="sample-id" />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await click(screen.getByRole('button', { name: 'Find local passages' }))
+  await click(screen.getByRole('checkbox', { name: 'Compare Coastal notes, page 2' }))
+  const lookups = mock.find.mock.calls.length
+  rerender(view('hi'))
+  expect(
+    screen.getByRole('checkbox', { name: 'Coastal notes, पृष्ठ 2 की तुलना करें' })
+  ).toBeChecked()
+  expect(screen.getByText(coast.text)).toBeVisible()
+  expect(mock.find).toHaveBeenCalledTimes(lookups)
+  await click(screen.getByRole('checkbox', { name: 'Water survey, पृष्ठ 3 की तुलना करें' }))
+  await click(screen.getByRole('button', { name: 'चुने हुए अंशों की तुलना करें' }))
+  const area = screen.getByRole('region', { name: 'सहेजे गए स्रोतों की तुलना' })
+  expect(within(area).getByText(water.text)).toBeVisible()
+  await click(within(area).getByRole('button', { name: 'Water survey, पृष्ठ 3 खोलें' }))
+  expect(mock.compare).toHaveBeenLastCalledWith('sample-id', [1, 2])
+  expect(mock.openPage).toHaveBeenLastCalledWith({ documentId: 22, page: 3 })
+  rerender(view('en'))
+  expect(screen.getByRole('region', { name: 'Saved source comparison' })).toBeVisible()
 })

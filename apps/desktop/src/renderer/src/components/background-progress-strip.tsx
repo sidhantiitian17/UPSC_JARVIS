@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { BACKGROUND_PROGRESS_EN } from '../i18n/screens/background-progress'
+import {
+  BACKGROUND_PROGRESS_MESSAGES,
+  type BackgroundProgressKey
+} from '../i18n/screens/background-progress'
+import { useLocale } from '../i18n/locale-context'
+import { screenText } from '../i18n/screens/types'
 import { useOptionalBackgroundProgress } from '../background-progress/progress-context'
 import {
   computePercent,
@@ -9,22 +14,24 @@ import {
 } from '../background-progress/progress-model'
 import { Button } from './ui/button'
 
-function etaText(task: BackgroundTask, now: number, historicalMs?: number): string {
+type Copy = (key: BackgroundProgressKey, vars?: Record<string, string | number>) => string
+
+function etaText(copy: Copy, task: BackgroundTask, now: number, historicalMs?: number): string {
   const eta = estimateEta(task, now, historicalMs)
   if (eta.kind === 'seconds') {
-    return BACKGROUND_PROGRESS_EN.etaAboutSeconds.replace('{value}', String(eta.value))
+    return copy('etaAboutSeconds', { value: eta.value })
   }
   if (eta.kind === 'minutes') {
-    return BACKGROUND_PROGRESS_EN.etaAboutMinutes.replace('{value}', String(eta.value))
+    return copy('etaAboutMinutes', { value: eta.value })
   }
-  if (eta.kind === 'longer') return BACKGROUND_PROGRESS_EN.etaLonger
-  return BACKGROUND_PROGRESS_EN.etaUnknown
+  if (eta.kind === 'longer') return copy('etaLonger')
+  return copy('etaUnknown')
 }
 
-function stateBadge(state: BackgroundTask['state']): string {
-  if (state === 'completed') return BACKGROUND_PROGRESS_EN.stateCompleted
-  if (state === 'failed') return BACKGROUND_PROGRESS_EN.stateFailed
-  if (state === 'canceled') return BACKGROUND_PROGRESS_EN.stateCanceled
+function stateBadge(copy: Copy, state: BackgroundTask['state']): string {
+  if (state === 'completed') return copy('stateCompleted')
+  if (state === 'failed') return copy('stateFailed')
+  if (state === 'canceled') return copy('stateCanceled')
   return ''
 }
 
@@ -33,6 +40,8 @@ export function BackgroundProgressStrip({
 }: {
   compact?: boolean
 }): React.JSX.Element | null {
+  const { locale } = useLocale()
+  const copy: Copy = (key, vars) => screenText(BACKGROUND_PROGRESS_MESSAGES, locale, key, vars)
   const ctx = useOptionalBackgroundProgress()
   const [now, setNow] = useState<number>(() => Date.now())
   const active = Boolean(ctx?.hasActiveTasks)
@@ -48,7 +57,7 @@ export function BackgroundProgressStrip({
 
   return (
     <section
-      aria-label={BACKGROUND_PROGRESS_EN.regionLabel}
+      aria-label={copy('regionLabel')}
       className="mb-4 flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm"
     >
       {/* Only announce state transitions (done/failed/canceled), never every progress tick. */}
@@ -59,7 +68,7 @@ export function BackgroundProgressStrip({
       {tasks.map((task) => {
         const pct = computePercent(task)
         const running = task.state === 'running'
-        const badge = stateBadge(task.state)
+        const badge = stateBadge(copy, task.state)
         const showCancel = running && task.cancelable && canCancel(task.id)
 
         return (
@@ -68,7 +77,7 @@ export function BackgroundProgressStrip({
               <div className="flex min-w-0 flex-wrap items-baseline gap-2">
                 <span className="truncate font-semibold text-fg">{task.title}</span>
                 {running ? (
-                  <span className="text-xs text-muted">{formatProgressSummary(task)}</span>
+                  <span className="text-xs text-muted">{formatProgressSummary(task, locale)}</span>
                 ) : (
                   <span className="text-xs font-medium text-muted">
                     {badge}
@@ -80,27 +89,27 @@ export function BackgroundProgressStrip({
               <div className="flex items-center gap-2">
                 {running && !compact && (
                   <span className="text-xs text-muted">
-                    {etaText(task, Math.max(now, task.updatedAt), historyMs[task.kind])}
+                    {etaText(copy, task, Math.max(now, task.updatedAt), historyMs[task.kind])}
                   </span>
                 )}
                 {showCancel && (
                   <Button
                     type="button"
                     variant="ghost"
-                    aria-label={BACKGROUND_PROGRESS_EN.cancelAria.replace('{title}', task.title)}
+                    aria-label={copy('cancelAria', { title: task.title })}
                     onClick={() => cancelTask(task.id)}
                   >
-                    {BACKGROUND_PROGRESS_EN.cancel}
+                    {copy('cancel')}
                   </Button>
                 )}
                 {!running && (
                   <Button
                     type="button"
                     variant="ghost"
-                    aria-label={BACKGROUND_PROGRESS_EN.dismissAria.replace('{title}', task.title)}
+                    aria-label={copy('dismissAria', { title: task.title })}
                     onClick={() => dismissTask(task.id)}
                   >
-                    {BACKGROUND_PROGRESS_EN.dismiss}
+                    {copy('dismiss')}
                   </Button>
                 )}
               </div>
@@ -125,10 +134,8 @@ export function BackgroundProgressStrip({
 
             {running && !compact && (
               <p className="text-xs text-muted">
-                {BACKGROUND_PROGRESS_EN.keepOpen}{' '}
-                {task.closeBehavior === 'resumes'
-                  ? BACKGROUND_PROGRESS_EN.closeResumes
-                  : BACKGROUND_PROGRESS_EN.closeStops}
+                {copy('keepOpen')}{' '}
+                {task.closeBehavior === 'resumes' ? copy('closeResumes') : copy('closeStops')}
               </p>
             )}
           </div>

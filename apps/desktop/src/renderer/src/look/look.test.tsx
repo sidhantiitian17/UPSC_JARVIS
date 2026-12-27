@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { LookBackdrop } from './look-backdrop'
-import { showLookPictures } from './use-look-pictures'
+import { showLookPictures, useLookPictures } from './use-look-pictures'
 import { WindowButtons } from './window-buttons'
 
 const root = document.documentElement
@@ -22,11 +22,12 @@ afterEach(() => {
   delete (window as unknown as { jarvis?: unknown }).jarvis
 })
 
-it('stands behind Today, steps back on working screens and is gone while reading', () => {
+it('stands behind every screen, and is only a quiet light for one question or without distractions', () => {
   expect(backdrop('/today')).toHaveAttribute('data-on', 'today')
-  expect(backdrop('/syllabus')).toHaveAttribute('data-on', 'work')
-  for (const path of ['/study', '/browser', '/pyq/question/4']) expect(backdrop(path)).toBeNull()
-  expect(backdrop('/today', true)).toBeNull()
+  for (const path of ['/syllabus', '/study', '/browser', '/pyq', '/agent', '/settings'])
+    expect(backdrop(path)).toHaveAttribute('data-on', 'work')
+  expect(backdrop('/pyq/question/4')).toHaveAttribute('data-on', 'quiet')
+  expect(backdrop('/today', true)).toHaveAttribute('data-on', 'quiet')
 })
 
 it('uses only the pictures that are there, and only as pictures', () => {
@@ -59,4 +60,19 @@ it('has three named window buttons that work from the keyboard', async () => {
 it('draws no window buttons where the window has its own', () => {
   render(<WindowButtons />)
   expect(screen.queryByRole('group')).toBeNull()
+})
+
+it('takes pictures that arrive while the app runs, when the window comes to the front', async () => {
+  const emblem = 'data:image/svg+xml;base64,PHN2Zy8+'
+  const jpg = 'data:image/jpeg;base64,/9j/4A=='
+  const pictures = vi.fn(async () => ({}))
+  ;(window as unknown as { jarvis: unknown }).jarvis = { ext: { look: { pictures } } }
+  renderHook(() => useLookPictures())
+  await waitFor(() => expect(pictures).toHaveBeenCalledTimes(1))
+  expect(root).not.toHaveAttribute('data-pictures')
+  pictures.mockResolvedValue({ emblem, kaanch: jpg, graphite: jpg })
+  act(() => void window.dispatchEvent(new Event('focus')))
+  await waitFor(() => expect(root.dataset.pictures).toBe('emblem kaanch graphite'))
+  act(() => void window.dispatchEvent(new Event('focus')))
+  expect(pictures).toHaveBeenCalledTimes(2) // all there: nothing more to read
 })

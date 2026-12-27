@@ -1,3 +1,4 @@
+import { useGlobalTimerText } from '../i18n/screens/global-timer'
 import { useEffect, useState } from 'react'
 import type { SidecarState } from '@jarvis/shared'
 
@@ -12,6 +13,7 @@ export function SidecarStatus({
   pollMs?: number
   readyPollMs?: number
 }): React.JSX.Element | null {
+  const copy = useGlobalTimerText()
   const [state, setState] = useState<SidecarState | null>(null)
 
   useEffect(() => {
@@ -38,14 +40,13 @@ export function SidecarStatus({
   if (state.error) {
     return (
       <div role="alert" className="mb-4 rounded-lg border border-danger p-3 text-sm text-danger">
-        Local engine is not running: {state.error}. Restart the app; if this keeps happening, check
-        that Python tooling (uv) is installed.
+        {copy('engineError', { error: state.error })}
       </div>
     )
   }
   return (
     <div role="status" className="mb-4 rounded-lg border border-line p-3 text-sm text-muted">
-      Starting local engine…
+      {copy('engineStarting')}
     </div>
   )
 }

@@ -1,21 +1,23 @@
+import { useGlobalTimerText } from '../i18n/screens/global-timer'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { useTimer } from './timer-context'
 
 /** Sidebar countdown. One existing timer/control at wide and compact desktop widths. */
 export function TimerChip(): React.JSX.Element | null {
+  const copy = useGlobalTimerText()
   const t = useTimer()
   const s = t.state
   if (s.status === 'idle') return null
 
-  const label = s.kind === 'break' ? 'Break' : 'Focus'
-  const expired = s.kind === 'break' ? 'Break is over' : 'Time is up'
+  const label = copy(s.kind === 'break' ? 'break' : 'focus')
+  const expired = copy(s.kind === 'break' ? 'breakExpired' : 'focusExpired')
   const paused =
-    s.status === 'paused' ? (s.reason === 'idle' ? ', paused: you were away' : ', paused') : ''
+    s.status === 'paused' ? copy(s.reason === 'idle' ? 'idlePausedAria' : 'pausedAria') : ''
   const name =
     s.status === 'expired'
-      ? `${label} timer, ${expired.toLowerCase()}`
-      : `${label} timer, time remaining${paused}`
+      ? copy(s.kind === 'break' ? 'breakExpiredAria' : 'focusExpiredAria')
+      : copy('remaining', { kind: label, paused })
 
   return (
     <div
@@ -29,10 +31,10 @@ export function TimerChip(): React.JSX.Element | null {
           {s.kind === 'focus' && (
             <Link
               to="/study"
-              aria-label="Open Study after focus timer ends"
+              aria-label={copy('studyAria')}
               className="timer-study-link rounded-lg border border-line bg-surface-2 font-semibold text-fg"
             >
-              Study
+              {copy('study')}
             </Link>
           )}
         </>
@@ -42,12 +44,12 @@ export function TimerChip(): React.JSX.Element | null {
           <p className="timer-clock font-mono text-2xl tabular-nums">{t.clock}</p>
           {s.status === 'paused' && (
             <p className="timer-pause text-xs text-muted">
-              Paused
+              {copy('paused')}
               {s.reason === 'idle' && (
                 <>
-                  <span className="timer-away-wide">: you were away</span>
+                  <span className="timer-away-wide">{copy('awayWide')}</span>
                   <span className="timer-away-compact" aria-hidden="true">
-                    Away
+                    {copy('awayCompact')}
                   </span>
                 </>
               )}
@@ -55,10 +57,10 @@ export function TimerChip(): React.JSX.Element | null {
           )}
           <Button
             className="timer-control mt-2"
-            aria-label={s.status === 'paused' ? 'Resume timer' : 'Pause timer'}
+            aria-label={copy(s.status === 'paused' ? 'resumeAria' : 'pauseAria')}
             onClick={s.status === 'paused' ? t.resume : t.pause}
           >
-            {s.status === 'paused' ? 'Resume' : 'Pause'}
+            {copy(s.status === 'paused' ? 'resume' : 'pause')}
           </Button>
         </>
       )}

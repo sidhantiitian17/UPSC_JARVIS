@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LogEntry, Quality } from './session-api'
 import { StudyLogPanel } from './study-log-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const FORMULA = '100 × focused time ÷ elapsed time'
 const missing: Quality = {
@@ -155,6 +156,42 @@ it('replaces the topics of a session and reloads the log', async () => {
     })
   )
   expect(screen.queryByLabelText('Find a topic')).toBeNull()
+})
+
+it('switches the open topic picker and measured quality without reloading or changing the receipt', async () => {
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <StudyLogPanel />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  fireEvent.click(screen.getByRole('button', { name: 'Show study log' }))
+  await screen.findByRole('table')
+  fireEvent.click(screen.getByRole('button', { name: /^Change topics of Polity/ }))
+  await screen.findByRole('checkbox', { name: /Constitution/ })
+  fireEvent.change(screen.getByLabelText('Find a topic'), { target: { value: 'economy' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Indian Economy/ }))
+  const beforeSwitch = api.mock.calls.length
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'Polity के विषय' })).toBeVisible()
+  expect(screen.getByLabelText('विषय खोजें')).toHaveValue('economy')
+  expect(screen.getByRole('checkbox', { name: /Indian Economy/ })).toBeChecked()
+  expect(screen.getByText('80/100')).toBeVisible()
+  expect(screen.getByText(/50 मिनट में से 45 मिनट फ़ोकस/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+  rerender(view('en'))
+  expect(screen.getByLabelText('Find a topic')).toHaveValue('economy')
+  expect(screen.getByRole('checkbox', { name: /Indian Economy/ })).toBeChecked()
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+  fireEvent.click(screen.getByRole('button', { name: 'Save topics' }))
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'PUT',
+      path: '/sessions/1/tags',
+      body: { node_ids: ['gs2.polity', 'gs3.economy'] }
+    })
+  )
+  await waitFor(() => expect(screen.queryByLabelText('Find a topic')).toBeNull())
 })
 
 it('says when the log is empty or cannot be read', async () => {

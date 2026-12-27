@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { readLookPictures } from './look-pictures'
+import { addLookPictures, readLookPictures } from './look-pictures'
 
 let folder: string
 beforeEach(() => {
@@ -29,4 +29,32 @@ it('leaves out what is not a picture, is too large, or is a folder', () => {
   writeFileSync(join(folder, 'kaanch.jpg'), Buffer.alloc(3 * 1024 * 1024 + 1, 0xff))
   mkdirSync(join(folder, 'graphite.png'))
   expect(readLookPictures(folder)).toEqual({})
+})
+
+it('copies picked files under the names the looks use, one for each look', () => {
+  const from = join(folder, 'Downloads')
+  const look = join(folder, 'look')
+  mkdirSync(from)
+  mkdirSync(look)
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0])
+  writeFileSync(join(look, 'emblem.png'), Buffer.from('.PNG old', 'latin1'))
+  writeFileSync(join(from, 'emblem.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(from, 'Kaanch (1).jpeg'), jpg)
+  writeFileSync(join(from, 'graphite.jpg'), 'not a picture')
+  writeFileSync(join(from, 'holiday.jpg'), jpg)
+  const picked = ['emblem.svg', 'Kaanch (1).jpeg', 'graphite.jpg', 'holiday.jpg']
+  expect(
+    addLookPictures(
+      look,
+      picked.map((name) => join(from, name))
+    )
+  ).toEqual(['graphite.jpg', 'holiday.jpg'])
+  expect(readdirSync(look).sort()).toEqual(['emblem.svg', 'kaanch.jpg'])
+  expect(Object.keys(readLookPictures(look))).toEqual(['emblem', 'kaanch'])
+})
+
+it('keeps a picture that is picked from the folder itself', () => {
+  writeFileSync(join(folder, 'emblem.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  expect(addLookPictures(folder, [join(folder, 'emblem.svg')])).toEqual([])
+  expect(readdirSync(folder)).toEqual(['emblem.svg'])
 })
