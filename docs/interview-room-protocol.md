@@ -115,7 +115,8 @@ Answer: any `2xx`. A new setup replaces the old one and removes the old speaker 
 
 All four criteria once: `facts`, `balance`, `ethics`, `structure`, each from 0 to 100. At most 60 turns, 500
 characters for a question, 6000 for an answer, 600 for a comment and 1500 for the summary. Unknown fields are
-refused. The agent's tool `save_interview_result` takes this same body, with the `interview_id` of the setup.
+refused. The app rounds a score like 62.5 and names an empty question as not noted, because a result is written only
+once and a refusal would lose the interview. The agent's tool `save_interview_result` takes this same body, with the `interview_id` of the setup.
 
 `assessment` says how prepared the answers showed the owner to be: one of the four levels, at most 20 gaps and 20
 strong areas of 300 characters, and an optional note of 600. A gap or a strong area is a text, or an object of texts
