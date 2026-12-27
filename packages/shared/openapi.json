@@ -424,7 +424,8 @@
               "claude",
               "chatgpt",
               "claude-2",
-              "chatgpt-2"
+              "chatgpt-2",
+              "google"
             ],
             "title": "Engine",
             "type": "string"
@@ -6395,7 +6396,8 @@
               "claude",
               "chatgpt",
               "claude-2",
-              "chatgpt-2"
+              "chatgpt-2",
+              "google"
             ],
             "title": "Engine",
             "type": "string"
@@ -22784,7 +22786,8 @@
               "claude",
               "claude-2",
               "chatgpt",
-              "chatgpt-2"
+              "chatgpt-2",
+              "google"
             ],
             "title": "Id",
             "type": "string"
@@ -22803,8 +22806,18 @@
       },
       "OwnPlanOut": {
         "properties": {
+          "agent": {
+            "description": "true when it works as an agent of its own and needs a lock test",
+            "title": "Agent",
+            "type": "boolean"
+          },
           "can_add_second": {
             "title": "Can Add Second",
+            "type": "boolean"
+          },
+          "checked": {
+            "description": "The lock test was done with the program now at that place",
+            "title": "Checked",
             "type": "boolean"
           },
           "checked_at": {
@@ -22840,7 +22853,8 @@
               "claude",
               "claude-2",
               "chatgpt",
-              "chatgpt-2"
+              "chatgpt-2",
+              "google"
             ],
             "title": "Id",
             "type": "string"
@@ -22881,6 +22895,11 @@
             ],
             "description": "The owner's name for a second account; null for the first",
             "title": "Name"
+          },
+          "on": {
+            "description": "The owner switched it on after the lock test",
+            "title": "On",
+            "type": "boolean"
           },
           "path": {
             "anyOf": [
@@ -22948,6 +22967,9 @@
           "model",
           "problem",
           "can_add_second",
+          "agent",
+          "checked",
+          "on",
           "install_page",
           "sign_in_command",
           "sign_out_command"
@@ -24856,6 +24878,20 @@
         "title": "PlanModelIn",
         "type": "object"
       },
+      "PlanOnIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "PlanOnIn",
+        "type": "object"
+      },
       "PlanOut": {
         "properties": {
           "blocks": {
@@ -25840,7 +25876,8 @@
               "claude",
               "chatgpt",
               "claude-2",
-              "chatgpt-2"
+              "chatgpt-2",
+              "google"
             ],
             "title": "Engine",
             "type": "string"
@@ -44996,7 +45033,8 @@
                 "claude",
                 "claude-2",
                 "chatgpt",
-                "chatgpt-2"
+                "chatgpt-2",
+                "google"
               ],
               "title": "Account",
               "type": "string"
@@ -45031,6 +45069,56 @@
         ]
       }
     },
+    "/agent/plans/{account}/check": {
+      "post": {
+        "description": "The owner's tap: one request of the plan, with no study data, that must find its tools blocked.\nIt shows that the lock works for what was tried, and leaves the plan off.",
+        "operationId": "check_own_plan_agent_plans__account__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2",
+                "google"
+              ],
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Own Plan",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/plans/{account}/connect": {
       "post": {
         "description": "Also checks again. Starts the chosen program twice: for its version and its sign-in state.",
@@ -45045,7 +45133,8 @@
                 "claude",
                 "claude-2",
                 "chatgpt",
-                "chatgpt-2"
+                "chatgpt-2",
+                "google"
               ],
               "title": "Account",
               "type": "string"
@@ -45103,7 +45192,8 @@
                 "claude",
                 "claude-2",
                 "chatgpt",
-                "chatgpt-2"
+                "chatgpt-2",
+                "google"
               ],
               "title": "Account",
               "type": "string"
@@ -45148,6 +45238,66 @@
         ]
       }
     },
+    "/agent/plans/{account}/on": {
+      "put": {
+        "description": "The owner's own switch, beside the text about what this app cannot see.",
+        "operationId": "switch_own_plan_agent_plans__account__on_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2",
+                "google"
+              ],
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanOnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Own Plan",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/plans/{account}/sign-in": {
       "post": {
         "operationId": "open_own_plan_sign_in_agent_plans__account__sign_in_post",
@@ -45161,7 +45311,8 @@
                 "claude",
                 "claude-2",
                 "chatgpt",
-                "chatgpt-2"
+                "chatgpt-2",
+                "google"
               ],
               "title": "Account",
               "type": "string"
@@ -45208,7 +45359,8 @@
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt"
+                "chatgpt",
+                "google"
               ],
               "title": "Name",
               "type": "string"

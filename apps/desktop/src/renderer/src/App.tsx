@@ -6,6 +6,7 @@ import { GateProvider } from './gate/gate-host'
 import { SETTINGS_CHANGED, TimerProvider } from './timer/timer-context'
 import { ModHostProvider } from './mods/mod-host'
 import { useLookPictures } from './look/use-look-pictures'
+import { AppZoom } from './look/app-zoom'
 import { WindowButtons } from './look/window-buttons'
 import { useModsTheme } from './mods/use-mods-theme'
 import { LocaleProvider } from './i18n/locale-context'
@@ -40,6 +41,7 @@ function App(): React.JSX.Element {
       <TimerProvider>
         <BackgroundProgressProvider>
           <HashRouter>
+            <AppZoom />
             <GateProvider>
               <ModHostProvider>
                 <AppRoutes />

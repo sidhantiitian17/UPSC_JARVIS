@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
+import { SYLLABUS_COVER_MESSAGES } from '../i18n/screens/syllabus-cover'
 import { linesToReview, papersInOrder, type CoverNode } from './cover-model'
 import { SyllabusCover } from './syllabus-cover'
 
@@ -194,4 +196,50 @@ it('shows nothing during a recall check, and plain words when coverage is missin
   answer = { status: 200, body: { available: false, roster_sha256: null, nodes: [] } }
   show()
   expect(await screen.findByText(/Coverage cannot be shown right now/)).toBeVisible()
+})
+
+it('keeps every authored Hindi key and interpolation variable in parity', () => {
+  const { en, hi } = SYLLABUS_COVER_MESSAGES
+  expect(Object.keys(hi).sort()).toEqual(Object.keys(en).sort())
+  const placeholders = (value: string): string[] =>
+    Array.from(value.matchAll(/\{([\w]+)\}/g), (match) => match[1]).sort()
+  for (const key of Object.keys(en) as (keyof typeof en)[]) {
+    expect(placeholders(hi[key])).toEqual(placeholders(en[key]))
+    expect(hi[key]).toMatch(/[\u0900-\u097f]/u)
+    expect(hi[key]).not.toBe(en[key])
+  }
+})
+
+it('switches review labels EN-HI-EN without changing raw syllabus text, selections or requests', async () => {
+  const ui = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SyllabusCover revision={0} onReviewed={onReviewed} />
+    </LocaleProvider>
+  )
+  const view = render(ui('en'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Quick review: 2 lines left' }))
+  const before = api.mock.calls.length
+  const expected = ['GS Paper I', 'Geography', 'Physical geography.', 'Volcanoes', 'Ocean currents']
+  view.rerender(ui('hi'))
+  expect(screen.getByRole('heading', { name: 'माइक्रोथीम की त्वरित समीक्षा' })).toBeVisible()
+  const ids = within(screen.getByRole('list', { name: 'जिन बिंदुओं को यह समीक्षा चिह्नित करेगी' }))
+    .getAllByRole('listitem')
+    .map((li) => li.textContent)
+  expect(ids).toEqual(expected)
+  expect(api.mock.calls).toHaveLength(before)
+  expect(posts()).toEqual([])
+  view.rerender(ui('en'))
+  expect(screen.getByRole('list', { name: 'Items this marks' })).toHaveTextContent(
+    'Physical geography.'
+  )
+  expect(api.mock.calls).toHaveLength(before)
+  fireEvent.click(screen.getByRole('button', { name: 'Looks right, next (5)' }))
+  await screen.findByRole('button', { name: 'Looks right, next (2)' })
+  expect(posts()).toEqual([
+    {
+      node_ids: ['g', 'g.s', 'g.s.1', 'g.s.1.a', 'g.s.1.b'],
+      reviewed: true,
+      expected_roster_sha256: 'r1'
+    }
+  ])
 })

@@ -55,7 +55,7 @@ class ProviderResult:
 
 
 class ProviderError(Exception):
-    """kind: rate_limit | unavailable | auth | bad_request | bad_response | unsafe | stopped"""
+    """kind: rate_limit | unavailable | auth | bad_request | bad_response | unsafe | updated | stopped"""
 
     def __init__(self, kind: str, message: str = "", *, status: int | None = None):
         super().__init__(f"{kind}: {message}" if message else kind)

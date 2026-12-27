@@ -111,7 +111,9 @@ export function Shell(): React.JSX.Element {
         {free.active && inChat ? null : free.active ? (
           <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 bg-surface">
             <TimerChip />
-            <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
+            <Button lang={locale} onClick={free.leave}>
+              {t('leaveDistractionFree')}
+            </Button>
           </div>
         ) : panel.hidden ? null : (
           <aside
@@ -129,12 +131,13 @@ export function Shell(): React.JSX.Element {
             <div className="mt-auto flex flex-col gap-2">
               <Button
                 variant="ghost"
-                aria-label="Distraction-free mode"
+                lang={locale}
+                aria-label={t('distractionFreeMode')}
                 className="shell-free justify-start px-3 font-normal"
                 onClick={free.enter}
               >
                 <Maximize2 className="shrink-0" aria-hidden size={18} />
-                <span className="max-[1200px]:hidden">Distraction-free</span>
+                <span className="max-[1200px]:hidden">{t('distractionFree')}</span>
               </Button>
               <TimerChip />
             </div>

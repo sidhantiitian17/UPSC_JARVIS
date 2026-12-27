@@ -543,9 +543,3 @@ def test_a_plan_is_never_used_for_briefs_suggestions_or_mods(app, program):
         app.call("POST", "/agent/tick", {"event": event})
     assert engine.daily_brief(app.state, store.load(app.state.conn), engine._dispatch_now()) is None
     assert len(program.started) == before
-
-
-def test_google_is_not_used_as_a_bare_model(app):
-    """Its terms forbid that, so there is no such plan and no such engine."""
-    assert set(NAMES) == {p["id"] for p in app.call("GET", "/agent/plans")["plans"]}
-    app.prefer(422, engine="antigravity")

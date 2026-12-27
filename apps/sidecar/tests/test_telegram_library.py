@@ -6,6 +6,7 @@ import asyncio
 import gc
 import json
 import logging
+import os
 import sqlite3
 import threading
 import time
@@ -812,19 +813,19 @@ def test_no_decision_fits_between_the_last_check_and_saved(jarvis, monkeypatch, 
     item = queued(jarvis)
     rival, woken = Rival(lambda: DECISIONS[decision](jarvis, item)), []
     monkeypatch.setattr(jarvis.service, "_imported", lambda: woken.append(rival.reply))
-    real = Path.replace
+    real = os.link
 
-    def replace(self, target):
-        if self.suffix != ".part":
-            return real(self, target)
+    def link(source, target, **kwargs):
+        if not str(source).endswith(".part"):
+            return real(source, target, **kwargs)
         if moment == "before":
             rival.arrive(0.5)
-        moved = real(self, target)
+        linked = real(source, target, **kwargs)
         if moment == "after":
             rival.arrive(0.5)
-        return moved
+        return linked
 
-    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(os, "link", link)
     jarvis.work()
     rival.end()
     # The save was first as a whole, import wake included; the other request then sees a saved file.
@@ -979,3 +980,100 @@ def test_errors_become_plain_words_without_account_data():
 def test_hindi_words_are_matched_whole():
     verdict = judge.judge_file("यूपीएससी संविधान.pdf", "", set())
     assert verdict.show and verdict.topic == "Polity"
+
+
+def test_download_changed_library_folder_refuses_publication(jarvis, monkeypatch):
+    queued(jarvis)
+    other = jarvis.tmp / "another-library"
+    other.mkdir()
+    real, woke = store.looks_like, []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woke.append(1))
+
+    def looks_like(*args):
+        assert jarvis.http.put("/settings", json={"library_path": str(other)}).status_code == 200
+        return real(*args)
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    assert not list(other.rglob("*.pdf")) and not list(jarvis.folder.rglob("*.pdf"))
+    assert not list(jarvis.folder.rglob("*.part")) and woke == []
+    assert len(jarvis.inbox("failed")) == 1
+
+
+def test_offline_after_bytes_before_publish_leaves_no_file(jarvis, monkeypatch):
+    queued(jarvis)
+    real, woke = store.looks_like, []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woke.append(1))
+
+    def looks_like(*args):
+        assert jarvis.http.put("/study-ai", json={"offline": True}).status_code == 200
+        return real(*args)
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    assert shelf_files(jarvis) == [] and woke == []
+    assert len(jarvis.inbox("queued")) == 1
+
+
+def test_linked_telegram_subdirectory_refuses_before_download(jarvis):
+    queued(jarvis)
+    other = jarvis.tmp / "unselected"
+    other.mkdir()
+    try:
+        (jarvis.folder / "Telegram").symlink_to(other, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks unavailable on this platform")
+    jarvis.work()
+    assert list(other.iterdir()) == [] and not jarvis.world.asked("download")
+    assert len(jarvis.inbox("failed")) == 1
+
+
+def test_target_collision_at_exclusive_publication_preserves_original(jarvis, monkeypatch):
+    queued(jarvis)
+    original = jarvis.folder / "Telegram" / "UPSC Polity one.pdf"
+    real = os.link
+
+    def link(source, target, **kwargs):
+        if Path(target).name == original.name:
+            original.write_bytes(b"owner's original")
+        return real(source, target, **kwargs)
+
+    monkeypatch.setattr(os, "link", link)
+    jarvis.work()
+    assert original.read_bytes() == b"owner's original"
+    assert sorted(shelf_files(jarvis)) == ["UPSC Polity one (2).pdf", "UPSC Polity one.pdf"]
+    assert len(jarvis.inbox("saved")) == 1
+
+
+def test_unsupported_atomic_publication_fails_without_overwrite(jarvis, monkeypatch):
+    queued(jarvis)
+    woke = []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woke.append(1))
+
+    def link(*args, **kwargs):
+        raise OSError("hard links unsupported on this volume")
+
+    monkeypatch.setattr(os, "link", link)
+    jarvis.work()
+    assert shelf_files(jarvis) == [] and woke == []
+    assert len(jarvis.inbox("failed")) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX descriptor-based cleanup proof")
+def test_replaced_directory_is_not_used_and_posix_partial_is_removed(jarvis, monkeypatch):
+    queued(jarvis)
+    home = jarvis.folder / "Telegram"
+    old_home = jarvis.folder / "old-Telegram"
+    real = store.looks_like
+    woke = []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woke.append(1))
+
+    def looks_like(*args):
+        home.rename(old_home)
+        home.mkdir()
+        return real(*args)
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    assert list(home.iterdir()) == list(old_home.iterdir()) == [] and woke == []
+    assert len(jarvis.inbox("failed")) == 1
