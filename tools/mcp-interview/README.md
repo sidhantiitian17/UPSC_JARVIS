@@ -2,12 +2,14 @@
 
 **Status (2026-12-27):** the fake-DAF trial is deployed at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` (health verified `fake_data_only`;
-unauthenticated requests get 401). Local suite: **95/95 tests**
-(`npm test`), local version **0.2.1** (`src/version.js`, surfaced on
-`GET /health` + MCP `serverInfo`) — **0.2.1 is prepared, not yet
-deployed** (the prepared 0.2.0 bundle is superseded; rebuild before
-deploying); the live trial is a pre-0.2.0 build (its `/health` has no
-`version` field). 0.2.1 = Claude's #130 review fixes: (1) result
+unauthenticated requests get 401). Local suite: **97/97 tests**
+(`npm test`), local version **0.2.2** (`src/version.js`, surfaced on
+`GET /health` + MCP `serverInfo`) — **0.2.2 is prepared, not yet
+deployed**; the live trial stays **0.2.1** until review (rebuild the
+bundle before deploying). 0.2.2 = Durable Object alarm: setup PUT arms
+`setAlarm` for the earliest 24h expiry and `alarm()` deletes the
+expired setup + speaker + result and re-arms, so expiry no longer
+depends on a request arriving. 0.2.1 = Claude's #130 review fixes: (1) result
 score must be an **integer** 0–100 and transcript question
 **non-empty**, rejected at save time so the app cannot refuse a saved
 result later; (2) a new setup **deletes the same owner's old setups**
@@ -189,7 +191,7 @@ Behaviour notes:
 Zero dependencies; Node ≥ 20 (developed on Node 24).
 
 ```sh
-npm test          # node --test — 95/95 tests, no network
+npm test          # node --test — 97/97 tests, no network
 npm start         # http://127.0.0.1:8787 (localhost only, fake data)
 ```
 
