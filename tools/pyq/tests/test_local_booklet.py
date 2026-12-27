@@ -517,3 +517,30 @@ def test_unexpected_raster_size_rejected_before_ocr(monkeypatch):
     monkeypatch.setattr(local, "find_gutter", lambda image: pytest.fail("over-limit raster reached gutter"))
     result = local._ocr_parts(RasterPage(), "fake", "eng", local.monotonic() + 60)
     assert len(result) == 1 and result[0].reason == "ocr_page_geometry"
+
+
+def test_optional_anchor_events_follow_existing_statement_resolution_without_changing_slots():
+    lines = [
+        "1. Which of the following statements is right for this invented example?",
+        "1. It is a fictional object.",
+        "",
+        "2. It is a fictional sample.",
+        "(a) Alpha",
+        "(b) Beta",
+        "(c) Gamma",
+        "(d) Delta",
+        "",
+        "2. Which fictional catalogue item is correct?",
+    ]
+    region = [(1, 1, "\n".join(lines), "en")]
+    plain = local._cut_candidates(region, "en", 100, strict_ocr=True)
+    events = []
+    observed = local._cut_candidates(region, "en", 100, strict_ocr=True, anchor_events=events)
+    assert plain == observed
+    assert [(e.kind, e.number, e.line_index, e.parent_number) for e in events] == [
+        ("outer", 1, 0, None),
+        ("statement", 1, 1, 1),
+        ("statement", 2, 3, 1),
+        ("outer", 2, 9, None),
+    ]
+    assert local._slot(1, observed[1], strict_ocr=True)["status"] == "draft"

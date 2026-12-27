@@ -252,3 +252,84 @@ def test_raster_digest_detects_changed_pixels_same_dimensions():
     assert selected.raster_sha256(a) == selected.raster_sha256(a.copy())
     with pytest.raises(LocalBookletError):
         selected.raster_sha256(a.convert("P"))
+
+
+def indented_tsv(lines, indents, *, gap_after=()):
+    raw = tsv(lines).splitlines()
+    rows = [raw[0]]
+    for row in raw[1:]:
+        fields = row.split("\t")
+        line = int(fields[4])
+        fields[6] = str(int(fields[6]) + indents.get(line, 0))
+        fields[7] = str(int(fields[7]) + 40 * sum(line > n for n in gap_after))
+        rows.append("\t".join(fields))
+    return "\n".join(rows)
+
+
+def numbered_question():
+    return [
+        "1. Which of the following statements is true about this invented catalogue?",
+        "1. The sample is made from fictional material.",
+        "2. The object is a fictional sample.",
+        "(a) Bronze",
+        "(b) Copper",
+        "(c) Silver",
+        "(d) Tin",
+    ]
+
+
+def test_outer_anchors_bind_after_strict_list_resolution_with_gap_map():
+    lines = numbered_question() + question(2)
+    out = selected.review_selected_tsv(
+        indented_tsv(lines, {2: 40, 3: 40}, gap_after=(3, 7)), crop_size=(900, 700), expected=100
+    )
+    assert len(out["drafts"]) == 1
+    draft = out["drafts"][0]
+    assert draft["number"] == 1
+    assert draft["start_line"] == 1 and draft["closing_line"] == 8 and draft["closing_number"] == 2
+    assert "1. The sample" in draft["stem"] and "2. The object" in draft["stem"]
+    assert draft["options"] == {"a": "Bronze", "b": "Copper", "c": "Silver", "d": "Tin"}
+    assert not draft["verified"]
+
+
+@pytest.mark.parametrize("indents", [{}, {2: 40, 3: 80}, {2: 40, 3: 0}])
+def test_ambiguous_or_inconsistent_inner_margin_abstains(indents):
+    out = selected.review_selected_tsv(
+        indented_tsv(numbered_question() + question(2), indents), crop_size=(900, 700), expected=100
+    )
+    assert not out["drafts"]
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        numbered_question() + question(1) + question(2),
+        numbered_question() + question(3),
+        numbered_question()[:-1] + question(2),
+        [numbered_question()[0], numbered_question()[2], numbered_question()[1], *numbered_question()[3:]]
+        + question(2),
+    ],
+)
+def test_real_outer_duplicate_or_wrong_boundary_options_or_inner_order_fail(lines):
+    out = selected.review_selected_tsv(
+        indented_tsv(lines, {2: 40, 3: 40}), crop_size=(900, 700), expected=100
+    )
+    assert not out["drafts"]
+
+
+def test_exact_hindi_inner_list_supports_outer_anchor_only():
+    hi = [
+        "1. निम्नलिखित काल्पनिक कथनों में कौन सा सही है?",
+        "1. यह काल्पनिक वस्तु है।",
+        "2. यह काल्पनिक उदाहरण है।",
+        "(क) तांबा",
+        "(ख) चांदी",
+        "(ग) लोहा",
+        "(घ) टिन",
+        "2. काल्पनिक सूची में सही विकल्प चुनिए।",
+    ]
+    out = selected.review_selected_tsv(indented_tsv(hi, {2: 40, 3: 40}), crop_size=(900, 500), expected=100)
+    assert len(out["drafts"]) == 1
+    assert out["drafts"][0]["number"] == 1 and out["drafts"][0]["closing_line"] == 8
+    assert "1. यह" in out["drafts"][0]["stem"]
+    assert out["drafts"][0]["options"]["d"] == "टिन"

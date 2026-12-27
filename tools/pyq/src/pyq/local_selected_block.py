@@ -30,10 +30,10 @@ from pyq.local_booklet import (
     _OCR_TSV_LIMIT,
     _PAGE_LIMIT,
     _PAGE_PIXELS,
-    _QUESTION,
     _TEXT_LIMIT,
     _YEAR_RANGE,
     LocalBookletError,
+    _AnchorEvent,
     _cut_candidates,
     _language,
     _load_booklet_pin,
@@ -196,21 +196,56 @@ def review_selected_tsv(tsv: str, *, crop_size: tuple[int, int], expected: int) 
     gaps = [b - a for a, b in pairwise(centres)]
     pitch = median(gaps) if len(gaps) > 1 else 0
     texts = [lines[0]["text"]]
+    line_map = [lines[0]]
     for gap, line in zip(gaps, lines[1:], strict=True):
         if pitch > 0 and gap > pitch * 1.6:
             texts.append("")
+            line_map.append(None)
         texts.append(line["text"])
+        line_map.append(line)
     text = "\n".join(texts)
     detected = _language(text)
     if detected not in ("en", "hi"):
         return _unprocessed("unresolved_language")
+    events: list[_AnchorEvent] = []
+    candidates = _cut_candidates(
+        [(1, 1, text, detected)],
+        detected,
+        expected,
+        strict_ocr=True,
+        anchor_events=events,
+    )
     anchors = defaultdict(list)
-    for line in lines:
-        if match := _QUESTION.fullmatch(line["text"]):
-            anchors[int(match[1])].append(line["line"])
-    if any(len(v) > 1 for v in anchors.values()):
-        return _unprocessed("duplicate_printed_anchor")
-    candidates = _cut_candidates([(1, 1, text, detected)], detected, expected, strict_ocr=True)
+    inner_margins = defaultdict(list)
+    outer = None
+    last_outer = None
+    for event in events:
+        if not 0 <= event.line_index < len(line_map) or line_map[event.line_index] is None:
+            return _unprocessed("anchor_not_bound")
+        line = line_map[event.line_index]
+        if event.kind == "outer":
+            if anchors[event.number]:
+                return _unprocessed("duplicate_printed_anchor")
+            if last_outer is not None and event.number < last_outer:
+                return _unprocessed("out_of_order_printed_number")
+            anchors[event.number].append(line["line"])
+            outer = line
+            last_outer = event.number
+        elif event.kind == "statement":
+            if outer is None or event.parent_number != last_outer:
+                return _unprocessed("anchor_not_bound")
+            marker = outer["words"][0]["bbox"]
+            marker_width = max(3, marker[2] - marker[0])
+            margin = line["bbox"][0]
+            if margin < outer["bbox"][0] + marker_width:
+                return _unprocessed("uncertain_statement_indent")
+            if line["native_line"][0] != outer["native_line"][0]:
+                return _unprocessed("native_block_boundary")
+            inner_margins[last_outer].append(margin)
+            if max(inner_margins[last_outer]) - min(inner_margins[last_outer]) > marker_width:
+                return _unprocessed("uncertain_statement_indent")
+        else:
+            return _unprocessed("anchor_not_bound")
     drafts = []
     reasons = Counter()
     for number, rows in sorted(candidates.items()):

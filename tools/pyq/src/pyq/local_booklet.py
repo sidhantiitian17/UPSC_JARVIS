@@ -310,12 +310,25 @@ class _Candidate:
         return reasons
 
 
+@dataclass(frozen=True)
+class _AnchorEvent:
+    """Exact line index after the existing strict cutter resolves list statements."""
+
+    kind: str
+    number: int
+    page: int
+    column: int
+    line_index: int
+    parent_number: int | None = None
+
+
 def _cut_candidates(
     regions: list[tuple[int, int, str, str]],
     language: str,
     expected: int,
     *,
     strict_ocr: bool = False,
+    anchor_events: list[_AnchorEvent] | None = None,
 ) -> dict[int, list[_Candidate]]:
     candidates: dict[int, list[_Candidate]] = defaultdict(list)
     current: _Candidate | None = None
@@ -352,7 +365,7 @@ def _cut_candidates(
                     current.flags.append("unresolved_region_after_fragment")
                 finish()
             continue
-        for raw in text.splitlines():
+        for line_index, raw in enumerate(text.splitlines()):
             line = raw.strip()
             if not line:
                 if current and len(current.option_parts) >= 4:
@@ -374,6 +387,8 @@ def _cut_candidates(
                 )
                 is_unprefixed = not line.lower().startswith("q")
                 if pending_list and is_unprefixed and number == current.next_statement:
+                    if anchor_events is not None:
+                        anchor_events.append(_AnchorEvent("statement", number, page, column, line_index, current.number))
                     current.stem.append(line)
                     current.cite(page, column)
                     current.next_statement = number + 1
@@ -394,6 +409,8 @@ def _cut_candidates(
                     current.flags.append("out_of_order_printed_number")
                 current.cite(page, column)
                 last_printed = number
+                if anchor_events is not None:
+                    anchor_events.append(_AnchorEvent("outer", number, page, column, line_index))
                 continue
             if current is None:
                 continue
