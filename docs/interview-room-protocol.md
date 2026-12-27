@@ -99,6 +99,9 @@ Answer: any `2xx`. A new setup replaces the old one and removes the old speaker 
   candidate answers. `question` holds at most 600 characters.
 - `age_ms` is the time since the tool was called, measured by the server, because two clocks never agree.
 - `over` turns true when the result was saved.
+- The app cannot hear the phone. It moves the member's lips from the signal on for as long as the words of `question`
+  take, at least 4 seconds, and 3 seconds more because the voice starts after the signal. A signal with `member: null`
+  ends that at once. So send it when the candidate starts to answer, and put a greeting into `question` as well.
 - Before the first question the answer may be `404`. The app then shows the panel listening and asks again.
 
 ## `GET /app/result?interview_id=…`

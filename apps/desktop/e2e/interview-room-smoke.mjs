@@ -88,7 +88,7 @@ try {
   await button('I agree').click()
   await button('Prepare interview').click()
   await button('Open the room').click()
-  await room.getByText('Member 3 is asking').waitFor()
+  await room.getByText('Chairperson is asking').waitFor()
   await shot('2-asking')
   await room.getByText('The panel is listening').waitFor()
   await shot('3-listening')

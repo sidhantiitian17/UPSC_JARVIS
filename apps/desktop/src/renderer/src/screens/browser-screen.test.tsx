@@ -81,6 +81,18 @@ it('stops above a timer or notice fixed to the bottom corner', async () => {
   )
 })
 
+it('stops above the timer row shown under the page while the side panel is hidden', async () => {
+  const { resize, cover } = await openPage()
+  const pane = screen.getByTestId('page-pane')
+  const row = document.createElement('div')
+  row.className = 'shell-timer-row'
+  row.getBoundingClientRect = () => rect(0, 640, 1000, 800)
+  cover((_x, y) => (y > 640 ? row : pane))
+  await waitFor(() =>
+    expect(resize).toHaveBeenLastCalledWith({ x: 100, y: 200, width: 800, height: 440 })
+  )
+})
+
 it('keeps a page opened just after a break ends, and idles when the break-end event arrives', async () => {
   let remaining = 60_000
   let breakEnded: () => void = () => undefined
