@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import secrets
 import sqlite3
@@ -212,15 +213,24 @@ class _Speaker(_Strict):
     over: bool
 
 
+def _whole(value: object) -> object:
+    """62.5 is a score too: the server takes it, and it writes a result only once."""
+    return math.floor(value + 0.5) if isinstance(value, float) and 0 <= value <= 100 else value
+
+
+def _asked(value: object) -> object:
+    return "(The question was not noted.)" if isinstance(value, str) and not value.strip() else value
+
+
 class RoomTurn(_Strict):
     member: MemberId
-    question: str = Field(min_length=1, max_length=500)
+    question: Annotated[str, Field(min_length=1, max_length=500), BeforeValidator(_asked)]
     answer: str = Field(max_length=6000)
 
 
 class RoomCriterion(_Strict):
     id: CriterionId
-    score: int = Field(ge=0, le=100)
+    score: Annotated[int, Field(ge=0, le=100), BeforeValidator(_whole)]
     comment: str = Field(max_length=600)
 
 
