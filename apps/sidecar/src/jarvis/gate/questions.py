@@ -22,9 +22,11 @@ def _find_chunk(quote: str, chunks: list[dict]) -> int | None:
 
 
 def validate_batch(
-    raw: list[dict], chunks: list[dict], seen_stems: set[str] | None = None
+    raw: object, chunks: list[dict], seen_stems: set[str] | None = None
 ) -> tuple[list[dict], list[dict]]:
     """Split raw model output into (accepted, discarded). `chunks` is exactly the range that was read."""
+    if not isinstance(raw, list):
+        return [], [{"stem": "", "reason": "questions is not a list"}]
     seen = set(seen_stems or ())
     accepted: list[dict] = []
     discarded: list[dict] = []
@@ -75,8 +77,10 @@ def validate_batch(
     return accepted, discarded
 
 
-def exact_quote(quote: str, text: str) -> str | None:
+def exact_quote(quote: object, text: object) -> str | None:
     """The passage's own characters for a model's quote: only line breaks and spacing may differ."""
+    if not isinstance(quote, str) or not isinstance(text, str):
+        return None
     words = quote.strip().strip('"“”').split()
     if len(" ".join(words)) < MIN_QUOTE_CHARS:
         return None

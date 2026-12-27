@@ -32,7 +32,7 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   const middle = (x + right) / 2
   if (over(middle, y + 8) || over(middle, (y + bottom) / 2))
     return { x: 0, y: 0, width: 0, height: 0 }
-  const corner = over(right - 24, bottom - 8)?.closest('.fixed')
+  const corner = over(right - 24, bottom - 8)?.closest('.fixed, .shell-timer-row')
   if (corner) bottom = Math.min(bottom, Math.floor(corner.getBoundingClientRect().top))
   return { x, y, width: right - x, height: bottom - y }
 }
@@ -75,19 +75,11 @@ function StudyWeb(): React.JSX.Element {
   const [state, setState] = useState<keyof typeof messages>('idle')
   const [pauseAds, setPauseAds] = useState(false)
   const [time, setTime] = useState<{ remaining: number; cooldown: number }>()
-  const wasFree = useRef(false)
   const syncBreak = useCallback(
     async (action?: 'start' | 'end'): Promise<void> => {
       if (!api) return
       try {
-        const result = await api.breakTime(action)
-        const free = result.remaining > 0
-        if (wasFree.current !== free) {
-          request.current++
-          setState('idle')
-          wasFree.current = free
-        }
-        setTime(result)
+        setTime(await api.breakTime(action))
       } catch {
         setTime(undefined)
       }
@@ -109,6 +101,16 @@ function StudyWeb(): React.JSX.Element {
       api?.onShorts(() => {
         request.current++
         setState('shorts')
+      }),
+    [api]
+  )
+  useEffect(
+    () =>
+      api?.onBreakEnded?.(() => {
+        // The main process closed the free-browsing page. Do not bump the
+        // request counter: an open started after expiry resolves after this
+        // event and must still win.
+        setState('idle')
       }),
     [api]
   )

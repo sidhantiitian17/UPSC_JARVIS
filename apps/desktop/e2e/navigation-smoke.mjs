@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- standalone built-app smoke */
 // Synthetic native-window renderer proof; build first. Same Linux headless mode
 // as launch-smoke.mjs; not a sandbox, Windows or packaged-installer sign-off.
 import assert from 'node:assert/strict'
@@ -10,15 +11,17 @@ import { _electron as electron } from 'playwright-core'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-nav-smoke-'))
-const app = await electron.launch({
-  executablePath: createRequire(import.meta.url)('electron'),
-  args: [
-    root,
-    `--user-data-dir=${userData}`,
-    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
-  ],
-  cwd: root
-})
+const launch = () =>
+  electron.launch({
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [
+      root,
+      `--user-data-dir=${userData}`,
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
+    ],
+    cwd: root
+  })
+let app = await launch()
 try {
   const win = await app.firstWindow()
   const nav = win.getByRole('navigation', { name: 'Main' })
@@ -84,6 +87,51 @@ try {
   await win.keyboard.press('Escape')
   assert.equal(await label.isVisible(), true)
   console.log('PASS wide navigation: full label remains visible even after Escape')
+
+  // specs/side-panel.feature
+  const screenWidth = (page) => page.getByRole('main').evaluate((el) => el.clientWidth)
+  const before240 = await screenWidth(win)
+  await win.getByRole('button', { name: 'Hide side panel' }).focus()
+  await win.keyboard.press('Enter')
+  assert.equal(await nav.count(), 0)
+  assert.equal((await screenWidth(win)) - before240, 240)
+  const show = win.getByRole('button', { name: 'Show side panel' })
+  assert.equal(await show.evaluate((el) => el === document.activeElement), true)
+  await app.close()
+  app = await launch()
+  const again = await app.firstWindow()
+  const back = again.getByRole('button', { name: 'Show side panel' })
+  await back.waitFor()
+  assert.equal(await again.getByRole('navigation', { name: 'Main' }).count(), 0)
+  await back.focus()
+  await again.keyboard.press('Space')
+  await again.getByRole('navigation', { name: 'Main' }).waitFor()
+  console.log(
+    'PASS side panel: one button hides it, a restart keeps it hidden, the button shows it'
+  )
+
+  // Hidden text low on a long screen once stretched the window itself: the whole app could be
+  // scrolled away, leaving an empty window.
+  await again.setViewportSize({ width: 1264, height: 680 })
+  const screens = await again
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => link.hash.slice(2)))
+  assert.equal(screens.length, 12)
+  for (const id of screens) {
+    await again.evaluate((to) => (location.hash = `#/${to}`), id)
+    await again.getByRole('heading', { level: 1 }).first().waitFor()
+    await again.waitForTimeout(500)
+    const moved = await again.evaluate(() => {
+      for (const section of document.querySelectorAll('main details')) section.open = true
+      const last = [...document.querySelectorAll('main button')].at(-1)
+      last?.scrollIntoView({ block: 'start' })
+      const page = document.scrollingElement
+      return { extra: page.scrollHeight - page.clientHeight, top: page.scrollTop }
+    })
+    assert.deepEqual(moved, { extra: 0, top: 0 }, `the window scrolls away on ${id}`)
+  }
+  console.log('PASS only the page scrolls, never the window')
 } finally {
   await app.close()
   rmSync(userData, { recursive: true, force: true })

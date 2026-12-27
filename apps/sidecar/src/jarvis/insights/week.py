@@ -79,7 +79,7 @@ def week_facts(conn: sqlite3.Connection, now: datetime) -> Facts:
     today = now.astimezone().date()
     week = [today - timedelta(days=i) for i in range(DAYS - 1, -1, -1)]
     since = local_midnight(week[0])
-    verified, claimed = _verified_by_day(conn), _claimed_by_day(conn)
+    verified, claimed = _verified_by_day(conn, today), _claimed_by_day(conn, today)
 
     def minutes(source: dict[date, float], days: list[date]) -> int:
         return round(60 * sum(source.get(d, 0.0) for d in days))

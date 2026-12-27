@@ -9,6 +9,7 @@ import {
   Tray,
   Menu,
   Notification,
+  screen,
   session,
   protocol,
   type WebContents,
@@ -16,7 +17,7 @@ import {
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
-import { isAbsolute, join, relative } from 'path'
+import { join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -42,6 +43,7 @@ import {
   createBackupDialogLock,
   createRestoreClient,
   createRestoreFlow,
+  isInsideFolder,
   restoreConfirmation,
   RESTORE_OPEN,
   RESTORE_SAVE
@@ -78,7 +80,7 @@ import { isTrustedSender } from './trusted-sender'
 import { startMainExtensions } from './extensions'
 import { createPermissionGrants } from './permission-grants'
 import { exactOwner, existingPermissionAllowed, sameAppDocument } from './microphone-permission'
-import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
+import { isAllowedExternalUrl, secureWebPreferences, windowSize } from './window-options'
 import {
   createModHandler,
   guardModFrames,
@@ -312,10 +314,7 @@ function assertTrusted(frameUrl: string | undefined): void {
 function createWindow(): void {
   focusGuardRef?.start()
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 1100,
-    minHeight: 700,
+    ...windowSize(screen.getPrimaryDisplay().workAreaSize),
     show: false,
     title: 'UPSC JARVIS',
     autoHideMenuBar: true,
@@ -752,6 +751,8 @@ app.whenReady().then(() => {
         : await dialog.showSaveDialog(RESTORE_SAVE)
       return res.canceled ? null : (res.filePath ?? null)
     },
+    // The app's own folder also holds the databases that are not in use.
+    validateOutput: (output) => !isInsideFolder(app.getPath('userData'), output),
     confirm: async (win, archive, output, preview) => {
       const options = restoreConfirmation(archive, output, preview)
       const res = win
@@ -760,9 +761,7 @@ app.whenReady().then(() => {
       return res.response === 1
     },
     restore: async (archive, output, preview) => {
-      // The app's own folder also holds the databases that are not in use.
-      const inApp = relative(app.getPath('userData'), output)
-      if (!inApp.startsWith('..') && !isAbsolute(inApp)) return 'invalid'
+      if (isInsideFolder(app.getPath('userData'), output)) return 'invalid'
       if (!restoreClient || !fullCopy) return 'unavailable'
       const result = await ('manifest_sha256' in preview
         ? fullCopy.restore(archive, output, preview)

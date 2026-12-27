@@ -66,3 +66,16 @@ Feature: Privacy panel
     Then the exact private note, source digest and version are preserved
     And the saved passage is unavailable without the original PDF
     But a schema 17 archive is refused with no file published
+
+  Scenario: Device consent never travels in a study backup
+    Given online study AI consent and a live current-affairs source grant on this PC
+    When the owner exports a study backup
+    Then neither consent is in the archive, while non-consent AI preferences remain
+    And restoring an older archive that contains them starts with both consents off
+
+  Scenario: Wrong-question reports are counted and deletable
+    Given the owner reported a recall question with a private reason
+    When the owner checks the privacy summary
+    Then the wrong-item reports count includes that report
+    When the owner confirms deletion of wrong-item reports
+    Then the report and its reason are gone and the question is no longer paused by it

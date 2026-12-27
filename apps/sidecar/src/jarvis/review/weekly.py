@@ -6,7 +6,7 @@ import sqlite3
 from collections import Counter
 from datetime import UTC, datetime, time, timedelta
 
-from jarvis.review.fsrs_service import _due_rows, _utc, daily_limit, reviewed_today
+from jarvis.review.fsrs_service import _due_rows, _instant, _utc, daily_limit, reviewed_today
 
 
 def weekly_summary(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
@@ -26,9 +26,16 @@ def weekly_summary(conn: sqlite3.Connection, now: datetime | None = None) -> dic
     cards: set[int] = set()
     for row in conn.execute(
         "select card_id,rating,reviewed_at from review_log where reviewed_at between ? and ?",
-        (first.isoformat(), at.isoformat()),
+        # Widened text window; parsed instants decide, so offset-written or
+        # malformed receipts can neither crash nor leak into the ledger.
+        ((first - timedelta(days=1)).isoformat(), (at + timedelta(days=1)).isoformat()),
     ):
-        day = datetime.fromisoformat(row["reviewed_at"]).astimezone().date()
+        instant = _instant(row["reviewed_at"])
+        if instant is None or not first <= instant <= at:
+            continue
+        day = instant.astimezone().date()
+        if day not in days:
+            continue
         receipt = days[day]
         receipt["logged_updates"] += 1
         # A 1 is ambiguous in stored history: both rate_card and create_or_lapse_card write it.
@@ -53,7 +60,8 @@ def weekly_summary(conn: sqlite3.Connection, now: datetime | None = None) -> dic
         "queue": {
             "due_now": len(due_rows),
             "overdue": sum(
-                datetime.fromisoformat(row["due"]).astimezone().date() < today for row in due_rows
+                (due := _instant(row["due"])) is not None and due.astimezone().date() < today
+                for row in due_rows
             ),
             "remaining_today": max(0, daily_limit(conn) - reviewed_today(conn, at)),
             "by_source": [
