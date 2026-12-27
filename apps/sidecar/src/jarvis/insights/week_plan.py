@@ -74,7 +74,7 @@ class PlanChanged(ValueError):
 
 def usual_minutes(conn: sqlite3.Connection, today: date) -> int | None:
     """The middle verified day of the last four weeks, among the days with verified study."""
-    by_day = _verified_by_day(conn)
+    by_day = _verified_by_day(conn, today)
     days = [60 * by_day.get(today - timedelta(days=i), 0.0) for i in range(SPEED_DAYS)]
     studied = [m for m in days if m > 0]
     if not studied:

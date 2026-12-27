@@ -239,14 +239,17 @@ def _parse_sociology(lines: list[str]) -> list[dict]:
 def build_ontology(md: str) -> list[dict]:
     lines = _body(md)
     roots = _parse_gs(lines) + _parse_sociology(lines)
-    if not roots or not any(r["id"] == "gs1" for r in roots):
+    # A truncated document used to pass with only GS-I and write empty gs2/gs3/gs4/sociology
+    # files over the shipped ones. Require every expected paper, once, with subjects under it.
+    expected = ["gs1", "gs2", "gs3", "gs4", "soc1", "soc2"]
+    if [r["id"] for r in roots] != expected or not all(r.get("children") for r in roots):
         raise ValueError("This document does not contain the expected GS and Sociology syllabus structure.")
     return roots
 
 
 def add_drafts(roots: list[dict], doc: dict) -> None:
     """Hang draft nodes under existing ones. Existing nodes are never renamed, moved or replaced."""
-    if doc.get("version") != 1 or not isinstance(doc.get("drafts"), dict):
+    if not isinstance(doc, dict) or doc.get("version") != 1 or not isinstance(doc.get("drafts"), dict):
         raise ValueError(f"{DRAFTS_FILE}: expected version 1 and a 'drafts' mapping.")
     known: dict[str, dict] = {}
     todo = list(roots)
@@ -257,10 +260,17 @@ def add_drafts(roots: list[dict], doc: dict) -> None:
     for parent_id, kinds in doc["drafts"].items():
         if parent_id not in known:
             raise ValueError(f"{DRAFTS_FILE}: unknown parent {parent_id!r}.")
+        if not isinstance(kinds, dict):
+            raise ValueError(f"{DRAFTS_FILE}: {parent_id} needs a mapping of kind to entries.")
         for kind, entries in kinds.items():
             if kind not in DRAFT_KINDS:
                 raise ValueError(f"{DRAFTS_FILE}: {parent_id} uses unsupported kind {kind!r}.")
+            if not isinstance(entries, dict):
+                raise ValueError(f"{DRAFTS_FILE}: {parent_id} {kind} needs a mapping of id to title.")
             for short_id, title in entries.items():
+                # Otherwise a bad short id was written out and only failed on the next load.
+                if not isinstance(short_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", short_id):
+                    raise ValueError(f"{DRAFTS_FILE}: {parent_id} uses invalid short id {short_id!r}.")
                 node_id = f"{parent_id}.{short_id}"
                 if node_id in known:
                     raise ValueError(f"{DRAFTS_FILE}: duplicate id {node_id!r}.")

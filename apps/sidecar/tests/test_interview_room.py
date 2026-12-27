@@ -655,6 +655,32 @@ def test_a_judgement_that_does_not_fit_is_refused(app, server, bad):
     assert app.get("/interview/room/result").status_code == 502
 
 
+def test_what_the_server_accepts_once_is_not_lost_here(app, server):
+    # The server writes a result once, so a refusal here would cost the whole interview.
+    agree(app)
+    card = {**CARD, "criteria": [{**c, "score": c["score"] + 0.5} for c in CARD["criteria"]]}
+    turns = [{"member": "chair", "question": " ", "answer": "To serve."}]
+    server.result = result(prepare(app), scorecard=card, transcript=turns)
+    seen = app.get("/interview/room/result").json()
+    assert [c["score"] for c in seen["scorecard"]["criteria"]] == [61, 51, 71, 41]
+    assert seen["transcript"] == [{**turns[0], "question": "(The question was not noted.)"}]
+    body = {
+        "turns": [{k: seen["transcript"][0][k] for k in ("question", "answer")}],
+        "score": False,
+        "delete_there": True,
+    }
+    saved = app.post("/interview/room/save", json=body)
+    assert saved.status_code == 201 and len(saved.json()["answer_ids"]) == 1
+
+
+@pytest.mark.parametrize("score", [100.5, -0.6, "60", True, None])
+def test_a_score_that_is_none_is_refused(app, server, score):
+    agree(app)
+    card = {**CARD, "criteria": [{**CARD["criteria"][0], "score": score}, *CARD["criteria"][1:]]}
+    server.result = result(prepare(app), scorecard=card)
+    assert app.get("/interview/room/result").status_code == 502
+
+
 def test_a_score_saved_before_judgements_existed_is_still_shown(app):
     with app.state.lock:
         app.state.conn.execute(

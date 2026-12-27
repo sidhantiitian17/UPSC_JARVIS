@@ -1,0 +1,31 @@
+# UPSC JARVIS MCP interview — FAKE-DATA trial Worker (prepared 2026-12-26).
+# Deploy only after owner/project-lead approval + Cloudflare login; see
+# deploy/README.md. Free plan only: no paid bindings, no custom domain.
+# Secrets NEVER go in this file — use `wrangler secret put` (names in
+# .dev.vars.example).
+
+name = "upsc-jarvis-mcp-interview"
+main = "deploy/worker.js"
+compatibility_date = "2026-12-26"
+workers_dev = true
+# Endpoint after deploy: https://upsc-jarvis-mcp-interview.<account-subdomain>.workers.dev
+# (<account-subdomain> is chosen once per Cloudflare account; placeholder
+# until the account exists.)
+
+[vars]
+# Non-secret markers only. Auth tokens are secrets, not vars.
+FAKE_DATA_ONLY = "true"
+
+# Single Durable Object holds all trial state (strongly consistent;
+# SQLite-backed, available on Workers Free). See deploy/worker.js for why
+# not KV (eventual consistency, 1,000 writes/day free) or in-memory.
+[[durable_objects.bindings]]
+name = "INTERVIEW_TRIAL"
+class_name = "InterviewTrialDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["InterviewTrialDO"]
+
+[observability]
+enabled = true
