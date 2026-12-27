@@ -145,13 +145,15 @@ test("save_interview_result validates marks, criteria, duplicates, key reuse", a
   );
   await saveInterviewResult(store, { ...base, scorecard: fakeScorecard });
   const other = await getInterviewSetup(store);
-  await assert.rejects(
-    saveInterviewResult(store, {
-      session_id: other.session_id, scorecard: fakeScorecard,
-      transcript_summary: "x", idempotency_key: "k1",
-    }),
-    (e) => e.code === "IDEMPOTENCY_KEY_REUSED",
-  );
+  // Dot security review (#152): the stored key is structurally
+  // owner/session bound, so the same explicit key on another session
+  // is a fresh key — it can neither collide with nor dedup against
+  // the first session's result.
+  const second = await saveInterviewResult(store, {
+    session_id: other.session_id, scorecard: fakeScorecard,
+    transcript_summary: "x", idempotency_key: "k1",
+  });
+  assert.equal(second.deduplicated, false);
 });
 
 test("deleteSession removes session, speaker state and result (delete path)", async () => {

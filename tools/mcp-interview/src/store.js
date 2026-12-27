@@ -26,6 +26,7 @@ export class InMemoryStore {
   #speaker = new Map();
   #resultsByKey = new Map();
   #resultsBySession = new Map();
+  #consent = new Map(); // owner_id -> consent record (no DAF values)
 
   async getSession(sessionId) {
     return this.#sessions.get(sessionId) ?? null;
@@ -73,5 +74,29 @@ export class InMemoryStore {
       if (result.session_id === sessionId) this.#resultsByKey.delete(key);
     }
     return existed;
+  }
+  // Consent records: outside the 24h purge, keyed by owner, no DAF values.
+  async getConsent(ownerId) {
+    return this.#consent.get(ownerId) ?? null;
+  }
+  async putConsent(ownerId, record) {
+    this.#consent.set(ownerId, record);
+    return record;
+  }
+  async deleteConsent(ownerId) {
+    return this.#consent.delete(ownerId);
+  }
+  // Delete-all for one owner (consent withdrawal / account deletion).
+  // Counts only; other owners untouched. The consent record is NOT
+  // touched here: withdrawal keeps it as the audit trail (withdrawn_at
+  // marks it), while DELETE /app/data/all removes it via deleteConsent.
+  async deleteAllForOwner(ownerId) {
+    let deleted = 0;
+    for (const session of [...this.#sessions.values()]) {
+      if ((session.owner_id ?? "local") === ownerId) {
+        if (await this.deleteSession(session.session_id)) deleted++;
+      }
+    }
+    return deleted;
   }
 }
