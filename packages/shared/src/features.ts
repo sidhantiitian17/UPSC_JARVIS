@@ -56,6 +56,8 @@ export type FocusBrowserApi = {
   onBreakEnded: (listener: () => void) => () => void
   /** Escape pressed inside the open page, which the app's own window cannot see. */
   onEscape: (listener: () => void) => () => void
+  /** F11 pressed inside the current study page. */
+  onFullscreenToggle: (listener: () => void) => () => void
   open: (
     url: string,
     bounds: Bounds,
@@ -98,6 +100,8 @@ export type DesktopPlayerApi = PlayerApi & {
   stop(): Promise<void>
   /** Escape pressed inside the open video. */
   onEscape(listener: () => void): () => void
+  /** F11 pressed inside the displayed video. */
+  onFullscreenToggle(listener: () => void): () => void
 }
 
 declare module './ipc-ext/index' {

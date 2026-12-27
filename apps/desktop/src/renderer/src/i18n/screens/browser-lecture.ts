@@ -1,0 +1,110 @@
+import { useLocale } from '../locale-context'
+import { screenText, type ScreenCatalogue } from './types'
+
+const en = {
+  fullScreen: 'Full screen',
+  leaveFullScreen: 'Leave full screen (Esc)',
+  fullLoading:
+    'The page is loading, or a lecture waits for your check. Leave full screen to check it.',
+  fullBreak: 'Break',
+  fullFocus: 'Focus',
+  fullOver: 'is over',
+  shortsOn: 'On',
+  shortsOff: 'Off',
+  shortsUnavailable: 'Settings unavailable',
+  shorts: 'Shorts blocked. Choose a lecture instead.',
+  idle: 'Open a study page to begin. Site data stays in memory until you quit.',
+  loading: 'Loading…',
+  opened: 'Page opened',
+  blocked: 'Use a public HTTPS address without credentials or a custom port.',
+  unavailable: 'Could not open this page. Check the address and your connection.',
+  studyWeb: 'Study web',
+  focusHeading: 'Focus Browser',
+  studyUrl: 'Study URL',
+  open: 'Open',
+  closePage: 'Close page',
+  adTitle: 'Close the page to change ad filtering for incompatible sites',
+  adsAllowed: 'Ads: allowed',
+  adsBlocked: 'Ads: blocked',
+  freeBrowsing: 'Free browsing · page closes when break ends',
+  breakCost: 'Break cost: 25 min cooldown · close page to change controls',
+  focusUnavailable: 'Focus Browser is unavailable.',
+  endBreak: 'End break · {time}',
+  cooldown: 'Cooldown · {time}',
+  break: '5 min break',
+  noPage: 'No page open',
+  emptyPage: 'Enter a study URL above. Pop-ups, downloads and site permissions are blocked.',
+  playerDisplay: 'Display unavailable',
+  playerOpening: 'Opening…',
+  playerSearching: 'Searching…',
+  playerUnavailable: 'Player unavailable',
+  playerLocked: 'Check relevance in the lecture desk.',
+  playerEmpty: 'No playable results. Try another search.',
+  playerFailed: 'Could not reach the player. Try again.',
+  playerSearch: 'Search player',
+  findLecture: 'Find a lecture',
+  findSong: 'Find a song',
+  search: 'Search',
+  chooseLecture: 'Choose a lecture and approve it before playing.',
+  chooseSong: 'Choose a song. Music continues on other screens.',
+  jarvisFeed: 'JARVIS feed'
+} as const
+
+const hi: Record<keyof typeof en, string> = {
+  fullScreen: 'पूर्ण स्क्रीन',
+  leaveFullScreen: 'पूर्ण स्क्रीन से बाहर (Esc)',
+  fullLoading:
+    'पेज लोड हो रहा है या लेक्चर की जाँच बाकी है। जाँच के लिए पूर्ण स्क्रीन से बाहर आएँ।',
+  fullBreak: 'ब्रेक',
+  fullFocus: 'पढ़ाई',
+  fullOver: 'समाप्त',
+  shortsOn: 'चालू',
+  shortsOff: 'बंद',
+  shortsUnavailable: 'सेटिंग्स उपलब्ध नहीं',
+  shorts: 'Shorts बंद हैं। कोई लेक्चर चुनें।',
+  idle: 'शुरू करने के लिए अध्ययन पेज खोलें। साइट का डेटा ऐप बंद होने तक मेमोरी में रहता है।',
+  loading: 'लोड हो रहा है…',
+  opened: 'पेज खुल गया',
+  blocked: 'बिना लॉगिन जानकारी या अलग पोर्ट वाला सार्वजनिक HTTPS पता इस्तेमाल करें।',
+  unavailable: 'पेज नहीं खुला। पता और इंटरनेट कनेक्शन जाँचें।',
+  studyWeb: 'अध्ययन वेब',
+  focusHeading: 'फोकस ब्राउज़र',
+  studyUrl: 'अध्ययन URL',
+  open: 'खोलें',
+  closePage: 'पेज बंद करें',
+  adTitle: 'विज्ञापन फ़िल्टर बदलने के लिए पहले पेज बंद करें',
+  adsAllowed: 'विज्ञापन: चालू',
+  adsBlocked: 'विज्ञापन: बंद',
+  freeBrowsing: 'मुक्त ब्राउज़िंग · ब्रेक के अंत में पेज बंद होगा',
+  breakCost: 'ब्रेक के बाद 25 मिनट प्रतीक्षा · नियंत्रण बदलने से पहले पेज बंद करें',
+  focusUnavailable: 'फोकस ब्राउज़र उपलब्ध नहीं है।',
+  endBreak: 'ब्रेक खत्म करें · {time}',
+  cooldown: 'प्रतीक्षा · {time}',
+  break: '5 मिनट का ब्रेक',
+  noPage: 'कोई पेज खुला नहीं है',
+  emptyPage: 'ऊपर अध्ययन URL डालें। पॉप-अप, डाउनलोड और साइट की अनुमतियाँ बंद हैं।',
+  playerDisplay: 'डिस्प्ले उपलब्ध नहीं',
+  playerOpening: 'खुल रहा है…',
+  playerSearching: 'खोज रहे हैं…',
+  playerUnavailable: 'प्लेयर उपलब्ध नहीं',
+  playerLocked: 'लेक्चर डेस्क में प्रासंगिकता जाँचें।',
+  playerEmpty: 'चलाने योग्य परिणाम नहीं मिले। फिर खोजें।',
+  playerFailed: 'प्लेयर से संपर्क नहीं हुआ। फिर कोशिश करें।',
+  playerSearch: 'प्लेयर में खोजें',
+  findLecture: 'लेक्चर खोजें',
+  findSong: 'गाना खोजें',
+  search: 'खोजें',
+  chooseLecture: 'लेक्चर चुनें और चलाने से पहले अनुमति दें।',
+  chooseSong: 'गाना चुनें। दूसरी स्क्रीन पर भी संगीत चलता रहेगा।',
+  jarvisFeed: 'JARVIS फ़ीड'
+}
+
+export const BROWSER_LECTURE_MESSAGES: ScreenCatalogue<keyof typeof en> = { en, hi }
+
+export function useBrowserCopy(): (
+  key: keyof typeof en,
+  vars?: Record<string, string | number>
+) => string {
+  const { locale } = useLocale()
+  return (key, vars) => screenText(BROWSER_LECTURE_MESSAGES, locale, key, vars)
+}

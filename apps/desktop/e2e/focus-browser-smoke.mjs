@@ -100,7 +100,9 @@ try {
   const before = await page()
   const back = win.getByRole('button', { name: 'Leave full screen (Esc)' })
   for (const inside of [false, true]) {
-    await win.getByRole('button', { name: 'Full screen', exact: true }).click()
+    // The real gate startup read may legitimately take the existing 30s API retry budget.
+    // Wait for the control to be enabled; never bypass a locked gate.
+    await win.getByRole('button', { name: 'Full screen', exact: true }).click({ timeout: 35_000 })
     await back.waitFor()
     await win.waitForTimeout(600)
     const full = await page()
