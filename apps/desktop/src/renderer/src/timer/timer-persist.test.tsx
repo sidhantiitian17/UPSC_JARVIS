@@ -44,13 +44,21 @@ describe('timer persistence', () => {
     expect(pausesUntil(restored, 2 * MIN)).toBeUndefined()
   })
 
-  it.each(['not json', '{"state":{"status":"running"}}', '{"savedAt":1}'])(
-    'ignores damaged data %s',
-    (raw) => {
-      localStorage.setItem(TIMER_KEY, raw)
-      expect(restoreTimer()).toEqual(IDLE)
-    }
-  )
+  it.each([
+    'not json',
+    '{"state":{"status":"running"}}',
+    '{"savedAt":1}',
+    // negative durations would show a negative clock and negative focused time
+    '{"state":{"status":"paused","kind":"focus","totalMs":60000,"remainingMs":-5000,"bankedMs":-9000,"reason":"user"},"savedAt":1000}',
+    '{"state":{"status":"expired","kind":"focus","totalMs":60000,"focusedMs":-9000},"savedAt":1000}',
+    // a pause reason the machine never writes
+    '{"state":{"status":"paused","kind":"focus","totalMs":60000,"remainingMs":5000,"bankedMs":0,"reason":"bogus"},"savedAt":1000}',
+    // 1e999 parses to Infinity, which is not a moment the app was alive
+    '{"state":{"status":"running","kind":"focus","totalMs":60000,"endsAt":60000,"segmentStart":0,"bankedMs":0},"savedAt":1e999}'
+  ])('ignores damaged data %s', (raw) => {
+    localStorage.setItem(TIMER_KEY, raw)
+    expect(restoreTimer()).toEqual(IDLE)
+  })
 })
 
 function Probe(): React.JSX.Element {

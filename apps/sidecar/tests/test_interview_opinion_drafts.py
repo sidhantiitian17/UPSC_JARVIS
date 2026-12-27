@@ -33,9 +33,11 @@ class Model:
 
     def __init__(self):
         self.calls = []
+        self.during = lambda: None
 
     def complete(self, messages, *, model, json_schema=None, timeout=60.0):
         self.calls.append(messages)
+        self.during()
         return ProviderResult(json.dumps(DRAFT), 1, 1, model)
 
 
@@ -114,3 +116,32 @@ def test_only_saved_headlines_can_start_an_opinion(tmp_path):
     body = {"headlines": [{"source_id": SOURCE, "url": "https://example.com/none"}]}
     assert client.post("/interview/opinion-drafts", json=body).status_code == 404
     assert client.post("/interview/opinion-drafts", json={"headlines": []}).status_code == 422
+
+
+def test_the_draft_cap_holds_when_another_draft_lands_during_the_ai_call(tmp_path):
+    from jarvis.interview.opinion_drafts import MAX_DRAFTS
+
+    model = Model()
+    client = make(tmp_path, model)
+    start(client, False)
+    state = client.app.state.jarvis
+    clone = (
+        "insert into interview_opinion_draft(headlines_json,draft_json,model,created_at) "
+        "select headlines_json,draft_json,model,created_at from interview_opinion_draft limit 1"
+    )
+    with state.lock:
+        for _ in range(MAX_DRAFTS - 2):
+            state.conn.execute(clone)
+        state.conn.commit()
+
+    def concurrent_draft():
+        state.conn.execute(clone)
+        state.conn.commit()
+
+    model.during = concurrent_draft
+    body = {"headlines": [{"source_id": SOURCE, "url": URL}], "use_ai": True}
+    response = client.post("/interview/opinion-drafts", json=body)
+    assert response.status_code == 409, response.text
+    with state.lock:
+        count = state.conn.execute("select count(*) from interview_opinion_draft").fetchone()[0]
+    assert count == MAX_DRAFTS

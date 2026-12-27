@@ -123,3 +123,42 @@ def test_api_reload_reports_invalid_ontology_as_422(tmp_path):
     write(syl, "a.yaml", [node("s", "S", "chapter")])
     r = client.post("/syllabus/reload", headers=H)
     assert r.status_code == 422 and "kind" in r.json()["detail"]
+
+
+def test_missing_or_empty_syllabus_dir_fails_instead_of_wiping(tmp_path):
+    with pytest.raises(OntologyError, match="not found"):
+        load_ontology(tmp_path / "gone")
+    with pytest.raises(OntologyError, match="No syllabus YAML"):
+        load_ontology(tmp_path)
+    write(tmp_path, "a.yaml", [])
+    with pytest.raises(OntologyError, match="no nodes"):
+        load_ontology(tmp_path)
+
+
+def test_duplicate_yaml_keys_and_wrong_types_are_rejected(tmp_path):
+    (tmp_path / "a.yaml").write_text(
+        "version: 1\nnodes:\n  - id: a\n    id: b\n    title: T\n    kind: topic\n", encoding="utf-8"
+    )
+    with pytest.raises(OntologyError, match="duplicate key 'id'"):
+        load_ontology(tmp_path)
+    write(tmp_path, "a.yaml", [node("a", "A", source="owner", reviewed="yes")])
+    with pytest.raises(OntologyError, match="reviewed"):
+        load_ontology(tmp_path)
+    (tmp_path / "a.yaml").write_text(
+        "version: true\nnodes:\n  - {id: a, title: A, kind: topic}\n", encoding="utf-8"
+    )
+    with pytest.raises(OntologyError, match="version"):
+        load_ontology(tmp_path)
+
+
+def test_target_pages_cannot_overflow_sqlite(tmp_path):
+    write(tmp_path, "a.yaml", [node("a", "A", target_pages=10**30)])
+    with pytest.raises(OntologyError, match="target_pages"):
+        load_ontology(tmp_path)
+
+
+def test_tree_roots_keep_file_order_across_files(tmp_path, conn):
+    write(tmp_path, "a.yaml", [node("a1", "A1", "paper"), node("a2", "A2", "paper")])
+    write(tmp_path, "b.yaml", [node("b1", "B1", "paper")])
+    sync_ontology(conn, load_ontology(tmp_path))
+    assert [t["id"] for t in build_tree(conn)] == ["a1", "a2", "b1"]

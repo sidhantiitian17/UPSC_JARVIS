@@ -6003,8 +6003,8 @@
             "title": "Clock From"
           },
           "free_hours": {
-            "maximum": 16.0,
-            "minimum": 1.0,
+            "ge": 1,
+            "le": 16,
             "title": "Free Hours",
             "type": "number"
           },
@@ -11666,6 +11666,7 @@
       "EndIn": {
         "properties": {
           "end_chunk_id": {
+            "maximum": 9.223372036854776e+18,
             "title": "End Chunk Id",
             "type": "integer"
           },
@@ -15187,8 +15188,8 @@
             "type": "string"
           },
           "free_hours": {
-            "maximum": 16.0,
-            "minimum": 1.0,
+            "ge": 1,
+            "le": 16,
             "title": "Free Hours",
             "type": "number"
           },
@@ -24763,10 +24764,11 @@
         "type": "object"
       },
       "PlanIn": {
+        "additionalProperties": false,
         "properties": {
           "free_hours": {
-            "maximum": 16.0,
-            "minimum": 1.0,
+            "ge": 1,
+            "le": 16,
             "title": "Free Hours",
             "type": "number"
           },
@@ -34658,10 +34660,12 @@
       "StartIn": {
         "properties": {
           "document_id": {
+            "maximum": 9.223372036854776e+18,
             "title": "Document Id",
             "type": "integer"
           },
           "start_chunk_id": {
+            "maximum": 9.223372036854776e+18,
             "title": "Start Chunk Id",
             "type": "integer"
           }
@@ -36463,6 +36467,8 @@
         "properties": {
           "node_ids": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 10,
@@ -69553,6 +69559,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "type": "integer"
                 },
                 {
@@ -69775,6 +69782,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "type": "integer"
                 },
                 {
@@ -69898,6 +69906,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }
@@ -69940,6 +69949,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }
@@ -69992,6 +70002,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }
@@ -70034,6 +70045,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }
@@ -70109,6 +70121,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }
@@ -70798,6 +70811,7 @@
             "name": "session_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
               "title": "Session Id",
               "type": "integer"
             }

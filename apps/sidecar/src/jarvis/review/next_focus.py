@@ -35,7 +35,8 @@ def weekly_next_focus(conn: sqlite3.Connection, at: datetime, *, roster: Checked
         "from review_log l join review_objective_evidence e on e.review_log_id=l.id "
         "left join review_cycle_binding b on b.review_log_id=l.id "
         "where l.reviewed_at between ? and ? order by l.id",
-        (start.isoformat(), at.isoformat()),
+        # Widened text window; parsed instants are checked below.
+        ((start - timedelta(days=1)).isoformat(), (at + timedelta(days=1)).isoformat()),
     ):
         if row["card_id"] not in current:
             continue

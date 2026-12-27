@@ -60,6 +60,15 @@ describe('secret store (Electron safeStorage; never plaintext)', () => {
     expect(() => s.set('gemini_key', 'x'.repeat(4097))).toThrow(/invalid secret value/)
   })
 
+  it('a corrupt non-object items value does not silently swallow a saved secret', () => {
+    const dir = newDir()
+    writeFileSync(join(dir, 'secrets.json'), JSON.stringify({ version: 1, items: [] }))
+    createSecretStore({ dir, safeStorage: fakeSafeStorage() }).set('gemini_key', 'v')
+    expect(createSecretStore({ dir, safeStorage: fakeSafeStorage() }).getAll()).toEqual({
+      gemini_key: 'v'
+    })
+  })
+
   it('treats a corrupt file as empty instead of crashing', () => {
     const dir = newDir()
     createSecretStore({ dir, safeStorage: fakeSafeStorage() }).set('gemini_key', 'v')

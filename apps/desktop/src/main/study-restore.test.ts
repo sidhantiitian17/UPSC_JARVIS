@@ -7,6 +7,7 @@ import { isLocalFilePath } from './study-backup'
 import {
   createRestoreClient,
   createRestoreFlow,
+  isInsideFolder,
   createBackupDialogLock,
   restoreConfirmation,
   RESTORE_OPEN,
@@ -393,4 +394,22 @@ it('rejects a newer schema before asking for a destination', async () => {
   d.inspect.mockResolvedValue({ kind: 'preview', preview: { ...preview, schema_version: 28 } })
   expect(await createRestoreFlow(d)('window')).toEqual({ kind: 'invalid' })
   expect(d.chooseOutput).not.toHaveBeenCalled()
+})
+
+it('treats a child named ..foo as inside the app folder and refuses it before confirmation', async () => {
+  const sep = process.platform === 'win32' ? '\\' : '/'
+  const root =
+    process.platform === 'win32' ? ['C:', 'Users', 'a', 'jarvis'].join(sep) : '/home/a/jarvis'
+  expect(isInsideFolder(root, root)).toBe(true)
+  expect(isInsideFolder(root, [root, 'restored.db'].join(sep))).toBe(true)
+  expect(isInsideFolder(root, [root, 'profiles', 'p-1', 'jarvis.db'].join(sep))).toBe(true)
+  expect(isInsideFolder(root, [root, '..foo', 'restored.db'].join(sep))).toBe(true)
+  expect(isInsideFolder(root, [root, '..hidden.db'].join(sep))).toBe(true)
+  expect(isInsideFolder(root, [root + '2', 'restored.db'].join(sep))).toBe(false)
+  const d = deps()
+  expect(
+    await createRestoreFlow({ ...d, validateOutput: () => false })('window')
+  ).toEqual({ kind: 'invalid' })
+  expect(d.confirm).not.toHaveBeenCalled()
+  expect(d.restore).not.toHaveBeenCalled()
 })

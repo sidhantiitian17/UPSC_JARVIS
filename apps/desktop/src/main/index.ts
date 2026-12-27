@@ -17,7 +17,7 @@ import {
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
-import { isAbsolute, join, relative } from 'path'
+import { join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -43,6 +43,7 @@ import {
   createBackupDialogLock,
   createRestoreClient,
   createRestoreFlow,
+  isInsideFolder,
   restoreConfirmation,
   RESTORE_OPEN,
   RESTORE_SAVE
@@ -750,6 +751,8 @@ app.whenReady().then(() => {
         : await dialog.showSaveDialog(RESTORE_SAVE)
       return res.canceled ? null : (res.filePath ?? null)
     },
+    // The app's own folder also holds the databases that are not in use.
+    validateOutput: (output) => !isInsideFolder(app.getPath('userData'), output),
     confirm: async (win, archive, output, preview) => {
       const options = restoreConfirmation(archive, output, preview)
       const res = win
@@ -758,9 +761,7 @@ app.whenReady().then(() => {
       return res.response === 1
     },
     restore: async (archive, output, preview) => {
-      // The app's own folder also holds the databases that are not in use.
-      const inApp = relative(app.getPath('userData'), output)
-      if (!inApp.startsWith('..') && !isAbsolute(inApp)) return 'invalid'
+      if (isInsideFolder(app.getPath('userData'), output)) return 'invalid'
       if (!restoreClient || !fullCopy) return 'unavailable'
       const result = await ('manifest_sha256' in preview
         ? fullCopy.restore(archive, output, preview)

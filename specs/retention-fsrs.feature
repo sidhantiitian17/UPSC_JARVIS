@@ -52,6 +52,16 @@ Feature: Spaced repetition with FSRS
     And later eligible repetitions use a new generation
     And the UI cannot rate twice while a rating is pending
 
+  Scenario: Malformed stored revision data does not strand the queue
+    Given a due card whose stored FSRS state cannot be scheduled
+    And another valid due card within today's limit
+    When I open the review queue
+    Then only the valid card is offered and it keeps today's allowance
+    And a later wrong answer restarts the broken card instead of failing
+    And timestamps written with a non-UTC offset count by their actual instant
+    And a malformed daily-limit setting falls back to the default limit
+    And personal-decay fitting abstains when history exceeds its scan limit
+
   Scenario: Reversible personal decay
     Given at least 1000 eligible delayed objective reviews on distinct cards with both outcomes
     When I request fitting on the earlier 70 percent

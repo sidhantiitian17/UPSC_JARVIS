@@ -214,7 +214,7 @@ def load_package(folder: Path) -> Package:
     try:
         if not stat.S_ISDIR(folder.lstat().st_mode):
             raise ModError("a mod must be a real folder, not a link or file", 422)
-    except OSError:
+    except (OSError, ValueError):  # ValueError: an embedded null byte in the name or path
         raise ModError("the mod folder is missing", 422) from None
     left = MAX_BYTES
     try:
@@ -262,6 +262,32 @@ def _write_package(folder: Path, manifest: Manifest, package: Package) -> None:
 def _number(version: str) -> tuple[int, int, int]:
     major, minor, patch = (int(part) for part in version.split("."))
     return major, minor, patch
+
+
+MAX_STORAGE_DEPTH = 100
+
+
+def _servable(value: JsonValue) -> bool:
+    """Whether a saved value can be sent back as UTF-8 JSON without crashing the reply.
+
+    A JS string can hold a lone surrogate, which UTF-8 cannot encode, and nesting
+    hundreds deep breaks the reply's own validation. Checked iteratively, so the
+    check itself is safe on the values it refuses.
+    """
+    stack: list[tuple[JsonValue, int]] = [(value, 0)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > MAX_STORAGE_DEPTH:
+            return False
+        if isinstance(item, str):
+            if any(0xD800 <= ord(char) <= 0xDFFF for char in item):
+                return False
+        elif isinstance(item, dict):
+            stack.extend((key, depth + 1) for key in item)
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return True
 
 
 class ModStore:
@@ -340,7 +366,10 @@ class ModStore:
             try:
                 package = self._source(source, name)
             except ModError as error:
-                out.append(ModDraft(source=source, id=name[:80], status="invalid", error=str(error)))
+                # A folder name that is not UTF-8 arrives with surrogates; shown as-is it
+                # would make the whole list unencodable, so replace what cannot be shown.
+                shown = name[:80].encode("utf-8", "replace").decode("utf-8")
+                out.append(ModDraft(source=source, id=shown, status="invalid", error=str(error)))
                 continue
             entry = state.mods.get(name)
             status = (
@@ -599,9 +628,9 @@ class ModStore:
         try:
             with path.open("rb") as handle:
                 values = json.loads(handle.read(MAX_STORAGE + 1))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return {}
-        return values if isinstance(values, dict) else {}
+        return values if isinstance(values, dict) and _servable(values) else {}
 
     def storage(self, mod_id: str) -> dict[str, JsonValue]:
         with self._lock:
@@ -618,6 +647,8 @@ class ModStore:
 
     def store(self, mod_id: str, key: str, value: JsonValue) -> dict[str, JsonValue]:
         with self._lock:
+            if not _servable({key: value}):
+                raise ModError("Only plain JSON values can be saved.", 422)
             digest = self._allow_storage(mod_id).digest
             values = self._saved(mod_id, digest)
             values.pop(key, None)
@@ -625,7 +656,7 @@ class ModStore:
                 values[key] = value
             try:
                 text = json.dumps(values, ensure_ascii=True, allow_nan=False)
-            except ValueError:
+            except (ValueError, RecursionError):
                 raise ModError("Only plain JSON values can be saved.", 422) from None
             if len(text) > MAX_STORAGE:
                 raise ModError(f"A mod can save at most {MAX_STORAGE // 1024} KB.", 413)
