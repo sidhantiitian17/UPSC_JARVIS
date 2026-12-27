@@ -41,6 +41,13 @@ Sidebar se **Settings** khol kar ye basic values set karo:
 4. **OpenPets (Optional):**
    - `PetCard` se mode chuno: **Coach / Strict / Silent**. OpenPets na chal raha ho tab bhi JARVIS aaram se chalta hai.
 
+5. **Look of the app (app ka roop):**
+   - Settings mein sabse upar teen roop hain: **Graphite** (halka dark, app isi mein khulta hai), **Graphite, black** (poora kaala) aur **Kaanch** (light, peeche academy). Ek click mein badalta hai, font aur text size waisa hi rehta hai.
+   - **UPSC logo aur photo:** ye sirf aapke PC par rehte hain, GitHub par nahi. App ke data folder mein `look` naam ka folder banao aur usme `emblem.svg`, `kaanch.jpg` aur `graphite.jpg` rakho (`.png` aur `.webp` bhi chalte hain, har file 3 MB tak), phir app dobara kholo. Windows par app ka data folder `%APPDATA%` ke andar hota hai. Folder na ho to bhi app poora theek dikhta hai.
+   - Kitaab padhte waqt, PYQ practice, Focus Browser aur Distraction-free mein logo aur photo nahi dikhte.
+   - Pehle ke dono rang hat gaye hain. Purana saved roop Graphite mein khulta hai.
+   - Window band, chhoti aur poori karne ke button ab upar baayen kone mein teen gol button hain.
+
 ---
 
 ## 3. AI Key aur Local Model Setup
@@ -59,12 +66,32 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 `Interview` screen ke sabse upar **Panel room** hai.
 
 1. **See the panel** dabao. Paanch member full screen mein dikhte hain, sample sawaal poochte hain, aur jo poochta hai uske lips hilte hain. Iske liye internet nahi chahiye. `Esc` se bahar aao.
-2. Phone par apne agent ke saath interview ke liye apne interview server ka address aur code daalo, **Save these choices** dabao, notice padho aur **I agree** dabao. Phir **Prepare interview** aur **Open the room**.
+2. Phone par apne agent ke saath interview ke liye apne interview server ka address (ant mein `/mcp` ho to bhi chalega) aur code daalo, **Save these choices** dabao, notice padho aur **I agree** dabao. Phir **Prepare interview** aur **Open the room**.
 3. Call ke baad **Get the result** dabao, galat suni gayi lines theek karo, phir **Save on this PC**.
 
 - **Log asli nahi hain:** members AI se banaye hue kalpanik log hain. Jis PC mein 3D nahi chalta, wahan drawn panel dikhta hai.
-- **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur chuni hui profile lines aapke server ko jaati hain. Room mic use nahi karta.
+- **Chhote actions:** beech beech mein koi member note likhta hai, page padhta hai ya haath hilata hai. PC ki setting mein reduced motion on ho to ye band rehte hain.
+- **Dobara Prepare:** pichhle interview ka result save ya delete hone tak naya interview nahi banta, taaki result kho na jaye.
+- **DAF:** **Fill in my DAF** dabao, naam, padhai, optional, hobbies, kaam, attempts wagairah bharo aur **Save profile** dabao. Sirf wahi bharo jo batana ho. Ye aapke PC par rehta hai. Board aapko isi naam se bulayega.
+- **Tayari ka level:** Foundation, Developing, Advanced ya Board-ready. Ye cover kiye syllabus, revision aur pichhle interviews ke score se banta hai. Wahi chhota hissa gina jaata hai jiski reading ka recall check aapne pass kiya ho. Jab tak kuch gina nahi gaya, level "not known yet" dikhta hai, zero nahi. Poori heading par tag ki hui reading kisi ek hisse mein nahi ginti. Ye andaaza hai, UPSC ki bhavishyavani nahi.
+- **Sawaal:** DAF, aapke topics aur cover kiye syllabus se. Interview ke baad agent batata hai ki jawab kis level ke the, kya kamzor tha aur kya achha.
+- **Trial:** ye shuru se on hai. Tab server ko sirf aapka naam jaata hai, baaki DAF, padhai aur level banawati hote hain. Apna DAF aur level bhejna ho to **Trial** ka tick hatao aur notice phir se maano. Server par interview taiyaar ho to tick nahi badalta: pehle uska result save karo ya **Delete on the server** dabao.
+- **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur DAF aur padhai ka record (jo aapne tick kiya ho) aapke server ko jaate hain. Room mic use nahi karta.
 - **Abhi test nahi hua:** asli server, asli phone call aur Windows PC.
+
+---
+
+### Ek subject ki kai books saath padhna
+
+1. **Study** mein **Books of a subject** par **Add a subject** dabao, naam likho aur us subject ki books chuno (zyada se zyada 12).
+2. Koi bhi ek book padho. Upar **Other books** mein baaki books ka page aur pehle shabd dikhte hain. Ek click mein wahi topic us book mein khulta hai. Screen par hamesha ek hi book rehti hai.
+3. Wapas aane par wahi lines dikhti hain jahan chhoda tha. Topic kai jagah ho to **Next place** agli jagah dikhata hai.
+4. Page par line chuno: **Bookmark**, **Doubt** ya **Ask**. Doubt tab tak khula rehta hai jab tak aap **Understood** na dabao. Sab lines Study mein **Lines to come back to** mein milti hain.
+5. **Ask what these books say** saari books ke points laata hai, book aur page ke saath.
+
+- **AI kab chalta hai:** sirf jab aap poochte ho, aur sirf wahi AI jo aapne Settings mein chuna hai. Topic dhoondhne mein AI ya internet nahi lagta. AI band ho to books ki wahi jagahen dikhti hain.
+- **Kab galat ho sakta hai:** khuli textbooks par 100 mein lagbhag 77 baar pehli koshish sahi rahi. App ko pakka na ho to "maybe" likhti hai, aur Hindi aur English book ke beech hamesha. Topic na mile to saaf likhti hai, aur sirf sabse paas ka page dikhane ko kehti hai. Phir bhi milte julte chapter par kabhi kabhi galat page pakka dikh sakta hai, isliye list mein us jagah ke pehle shabd dekho.
+- **Scanned book:** pehle uska OCR karo. Uski line par bookmark ya doubt abhi nahi lagta.
 
 ---
 

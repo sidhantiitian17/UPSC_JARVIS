@@ -18,6 +18,7 @@ import { Button } from '../components/ui/button'
 import { useTimedMocksText, type TimedMocksText } from '../i18n/screens/pyq-timed-mocks'
 import { useLocale } from '../i18n/locale-context'
 import { Card } from '../components/ui/card'
+import { WeakFoundation } from '../foundations/weak-foundation'
 
 const letters = ['a', 'b', 'c', 'd'] as const
 const sizes = [5, 10, 20] as const
@@ -394,6 +395,9 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
                             option: original?.options[letters.indexOf(answer.correct_choice)] ?? ''
                           })}
                         </p>
+                        {original && answer.outcome === 'incorrect' && (
+                          <WeakFoundation source="pyq" id={original.question_id} />
+                        )}
                       </li>
                     )
                   })}

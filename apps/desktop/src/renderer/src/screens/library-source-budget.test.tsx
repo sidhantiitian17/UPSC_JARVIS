@@ -41,6 +41,8 @@ function setup(initial: BookTopic[]): {
       if (path === '/library/documents') return { status: 200, body: docs }
       if (path === '/library/topics') return { status: 200, body: topics }
       if (path === '/library/missing-files') return { status: 200, body: [] }
+      if (path === '/subject-books' || path === '/subject-books/lines')
+        return { status: 200, body: [] }
     }
     const id = Number(/^\/library\/documents\/(\d+)\/topics$/.exec(path)?.[1])
     if (method === 'POST' && id && body) {
@@ -115,7 +117,7 @@ describe('Library source budget', () => {
       </LocaleProvider>
     )
     // Deliberately delay the real initial document response: the folder card cannot mount until
-    // this resolves. The fourth GET is legitimate startup traffic even without a locale switch.
+    // this resolves. The subject-book and folder GETs are legitimate startup traffic even without a locale switch.
     const read = api.getMockImplementation()!
     let deliverDocs = (): void => undefined
     const pendingDocs = new Promise<void>((resolve) => (deliverDocs = resolve))
@@ -128,7 +130,7 @@ describe('Library source budget', () => {
       return read(request)
     })
     // The folder card mounts only after documents load and polls independently of locale.
-    // Settle all four real initial reads before recording the exact request baseline.
+    // Settle all six real initial reads before recording the exact request baseline.
     // Keep the poll clock controlled, not the production component or its API.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     let unmount: (() => void) | undefined
@@ -139,6 +141,8 @@ describe('Library source budget', () => {
         '/library/documents',
         '/library/missing-files',
         '/library/topics',
+        '/subject-books',
+        '/subject-books/lines',
         '/library/ingest'
       ].map((path) => [{ method: 'GET', path, body: undefined }])
       expect(api.mock.calls).toEqual(initialRequests.slice(0, 3))

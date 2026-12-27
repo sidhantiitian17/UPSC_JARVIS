@@ -38,6 +38,10 @@ import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
 import { BreakControls } from '../timer/break-controls'
 
+/** The next step comes first: only those with something to do are shown. */
+const FIRST = ['loading', 'error', 'review', 'next', 'empty', 'plan']
+const BESIDE = ['verified', 'progress']
+
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
   if (minutes < 30) return 'bg-accent/30'
@@ -366,11 +370,15 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="next">
       {next && (
-        <Card className="flex flex-col items-start gap-3">
-          <h2 lang={locale} className="text-xl font-semibold">
-            {t('nextBlock')}
-          </h2>
-          <p>{tx('nextBookPage', { title: next.title, page: next.page })}</p>
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 lang={locale} className="font-normal text-muted">
+              {t('nextBlock')}
+            </h2>
+            <p className="text-lg font-semibold">
+              {tx('nextBookPage', { title: next.title, page: next.page })}
+            </p>
+          </div>
           <Button
             lang={locale}
             variant={variant('read')}
@@ -402,76 +410,85 @@ export function TodayScreen(): React.JSX.Element {
       : profile.today_priority === 'review-first' && dueToday > 0
         ? 'review'
         : null
-  const orderedCards = preferred
-    ? [
-        ...optionalCards.filter((item) => item.key === preferred),
-        ...optionalCards.filter((item) => item.key !== preferred)
-      ]
-    : optionalCards
+  // The first screen holds the next step and the plan, beside today's minutes and the level.
+  const pick = (keys: readonly string[]): React.JSX.Element[] =>
+    keys.flatMap((key) => optionalCards.filter((item) => item.key === key))
+  const first = pick(preferred ? [preferred, ...FIRST.filter((key) => key !== preferred)] : FIRST)
+  const more = optionalCards.filter(
+    ({ key }) => !FIRST.includes(key as string) && !BESIDE.includes(key as string)
+  )
 
   return (
-    <section className="flex max-w-3xl flex-col gap-6">
-      <header>
-        <h1 lang={locale} className="text-3xl font-semibold tracking-tight">
-          {t('navToday')}
-        </h1>
-        <p lang={locale} className="mt-1 text-muted">
-          {t('todayDescription')}
-        </p>
-      </header>
-
-      {waiting !== null && (
-        <Card className="flex flex-col items-start gap-3">
-          <p lang={locale}>{t('gateWaiting')}</p>
-          {resumeError && (
-            <p role="alert" className="text-sm text-danger">
-              {tx('pendingGateError')}
-            </p>
+    <section className="today">
+      <div className="today-first">
+        <header className="today-head">
+          <h1 lang={locale} className="text-3xl font-semibold tracking-tight">
+            {t('navToday')}
+          </h1>
+          <p lang={locale} className="mt-1 text-muted">
+            {t('todayDescription')}
+          </p>
+        </header>
+        <div className="today-next">
+          {waiting !== null && (
+            <Card className="flex flex-col items-start gap-3">
+              <p lang={locale}>{t('gateWaiting')}</p>
+              {resumeError && (
+                <p role="alert" className="text-sm text-danger">
+                  {tx('pendingGateError')}
+                </p>
+              )}
+              {resumingGate && (
+                <p role="status" lang={locale} className="text-sm text-muted">
+                  {t('gateLoading')}
+                </p>
+              )}
+              <Button
+                lang={locale}
+                variant={variant('gate')}
+                onClick={resumeGate}
+                disabled={resumingGate}
+              >
+                {t('finishGate')}
+              </Button>
+            </Card>
           )}
-          {resumingGate && (
-            <p role="status" lang={locale} className="text-sm text-muted">
-              {t('gateLoading')}
-            </p>
-          )}
-          <Button
-            lang={locale}
-            variant={variant('gate')}
-            onClick={resumeGate}
-            disabled={resumingGate}
-          >
-            {t('finishGate')}
-          </Button>
-        </Card>
-      )}
+          {first}
+        </div>
+        <div className="today-beside">
+          <div aria-hidden="true" className="today-print" />
+          {pick(BESIDE)}
+        </div>
+      </div>
 
-      {guard && (
-        <GuardCard
-          g={guard}
-          restError={restError}
-          onAckRestDay={async () => {
-            try {
-              setGuard(await ackRestDay())
-              setRestError(null)
-            } catch {
-              setRestError('Your rest day was not saved. Please try again.')
-            }
-          }}
-          onToggle={async (active) => {
-            try {
-              setGuard(await setBadDay(active))
-              setReloads((n) => n + 1)
-            } catch {
-              /* keep the card as it was; the next refresh shows the real state */
-            }
-          }}
-        />
-      )}
-
-      {orderedCards}
-
-      <UpscNoticeCard />
-      <StudyDesk />
-      <LectureFeed />
+      <div className="today-more">
+        {guard && (
+          <GuardCard
+            g={guard}
+            restError={restError}
+            onAckRestDay={async () => {
+              try {
+                setGuard(await ackRestDay())
+                setRestError(null)
+              } catch {
+                setRestError('Your rest day was not saved. Please try again.')
+              }
+            }}
+            onToggle={async (active) => {
+              try {
+                setGuard(await setBadDay(active))
+                setReloads((n) => n + 1)
+              } catch {
+                /* keep the card as it was; the next refresh shows the real state */
+              }
+            }}
+          />
+        )}
+        {more}
+        <UpscNoticeCard />
+        <StudyDesk />
+        <LectureFeed />
+      </div>
     </section>
   )
 }

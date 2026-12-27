@@ -2,6 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../routes'
+// Preload the real lazy slot modules during collection, without mounting or mocking them.
+// This isolates the locale assertion from first-time Vite transformer latency.
+import '../slots/mains.bottom.10.essay-check'
+import '../slots/mains.bottom.20.essay-reading'
+import '../slots/mains.bottom.20.topper-method'
+import '../slots/mains.top.20.topper-answers'
 import { LocaleProvider } from '../i18n/locale-context'
 import type { Locale } from '../i18n/catalogue'
 
@@ -26,6 +32,7 @@ afterEach(() => delete (window as unknown as { jarvis?: unknown }).jarvis)
 
 it('switches Mains archive, private bank and rubric copy without changing data, consent or requests', async () => {
   const api = vi.fn(async (req: { path: string; method: string; body?: unknown }) => {
+    if (req.path === '/mains/methods') return { status: 200, body: { methods: [] } }
     if (req.path === '/mains/rubric') return { status: 200, body: rubric }
     if (req.path === '/mains/rubric/preview') return { status: 200, body: rubric }
     if (req.path === '/mains/questions' && req.method === 'GET')
@@ -59,10 +66,15 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
       '/mains/attempts',
       '/mains/rubric',
       '/agent/state',
-      '/mains/evaluations/essays'
+      '/mains/evaluations/essays',
+      '/mains/methods'
     ].map((path) => [{ method: 'GET', path, body: undefined }])
   ]
-  await waitFor(() => expect(api.mock.calls).toEqual(startupRequests))
+  // These independent lazy slots may resolve in either order, but the exact request multiset must match.
+  const requestKeys = (requests: unknown[]): string[] =>
+    requests.map((request) => JSON.stringify(request)).sort()
+  await waitFor(() => expect(requestKeys(api.mock.calls)).toEqual(requestKeys(startupRequests)))
+  const settledStartup = [...api.mock.calls]
   const archive = within(screen.getByText('Mains archive · 2016–2026').closest('section')!)
   const bank = within(screen.getByText('Private question bank').parentElement!)
   const rubricPanel = within(
@@ -80,7 +92,7 @@ it('switches Mains archive, private bank and rubric copy without changing data, 
   fireEvent.click(rubricPanel.getByRole('button', { name: 'Preview rubric' }))
   await rubricPanel.findByText(/Validated preview/)
   const expectedRequests = [
-    ...startupRequests,
+    ...settledStartup,
     [
       {
         method: 'POST',

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { GateView } from './gate-view'
 
 const Q = (id: number, stem: string): object => ({
@@ -818,4 +819,24 @@ it('does not fetch optional slots when the due target is zero', async () => {
   await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
   expect(await screen.findByText('100%')).toBeInTheDocument()
   expect(api.mock.calls.filter(([r]) => r.path.includes('/supplements'))).toHaveLength(0)
+})
+
+describe('GateView language switch', () => {
+  it('keeps the recall check and the typed step when the language changes', async () => {
+    const api = setup({})
+    const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <GateView sessionId={3} documentId={1} onClose={vi.fn()} />
+      </LocaleProvider>
+    )
+    const { rerender } = render(view('en'))
+    await userEvent.click(await screen.findByRole('radio', { name: /Beta/ }))
+    const created = (): number =>
+      api.mock.calls.filter(([r]) => r.method === 'POST' && r.path === '/sessions/3/gate').length
+    expect(created()).toBe(1)
+    rerender(view('hi'))
+    await act(async () => {})
+    expect(created()).toBe(1)
+    expect((screen.getByRole('radio', { name: /Beta/ }) as HTMLInputElement).checked).toBe(true)
+  })
 })

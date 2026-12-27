@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -22,7 +21,7 @@ from jarvis.brain.agent.registry import (
 )
 from jarvis.coverage.service import dashboard_today
 from jarvis.guards.service import status as guard_status
-from jarvis.library import annotations
+from jarvis.library import annotations, titles
 from jarvis.library.service import get_document, list_documents, page_chunks, search
 from jarvis.library.source_proof import local_source_path, verify_exact_chunks
 from jarvis.planner.service import planner_status
@@ -91,12 +90,13 @@ def find_book(ctx: Context, args: Book) -> dict:
         if doc is None:
             raise ActionError("That book is not in your library.")
         return doc
-    words = re.findall(r"\w+", args.title.casefold())
-    found = [d for d in list_documents(ctx.conn) if words and all(w in d["title"].casefold() for w in words)]
+    found = titles.best(list_documents(ctx.conn), args.title)
     if not found:
         raise ActionError("No book in your library matches that title.")
     if len(found) > 1:
-        raise ActionError(f"{len(found)} books match that title. Say more of the name.")
+        # Numbers only: titles are outside text, and this message can reach a model.
+        numbers = ", ".join(f"#{d['id']}" for d in found[:5])
+        raise ActionError(f"{len(found)} books match that title ({numbers}). Say more of the name.")
     return found[0]
 
 
@@ -144,8 +144,11 @@ def _books(ctx: Context, _: Empty) -> Outcome:
 
 def _search(ctx: Context, args: Query) -> Outcome:
     hits = search(ctx.conn, args.query, 5)
-    lines = [f"Book #{h['document_id']} page {h['page']}: {' '.join(h['text'].split())[:300]}" for h in hits]
-    return Outcome(f"{len(hits)} passages found for your search", lines)
+    books = titles.best(list_documents(ctx.conn), args.query)[:3]
+    lines = [f"Book #{d['id']} by its title: {d['title'][:120]} ({d['page_count']} pages)" for d in books]
+    lines += [f"Book #{h['document_id']} page {h['page']}: {' '.join(h['text'].split())[:300]}" for h in hits]
+    by_title = f"{len(books)} {'book' if len(books) == 1 else 'books'} by title and " if books else ""
+    return Outcome(f"{by_title}{len(hits)} passages found for your search", lines)
 
 
 def _ask(ctx: Context, args: Query) -> Outcome:

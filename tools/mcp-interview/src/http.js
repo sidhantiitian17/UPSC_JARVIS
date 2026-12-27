@@ -1,0 +1,355 @@
+// Workers-style fetch handler: `export default { fetch }`.
+// Uses only Web APIs (Request/Response/URL), so the same module runs on
+// Cloudflare Workers later and under the local Node adapter today.
+// Routes:
+//   POST   /mcp                    MCP JSON-RPC (the three tools)
+//   PUT    /app/setup              contract v1 (PR #86): app writes the setup
+//   GET    /app/now?interview_id=  contract: current speaker, polled every 1s
+//   GET    /app/result?interview_id= contract: saved result
+//   DELETE /app/data?interview_id= contract: remove everything (2xx if absent)
+//   GET    /state?session_id=...   legacy panel feed (pre-contract prototype)
+//   DELETE /session?session_id=... legacy delete path
+//   GET    /health                 liveness
+// Contract answers are JSON, <= 300 KB, no redirects; 404 = not there yet,
+// 401 = wrong bearer code. Unfetched app data expires after a day.
+//
+// Auth + owner: the bearer credential identifies the OWNER whose setups a
+// no-id get_interview_setup may pick from; PUT /app/setup stamps that owner
+// on the session (owner_id, internal — never in the setup body). Modes:
+//   env.MCP_OWNER_TOKENS  JSON object {"<owner_id>": "<token>", ...} (or the
+//                         same as an object): each token is one owner. This
+//                         is the multi-owner prototype model; production
+//                         replaces it with the OAuth token's `sub`.
+//   env.MCP_TEST_TOKEN    single shared token = a single owner
+//                         (env.MCP_OWNER_ID, else "test-token-owner").
+//   neither set           open localhost mode, owner "local" (or
+//                         env.MCP_OWNER_ID); only acceptable with fake data.
+// Local prototype only — production must use OAuth 2.0 (see DESIGN.md). No
+// token is hardcoded anywhere. Malformed owner config fails closed (401).
+//
+// Origin is always validated when present (MCP Streamable HTTP MUST, DNS-
+// rebinding defence): browsers send Origin, MCP clients normally do not.
+// Default allowlist is loopback origins; extend via env.MCP_ALLOWED_ORIGINS
+// (comma-separated exact origins) when a browser panel needs access.
+
+import { handleMcpMessage, SUPPORTED_PROTOCOL_VERSIONS } from "./mcp.js";
+import { serialized, LOCAL_OWNER_ID } from "./tools.js";
+import {
+  APP_MAX_BYTES, INTERVIEW_ID_RE, validateSetup, ContractError, isExpiredAppSession,
+} from "./app-contract.js";
+import { normalizeSetupForContract } from "./daf-alignment.js";
+import { APP_VERSION } from "./version.js";
+
+export const MAX_BODY_BYTES = 256 * 1024;
+
+// Monotonic per-process setup sequence: breaks "latest waiting setup" ties
+// when two setups land in the same millisecond (app_setup_at_ms alone
+// cannot order them). Internal only; never returned to app or agent.
+let appSetupSeq = 0;
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+
+const validOwnerId = (v) =>
+  typeof v === "string" && v.trim() !== "" && v.length <= 128 &&
+  !/[\u0000-\u001f\u007f]/.test(v);
+
+function tokenMatches(given, expected) {
+  if (given.length !== expected.length) return false;
+  let diff = 0; // constant-time-ish compare
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+// env.MCP_OWNER_TOKENS -> Map token -> owner_id, or null when unset.
+// Malformed config returns an empty map (configured, nobody authorized):
+// fail closed rather than silently dropping to open/single-token mode.
+// A token shared by two owners is ambiguous and authorizes neither.
+function ownerTokenMap(env) {
+  const raw = env?.MCP_OWNER_TOKENS;
+  if (raw === undefined || raw === null || raw === "") return null;
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try { parsed = JSON.parse(raw); } catch { return new Map(); }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
+  const byToken = new Map();
+  for (const [ownerId, token] of Object.entries(parsed)) {
+    if (!validOwnerId(ownerId) || typeof token !== "string" || token === "") {
+      return new Map(); // one bad entry poisons the config; fail closed
+    }
+    byToken.set(token, byToken.has(token) ? null : ownerId);
+  }
+  return byToken;
+}
+
+// Resolve the request's auth/session context: { ok, owner_id,
+// owner_explicit }. owner_explicit distinguishes an authenticated owner
+// (no waiting setup -> SETUP_NOT_FOUND) from the open localhost flow
+// (legacy fake-setup fallback). See header comment for the three modes.
+function authContext(request, env) {
+  const configuredOwner = env?.MCP_OWNER_ID;
+  if (configuredOwner !== undefined && !validOwnerId(configuredOwner)) {
+    return { ok: false }; // malformed owner config: fail closed
+  }
+  const given = request.headers.get("authorization") ?? "";
+  const bearer = given.startsWith("Bearer ") ? given.slice("Bearer ".length) : null;
+
+  const byToken = ownerTokenMap(env);
+  if (byToken) {
+    let ownerId = null;
+    if (bearer !== null) {
+      for (const [token, owner] of byToken) {
+        if (tokenMatches(bearer, token)) ownerId = owner; // null if ambiguous
+      }
+    }
+    return ownerId
+      ? { ok: true, owner_id: ownerId, owner_explicit: true }
+      : { ok: false };
+  }
+  const token = env?.MCP_TEST_TOKEN;
+  if (token) {
+    return bearer !== null && tokenMatches(bearer, token)
+      ? { ok: true, owner_id: configuredOwner ?? "test-token-owner", owner_explicit: true }
+      : { ok: false };
+  }
+  // Local-only open mode; see header comment.
+  return {
+    ok: true,
+    owner_id: configuredOwner ?? LOCAL_OWNER_ID,
+    owner_explicit: configuredOwner !== undefined,
+  };
+}
+const authorized = (request, env) => authContext(request, env).ok;
+
+const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
+function originAllowed(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // non-browser client
+  if (LOOPBACK_ORIGIN.test(origin)) return true;
+  const extra = (env?.MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return extra.includes(origin);
+}
+
+export function createFetchHandler(store) {
+  return async function fetchHandler(request, env = {}) {
+    try {
+      return await route(request, env);
+    } catch {
+      return json({ error: "internal" }, 500); // never leak internals
+    }
+  };
+
+  async function route(request, env = {}) {
+    const url = new URL(request.url);
+    if (!originAllowed(request, env)) return json({ error: "forbidden origin" }, 403);
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      // Version is public on purpose: identifies the live build
+      // without the trial token (pre-0.2.0 builds omit the field).
+      return json({ ok: true, service: "upsc-jarvis-mcp-interview-prototype",
+        version: APP_VERSION, fake_data_only: true });
+    }
+
+    if (url.pathname === "/mcp") {
+      if (request.method !== "POST") return json({ error: "POST only" }, 405);
+      const auth = authContext(request, env);
+      if (!auth.ok) return json({ error: "unauthorized" }, 401);
+      const proto = request.headers.get("mcp-protocol-version");
+      if (proto && !SUPPORTED_PROTOCOL_VERSIONS.includes(proto)) {
+        return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Unsupported MCP-Protocol-Version" } }, 400);
+      }
+      if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
+        return json({ error: "content-type must be application/json" }, 415);
+      }
+      const accept = request.headers.get("accept");
+      if (accept && !accept.includes("application/json") && !accept.includes("*/*")) {
+        return json({ error: "accept must include application/json" }, 406);
+      }
+      if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+        return json({ error: "request body too large" }, 413);
+      }
+      let msg;
+      try {
+        msg = await request.json();
+      } catch {
+        return json(
+          { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+          400,
+        );
+      }
+      // Batch arrays are not supported by this skeleton; fail loudly.
+      if (Array.isArray(msg)) {
+        return json(
+          { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batch requests not supported" } },
+          400,
+        );
+      }
+      // The header carries the version negotiated at initialize; it gates
+      // post-2025-03-26 result fields (structuredContent) in the dispatcher.
+      const response = await handleMcpMessage(store, msg, {
+        protocolVersion: proto ?? undefined,
+        // Owner from the credential, never from the message: scopes the
+        // no-id get_interview_setup lookup to this owner's setups.
+        authContext: { owner_id: auth.owner_id, owner_explicit: auth.owner_explicit },
+      });
+      if (response === null) return new Response(null, { status: 202 }); // notification
+      return json(response);
+    }
+
+
+    // ---- Contract v1 app routes (PR #86 docs/interview-room-protocol.md) ----
+    if (url.pathname.startsWith("/app/")) {
+      const auth = authContext(request, env);
+      if (!auth.ok) return json({ error: "unauthorized" }, 401);
+
+      if (url.pathname === "/app/setup") {
+        if (request.method !== "PUT") return json({ error: "PUT only" }, 405);
+        if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {
+          return json({ error: "request body too large" }, 413);
+        }
+        let body;
+        try { body = await request.json(); } catch {
+          return json({ error: "invalid json" }, 400);
+        }
+        if (JSON.stringify(body).length > APP_MAX_BYTES) {
+          return json({ error: "request body too large" }, 413);
+        }
+        // DAF alignment adapter (tolerant default): free-text
+        // optional/service normalize before the strict validator;
+        // advanced mock gate is OFF by default (app parity), a
+        // board-ready claim without mock >= 60 still warns. Canonical
+        // stored shape is unchanged. It never touches candidate
+        // (trial guard stays in deploy/worker.js).
+        const aligned = normalizeSetupForContract(body);
+        let setup;
+        try { setup = validateSetup(aligned.setup); } catch (err) {
+          if (err instanceof ContractError) return json({ error: err.message }, 400);
+          throw err;
+        }
+        const id = setup.interview_id;
+        await serialized(async () => {
+          // Claude #130: an old setup may carry a real daf.name, so it
+          // must not persist. A new setup deletes every OTHER app setup
+          // of the same owner (with its speaker + results), and sweeps
+          // any owner's expired (>24h) setups while it is here.
+          if (store.listSessions) {
+            for (const old of await store.listSessions()) {
+              if (!old.app_setup || old.session_id === id) continue;
+              const sameOwner =
+                (old.owner_id ?? LOCAL_OWNER_ID) === auth.owner_id;
+              if (sameOwner || isExpiredAppSession(old)) {
+                await store.deleteSession(old.session_id);
+              }
+            }
+          }
+          // A new setup replaces the old one and removes old speaker+result.
+          await store.clearSpeakerAndResults(id);
+          await store.putSession({
+            session_id: id,
+            // Owner from the PUT credential (auth context), not the body:
+            // scopes the no-id get_interview_setup lookup. A replacement
+            // setup re-stamps the owner of whoever PUT it.
+            owner_id: auth.owner_id,
+            created_at: new Date().toISOString(),
+            app_setup: setup,
+            app_setup_at_ms: Date.now(),
+            app_setup_seq: ++appSetupSeq,
+            // Internal legacy-shaped snapshot so pre-contract code paths
+            // (panel/rubric lookups) keep working; never returned as-is.
+            setup_snapshot: {
+              candidate: { display_name: setup.daf?.name ?? "", daf_summary:
+                [setup.profile.map((x) => `${x.about}: ${x.line}`).join("\n"),
+                 setup.daf ? `daf: ${JSON.stringify(setup.daf)}` : ""]
+                  .filter(Boolean).join("\n") },
+              panel: setup.board.map((m) => ({ id: m.member, name: m.plate })),
+              rubric: setup.rubric.criteria.map((c) => ({
+                criterion: c.id, max_marks: 100, guidance: c.looks_at })),
+              board_settings: { duration_min: setup.minutes,
+                language_mode: setup.language, strictness: setup.style },
+              instructions: setup.rules.join("\n"),
+            },
+          });
+        });
+        return json({ ok: true, interview_id: id,
+          ...(aligned.warnings.length ? { warnings: aligned.warnings } : {}) });
+      }
+
+      const interviewId = url.searchParams.get("interview_id");
+      if (!interviewId) return json({ error: "interview_id query param required" }, 400);
+
+      if (url.pathname === "/app/data") {
+        if (request.method !== "DELETE") return json({ error: "DELETE only" }, 405);
+        // Any 2xx, also when there was nothing (contract) — cleanup must
+        // never fail the app, even for an id we never saw.
+        const deleted = await serialized(() => store.deleteSession(interviewId));
+        return json({ ok: true, deleted });
+      }
+      if (url.pathname !== "/app/now" && url.pathname !== "/app/result") {
+        return json({ error: "not found" }, 404);
+      }
+      if (request.method !== "GET") return json({ error: "GET only" }, 405);
+      if (!INTERVIEW_ID_RE.test(interviewId)) {
+        return json({ error: "interview_id must be 32 hex digits" }, 400);
+      }
+      const session = await store.getSession(interviewId);
+      if (!session?.app_setup) return json({ error: "not there yet" }, 404);
+      if (isExpiredAppSession(session)) {
+        await serialized(() => store.deleteSession(interviewId));
+        return json({ error: "not there yet" }, 404);
+      }
+
+      if (url.pathname === "/app/now") {
+        const state = await store.getSpeakerState(interviewId);
+        if (!state) return json({ error: "not there yet" }, 404);
+        const result = await store.getResultBySession(interviewId);
+        return json({
+          interview_id: interviewId,
+          seq: state.seq,
+          member: state.member ?? state.current_member_id ?? null,
+          question: state.question ?? "",
+          age_ms: Math.max(0, Date.now() - (state.updated_at_ms ??
+            Date.parse(state.updated_at) ?? Date.now())),
+          over: Boolean(result?.app_result),
+        });
+      }
+      // /app/result
+      const result = await store.getResultBySession(interviewId);
+      if (!result?.app_result) return json({ error: "not there yet" }, 404);
+      return json(structuredClone(result.app_result));
+    }
+
+    if (url.pathname === "/state" && request.method === "GET") {
+      if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
+      const sessionId = url.searchParams.get("session_id");
+      if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
+      const state = await store.getSpeakerState(sessionId);
+      if (!state) {
+        // No speaker set yet (or unknown session): panel shows idle board.
+        return json({ current_member_id: null, question: "", seq: 0, updated_at: null });
+      }
+      return json(state);
+    }
+
+    if (url.pathname === "/session" && request.method === "DELETE") {
+      if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
+      const sessionId = url.searchParams.get("session_id");
+      if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
+      const deleted = await store.deleteSession(sessionId);
+      return json({ ok: true, deleted });
+    }
+
+    return json({ error: "not found" }, 404);
+  };
+}
+
+// Cloudflare Workers entry shape (not deployed; see DESIGN.md / README).
+// A real Worker would construct its store from env bindings (KV/D1) here.
+import { InMemoryStore } from "./store.js";
+const defaultStore = new InMemoryStore();
+export default {
+  fetch: (request, env) => createFetchHandler(defaultStore)(request, env),
+};

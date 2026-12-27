@@ -428,6 +428,22 @@ describe('Settings screen', () => {
     )
   })
 
+  it('clears the exam date by sending no date', async () => {
+    const { api } = setup()
+    render(<SettingsScreen />)
+    const date = await screen.findByLabelText(/^exam date$/i)
+    await userEvent.type(date, '2028-05-28')
+    await userEvent.clear(date)
+    await userEvent.click(screen.getByRole('button', { name: /save exam date/i }))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith({
+        method: 'PUT',
+        path: '/settings',
+        body: { exam_date: null }
+      })
+    )
+  })
+
   it('shows the pet mode and status, saves a new mode and can say hello', async () => {
     const { api } = setup()
     const pet = {

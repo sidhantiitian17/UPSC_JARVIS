@@ -212,7 +212,7 @@ function ExamCard({
   const [date, setDate] = useState(settings.exam_date ?? '')
   const saveDate = async (): Promise<void> => {
     try {
-      onSaved(await putSettings({ exam_date: date }))
+      onSaved(await putSettings({ exam_date: date || null }))
     } catch (e) {
       onError(
         e instanceof ApiError && e.status === 422

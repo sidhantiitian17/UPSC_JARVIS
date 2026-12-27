@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { components } from '@jarvis/shared'
 import { HomeFactsPanel } from './home-facts'
 import { InterviewPreparation } from './preparation'
+import { PROFILE_CHANGED } from './profile-panel'
 import { InterviewScreen } from '../../screens/interview-screen'
 
 vi.mock('../../gate/gate-host', () => ({ useGate: () => ({ privacyRevision: 1 }) }))
@@ -13,9 +14,15 @@ type Schemas = components['schemas']
 type Request = { method: string; path: string; body?: unknown }
 const bridge = vi.fn()
 const empty = {
+  name: '',
   state: '',
   district: '',
   graduation: '',
+  education: [],
+  optional: '',
+  achievements: [],
+  attempts: null,
+  motivation: '',
   work: [],
   hobbies: [],
   services: [],
@@ -101,15 +108,29 @@ it('saves the profile, lists its questions and takes one over for an answer', as
   )
   await user.type(await screen.findByLabelText('Hobbies (one per line)'), 'Kites\n\n Chess ')
   await user.type(screen.getByLabelText('Home state'), 'Imaginary Pradesh')
+  await user.type(screen.getByLabelText('Name the board calls you by'), 'Asha Example')
+  await user.type(screen.getByLabelText('Optional subject'), 'Sociology')
+  await user.type(screen.getByLabelText(/Earlier attempts/), '2')
+  await user.type(screen.getByLabelText(/School and other degrees/), 'Class 12, 2015')
+  await user.type(screen.getByLabelText(/Why the civil services/), 'To work close to people')
+  const told = vi.fn()
+  window.addEventListener(PROFILE_CHANGED, told, { once: true })
   routes['PUT /interview/profile'] = { ...empty, hobbies: ['Kites', 'Chess'], saved_at: 'now' }
   routes['GET /interview/profile/questions'] = questions
   await user.click(screen.getByRole('button', { name: 'Save profile' }))
   expect(sent('PUT', '/interview/profile')?.body).toMatchObject({
+    name: 'Asha Example',
+    optional: 'Sociology',
+    attempts: 2,
+    education: ['Class 12, 2015'],
+    achievements: [],
+    motivation: 'To work close to people',
     state: 'Imaginary Pradesh',
     hobbies: ['Kites', 'Chess'],
     cadres: []
   })
   expect(await screen.findByText('Hobbies: Kites')).toBeInTheDocument()
+  expect(told).toHaveBeenCalledOnce()
   expect(screen.getByText(/practice questions, not predictions/)).toBeInTheDocument()
   await user.click(screen.getByText('Hobbies: Kites'))
   await user.click(screen.getByRole('button', { name: `Practise: ${QUESTION}` }))

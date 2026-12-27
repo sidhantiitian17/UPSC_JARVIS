@@ -11,7 +11,9 @@ import {
   Vector3,
   WebGLRenderer
 } from 'three'
-import { HEADS, PLATE } from './lifelike-data'
+import { Acting } from './acts'
+import { ActPlayer } from './lifelike-act'
+import { CLIPS, HEADS, PLATE } from './lifelike-data'
 import { LifelikeHead, ROOM } from './lifelike-head'
 import type { Member } from './members'
 import { mouthMix } from './mouth'
@@ -19,6 +21,7 @@ import { CLOSED, speech, type Mouth, type Speech } from './speech'
 import type { Stage } from './stage'
 
 const FRAME_MS = 1000 / 30
+const REST_S = 0.7 // a head comes to rest before its clip
 const DISTANCE = 3400 // the calm perspective of a portrait lens
 type Person = {
   id: string
@@ -94,6 +97,11 @@ export async function createLifelikeStage(
     }
   })
 
+  // Notes and other small acts. With less motion asked for there are none.
+  const players = calm ? [] : CLIPS.map((clip) => new ActPlayer(clip, scene))
+  const acting = new Acting(CLIPS)
+  let doing: { player: ActPlayer; from: number; begun: boolean } | null = null
+
   let said: { id: string; speech: Speech; from: number } | null = null
   const view = { x: 0, y: 0, half: ROOM.h / 2 }
   let first = true
@@ -116,9 +124,39 @@ export async function createLifelikeStage(
     first = true
   }
 
+  /** One member at a time does something small. The head first comes to rest, as it is when the clip begins. */
+  function act(speaker: Person | undefined, now: number, dt: number): void {
+    if (!doing) {
+      if (!players.length) return
+      const next = acting.pick(now, speaker?.id ?? null, inView)
+      const player = players.find(({ clip }) => clip === next)
+      if (player) doing = { player, from: now, begun: false }
+      return
+    }
+    const { player } = doing
+    const asks = player.clip.member === speaker?.id
+    if (!doing.begun && !asks) {
+      if (now - doing.from < REST_S) return
+      doing.begun = true
+      player.start()
+    }
+    if (asks) player.leave()
+    if (player.step(dt)) return
+    doing = null
+    acting.rest(now)
+  }
+
+  /** While nobody asks, a narrow screen turns to whoever does something, so everyone counts as in view. */
+  function inView(member: string): boolean {
+    if (camera.aspect <= 1.2 && !speakingNow(performance.now() / 1000)) return true
+    const x = people.find(({ id }) => id === member)?.x ?? Infinity
+    return Math.abs(x - view.x) < view.half * camera.aspect
+  }
+
   function move(a: Person, speaker: Person | undefined, now: number, dt: number): void {
     const { head } = a
     const asks = a === speaker
+    const rests = doing?.player.clip.member === a.id
     const target = asks && said ? said.speech.at(now - said.from) : CLOSED
     const quick = asks ? 26 : 14
     a.mouth.open = glide(a.mouth.open, target.open, quick, dt)
@@ -137,9 +175,15 @@ export async function createLifelikeStage(
       a.dart = calm ? 0 : (Math.random() - 0.5) * 0.22
       a.dartAt = now + 0.7 + Math.random() * 2.2
     }
-    a.look = glide(a.look, look + a.dart, 16, dt)
+    a.look = glide(a.look, rests ? 0 : look + a.dart, 16, dt)
     head.gaze.set(a.look * head.shape.face * 0.028, 0)
     if (calm) return
+    if (rests) {
+      a.nod = glide(a.nod, 0, 8, dt)
+      head.turn.multiplyScalar(Math.exp(-8 * dt))
+      head.lift.multiplyScalar(Math.exp(-8 * dt))
+      return
+    }
 
     // A listener nods now and then; the speaker's head moves with the words.
     const past = now - a.nodAt
@@ -162,12 +206,14 @@ export async function createLifelikeStage(
     const wide = camera.aspect > 1.2
     const whole = Math.min(ROOM.h / 2, ROOM.w / 2 / camera.aspect)
     const close = speaker && !calm
-    let half = speaker ? 330 : 420
+    const shown = speaker ?? people.find(({ id }) => id === doing?.player.clip.member)
+    // Someone who writes is shown with their hands.
+    let half = speaker ? 330 : shown ? 400 : 420
     if (wide) half = close ? whole * 0.955 : whole
     const side = Math.max(0, ROOM.w / 2 - half * camera.aspect)
-    const x = between(-side, wide ? (close ? speaker.x * 0.08 : 0) : (speaker?.x ?? 0), side)
+    const x = between(-side, wide ? (close ? speaker.x * 0.08 : 0) : (shown?.x ?? 0), side)
     const rise = Math.max(0, ROOM.h / 2 - half)
-    const y = between(-rise, wide ? -10 : -60, rise)
+    const y = between(-rise, wide ? -10 : shown && !speaker ? -140 : -60, rise)
     const speed = first || calm ? 1e6 : 1.9
     first = false
     view.x = glide(view.x, x, speed, dt || 1)
@@ -198,6 +244,7 @@ export async function createLifelikeStage(
     const id = speakingNow(now)
     if (said && !id) said = null
     const speaker = people.find((a) => a.id === id)
+    act(speaker, now, dt)
     for (const a of people) move(a, speaker, now, dt)
     aim(speaker, now, dt)
     renderer.render(scene, camera)
@@ -230,6 +277,7 @@ export async function createLifelikeStage(
     destroy() {
       cancelAnimationFrame(frame)
       canvas.removeEventListener('webglcontextlost', onLost)
+      for (const player of players) player.dispose()
       for (const { head } of people) head.dispose()
       wall.geometry.dispose()
       wall.material.dispose()

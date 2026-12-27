@@ -51,11 +51,19 @@ export function shorts(value: string): boolean {
   }
 }
 
+/** The page has the keyboard, so the app hears of Escape only from here. The page still gets it. */
+export function onEscape(page: Electron.WebContents, tell: () => void): void {
+  page.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') tell()
+  })
+}
+
 let enabled: boolean | undefined
 export function shortsEnabled(value?: boolean): boolean {
   if (enabled !== undefined && value === undefined) return enabled
-  const db = new DatabaseSync(join(app.getPath('userData'), 'focus-break.sqlite'))
+  let db: DatabaseSync | undefined
   try {
+    db = new DatabaseSync(join(app.getPath('userData'), 'focus-break.sqlite'))
     db.exec(
       'CREATE TABLE IF NOT EXISTS player_settings(id INTEGER PRIMARY KEY, shorts INTEGER NOT NULL)'
     )
@@ -63,8 +71,13 @@ export function shortsEnabled(value?: boolean): boolean {
       db.prepare('INSERT OR REPLACE INTO player_settings VALUES(1,?)').run(Number(value))
     enabled = db.prepare('SELECT shorts FROM player_settings WHERE id=1').get()?.shorts === 1
     return enabled
+  } catch (error) {
+    // Reads run inside request and CSS handlers, where throwing would hang the
+    // request or crash the handler. Keep Shorts off; writes still report.
+    if (value !== undefined) throw error
+    return enabled ?? false
   } finally {
-    db.close()
+    db?.close()
   }
 }
 

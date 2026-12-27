@@ -13,6 +13,7 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { usePyqPracticeText } from '../i18n/screens/pyq-practice'
 import { PracticeSourcePanel } from './practice-source-panel'
 import { DistractorNotes } from './distractor-notes'
@@ -229,6 +230,9 @@ export function PracticePanel({
           <DistractorNotes key={attempt.attempt_id} attemptId={attempt.attempt_id} />
         )}
         {result && <WordingCues attemptId={attempt.attempt_id} />}
+        {result?.outcome === 'incorrect' && (
+          <WeakFoundation source="pyq" id={attempt.question_id} />
+        )}
         {result?.confidence_pct != null && (
           <p className="text-sm text-muted">
             {text('recordedConfidence', { pct: result.confidence_pct })}

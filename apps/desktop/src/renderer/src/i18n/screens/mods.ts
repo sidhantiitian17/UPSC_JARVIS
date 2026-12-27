@@ -34,7 +34,7 @@ const en = {
   chatHelp:
     'Only supported local preferences can be proposed. Unsupported requests cannot run code, use AI, or modify study records. Enter a short request (80 characters max). Try “put planning first”, “make reader compact”, or “set reader zoom to 125%”.',
   commandHelp:
-    'Commands: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125; /mods density comfortable|compact; /mods theme dark|light|legacy; /mods locale en|hi; /mods reset; /mods undo. Use visual design for font, text size and custom colors.',
+    'Commands: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125; /mods density comfortable|compact; /mods theme dark|black|light|legacy; /mods locale en|hi; /mods reset; /mods undo. Use visual design for font, text size and custom colors.',
   previewCommand: 'Preview command',
   reviewProposalHeading: 'Review proposed change',
   originPaired:
@@ -51,8 +51,8 @@ const en = {
   accentsError: 'Could not check your level. Custom colours are still available.',
   accentLevelRequired: ' (level {level})',
   accentContrastUnavailable: ' (contrast unavailable)',
-  themeLegacy: 'Theme: Legacy appearance (existing app defaults)',
-  themeSummary: 'Theme: {mode}; font: {font}; text size: {scale}%',
+  themeLegacy: "Look: the app's own (Graphite)",
+  themeSummary: 'Look: {mode}; font: {font}; text size: {scale}%',
   sampleAria: 'Study visual sample',
   sampleQuote: 'Read, revise, recall.',
   samplePreview: 'Study preview',
@@ -61,9 +61,10 @@ const en = {
   visualDesignBody:
     'Choose local appearance preferences. Colors must keep text and accent contrast at least 4.5:1 against all surfaces. Only an approved preview changes the app.',
   themeMode: 'Theme mode',
-  modeLegacy: 'Existing defaults',
-  modeDark: 'Dark',
-  modeLight: 'Light',
+  modeLegacy: "The app's own (Graphite)",
+  modeDark: 'Graphite',
+  modeBlack: 'Graphite, black',
+  modeLight: 'Kaanch',
   modeCustom: 'Custom colors',
   localFont: 'Local font',
   textSize: 'Text size',
@@ -125,11 +126,10 @@ const hi: Record<ModsMessageKey, string> = {
   chatHelp:
     'केवल समर्थित स्थानीय प्राथमिकताएँ प्रस्तावित की जा सकती हैं। असमर्थित अनुरोध कोड नहीं चला सकते, AI उपयोग नहीं कर सकते और अध्ययन रिकॉर्ड नहीं बदल सकते। छोटा अनुरोध लिखें (अधिकतम 80 अक्षर)। उदाहरण: “put planning first”, “make reader compact”, या “set reader zoom to 125%”।',
   commandHelp:
-    'कमांड: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125; /mods density comfortable|compact; /mods theme dark|light|legacy; /mods locale en|hi; /mods reset; /mods undo। फ़ॉन्ट, टेक्स्ट आकार और कस्टम रंगों के लिए दृश्य डिज़ाइन का उपयोग करें।',
+    'कमांड: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125; /mods density comfortable|compact; /mods theme dark|black|light|legacy; /mods locale en|hi; /mods reset; /mods undo। फ़ॉन्ट, टेक्स्ट आकार और कस्टम रंगों के लिए दृश्य डिज़ाइन का उपयोग करें।',
   previewCommand: 'कमांड का पूर्वावलोकन',
   reviewProposalHeading: 'प्रस्तावित बदलाव की समीक्षा करें',
-  originPaired:
-    'आपके पेयर्ड Antigravity एजेंट द्वारा सुझाया गया। अनुमोदन के लिए सक्रिय पेयरिंग आवश्यक है।',
+  originPaired: 'आपके पेयर्ड Antigravity एजेंट द्वारा सुझाया गया। अनुमोदन के लिए सक्रिय पेयरिंग आवश्यक है।',
   originOwner: 'मालिक द्वारा स्थानीय रूप से अनुरोध किया गया।',
   expiresPrefix: 'समाप्ति: {when}',
   before: 'पहले',
@@ -142,8 +142,8 @@ const hi: Record<ModsMessageKey, string> = {
   accentsError: 'आपका स्तर जाँचा नहीं जा सका। कस्टम रंग फिर भी उपलब्ध हैं।',
   accentLevelRequired: ' (स्तर {level})',
   accentContrastUnavailable: ' (कॉन्ट्रास्ट उपलब्ध नहीं)',
-  themeLegacy: 'थीम: पुरानी उपस्थिति (मौजूदा ऐप डिफ़ॉल्ट)',
-  themeSummary: 'थीम: {mode}; फ़ॉन्ट: {font}; टेक्स्ट आकार: {scale}%',
+  themeLegacy: 'रूप: ऐप का अपना (ग्रेफ़ाइट)',
+  themeSummary: 'रूप: {mode}; फ़ॉन्ट: {font}; टेक्स्ट आकार: {scale}%',
   sampleAria: 'अध्ययन दृश्य नमूना',
   sampleQuote: 'पढ़ें, दोहराएँ, याद करें।',
   samplePreview: 'अध्ययन पूर्वावलोकन',
@@ -152,9 +152,10 @@ const hi: Record<ModsMessageKey, string> = {
   visualDesignBody:
     'स्थानीय उपस्थिति प्राथमिकताएँ चुनें। सभी सतहों पर टेक्स्ट और एक्सेंट का कॉन्ट्रास्ट कम से कम 4.5:1 होना चाहिए। केवल अनुमोदित पूर्वावलोकन ही ऐप बदलता है।',
   themeMode: 'थीम मोड',
-  modeLegacy: 'मौजूदा डिफ़ॉल्ट',
-  modeDark: 'डार्क',
-  modeLight: 'लाइट',
+  modeLegacy: 'ऐप का अपना (ग्रेफ़ाइट)',
+  modeDark: 'ग्रेफ़ाइट',
+  modeBlack: 'ग्रेफ़ाइट, काला',
+  modeLight: 'काँच',
   modeCustom: 'कस्टम रंग',
   localFont: 'स्थानीय फ़ॉन्ट',
   textSize: 'टेक्स्ट आकार',

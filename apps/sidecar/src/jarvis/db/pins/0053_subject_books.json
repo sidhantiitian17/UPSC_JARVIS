@@ -1,0 +1,8 @@
+{
+  "sha256": "c2020d4dae79f8d756e6a07385f99d5af9bfea4843e1f77ef4f84218b3349311",
+  "tables": [
+    "reader_line",
+    "subject_shelf",
+    "subject_shelf_book"
+  ]
+}

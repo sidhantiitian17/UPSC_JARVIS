@@ -16,6 +16,7 @@ from zlib import error as DeflateError
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from jarvis.brain.agent import chats
 from jarvis.privacy.service import category_ids, delete_category, summary
 from jarvis.state import AppState
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
@@ -224,6 +225,7 @@ def delete_private_category(state: AppState, category: str) -> None:
         # Confirmed privacy deletion retires in-memory pending CA prompt authority,
         # including on an uncertain failed DB deletion. No old save can repopulate it.
         state.ca_prompt_broker.clear()
+    chats.forget_sharing(state.conn)  # saved chats may quote what is deleted here
     delete_category(state.conn, category)
     if category == "mains_practice" and state.paper_clock is not None:
         state.paper_clock.invalidate()

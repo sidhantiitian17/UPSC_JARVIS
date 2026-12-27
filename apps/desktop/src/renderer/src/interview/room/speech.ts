@@ -104,3 +104,21 @@ export function speech(text: string, seconds?: number): Speech {
     }
   }
 }
+
+/** From the agent's signal until its voice is heard on the phone: two trips over the net and a voice to start. */
+const VOICE_STARTS_S = 3
+/** The shortest turn. A greeting before a few words, which the signal may leave out, takes about as long. */
+const LEAST_S = 4
+
+/**
+ * A member's turn on a phone call, which this PC cannot hear: the words to move the lips to, said again when
+ * they are too few, and how long after the signal the turn is over. Both times are guesses, on the long side,
+ * because the agent ends the turn with a signal of its own.
+ */
+export function phoneTurn(text: string): { words: string; seconds: number } {
+  const own = speech(text).seconds
+  const seconds = Math.max(own, LEAST_S) + VOICE_STARTS_S
+  const some = own ? text.trim() : 'ek do teen' // a line without a letter is said all the same
+  const times = Math.ceil(seconds / speech(some).seconds)
+  return { words: Array(times).fill(some).join(', '), seconds }
+}

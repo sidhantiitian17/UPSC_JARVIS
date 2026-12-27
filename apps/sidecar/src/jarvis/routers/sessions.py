@@ -4,7 +4,7 @@ import asyncio
 from datetime import date
 from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -13,6 +13,7 @@ from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations, study_cards
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.json_wire import load_wire_json
+from jarvis.llm.local_setup import HOSTED_TAG
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.study import session_flashcards, session_log
@@ -63,20 +64,25 @@ class SessionOut(BaseModel):
     quality: Quality | None = None
 
 
+# SQLite integers are signed 64-bit; a larger id cannot exist and must not reach a query.
+Id = Annotated[int, Field(le=2**63 - 1)]
+PathId = Annotated[int, Path(le=2**63 - 1)]
+
+
 class StartIn(BaseModel):
-    document_id: int
-    start_chunk_id: int
+    document_id: Id
+    start_chunk_id: Id
 
 
 class EndIn(BaseModel):
-    end_chunk_id: int
+    end_chunk_id: Id
     focused_seconds: int | None = Field(default=None, ge=0, le=86400)
     pauses: PauseLog | None = None
     """Left out when no focus timer ran for this session; its quality is then "not recorded"."""
 
 
 class TagsIn(BaseModel):
-    node_ids: list[str] = Field(max_length=10)
+    node_ids: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=10)
 
 
 class LogBook(BaseModel):
@@ -115,7 +121,7 @@ class StudyLogCsv(BaseModel):
 
 
 def _log_filter(
-    document_id: int | None = None,
+    document_id: Annotated[int | None, Query(le=2**63 - 1)] = None,
     node_id: Annotated[str | None, Query(max_length=200)] = None,
     result: session_log.Result | None = None,
     first_day: date | None = None,
@@ -201,7 +207,7 @@ def build_router(state: AppState) -> APIRouter:
         return guarded(lambda: start_session(state.conn, body.document_id, body.start_chunk_id))
 
     @router.post("/{session_id}/end", response_model=SessionOut)
-    def end(session_id: int, body: EndIn) -> dict:
+    def end(session_id: PathId, body: EndIn) -> dict:
         # end_session takes the lock itself, so a slow tagging model does not stall other requests.
         return mapped(
             lambda: end_session(
@@ -215,7 +221,7 @@ def build_router(state: AppState) -> APIRouter:
             )
         )
 
-    def current_flashcards(session_id: int) -> session_flashcards.SessionFlashcards:
+    def current_flashcards(session_id: PathId) -> session_flashcards.SessionFlashcards:
         try:
             with review_access(state):
                 state.conn.execute("begin")
@@ -232,7 +238,7 @@ def build_router(state: AppState) -> APIRouter:
             raise
 
     @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)
-    def preview_flashcards(session_id: int, response: Response) -> session_flashcards.SessionFlashcards:
+    def preview_flashcards(session_id: PathId, response: Response) -> session_flashcards.SessionFlashcards:
         response.headers.update(_PRIVATE)
         return current_flashcards(session_id)
 
@@ -251,7 +257,7 @@ def build_router(state: AppState) -> APIRouter:
         },
     )
     async def suggest_flashcards(
-        session_id: int, request: Request, response: Response
+        session_id: PathId, request: Request, response: Response
     ) -> session_flashcards.SuggestedSessionFlashcards:
         response.headers.update(_PRIVATE)
         body = await _strict_flashcard_request(request, session_flashcards.SuggestSessionFlashcards)
@@ -268,10 +274,23 @@ def build_router(state: AppState) -> APIRouter:
             card.preview_id for card in batch.cards
         ]:
             raise HTTPException(409, "The flashcard preview changed. Preview it again.", headers=_PRIVATE)
+
+        def safe_local_task() -> bool:
+            routing = state.routing
+            options = routing.tasks.get(task)
+            # The setup form rejects hosted Ollama tags. Hand-edited routing can
+            # bypass that form, so this privacy boundary also refuses such a ladder.
+            return options is not None and not any(
+                HOSTED_TAG.search(step.model)
+                and routing.providers[step.provider].allows_local_only
+                and routing.providers[step.provider].is_enabled
+                for step in options.ladder
+            )
+
         with state.lock:
             llm = state.llm
             enabled = not state.ai_policy.blocked() and not state.ai_policy.offline()
-            configured = task in state.routing.tasks
+            configured = safe_local_task()
 
         def require_unchanged() -> None:
             if current_flashcards(session_id) != batch:
@@ -280,7 +299,12 @@ def build_router(state: AppState) -> APIRouter:
         def before_dispatch() -> None:
             require_unchanged()
             with state.lock:
-                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                if (
+                    state.ai_policy.blocked()
+                    or state.ai_policy.offline()
+                    or state.llm is not llm
+                    or not safe_local_task()
+                ):
                     raise AIUnavailable(task, "local_only")
                 if any(
                     secret in card.stem or secret in card.source_quote
@@ -294,7 +318,12 @@ def build_router(state: AppState) -> APIRouter:
             selected = session_flashcards.select_cards(llm, batch, before_dispatch)
             require_unchanged()  # Never return proof or text for an edition changed during model work.
             with state.lock:
-                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                if (
+                    state.ai_policy.blocked()
+                    or state.ai_policy.offline()
+                    or state.llm is not llm
+                    or not safe_local_task()
+                ):
                     selected = None
         return session_flashcards.SuggestedSessionFlashcards(
             **batch.model_dump(exclude={"cards"}),
@@ -317,7 +346,7 @@ def build_router(state: AppState) -> APIRouter:
         },
     )
     async def save_flashcard(
-        session_id: int, request: Request, response: Response
+        session_id: PathId, request: Request, response: Response
     ) -> study_cards.SavedStudyCard:
         response.headers.update(_PRIVATE)
         body = await _strict_flashcard_request(request, session_flashcards.SaveSessionFlashcard)
@@ -342,11 +371,11 @@ def build_router(state: AppState) -> APIRouter:
             raise
 
     @router.put("/{session_id}/tags", response_model=SessionOut)
-    def tags(session_id: int, body: TagsIn) -> dict:
+    def tags(session_id: PathId, body: TagsIn) -> dict:
         return guarded(lambda: set_manual_tags(state.conn, session_id, body.node_ids))
 
     @router.post("/{session_id}/cancel", response_model=SessionOut)
-    def cancel(session_id: int) -> dict:
+    def cancel(session_id: PathId) -> dict:
         return guarded(lambda: cancel_session(state.conn, session_id))
 
     return router

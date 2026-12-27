@@ -45,6 +45,16 @@ try {
   const panel = page.getByRole('region', { name: 'Interview room' })
   await panel.waitFor()
 
+  // Remembers each clip that a member begins, to see that it really plays under the page's rules.
+  await page.evaluate(() => {
+    window.acts = []
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      window.acts.push(this)
+      return play.call(this)
+    }
+  })
+
   // The sample room needs no server.
   await button('See the panel').click()
   const room = page.getByRole('dialog', { name: 'Interview room' })
@@ -52,18 +62,33 @@ try {
   assert(await moves(), 'the picture stands still')
   assert.equal(await room.getByText(/made by AI/).count(), inside3d ? 1 : 0, 'the wrong look')
   await shot('1-sample')
+  if (inside3d) {
+    const acts = () => window.acts.some((clip) => clip.currentTime > 1 && !clip.error)
+    await page.waitForFunction(acts, null, { timeout: 25000 })
+    await shot('1-small-act')
+  }
   await page.keyboard.press('Escape')
   await room.waitFor({ state: 'detached' })
   assert.throws(seen, 'the sample asked the server')
 
+  await button('Fill in my DAF').click()
+  await page.keyboard.type('Asha Example') // the button leads to the first field, the name
+  await page.getByLabel('Optional subject').fill('Sociology')
+  await shot('2-daf')
+  await button('Save profile').click()
+  const level = panel.getByText('My preparation level: not known yet')
+  await level.waitFor()
+  await level.scrollIntoViewIfNeeded()
+  await shot('2-level')
   await panel.getByText('Phone interview with your agent').click()
+  await panel.getByText('The board calls you Asha Example.').waitFor()
   await page.getByLabel('Address of your interview server').fill('https://room.example.test')
   await page.getByLabel('Topics, separated by commas').fill('Water, Panchayati Raj')
   await button('Save these choices').click()
   await button('I agree').click()
   await button('Prepare interview').click()
   await button('Open the room').click()
-  await room.getByText('Member 3 is asking').waitFor()
+  await room.getByText('Chairperson is asking').waitFor()
   await shot('2-asking')
   await room.getByText('The panel is listening').waitFor()
   await shot('3-listening')
@@ -75,12 +100,17 @@ try {
 
   await button('Get the result').click()
   await page.getByText('60 of 100').waitFor()
+  await page.getByText('The 73rd Amendment was shaky').waitFor()
   await page.getByLabel('Your answer 1').fill('To work in a district.')
   await shot('4-result')
   await button('Save on this PC').click()
   await page.getByText(/deleted on the server/).waitFor()
   assert.equal(seen().deleted, 1)
   assert.deepEqual(seen().setup.topics, ['Water', 'Panchayati Raj'])
+  assert.equal(seen().setup.candidate, 'fake')
+  assert.equal(seen().setup.daf.name, 'Asha Example')
+  assert.notEqual(seen().setup.daf.optional_subject, 'Sociology') // a trial sends the name alone
+  assert.equal(seen().setup.preparation_level.level, 'developing')
   assert.deepEqual(problems, [])
   console.log(`PASS panel room with a fake server, ${inside3d ? 'lifelike' : 'drawn'}`)
 } catch (error) {

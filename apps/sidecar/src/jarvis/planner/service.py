@@ -57,7 +57,20 @@ def theme(subject_id: str) -> str:
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
     row = conn.execute("select value_json from setting where key = ?", (key,)).fetchone()
-    return json.loads(row["value_json"]) if row else None
+    if not row:
+        return None
+    try:
+        return json.loads(row["value_json"])
+    except (TypeError, ValueError):
+        return None  # an unreadable saved value proves nothing; never crash the planner on it
+
+
+def _minutes_setting(conn: sqlite3.Connection, key: str, default: int, low: int, high: int) -> int:
+    """A saved minute preference, clamped to the range Settings accepts (focus also to a useful block)."""
+    value = _setting(conn, key)
+    if type(value) is not int:
+        return default
+    return min(high, max(low, value))
 
 
 def _local(now: datetime | None) -> datetime:
@@ -101,10 +114,59 @@ def _untouched(conn: sqlite3.Connection, titles: dict[str, str], seen: set[str])
     return [s for s in STARTERS if s in titles and s not in seen] or [s for s in titles if s not in seen]
 
 
+def _valid_block(block: object) -> bool:
+    if not isinstance(block, dict):
+        return False
+    if not isinstance(block.get("kind"), str) or not isinstance(block.get("reason"), str):
+        return False
+    if type(block.get("minutes")) is not int or block["minutes"] <= 0:
+        return False
+    return all(
+        block.get(field) is None or isinstance(block.get(field), str)
+        for field in ("subject_id", "subject", "starts", "ends", "node_id", "topic")
+    )
+
+
+def _valid_commitment(committed: object) -> dict | None:
+    """Normalize a saved daily plan, or None when it cannot prove a commitment.
+
+    Older records may lack ``free_minutes``; it then falls back to the study minutes.
+    Anything else malformed is ignored rather than crashing status/plan responses.
+    """
+    if not isinstance(committed, dict):
+        return None
+    study = committed.get("study_minutes")
+    blocks = committed.get("blocks", [])
+    if type(study) is not int or study < 0 or not isinstance(blocks, list):
+        return None
+    if not all(_valid_block(block) for block in blocks):
+        return None
+    free = committed.get("free_minutes")
+    return {
+        "free_minutes": free if type(free) is int and free >= 0 else study,
+        "study_minutes": study,
+        "blocks": [
+            {
+                "kind": block["kind"],
+                "subject_id": block.get("subject_id"),
+                "subject": block.get("subject"),
+                "minutes": block["minutes"],
+                "reason": block["reason"],
+                **{
+                    field: block[field]
+                    for field in ("starts", "ends", "node_id", "topic")
+                    if block.get(field) is not None
+                },
+            }
+            for block in blocks
+        ],
+    }
+
+
 def day_commitment(conn: sqlite3.Connection, day: date) -> dict | None:
     """That day's commitment: the committed daily plan, else a confirmed topic-calendar day."""
-    committed = _setting(conn, f"plan:{day.isoformat()}")
-    if isinstance(committed, dict):
+    committed = _valid_commitment(_setting(conn, f"plan:{day.isoformat()}"))
+    if committed is not None:
         return committed
     from jarvis.planner import topic_day
 
@@ -284,8 +346,9 @@ def _build_plan_minutes(
     clock_from: datetime | None = None,
     weak_subject: str | None = None,
 ) -> dict:
-    focus = int(_setting(conn, "focus_minutes") or 50)
-    rest = int(_setting(conn, "break_minutes") or 10)
+    # Settings allows a 5-minute timer focus; a planned study block must still be useful.
+    focus = _minutes_setting(conn, "focus_minutes", 50, MIN_STUDY_BLOCK, 180)
+    rest = _minutes_setting(conn, "break_minutes", 10, 1, 60)
     titles = _subject_titles(conn)
     if weak_subject is not None and weak_subject not in titles:
         raise UnknownSubject("Choose a subject from your syllabus.")
@@ -565,7 +628,8 @@ def recovery_preview(conn: sqlite3.Connection, remaining_minutes: int, now: date
             else 0
             if timed  # no window has room, so there is no clock time to offer
             else min(
-                int(_setting(conn, "focus_minutes") or 50), remaining_minutes - ordinary["planned_minutes"]
+                _minutes_setting(conn, "focus_minutes", 50, MIN_STUDY_BLOCK, 180),
+                remaining_minutes - ordinary["planned_minutes"],
             )
         )
         minutes = min(deficit, available)

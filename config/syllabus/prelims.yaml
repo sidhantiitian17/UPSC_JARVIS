@@ -1,7 +1,8 @@
-# DRAFT ontology. Written by the assistant from the publicly known wording of the UPSC syllabus
-# (the official PDF could not be fetched from the build environment). Every node is `source: draft`,
-# `reviewed: false` until the owner checks it against the official syllabus (WU-P02-002 / WU-P02-003).
-# Page targets are intentionally empty: the owner sets `target_pages` per topic after choosing books.
+# The headings under each paper are UPSC's own wording (Examination Notice No. 05/2026-CSE, read on 2026-12-26; kept
+# line by line in apps/sidecar/src/jarvis/syllabus/official-cse-2026.yaml) and have `source: official`.
+# The microthemes under them are a DRAFT breakdown written by the assistant, not UPSC wording. Every node is
+# `reviewed: false`: only the owner marks a node reviewed, in the app. Never rename an id: study records are
+# stored against it. Page targets are intentionally empty: the owner sets `target_pages` after choosing books.
 version: 1
 nodes:
 - id: pre
@@ -12,153 +13,615 @@ nodes:
   - id: pre.current
     title: Current events of national and international importance
     kind: subject
+    source: official
     children:
     - id: pre.current.national
       title: National events, government schemes and reports
       kind: microtheme
+      children:
+      - id: pre.current.national.schemes
+        title: Government schemes in news
+        kind: microtheme
+      - id: pre.current.national.laws-judgments
+        title: Bills, laws and judgments in news
+        kind: microtheme
+      - id: pre.current.national.appointments-bodies
+        title: National bodies and institutions in news
+        kind: microtheme
     - id: pre.current.international
       title: International events, organisations and summits
       kind: microtheme
+      children:
+      - id: pre.current.international.organisations
+        title: International organisations and groupings in news
+        kind: microtheme
+      - id: pre.current.international.summits
+        title: Summits, treaties and agreements in news
+        kind: microtheme
+      - id: pre.current.international.conflicts
+        title: Conflicts and regions in news
+        kind: microtheme
     - id: pre.current.places
       title: Places in news and maps
       kind: microtheme
+      children:
+      - id: pre.current.places.india-places
+        title: Places of India in news
+        kind: microtheme
+      - id: pre.current.places.world-places
+        title: Places of the world in news
+        kind: microtheme
     - id: pre.current.awards-sport
       title: Awards, sport and persons in news
       kind: microtheme
+      children:
+      - id: pre.current.awards-sport.awards
+        title: Awards, books and persons in news
+        kind: microtheme
+      - id: pre.current.awards-sport.sport
+        title: Sport and tournaments in news
+        kind: microtheme
+    - id: pre.current.economy-science
+      title: Economy, environment and science in news
+      kind: microtheme
+    - id: pre.current.reports-indices
+      title: Reports, indices and the bodies that publish them
+      kind: microtheme
   - id: pre.history
-    title: History of India and the Indian National Movement
+    title: History of India and Indian National Movement.
     kind: subject
+    source: official
     children:
     - id: pre.history.ancient
       title: Ancient India - prehistory to the Guptas
       kind: microtheme
+      children:
+      - id: pre.history.ancient.prehistory
+        title: Stone Age and Chalcolithic cultures
+        kind: microtheme
+      - id: pre.history.ancient.indus
+        title: Indus Valley civilisation
+        kind: microtheme
+      - id: pre.history.ancient.vedic
+        title: Vedic age
+        kind: microtheme
+      - id: pre.history.ancient.mahajanapadas
+        title: Mahajanapadas and the rise of Magadha
+        kind: microtheme
+      - id: pre.history.ancient.buddhism-jainism
+        title: Buddhism and Jainism
+        kind: microtheme
+      - id: pre.history.ancient.mauryas
+        title: Mauryan empire
+        kind: microtheme
+      - id: pre.history.ancient.post-mauryan
+        title: Post-Mauryan kingdoms and foreign contacts
+        kind: microtheme
+      - id: pre.history.ancient.sangam
+        title: Sangam age
+        kind: microtheme
+      - id: pre.history.ancient.guptas
+        title: Gupta age and Harshavardhana
+        kind: microtheme
     - id: pre.history.medieval
       title: Medieval India - Sultanate, Mughals and regional kingdoms
       kind: microtheme
+      children:
+      - id: pre.history.medieval.early-medieval
+        title: Pallavas, Chalukyas, Cholas, Palas and Rashtrakutas
+        kind: microtheme
+      - id: pre.history.medieval.sultanate
+        title: Delhi Sultanate
+        kind: microtheme
+      - id: pre.history.medieval.vijayanagara-bahmani
+        title: Vijayanagara and Bahmani kingdoms
+        kind: microtheme
+      - id: pre.history.medieval.mughals
+        title: Mughal empire
+        kind: microtheme
+      - id: pre.history.medieval.administration
+        title: Medieval administration, land revenue and terms
+        kind: microtheme
+      - id: pre.history.medieval.marathas
+        title: Marathas and other regional powers
+        kind: microtheme
     - id: pre.history.art-culture
       title: Art, architecture, literature and religious movements
       kind: microtheme
+      children:
+      - id: pre.history.art-culture.architecture
+        title: Architecture and sculpture
+        kind: microtheme
+      - id: pre.history.art-culture.painting-performing
+        title: Painting, music, dance and theatre
+        kind: microtheme
+      - id: pre.history.art-culture.literature
+        title: Literature and languages
+        kind: microtheme
+      - id: pre.history.art-culture.religion
+        title: Religious movements, Bhakti and Sufi saints
+        kind: microtheme
+      - id: pre.history.art-culture.philosophy
+        title: Schools of philosophy
+        kind: microtheme
+      - id: pre.history.art-culture.heritage
+        title: Heritage sites, crafts and festivals
+        kind: microtheme
     - id: pre.history.modern
       title: British expansion, administration and economic impact
       kind: microtheme
+      children:
+      - id: pre.history.modern.europeans
+        title: Coming of the Europeans and British conquest
+        kind: microtheme
+      - id: pre.history.modern.land-economy
+        title: Land revenue systems and economic effects of British rule
+        kind: microtheme
+      - id: pre.history.modern.acts
+        title: Constitutional acts and administration under the British
+        kind: microtheme
+      - id: pre.history.modern.governors
+        title: Governors-General and Viceroys
+        kind: microtheme
+      - id: pre.history.modern.uprisings
+        title: Revolt of 1857, tribal and peasant uprisings
+        kind: microtheme
+      - id: pre.history.modern.education-press
+        title: Education and the press under the British
+        kind: microtheme
     - id: pre.history.reform
       title: Social and religious reform movements
       kind: microtheme
+      children:
+      - id: pre.history.reform.organisations
+        title: Reformers and reform organisations
+        kind: microtheme
+      - id: pre.history.reform.caste-women
+        title: Anti-caste reform and laws for women
+        kind: microtheme
     - id: pre.history.national-movement
       title: National movement, 1885 to 1947
       kind: microtheme
+      children:
+      - id: pre.history.national-movement.early
+        title: Congress sessions, moderates and extremists
+        kind: microtheme
+      - id: pre.history.national-movement.swadeshi-homerule
+        title: Swadeshi, Home Rule and revolutionary groups
+        kind: microtheme
+      - id: pre.history.national-movement.gandhian
+        title: Gandhian movements from 1917 to 1934
+        kind: microtheme
+      - id: pre.history.national-movement.final-phase
+        title: Quit India, Indian National Army and transfer of power
+        kind: microtheme
+      - id: pre.history.national-movement.left-peasant
+        title: Labour, peasant and left movements
+        kind: microtheme
+      - id: pre.history.national-movement.persons
+        title: Leaders, newspapers and books of the national movement
+        kind: microtheme
   - id: pre.geography
-    title: 'Indian and World Geography: physical, social, economic'
+    title: Indian and World Geography-Physical, Social, Economic Geography of India and the World.
     kind: subject
+    source: official
     children:
     - id: pre.geography.physical
       title: Physical geography - landforms, climate and oceans
       kind: microtheme
+      children:
+      - id: pre.geography.physical.earth
+        title: Earth, latitude, longitude, time and motions
+        kind: microtheme
+      - id: pre.geography.physical.landforms
+        title: Interior of the earth, rocks and landforms
+        kind: microtheme
+      - id: pre.geography.physical.atmosphere
+        title: Atmosphere, winds and climate
+        kind: microtheme
+      - id: pre.geography.physical.oceans
+        title: Oceans, currents, tides and corals
+        kind: microtheme
     - id: pre.geography.india-physical
       title: India - physiography, rivers, soils and monsoon
       kind: microtheme
+      children:
+      - id: pre.geography.india-physical.relief
+        title: Mountains, passes, plateaus and plains of India
+        kind: microtheme
+      - id: pre.geography.india-physical.rivers
+        title: Rivers, lakes and waterfalls of India
+        kind: microtheme
+      - id: pre.geography.india-physical.climate
+        title: Monsoon and climate of India
+        kind: microtheme
+      - id: pre.geography.india-physical.soils-vegetation
+        title: Soils and natural vegetation of India
+        kind: microtheme
+      - id: pre.geography.india-physical.coasts-islands
+        title: Coasts and islands of India
+        kind: microtheme
     - id: pre.geography.india-economic
       title: India - agriculture, minerals, industry and transport
       kind: microtheme
+      children:
+      - id: pre.geography.india-economic.crops
+        title: Crops and irrigation of India
+        kind: microtheme
+      - id: pre.geography.india-economic.minerals-energy
+        title: Minerals and energy resources of India
+        kind: microtheme
+      - id: pre.geography.india-economic.industry
+        title: Industries of India
+        kind: microtheme
+      - id: pre.geography.india-economic.transport
+        title: Transport and ports of India
+        kind: microtheme
     - id: pre.geography.world
       title: World geography - regions, resources and location of places
       kind: microtheme
+      children:
+      - id: pre.geography.world.regions
+        title: Continents, climatic regions and their life
+        kind: microtheme
+      - id: pre.geography.world.resources
+        title: World distribution of resources
+        kind: microtheme
+      - id: pre.geography.world.mapping
+        title: Seas, straits, rivers and countries on the map
+        kind: microtheme
     - id: pre.geography.social
       title: Social geography - population, migration and settlements
       kind: microtheme
+      children:
+      - id: pre.geography.social.population
+        title: Population distribution, density and the census
+        kind: microtheme
+      - id: pre.geography.social.tribes-settlements
+        title: Tribes, languages and settlements
+        kind: microtheme
+      - id: pre.geography.social.migration
+        title: Migration
+        kind: microtheme
   - id: pre.polity
-    title: 'Indian Polity and Governance: Constitution, political system, Panchayati Raj, public policy, rights
-      issues'
+    title: Indian Polity and Governance-Constitution, Political System, Panchayati Raj, Public Policy, Rights Issues,
+      etc.
     kind: subject
+    source: official
     children:
     - id: pre.polity.constitution
       title: Constitution - making, preamble and features
       kind: microtheme
+      children:
+      - id: pre.polity.constitution.making
+        title: Making and sources of the Constitution
+        kind: microtheme
+      - id: pre.polity.constitution.preamble
+        title: Preamble and basic structure
+        kind: microtheme
+      - id: pre.polity.constitution.territory-citizenship
+        title: Union territory and citizenship
+        kind: microtheme
+      - id: pre.polity.constitution.amendment-schedules
+        title: Amendment, schedules and parts of the Constitution
+        kind: microtheme
+      - id: pre.polity.constitution.emergency
+        title: Emergency provisions
+        kind: microtheme
     - id: pre.polity.rights-duties
       title: Fundamental Rights, Directive Principles and Duties
       kind: microtheme
+      children:
+      - id: pre.polity.rights-duties.rights
+        title: Fundamental Rights and writs
+        kind: microtheme
+      - id: pre.polity.rights-duties.directive-duties
+        title: Directive Principles and Fundamental Duties
+        kind: microtheme
     - id: pre.polity.union-state
       title: Union and State executive and legislature
       kind: microtheme
+      children:
+      - id: pre.polity.union-state.president
+        title: President, Vice-President and Governor
+        kind: microtheme
+      - id: pre.polity.union-state.ministers
+        title: Prime Minister, Council of Ministers and Chief Minister
+        kind: microtheme
+      - id: pre.polity.union-state.parliament
+        title: Parliament - houses, bills, motions and committees
+        kind: microtheme
+      - id: pre.polity.union-state.state-legislature
+        title: State legislature
+        kind: microtheme
+      - id: pre.polity.union-state.centre-state
+        title: Centre-State relations and the federal system
+        kind: microtheme
     - id: pre.polity.judiciary
       title: Judiciary and judicial review
       kind: microtheme
+      children:
+      - id: pre.polity.judiciary.courts
+        title: Supreme Court, High Courts and lower courts
+        kind: microtheme
+      - id: pre.polity.judiciary.review-tribunals
+        title: Judicial review, public interest litigation and tribunals
+        kind: microtheme
     - id: pre.polity.local
       title: Panchayati Raj and urban local bodies
       kind: microtheme
+      children:
+      - id: pre.polity.local.panchayats
+        title: Panchayati Raj
+        kind: microtheme
+      - id: pre.polity.local.municipalities
+        title: Municipalities
+        kind: microtheme
+      - id: pre.polity.local.scheduled-areas
+        title: Scheduled and tribal areas
+        kind: microtheme
     - id: pre.polity.bodies
       title: Constitutional, statutory and regulatory bodies
       kind: microtheme
+      children:
+      - id: pre.polity.bodies.constitutional
+        title: Constitutional bodies
+        kind: microtheme
+      - id: pre.polity.bodies.statutory
+        title: Statutory and regulatory bodies
+        kind: microtheme
     - id: pre.polity.policy-rights
       title: Public policy, rights issues and governance
       kind: microtheme
+      children:
+      - id: pre.polity.policy-rights.policy
+        title: Public policy and governance measures
+        kind: microtheme
+      - id: pre.polity.policy-rights.rights-issues
+        title: Rights issues - information, privacy, human and social rights
+        kind: microtheme
+    - id: pre.polity.elections
+      title: Elections, parties and the political system
+      kind: microtheme
   - id: pre.economy
-    title: 'Economic and Social Development: sustainable development, poverty, inclusion, demographics, social sector
-      initiatives'
+    title: Economic and Social Development-Sustainable Development, Poverty, Inclusion, Demographics, Social Sector
+      Initiatives, etc.
     kind: subject
+    source: official
     children:
     - id: pre.economy.national-income
       title: National income, growth and inflation
       kind: microtheme
+      children:
+      - id: pre.economy.national-income.accounts
+        title: National income, GDP and growth
+        kind: microtheme
+      - id: pre.economy.national-income.inflation
+        title: Inflation and price indices
+        kind: microtheme
+      - id: pre.economy.national-income.employment
+        title: Employment and unemployment
+        kind: microtheme
     - id: pre.economy.money-banking
       title: Money, banking and financial markets
       kind: microtheme
+      children:
+      - id: pre.economy.money-banking.money
+        title: Money supply and monetary policy
+        kind: microtheme
+      - id: pre.economy.money-banking.banks
+        title: Reserve Bank, banks and financial inclusion
+        kind: microtheme
+      - id: pre.economy.money-banking.markets
+        title: Money market, capital market and instruments
+        kind: microtheme
     - id: pre.economy.fiscal
       title: Budget, taxation and public finance
       kind: microtheme
+      children:
+      - id: pre.economy.fiscal.budget
+        title: Budget and deficits
+        kind: microtheme
+      - id: pre.economy.fiscal.taxes
+        title: Direct and indirect taxes and GST
+        kind: microtheme
+      - id: pre.economy.fiscal.debt
+        title: Public debt and fiscal rules
+        kind: microtheme
     - id: pre.economy.external
       title: External sector, trade and institutions
       kind: microtheme
+      children:
+      - id: pre.economy.external.payments
+        title: Balance of payments and exchange rate
+        kind: microtheme
+      - id: pre.economy.external.trade
+        title: Foreign trade and trade agreements
+        kind: microtheme
+      - id: pre.economy.external.institutions
+        title: IMF, World Bank, WTO and other bodies
+        kind: microtheme
     - id: pre.economy.agriculture-industry
       title: Agriculture, industry and infrastructure
       kind: microtheme
+      children:
+      - id: pre.economy.agriculture-industry.agriculture
+        title: Agriculture, support price and food distribution
+        kind: microtheme
+      - id: pre.economy.agriculture-industry.industry
+        title: Industry and industrial policy
+        kind: microtheme
+      - id: pre.economy.agriculture-industry.infrastructure
+        title: Infrastructure and energy
+        kind: microtheme
     - id: pre.economy.social
       title: Poverty, inclusion, demographics and social sector initiatives
       kind: microtheme
+      children:
+      - id: pre.economy.social.poverty
+        title: Poverty and its measurement
+        kind: microtheme
+      - id: pre.economy.social.inclusion
+        title: Inclusion and social security
+        kind: microtheme
+      - id: pre.economy.social.demographics
+        title: Demographics and human development
+        kind: microtheme
+      - id: pre.economy.social.initiatives
+        title: Social sector initiatives in health and education
+        kind: microtheme
     - id: pre.economy.sustainable
       title: Sustainable development
       kind: microtheme
+      children:
+      - id: pre.economy.sustainable.goals
+        title: Sustainable Development Goals and indicators
+        kind: microtheme
+      - id: pre.economy.sustainable.green
+        title: Green economy and sustainable practices
+        kind: microtheme
   - id: pre.environment
-    title: Environmental ecology, bio-diversity and climate change
+    title: General issues on Environmental ecology, Bio-diversity and Climate Change - that do not require subject
+      specialization.
     kind: subject
+    source: official
     children:
     - id: pre.environment.ecology
       title: Ecosystems, food chains and nutrient cycles
       kind: microtheme
+      children:
+      - id: pre.environment.ecology.ecosystem
+        title: Ecosystem structure, food chains and energy flow
+        kind: microtheme
+      - id: pre.environment.ecology.cycles
+        title: Nutrient cycles and ecological interactions
+        kind: microtheme
+      - id: pre.environment.ecology.biomes
+        title: Terrestrial and aquatic ecosystems
+        kind: microtheme
     - id: pre.environment.biodiversity
       title: Biodiversity, species and conservation status
       kind: microtheme
+      children:
+      - id: pre.environment.biodiversity.levels
+        title: Levels, value and hotspots of biodiversity
+        kind: microtheme
+      - id: pre.environment.biodiversity.species
+        title: Animals and plants - traits, habitat and status
+        kind: microtheme
+      - id: pre.environment.biodiversity.threats
+        title: Threats, extinction and invasive species
+        kind: microtheme
     - id: pre.environment.protected
       title: Protected areas and conservation programmes
       kind: microtheme
+      children:
+      - id: pre.environment.protected.areas
+        title: National parks, sanctuaries, reserves and Ramsar sites
+        kind: microtheme
+      - id: pre.environment.protected.programmes
+        title: Conservation projects and laws
+        kind: microtheme
+      - id: pre.environment.protected.conventions
+        title: Biodiversity conventions and bodies
+        kind: microtheme
     - id: pre.environment.climate
       title: Climate change, causes, effects and agreements
       kind: microtheme
+      children:
+      - id: pre.environment.climate.causes
+        title: Greenhouse gases and causes of climate change
+        kind: microtheme
+      - id: pre.environment.climate.effects
+        title: Effects of climate change and ozone depletion
+        kind: microtheme
+      - id: pre.environment.climate.agreements
+        title: Climate agreements and India's plans
+        kind: microtheme
     - id: pre.environment.pollution
       title: Pollution and waste
       kind: microtheme
+      children:
+      - id: pre.environment.pollution.air-water
+        title: Air, water and soil pollution
+        kind: microtheme
+      - id: pre.environment.pollution.waste
+        title: Waste, plastics and toxic substances
+        kind: microtheme
   - id: pre.science
     title: General Science
     kind: subject
+    source: official
     children:
     - id: pre.science.physics
       title: Everyday physics
       kind: microtheme
+      children:
+      - id: pre.science.physics.mechanics
+        title: Motion, force, energy and heat
+        kind: microtheme
+      - id: pre.science.physics.light-sound
+        title: Light, sound and waves
+        kind: microtheme
+      - id: pre.science.physics.electricity
+        title: Electricity, magnetism and nuclear physics
+        kind: microtheme
     - id: pre.science.chemistry
       title: Everyday chemistry and materials
       kind: microtheme
+      children:
+      - id: pre.science.chemistry.matter
+        title: Matter, atoms, acids and reactions
+        kind: microtheme
+      - id: pre.science.chemistry.materials
+        title: Metals, fuels, polymers and everyday chemicals
+        kind: microtheme
     - id: pre.science.biology
       title: Biology, health, disease and nutrition
       kind: microtheme
+      children:
+      - id: pre.science.biology.cell-genetics
+        title: Cell, genetics and evolution
+        kind: microtheme
+      - id: pre.science.biology.human-body
+        title: Human body, nutrition and vitamins
+        kind: microtheme
+      - id: pre.science.biology.disease
+        title: Diseases, pathogens and vaccines
+        kind: microtheme
+      - id: pre.science.biology.plants-animals
+        title: Plants, animals and microbes
+        kind: microtheme
     - id: pre.science.space-defence
       title: Space and defence technology
       kind: microtheme
+      children:
+      - id: pre.science.space-defence.space
+        title: Space missions, satellites and astronomy
+        kind: microtheme
+      - id: pre.science.space-defence.defence
+        title: Missiles, aircraft and defence systems
+        kind: microtheme
     - id: pre.science.biotech
       title: Biotechnology
       kind: microtheme
+      children:
+      - id: pre.science.biotech.genes
+        title: Genetic engineering and gene editing
+        kind: microtheme
+      - id: pre.science.biotech.uses
+        title: Uses of biotechnology in health and farming
+        kind: microtheme
     - id: pre.science.digital
       title: Computing and communication technology
       kind: microtheme
+      children:
+      - id: pre.science.digital.computing
+        title: Computing, artificial intelligence and quantum technology
+        kind: microtheme
+      - id: pre.science.digital.networks
+        title: Mobile, internet, satellite navigation and radio-frequency tags
+        kind: microtheme
 - id: csat
   title: Prelims Paper II (CSAT)
   kind: paper
@@ -167,79 +630,234 @@ nodes:
   - id: csat.comprehension
     title: Comprehension
     kind: subject
+    source: official
     children:
     - id: csat.comprehension.inference
       title: Inference, assumption and central idea
       kind: microtheme
+      children:
+      - id: csat.comprehension.inference.central-idea
+        title: Central idea and crux of a passage
+        kind: microtheme
+      - id: csat.comprehension.inference.inference
+        title: Logical inference and corollary
+        kind: microtheme
+      - id: csat.comprehension.inference.assumption
+        title: Assumptions in a passage
+        kind: microtheme
     - id: csat.comprehension.detail
       title: Detail and tone of a passage
       kind: microtheme
+      children:
+      - id: csat.comprehension.detail.detail
+        title: Questions on stated detail
+        kind: microtheme
+      - id: csat.comprehension.detail.tone
+        title: Tone and purpose of the author
+        kind: microtheme
   - id: csat.communication
     title: Interpersonal skills including communication skills
     kind: subject
+    source: official
     children:
     - id: csat.communication.situations
       title: Workplace communication situations
       kind: microtheme
+      children:
+      - id: csat.communication.situations.situations
+        title: Choosing a response in a workplace situation
+        kind: microtheme
+      - id: csat.communication.situations.clarity
+        title: Clear and suitable communication
+        kind: microtheme
+    - id: csat.communication.interpersonal
+      title: Interpersonal skills - listening, empathy and team work
+      kind: microtheme
   - id: csat.reasoning
     title: Logical reasoning and analytical ability
     kind: subject
+    source: official
     children:
     - id: csat.reasoning.syllogism
       title: Syllogisms and statements
       kind: microtheme
+      children:
+      - id: csat.reasoning.syllogism.syllogism
+        title: Syllogisms with Venn diagrams
+        kind: microtheme
+      - id: csat.reasoning.syllogism.conditions
+        title: Conditional statements and truth problems
+        kind: microtheme
     - id: csat.reasoning.arrangement
       title: Seating, ordering and scheduling
       kind: microtheme
+      children:
+      - id: csat.reasoning.arrangement.seating
+        title: Linear and circular seating
+        kind: microtheme
+      - id: csat.reasoning.arrangement.ranking
+        title: Ordering, ranking and comparison
+        kind: microtheme
+      - id: csat.reasoning.arrangement.scheduling
+        title: Scheduling and grouping
+        kind: microtheme
     - id: csat.reasoning.series
       title: Series, coding and patterns
       kind: microtheme
+      children:
+      - id: csat.reasoning.series.number-series
+        title: Number and letter series
+        kind: microtheme
+      - id: csat.reasoning.series.coding
+        title: Coding and decoding
+        kind: microtheme
     - id: csat.reasoning.directions
       title: Directions, blood relations and clocks
+      kind: microtheme
+      children:
+      - id: csat.reasoning.directions.directions
+        title: Directions and distance
+        kind: microtheme
+      - id: csat.reasoning.directions.relations
+        title: Blood relations
+        kind: microtheme
+      - id: csat.reasoning.directions.clocks-calendars
+        title: Clocks and calendars
+        kind: microtheme
+    - id: csat.reasoning.arguments
+      title: Statements, arguments and conclusions
       kind: microtheme
   - id: csat.decision
     title: Decision making and problem solving
     kind: subject
+    source: official
     children:
     - id: csat.decision.administrative
       title: Administrative choices and priorities
       kind: microtheme
+      children:
+      - id: csat.decision.administrative.priorities
+        title: Setting priorities under constraints
+        kind: microtheme
+      - id: csat.decision.administrative.ethics-choice
+        title: Choosing between administrative options
+        kind: microtheme
+    - id: csat.decision.problem-solving
+      title: Problem solving in steps
+      kind: microtheme
   - id: csat.mental
     title: General mental ability
     kind: subject
+    source: official
     children:
     - id: csat.mental.visual
       title: Cubes, figures and visual reasoning
       kind: microtheme
+      children:
+      - id: csat.mental.visual.cubes
+        title: Cubes, dice and paper folding
+        kind: microtheme
+      - id: csat.mental.visual.figures
+        title: Figure series and counting figures
+        kind: microtheme
     - id: csat.mental.puzzles
       title: Puzzles and logical games
       kind: microtheme
+      children:
+      - id: csat.mental.puzzles.puzzles
+        title: Puzzles with weights, coins and steps
+        kind: microtheme
+      - id: csat.mental.puzzles.games
+        title: Games of moves and matching
+        kind: microtheme
   - id: csat.numeracy
-    title: Basic numeracy - numbers and their relations, orders of magnitude (Class X level)
+    title: Basic numeracy (numbers and their relations, orders of magnitude, etc.) (Class X level)
     kind: subject
+    source: official
     children:
     - id: csat.numeracy.numbers
       title: Number system, divisibility and remainders
       kind: microtheme
+      children:
+      - id: csat.numeracy.numbers.divisibility
+        title: Factors, multiples and divisibility
+        kind: microtheme
+      - id: csat.numeracy.numbers.remainders
+        title: Remainders and last digits
+        kind: microtheme
+      - id: csat.numeracy.numbers.properties
+        title: Primes, digits and properties of numbers
+        kind: microtheme
     - id: csat.numeracy.ratio-percent
       title: Ratio, percentage, averages and mixtures
       kind: microtheme
+      children:
+      - id: csat.numeracy.ratio-percent.percentage
+        title: Percentage, profit and loss
+        kind: microtheme
+      - id: csat.numeracy.ratio-percent.ratio-average
+        title: Ratio, averages and mixtures
+        kind: microtheme
+      - id: csat.numeracy.ratio-percent.interest
+        title: Simple and compound interest
+        kind: microtheme
     - id: csat.numeracy.time-work
       title: Time, work, speed and distance
       kind: microtheme
+      children:
+      - id: csat.numeracy.time-work.work
+        title: Time and work, pipes and cisterns
+        kind: microtheme
+      - id: csat.numeracy.time-work.speed
+        title: Speed, distance, trains and boats
+        kind: microtheme
     - id: csat.numeracy.counting
       title: Permutation, combination and probability
       kind: microtheme
+      children:
+      - id: csat.numeracy.counting.counting
+        title: Permutation and combination
+        kind: microtheme
+      - id: csat.numeracy.counting.probability
+        title: Probability
+        kind: microtheme
     - id: csat.numeracy.geometry
       title: Mensuration and simple geometry
       kind: microtheme
+      children:
+      - id: csat.numeracy.geometry.plane
+        title: Lines, triangles, circles and area
+        kind: microtheme
+      - id: csat.numeracy.geometry.solids
+        title: Volume and surface area
+        kind: microtheme
+    - id: csat.numeracy.magnitude
+      title: Orders of magnitude, approximation and units
+      kind: microtheme
+    - id: csat.numeracy.algebra
+      title: Simple equations, ages and inequalities
+      kind: microtheme
+    - id: csat.numeracy.sets
+      title: Sets and overlapping groups
+      kind: microtheme
   - id: csat.data
-    title: Data interpretation - charts, graphs, tables and data sufficiency (Class X level)
+    title: Data interpretation (charts, graphs, tables, data sufficiency etc. — Class X level)
     kind: subject
+    source: official
     children:
     - id: csat.data.charts
       title: Charts, graphs and tables
       kind: microtheme
+      children:
+      - id: csat.data.charts.bar-line
+        title: Bar charts and line graphs
+        kind: microtheme
+      - id: csat.data.charts.pie-table
+        title: Pie charts and tables
+        kind: microtheme
+      - id: csat.data.charts.mixed
+        title: Combined charts and caselets
+        kind: microtheme
     - id: csat.data.sufficiency
       title: Data sufficiency
       kind: microtheme

@@ -6,7 +6,7 @@ export function EmptyState({ title, body, action, lang }: Props): React.JSX.Elem
   return (
     <div
       data-testid="empty-state"
-      className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-8"
+      className="flex flex-col items-start gap-3 rounded-card border border-dashed bg-surface border-line p-8"
     >
       <h2 lang={lang} className="text-xl font-semibold">
         {title}

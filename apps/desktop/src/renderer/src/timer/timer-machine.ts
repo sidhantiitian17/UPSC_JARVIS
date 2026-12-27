@@ -34,6 +34,8 @@ export type TimerState =
       kind: TimerKind
       totalMs: number
       focusedMs: number
+      /** When the block ended. A timer saved by an older version has none. */
+      endedAt?: number
       pauses?: Pauses
     }
 
@@ -75,6 +77,7 @@ export function tick(s: TimerState, now: number): TimerState {
     kind: s.kind,
     totalMs: s.totalMs,
     focusedMs: s.bankedMs + segmentFocus(s, s.endsAt),
+    endedAt: s.endsAt,
     pauses: s.pauses
   }
 }
@@ -130,7 +133,7 @@ export function focusedSeconds(s: TimerState, now: number): number {
 }
 
 export function formatClock(ms: number): string {
-  const total = Math.ceil(ms / 1000)
+  const total = Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 1000)) : 0
   const m = Math.floor(total / 60)
   const s = total % 60
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`

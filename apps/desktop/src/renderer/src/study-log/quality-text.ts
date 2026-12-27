@@ -8,6 +8,8 @@ const copy = (locale: Locale, key: StudyLogMessageKey, vars?: Vars): string =>
   screenText(STUDY_LOG_MESSAGES, locale, key, vars)
 
 export function duration(seconds: number, locale: Locale = 'en'): string {
+  if (!Number.isFinite(seconds) || seconds <= 0)
+    return copy(locale, 'qualitySeconds', { seconds: 0 })
   if (seconds < 60) return copy(locale, 'qualitySeconds', { seconds })
   const minutes = Math.round(seconds / 60)
   return minutes < 60
@@ -17,12 +19,12 @@ export function duration(seconds: number, locale: Locale = 'en'): string {
 
 export function pauseSummary(p: PauseLog, locale: Locale = 'en'): string {
   const parts = [
-    p.user_count > 0 &&
+    (p.user_count > 0 || p.user_seconds > 0) &&
       copy(locale, p.user_count === 1 ? 'qualityUserPause' : 'qualityUserPauses', {
         count: p.user_count,
         duration: duration(p.user_seconds, locale)
       }),
-    p.idle_count > 0 &&
+    (p.idle_count > 0 || p.idle_seconds > 0) &&
       copy(locale, p.idle_count === 1 ? 'qualityIdlePause' : 'qualityIdlePauses', {
         count: p.idle_count,
         duration: duration(p.idle_seconds, locale)

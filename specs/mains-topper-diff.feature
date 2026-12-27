@@ -14,3 +14,9 @@ Feature: M7.9 Topper-diff persistent private library
     Given a saved copy and my submitted answer
     When I write a comparison annotation and restart
     Then the annotation is still there, and deleting the copy deletes it too
+  Scenario: Local OCR suggestion for a photo copy, saved only after owner correction
+    Given a saved image or PDF copy with no diffable text
+    When I ask to read this copy with local OCR
+    Then I get a machine suggestion that is not saved anywhere
+    And nothing is stored until I correct the text and explicitly save it
+    And the saved corrected text can then be diffed against my submitted answer

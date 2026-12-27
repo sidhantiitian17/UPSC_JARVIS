@@ -1,0 +1,13 @@
+# Copy to .dev.vars for LOCAL `wrangler dev` only (never commit .dev.vars).
+# Production trial values are set with `wrangler secret put <NAME>`.
+# Names only below — no real values in this file.
+#
+# Preferred (owner-scoped, one token per owner; JSON object):
+# MCP_OWNER_TOKENS={"owner-a":"<choose-a-long-random-token>"}
+#
+# OR single-owner trial token (pick ONE of the two modes):
+# MCP_TEST_TOKEN=<choose-a-long-random-token>
+# MCP_OWNER_ID=owner-a
+#
+# Optional, only if a browser panel origin must call the Worker:
+# MCP_ALLOWED_ORIGINS=https://<panel-origin>

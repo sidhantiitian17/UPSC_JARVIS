@@ -18,6 +18,8 @@ import { RangePyqs } from './range-pyqs'
 import { usePageTime } from './use-page-time'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
+import type { Arrival, OpenBook, TopicTrail } from './subject-books/topic-trail'
+import { useSubjectReading } from './subject-books/use-subject-reading'
 import { READER_MESSAGES, type ReaderMessageKey } from '../i18n/screens/reader'
 import { screenText } from '../i18n/screens/types'
 
@@ -42,6 +44,10 @@ type Props = {
   engine?: PdfEngine
   initialPage?: number
   initialCitation?: CheckedPassage
+  /** The other main books of the subject: where this one opens, and how another is opened. */
+  arrival?: Arrival
+  trail?: TopicTrail
+  onOpenBook?: OpenBook
 }
 
 export function ReaderView({
@@ -49,7 +55,10 @@ export function ReaderView({
   onBack,
   engine = pdfjsEngine,
   initialPage,
-  initialCitation
+  initialCitation,
+  arrival,
+  trail,
+  onOpenBook
 }: Props): React.JSX.Element {
   const { locale, t } = useLocale()
   const copy = (key: ReaderMessageKey, vars?: Record<string, number | string>): string =>
@@ -64,7 +73,7 @@ export function ReaderView({
   const { profile, initialProfile } = useModsProfile()
   // A late initial preference can fill the default, but neither a confirmed
   // edit nor a delayed response can replace an explicitly selected zoom.
-  const [zoomChoice, setZoom] = useState<'fit' | number | null>(null)
+  const [zoomChoice, setZoom] = useState<'fit' | number | null>(arrival?.zoom ?? null)
   const defaultZoom = initialProfile?.reader_default_zoom
   const zoom = zoomChoice ?? (defaultZoom === '125' ? 1.25 : defaultZoom === '100' ? 1 : 'fit')
   const compact = profile.reader_density === 'compact'
@@ -283,6 +292,22 @@ export function ReaderView({
     [total, locked]
   )
 
+  const subject = useSubjectReading({
+    documentId,
+    page,
+    zoom,
+    ready: pageReady,
+    closed: locked || gate.annotationsLocked,
+    sha256: canMark ? loadedEdition.digest : undefined,
+    arrival,
+    trail,
+    onOpenBook,
+    goTo,
+    scrollRef,
+    stageRef,
+    textRef
+  })
+
   useEffect(() => {
     const scope = scrollRef.current
     if (pdf && document.activeElement === document.body && scope && !scope.closest('[inert]'))
@@ -417,6 +442,7 @@ export function ReaderView({
         >
           {t('darkPages')}
         </Button>
+        {subject.switcher}
       </header>
 
       {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
@@ -435,8 +461,11 @@ export function ReaderView({
           api={pageMarks}
           ready={pageReady}
           textRef={textRef}
+          actions={subject.lineActions}
         />
       )}
+      {subject.lineList}
+      {subject.answer}
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
@@ -522,7 +551,7 @@ export function ReaderView({
           aria-label="PDF page viewer"
           tabIndex={0}
           onKeyDown={onPageKey}
-          className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4"
+          className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4 [scrollbar-gutter:stable]"
         >
           {locked && !pdf && (
             <div
@@ -551,7 +580,7 @@ export function ReaderView({
           >
             <canvas
               ref={canvasRef}
-              style={invert ? { filter: 'invert(1) hue-rotate(180deg)' } : undefined}
+              className={invert ? 'dark-page' : undefined}
               aria-label={copy('pageCanvas', { page })}
             />
             <div ref={textRef} className="textLayer absolute left-0 top-0" />
@@ -563,6 +592,7 @@ export function ReaderView({
                 stageRef={stageRef}
               />
             )}
+            {subject.signs}
             {visibleHighlight?.rectangles && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {visibleHighlight.rectangles.map((rect, index) => (

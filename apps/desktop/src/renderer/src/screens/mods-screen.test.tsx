@@ -183,7 +183,7 @@ it('keeps exact capability selection and waits for owner tap across Hindi and En
 
 it('keeps exact theme proposal and local confirmation nonce and digest during locale switch', async () => {
   const theme: ThemeV2 = {
-    palette_version: 1,
+    palette_version: 2,
     mode: 'custom',
     font: 'inter',
     text_scale: 100,

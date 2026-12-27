@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
 import { useLocale } from '../i18n/locale-context'
 import { READER_MARKS_MESSAGES, type ReaderMarksMessageKey } from '../i18n/screens/reader-marks'
 import { screenText } from '../i18n/screens/types'
@@ -191,8 +191,14 @@ function HighlightItem({
 export function PageMarksBar({
   api: marks,
   ready,
-  textRef
-}: Pick<LayerRefs, 'textRef'> & { api: PageMarksApi; ready: boolean }): React.JSX.Element {
+  textRef,
+  actions
+}: Pick<LayerRefs, 'textRef'> & {
+  api: PageMarksApi
+  ready: boolean
+  /** Further things to do with the selected words and the note beside them. */
+  actions?: (picked: PickedText, note: string, done: () => void) => ReactNode
+}): React.JSX.Element {
   const copy = useMarksCopy()
   const [picked, clear] = usePickedText({ textRef }, ready)
   const [note, setNote] = useState('')
@@ -201,13 +207,14 @@ export function PageMarksBar({
   const count = marks.marks
     ? marks.marks.highlights.length + marks.marks.paragraph_notes.length + marks.marks.hidden_notes
     : 0
+  const done = (): void => {
+    setNote('')
+    clear()
+  }
   const save = async (): Promise<void> => {
     if (!picked || busy) return
     setBusy(true)
-    if (await marks.add(picked, note.trim())) {
-      setNote('')
-      clear()
-    }
+    if (await marks.add(picked, note.trim())) done()
     setBusy(false)
   }
   return (
@@ -230,6 +237,7 @@ export function PageMarksBar({
           <Button variant="primary" disabled={busy || tooLong} onClick={() => void save()}>
             {copy('highlight')}
           </Button>
+          {actions?.(picked, note.trim(), done)}
           <Button variant="ghost" disabled={busy} onClick={clear}>
             {copy('dismiss')}
           </Button>

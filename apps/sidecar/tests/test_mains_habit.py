@@ -86,6 +86,18 @@ def test_habit_counts_days_not_answers_and_keeps_an_open_day(conn):
     assert habit.habit(conn, NOW + timedelta(days=2)).days_in_a_row == 0
 
 
+def test_habit_ignores_future_and_out_of_range_finish_times(conn):
+    answered(conn, NOW)
+    answered(conn, NOW + timedelta(days=30))  # device clock was ahead when it was submitted
+    conn.execute(
+        "insert into mains_attempt(prompt,marks,started_ms,deadline_ms,target_words,rubric_json,answer,"
+        "status,finished_ms) values ('q',10,0,1,150,'{}','a','submitted',?)",
+        (2**62,),
+    )
+    seen = habit.habit(conn, NOW)
+    assert (seen.written_today, seen.days_in_a_row, seen.best_run, seen.days_written) == (1, 1, 1, 1)
+
+
 def test_studied_topic_first_then_official_then_own_and_never_one_already_answered(conn):
     own = bank(conn, "Own made-up question.")
     official = bank(conn, "Official made-up question.", origin="official-pdf")
