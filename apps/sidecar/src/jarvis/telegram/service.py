@@ -10,9 +10,12 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import random
 import secrets
 import sqlite3
+import stat
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -112,6 +115,82 @@ def _later(until: float) -> str:
 def _unexpected(what: str, error: Exception) -> TelegramError:
     log.warning("Telegram %s stopped: %s", what, type(error).__name__)
     return TelegramError("Something unexpected stopped this. Try again.")
+
+
+def _directory_identity(path: Path) -> tuple[int, int]:
+    """Reject linked/reparse ancestors and non-local Windows drives before using a directory."""
+    if not path.is_absolute() or str(path).startswith(("//", "\\\\")):
+        raise OSError("Library needs an ordinary local directory.")
+    if os.name == "nt":
+        import ctypes
+
+        drive_type = ctypes.WinDLL("kernel32", use_last_error=True).GetDriveTypeW
+        drive_type.argtypes = (ctypes.c_wchar_p,)
+        drive_type.restype = ctypes.c_uint
+        if drive_type(path.anchor) not in (2, 3):
+            raise OSError("Library needs a local drive.")
+    if os.path.normcase(str(path.resolve(strict=True))) != os.path.normcase(str(path)):
+        raise OSError("Library path contains a linked ancestor.")
+    for ancestor in (path, *path.parents):
+        info = ancestor.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or stat.S_ISLNK(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise OSError("Library path contains a link or reparse point.")
+    info = path.lstat()
+    return info.st_dev, info.st_ino
+
+
+@dataclass
+class _DownloadRoom:
+    folder: Path
+    home: Path
+    folder_identity: tuple[int, int]
+    home_identity: tuple[int, int]
+    part: Path
+    part_identity: tuple[int, int]
+    dir_fd: int | None
+
+    def validate(self) -> None:
+        if (
+            _directory_identity(self.folder) != self.folder_identity
+            or _directory_identity(self.home) != self.home_identity
+        ):
+            raise OSError("Library destination changed during download.")
+        info = self.part.lstat()
+        if not stat.S_ISREG(info.st_mode) or (info.st_dev, info.st_ino) != self.part_identity:
+            raise OSError("Download temporary file changed.")
+
+    def link(self, target: Path) -> None:
+        # Atomic no-overwrite publication on the same filesystem. Unsupported volumes fail closed.
+        if self.dir_fd is None:
+            # Windows does not expose dir_fd; source identity and reparse checks bracket publication.
+            os.link(self.part, target)
+        else:
+            os.link(
+                self.part.name,
+                target.name,
+                src_dir_fd=self.dir_fd,
+                dst_dir_fd=self.dir_fd,
+                follow_symlinks=False,
+            )
+
+    def unlink(self, path: Path) -> None:
+        # Never delete another file inserted at our name. The POSIX descriptor also survives renaming.
+        if self.dir_fd is None:
+            if _directory_identity(self.home) != self.home_identity:
+                return
+            info = path.lstat()
+        else:
+            info = os.stat(path.name, dir_fd=self.dir_fd, follow_symlinks=False)
+        if (info.st_dev, info.st_ino) != self.part_identity:
+            return
+        if self.dir_fd is None:
+            path.unlink()
+        else:
+            os.unlink(path.name, dir_fd=self.dir_fd)
 
 
 class TelegramService:
@@ -494,41 +573,78 @@ class TelegramService:
 
     # Saving
 
-    def _target(self, item: sqlite3.Row) -> Path:
-        with self._state.lock:
-            row = self._state.conn.execute(
-                "select value_json from setting where key='library_path'"
-            ).fetchone()
+    def _library_path(self) -> Path:
+        row = self._state.conn.execute("select value_json from setting where key='library_path'").fetchone()
         folder = json.loads(row["value_json"]) if row else None
-        if not folder or not Path(folder).is_dir():
+        if not folder:
             raise TelegramError("The library folder cannot be found. Choose it on the Study screen.")
-        home = Path(folder) / "Telegram"
-        home.mkdir(exist_ok=True)
-        name = Path(store.safe_name(item["title"], item["file_type"]))
-        target, n = home / name, 2
-        while target.exists():
-            target, n = home / f"{name.stem} ({n}){name.suffix}", n + 1
-        return target
+        return Path(folder)
 
-    def _publish(self, item: sqlite3.Row, part: Path) -> None:
-        """Put a finished download into the library folder, unless the owner decided otherwise meanwhile.
-
-        Skip, Cancel, removing the channel and deleting the data hold the same lock, so each of them comes
-        before all of this or after all of it."""
+    def _room(self) -> _DownloadRoom:
         with self._state.lock:
-            if not store.wanted(self._state.conn, item):
-                return
-            target = self._target(item)  # again: the name may be taken by now
-            part.replace(target)
+            folder = self._library_path()
+            identity = _directory_identity(folder)
+            home = folder / "Telegram"
+            home.mkdir(exist_ok=True)
+            home_identity = _directory_identity(home)
+            dir_fd = None
+            part = None
             try:
+                if os.name != "nt":
+                    dir_fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                    info = os.fstat(dir_fd)
+                    if (info.st_dev, info.st_ino) != home_identity:
+                        raise OSError("Library destination changed.")
+                fd, name = tempfile.mkstemp(prefix=".jarvis-", suffix=".part", dir=home)
+                part = Path(name)
+                try:
+                    info = os.fstat(fd)
+                finally:
+                    os.close(fd)
+                room = _DownloadRoom(
+                    folder, home, identity, home_identity, part, (info.st_dev, info.st_ino), dir_fd
+                )
+                room.validate()
+                return room
+            except Exception:
+                try:
+                    with contextlib.suppress(OSError):
+                        if part is not None and _directory_identity(home) == home_identity:
+                            part.unlink(missing_ok=True)
+                finally:
+                    if dir_fd is not None:
+                        os.close(dir_fd)
+                raise
+
+    def _publish(self, item: sqlite3.Row, room: _DownloadRoom) -> None:
+        """Bind publication to the same local room, latest owner decision and offline setting."""
+        with self._state.lock:
+            if not store.wanted(self._state.conn, item) or self._state.ai_policy.network_blocked():
+                return
+            if self._library_path() != room.folder:
+                raise OSError("Library selection changed during download.")
+            room.validate()
+            name = Path(store.safe_name(item["title"], item["file_type"]))
+            target = room.home / name
+            for n in range(2, 1002):
+                try:
+                    room.link(target)
+                    break
+                except FileExistsError:
+                    target = room.home / f"{name.stem} ({n}){name.suffix}"
+            else:
+                raise OSError("No free filename.")
+            try:
+                room.validate()
                 store.settle(self._state.conn, item, "saved", path=str(target))
             except Exception:
-                target.unlink(missing_ok=True)
+                with contextlib.suppress(OSError):
+                    room.unlink(target)
                 raise
             self._imported()
 
     async def fetch(self, item: sqlite3.Row) -> None:
-        """Download one saved file into the library folder. The folder import adds it to the library."""
+        """Download one owner-selected file. Folder import adds it only after safe publication."""
 
         def failed(message: str) -> None:
             with self._state.lock:
@@ -540,24 +656,25 @@ class TelegramService:
             ).fetchone()
         if row is None:
             return failed("This channel is no longer in your list.")
-        self.busy, part = f"downloading {item['title']}", None
+        self.busy, room = f"downloading {item['title']}", None
         try:
-            part = self._target(item).with_name(f".jarvis-{item['id']}.part")
+            room = self._room()
             await self._ask(
                 "download",
                 store.as_chat(row),
                 item["message_id"],
                 item["file_pin"],
-                part,
+                room.part,
                 store.MAX_BYTES,
                 pause=DOWNLOAD_PAUSE,
             )
-            with part.open("rb") as f:
+            room.validate()
+            with room.part.open("rb") as f:
                 head = f.read(1024)
             if not store.looks_like(item["file_type"], head):
                 kind = item["file_type"].upper()
                 raise TelegramError(f"This is not a real {kind} file, so it was not kept.")
-            self._publish(item, part)
+            self._publish(item, room)
         except (Refused, SignedOut):
             raise  # stays queued and goes on later
         except Changed as change:
@@ -566,11 +683,14 @@ class TelegramService:
         except TelegramError as error:
             failed(str(error))
         except OSError:
-            failed("The file could not be written to the library folder.")
+            failed("The file could not be safely saved in the selected library folder.")
         finally:
             self.busy = None
-            if part is not None:
-                part.unlink(missing_ok=True)
+            if room is not None:
+                with contextlib.suppress(OSError):
+                    room.unlink(room.part)
+                if room.dir_fd is not None:
+                    os.close(room.dir_fd)
 
     async def preview(self, item: sqlite3.Row) -> bytes | None:
         with self._state.lock:
