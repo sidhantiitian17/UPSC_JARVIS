@@ -183,5 +183,13 @@ the saved result, and the server refuses an own profile. Two results that the se
 score that is not whole, and an empty question. The app now rounds the one and names the other as not noted. Verify
 with `pytest tests/test_interview_room.py`. Open: the deployed server, a real call and Windows.
 
+### WU-P09-489 — Lips move for a short or late line (ready-for-review)
+
+On a phone call the chairperson's lips stayed still at the greeting. The room took the speaking time from the text of
+the question alone and subtracted the age of the signal, so a line like "Namaste." (0.5 seconds) was over before a poll
+could see it, and it was never tried again. A turn now lasts as long as its words, at least 4 seconds, plus 3 seconds
+for the voice to start; the lips stop at once when the candidate answers or the interview is over. One lost signal no
+longer ends the turn for good. Verify with `vitest run src/renderer/src/interview/room`. Open: a real call.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
