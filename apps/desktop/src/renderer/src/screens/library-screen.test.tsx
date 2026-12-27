@@ -44,6 +44,8 @@ function setup(opts: {
       if (result.status === 200) annotations = []
       return result
     }
+    if (req.method === 'GET' && req.path === '/library/recently-removed')
+      return { status: 200, body: [] }
     if (req.method === 'GET' && req.path.startsWith('/library/search'))
       return { status: 200, body: opts.hits ?? [] }
     return { status: 404, body: null }

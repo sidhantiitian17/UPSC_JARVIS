@@ -41,6 +41,7 @@ function setup(initial: BookTopic[]): {
       if (path === '/library/documents') return { status: 200, body: docs }
       if (path === '/library/topics') return { status: 200, body: topics }
       if (path === '/library/missing-files') return { status: 200, body: [] }
+      if (path === '/library/recently-removed') return { status: 200, body: [] }
       if (path === '/subject-books' || path === '/subject-books/lines')
         return { status: 200, body: [] }
     }
@@ -130,7 +131,7 @@ describe('Library source budget', () => {
       return read(request)
     })
     // The folder card mounts only after documents load and polls independently of locale.
-    // Settle all six real initial reads before recording the exact request baseline.
+    // Settle all seven real initial reads before recording the exact request baseline.
     // Keep the poll clock controlled, not the production component or its API.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     let unmount: (() => void) | undefined
@@ -143,7 +144,8 @@ describe('Library source budget', () => {
         '/library/topics',
         '/subject-books',
         '/subject-books/lines',
-        '/library/ingest'
+        '/library/ingest',
+        '/library/recently-removed'
       ].map((path) => [{ method: 'GET', path, body: undefined }])
       expect(api.mock.calls).toEqual(initialRequests.slice(0, 3))
       expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()

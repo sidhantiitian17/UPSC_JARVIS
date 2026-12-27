@@ -422,7 +422,7 @@ def test_removal_lists_everything_and_leaves_other_books_alone(app):
 
     after = {t: [tuple(r) for r in app.state.conn.execute(f"select * from {t}")] for t in SNAPSHOT}
     epoch = "ca_mixed_link_epoch_v1"
-    after["setting"] = [r for r in after["setting"] if r[0] != epoch]
+    after["setting"] = [r for r in after["setting"] if r[0] not in (epoch, "recently_removed_books_v1")]
     before["document"] = [r for r in before["document"] if r[0] != a]
     before["chunk"] = [r for r in before["chunk"] if r[1] != a]
     assert {t: sorted(map(repr, r)) for t, r in after.items()} == {
@@ -462,3 +462,76 @@ def test_a_book_in_use_is_not_removed(app):
     )
     assert "recall check" in app.get(f"/library/documents/{a}/removal").json()["blocked"]
     assert app.get("/library/documents/999/removal").status_code == 404
+
+
+def remove_book(app, doc_id):
+    revision = app.get(f"/library/documents/{doc_id}/removal").json()["revision"]
+    body = {"revision": revision, "confirmed": True}
+    out = app.request("DELETE", f"/library/documents/{doc_id}", json=body)
+    assert out.status_code == 200
+
+
+def test_recently_removed_lists_restores_and_clears_the_entry(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    doc = docs(app)[0]
+    remove_book(app, doc["id"])
+    assert docs(app) == []
+
+    listed = app.get("/library/recently-removed").json()
+    assert len(listed) == 1
+    entry = listed[0]
+    assert entry["title"] == doc["title"] and entry["path"] == doc["path"]
+    assert entry["page_count"] == doc["page_count"] and entry["file_present"] is True
+    assert entry["removed_at"] and len(entry["sha256"]) == 64
+
+    restore = f"/library/recently-removed/{entry['sha256']}/restore"
+    assert app.post(restore, json={"confirmed": False}).status_code == 422
+    assert docs(app) == []
+    out = app.post(restore, json={"confirmed": True})
+    assert out.status_code == 200 and out.json()["title"] == doc["title"]
+    assert len(docs(app)) == 1
+    assert app.get("/library/search", params={"q": "equality"}).json()
+    assert app.get("/library/recently-removed").json() == []
+    app.look()
+    assert len(docs(app)) == 1  # the folder does not import it twice
+
+
+def test_recently_removed_refuses_changed_or_missing_file_and_forget_keeps_it_out(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    doc = docs(app)[0]
+    remove_book(app, doc["id"])
+    entry = app.get("/library/recently-removed").json()[0]
+    restore = f"/library/recently-removed/{entry['sha256']}/restore"
+    forget = f"/library/recently-removed/{entry['sha256']}"
+
+    write(app.folder / "a.pdf", ["A different book about rivers and mountains and plains."])
+    out = app.post(restore, json={"confirmed": True})
+    assert out.status_code == 409 and "changed" in out.json()["detail"]
+    assert docs(app) == [] and len(app.get("/library/recently-removed").json()) == 1
+
+    os.remove(app.folder / "a.pdf")
+    assert app.get("/library/recently-removed").json()[0]["file_present"] is False
+    assert app.post(restore, json={"confirmed": True}).status_code == 409
+    assert len(app.get("/library/recently-removed").json()) == 1
+
+    assert app.request("DELETE", forget, json={"confirmed": False}).status_code == 422
+    assert app.request("DELETE", forget, json={"confirmed": True}).status_code == 200
+    assert app.get("/library/recently-removed").json() == []
+    # Forgetting the entry is not permission to re-import: the removed marker stays.
+    write(app.folder / "a.pdf")
+    app.look()
+    assert docs(app) == [] and files(app)["a.pdf"]["status"] == "removed"
+    assert app.request("DELETE", forget, json={"confirmed": True}).status_code == 404
+
+
+def test_deleting_library_text_clears_recently_removed(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    remove_book(app, docs(app)[0]["id"])
+    assert len(app.get("/library/recently-removed").json()) == 1
+    from jarvis.privacy.service import delete_category
+
+    delete_category(app.state.conn, "library")
+    assert app.get("/library/recently-removed").json() == []
