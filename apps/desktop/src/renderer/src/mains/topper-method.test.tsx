@@ -6,6 +6,7 @@ import type { components, LecturePage } from '@jarvis/shared'
 import TopperMethod from '../slots/mains.bottom.20.topper-method'
 import FromBrowser from '../slots/browser.bottom.20.answer-method'
 import { handOver } from './transcript-handoff'
+import { LocaleProvider } from '../i18n/locale-context'
 
 type Schemas = components['schemas']
 type Method = Schemas['AnswerMethod']
@@ -325,4 +326,36 @@ it('offers another try when methods cannot load', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('That did not work')
   await userEvent.click(screen.getByRole('button', { name: 'Load methods again' }))
   expect(await screen.findByRole('list', { name: 'My methods' })).toBeVisible()
+})
+
+it('roundtrips the editor language without losing private draft or issuing AI or save requests', async () => {
+  methods = []
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter initialEntries={['/mains']}>
+        <Routes>
+          <Route path="/mains" element={<TopperMethod />} />
+        </Routes>
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  const mounted = render(view('en'))
+  await screen.findByText(/No method saved yet/)
+  const owner = userEvent.setup()
+  await owner.click(screen.getByRole('button', { name: 'Make a method' }))
+  await owner.type(screen.getByLabelText('Title'), 'My private method')
+  await owner.type(screen.getByLabelText('Transcript or notes'), TEXT)
+  await owner.click(screen.getByRole('button', { name: 'Add my own step' }))
+  await owner.type(screen.getByLabelText('Step 1'), 'Use own words')
+  const requests = [...api.mock.calls]
+  mounted.rerender(view('hi'))
+  expect(screen.getByLabelText('नाम')).toHaveValue('My private method')
+  expect(screen.getByLabelText('ट्रांसक्रिप्ट या नोट्स')).toHaveValue(TEXT)
+  expect(screen.getByLabelText('चरण 1')).toHaveValue('Use own words')
+  expect(screen.getByRole('checkbox', { name: 'चरण 1 रखें' })).toBeChecked()
+  expect(api.mock.calls).toEqual(requests)
+  mounted.rerender(view('en'))
+  expect(screen.getByLabelText('Title')).toHaveValue('My private method')
+  expect(screen.getByLabelText('Step 1')).toHaveValue('Use own words')
+  expect(api.mock.calls).toEqual(requests)
 })

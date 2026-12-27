@@ -1,4 +1,5 @@
 import type { ScreenCatalogue } from './types'
+import { TOPPER_METHOD_MESSAGES } from './topper-method'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
 import { CSAT_MESSAGES } from './csat'
@@ -26,6 +27,7 @@ import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
+  'topper-method': TOPPER_METHOD_MESSAGES,
   'ask-books': ASK_BOOKS_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
   csat: CSAT_MESSAGES,
