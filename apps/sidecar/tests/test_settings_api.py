@@ -210,8 +210,8 @@ def test_exam_target_is_trimmed_and_blank_is_rejected(tmp_path):
 def test_exam_date_can_be_cleared_and_stays_cleared_after_restart(tmp_path):
     c, _ = make_client(tmp_path)
     assert c.put("/settings", headers=H, json={"exam_date": "2028-05-28"}).json()["exam_date"] == "2028-05-28"
-    # The date input sends "" when the owner clears it.
-    assert c.put("/settings", headers=H, json={"exam_date": ""}).json()["exam_date"] is None
+    # The settings screen sends null when the owner clears the date input.
+    assert c.put("/settings", headers=H, json={"exam_date": None}).json()["exam_date"] is None
     assert c.put("/settings", headers=H, json={"exam_date": "2028-05-28"}).json()["exam_date"] == "2028-05-28"
     assert c.put("/settings", headers=H, json={"exam_date": None}).json()["exam_date"] is None
     c2, _ = make_client(tmp_path)

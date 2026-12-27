@@ -99,12 +99,6 @@ class SettingsIn(BaseModel):
                 raise ValueError("exam target must not be blank")
         return v
 
-    @field_validator("exam_date", mode="before")
-    @classmethod
-    def _blank_date_clears(cls, v: object) -> object:
-        # The settings date input sends "" when cleared; that means "no date", not an error.
-        return None if v == "" else v
-
     @field_validator("exam_date")
     @classmethod
     def _real_date(cls, v: str | None) -> str | None:
@@ -232,7 +226,7 @@ def build_router(state: AppState) -> APIRouter:
                     clear_watched_ocr(state.conn)
                 _put(state, key, resolved)
             if "exam_date" in body.model_fields_set and body.exam_date is None:
-                # Explicit null/"" clears a previously saved date; omitting it keeps it.
+                # An explicit null clears a saved date; leaving it out keeps it.
                 state.conn.execute("delete from setting where key = 'exam_date'")
             for key in (
                 "focus_minutes",

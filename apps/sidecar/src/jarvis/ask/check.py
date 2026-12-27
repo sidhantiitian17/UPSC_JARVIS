@@ -121,7 +121,7 @@ def locate(quote: str, text: str) -> tuple[int, int] | None:
 
 
 def _ordinary_opening(sentence: str, match: re.Match, passage: str) -> bool:
-    """A first word capitalised for its place: a linking word, a label, or one the passage uses uncapitalised."""
+    """Capitalised only for its place: a linking word, a label, or a word the passage writes in lower case."""
     word = match.group()
     if word.casefold() in _OPENERS or sentence[match.end() :].startswith(":"):
         return True
