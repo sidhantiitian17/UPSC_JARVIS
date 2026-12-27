@@ -20,6 +20,7 @@ import httpx
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -148,7 +149,8 @@ BOARD = [
 
 
 def safe_address(value: str) -> str:
-    value = value.strip().rstrip("/")
+    # The agent's tools live at /mcp of the same server, and that is the address people copy.
+    value = value.strip().rstrip("/").removesuffix("/mcp")
     if not value:
         return ""
     try:
@@ -234,7 +236,24 @@ class Scorecard(_Strict):
         return self
 
 
-Remark = Annotated[str, Field(min_length=1, max_length=300)]
+def _one_line(value: object) -> object:
+    """A remark as text. The server may also give it in parts: subject, topic, severity and next step."""
+    if not isinstance(value, dict):
+        return value
+    parts = {name: value.get(name) or "" for name in ("subject", "topic", "severity", "next_step")}
+    if not value.keys() <= parts.keys() or not all(isinstance(part, str) for part in parts.values()):
+        raise ValueError("unknown parts")
+    about = ": ".join(part for part in (parts["subject"], parts["topic"]) if part)
+    if not about:
+        raise ValueError("a remark about nothing")
+    return (
+        about
+        + (f" ({parts['severity']})" if parts["severity"] else "")
+        + (f". Next: {parts['next_step']}" if parts["next_step"] else "")
+    )
+
+
+Remark = Annotated[str, BeforeValidator(_one_line), Field(min_length=1, max_length=1000)]
 
 
 class Assessment(_Strict):

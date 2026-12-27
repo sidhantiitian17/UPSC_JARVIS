@@ -59,7 +59,7 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 `Interview` screen ke sabse upar **Panel room** hai.
 
 1. **See the panel** dabao. Paanch member full screen mein dikhte hain, sample sawaal poochte hain, aur jo poochta hai uske lips hilte hain. Iske liye internet nahi chahiye. `Esc` se bahar aao.
-2. Phone par apne agent ke saath interview ke liye apne interview server ka address aur code daalo, **Save these choices** dabao, notice padho aur **I agree** dabao. Phir **Prepare interview** aur **Open the room**.
+2. Phone par apne agent ke saath interview ke liye apne interview server ka address (ant mein `/mcp` ho to bhi chalega) aur code daalo, **Save these choices** dabao, notice padho aur **I agree** dabao. Phir **Prepare interview** aur **Open the room**.
 3. Call ke baad **Get the result** dabao, galat suni gayi lines theek karo, phir **Save on this PC**.
 
 - **Log asli nahi hain:** members AI se banaye hue kalpanik log hain. Jis PC mein 3D nahi chalta, wahan drawn panel dikhta hai.

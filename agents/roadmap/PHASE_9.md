@@ -169,5 +169,12 @@ with `pytest tests/test_interview_readiness.py tests/test_interview_room.py test
 Vitest suites under `interview` and `e2e/interview-room-smoke.mjs`. Open: the real server, Windows, the Hindi text of
 the panel room.
 
+### WU-P09-487 — What the first call test would trip over (ready-for-review)
+
+The agent's connector and the app use one server, but the connector's address ends in `/mcp`; the app now drops that
+ending. The server may give a remark of the assessment as text or in parts, and the app shows both as one line. The
+level formula is unchanged. Verify with `pytest tests/test_interview_room.py`. Open: the real server, a real call and
+Windows.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
