@@ -33,7 +33,7 @@ Antigravity has its own tools for files, commands and the web. Two open reports 
 - In every later run the lock writes a line for each call. A call without one, or no sign that the lock was loaded, ends the program, throws its answer away and takes the pass away. A read could already have happened by then: this is the program's own enforcement plus a check, not an operating system sandbox.
 - Deny rules and `--sandbox` are set as well, but nothing relies on them.
 
-Google's terms let it use what is sent to improve its services, and people there may read it. The consent text says so. Antigravity's `login --status` tells only whether it is signed in, not how it is billed.
+Google's terms let it use what is sent to improve its services, and people there may read it. The consent text says so. Google's [settings page](https://antigravity.google/docs/cli/settings) says that the choice about telemetry is kept with the account and not in the settings file, so the owner's own choice should hold here too. Antigravity's `login --status` tells only whether it is signed in, not how it is billed.
 
 There is no second Google account: its program has no setting for that.
 

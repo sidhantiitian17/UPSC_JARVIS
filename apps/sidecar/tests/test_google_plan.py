@@ -278,6 +278,15 @@ def test_an_answer_without_a_loaded_lock_is_not_used(app, ready):
     assert turn["source"] == "local" and turn["reply"] != "hello"
 
 
+def test_a_run_gets_the_strict_settings_and_the_lock(tmp_path):
+    antigravity.settings(tmp_path, "jarvis1", "app_action")
+    limits = json.loads((tmp_path / "antigravity-cli" / "settings.json").read_text())
+    assert limits["agentMode"] == "default" and limits["allowNonWorkspaceAccess"] is False
+    assert "command(*)" in limits["permissions"]["deny"]
+    (group,) = json.loads((tmp_path / "config" / "hooks.json").read_text()).values()
+    assert group["PreToolUse"][0]["matcher"] == "*" and group["PreInvocation"]
+
+
 def test_the_owners_own_antigravity_settings_are_not_touched(app, ready):
     ready.set({"say": "hi"})
     app.chat("hello")

@@ -214,7 +214,14 @@ def settings(home: Path, server: str, tool: str) -> None:
     hooks = {"PreToolUse": [{"matcher": "*", "hooks": [handler]}], "PreInvocation": [handler]}
     (own / "hooks.json").write_text(json.dumps({"jarvis-lock": hooks}), "utf-8")
     # A second layer only; reports say that these alone do not hold.
-    (app / "settings.json").write_text(json.dumps({"permissions": {"deny": DENY}}), "utf-8")
+    limits = {
+        "agentMode": "default",  # its own default may be "auto", which approves safe-looking steps itself
+        "toolPermission": "request-review",
+        "allowNonWorkspaceAccess": False,
+        "enableTerminalSandbox": True,
+        "permissions": {"deny": DENY},
+    }
+    (app / "settings.json").write_text(json.dumps(limits), "utf-8")
 
 
 def seen_by_lock(home: Path) -> list[dict]:
