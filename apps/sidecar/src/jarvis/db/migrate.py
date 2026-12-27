@@ -48,6 +48,10 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    if conn.in_transaction:
+        # Refuse before the rollback boundary below: a nested call must not
+        # roll back (and silently discard) the caller's transaction.
+        raise RuntimeError("connection is already in a transaction")
     conn.execute("begin immediate")
     try:
         yield conn

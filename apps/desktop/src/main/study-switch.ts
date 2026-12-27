@@ -236,7 +236,9 @@ export function createStudySwitch(deps: Deps): StudySwitch {
     async applyLectures(contents: WebContents): Promise<void> {
       try {
         const due = profiles.dueLectures()
-        const changed = due !== null && !contents.isDestroyed() && (await writeFeed(contents, due))
+        // A gone window has not applied anything: keep the list due for the next start.
+        if (due !== null && contents.isDestroyed()) return
+        const changed = due !== null && (await writeFeed(contents, due))
         profiles.lecturesApplied()
         if (changed) contents.reload()
       } catch {

@@ -59,7 +59,14 @@ def _instant(raw: object) -> datetime | None:
 def _card_state(raw: object) -> Card | None:
     """Stored FSRS state, or None when it cannot be scheduled safely."""
     try:
-        card = Card.from_dict(json.loads(raw))  # type: ignore[arg-type]
+        data = json.loads(raw)  # type: ignore[arg-type]
+        # py-fsrs silently maps a stored difficulty of 0 to None, so the raw
+        # value must be range-checked before it is parsed into a Card.
+        if isinstance(data, dict) and data.get("difficulty") is not None:
+            difficulty = data["difficulty"]
+            if type(difficulty) not in (int, float) or not 1 <= difficulty <= 10:
+                return None
+        card = Card.from_dict(data)
     except (TypeError, ValueError, KeyError, OverflowError, AttributeError):
         return None
     if card.due is None or card.due.utcoffset() is None:
@@ -70,6 +77,12 @@ def _card_state(raw: object) -> Card | None:
         if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
             return None
     if card.stability is not None and card.stability <= 0:
+        return None
+    # FSRS difficulty lives in 1..10 (calibration rejects snapshots outside it);
+    # scheduling a corrupt value would clamp it and can wipe the stability.
+    if card.difficulty is not None and not 1 <= card.difficulty <= 10:
+        return None
+    if card.step is not None and card.step < 0:
         return None
     return card
 
