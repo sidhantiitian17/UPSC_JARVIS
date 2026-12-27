@@ -59,7 +59,10 @@ _PLAIN = str.maketrans("“”„‘’‐‑–—", '"""\'\'----')
 # Capitalised only because they open the sentence, so they are not names to check.
 _OPENERS = frozenset(
     "a an as at by for from he in it its on she that the these they this those with "
-    "according additionally finally hence however meanwhile overall similarly therefore thus".split()
+    "according additionally finally hence however meanwhile overall similarly therefore thus "
+    "after also although among because before both during each every here many most once only other "
+    "since so some such though under until when where whereas which while if further furthermore "
+    "moreover thereafter thereby consequently notably importantly".split()
 )
 # Spelled-out numbers count as numbers: "thirty days" is not backed by a quote saying 14.
 # "one" and "first" are left out; they are as often grammar as quantity.
@@ -117,6 +120,14 @@ def locate(quote: str, text: str) -> tuple[int, int] | None:
     return match.span() if match else None
 
 
+def _ordinary_opening(sentence: str, match: re.Match, passage: str) -> bool:
+    """A first word capitalised for its place: a linking word, a label, or one the passage uses uncapitalised."""
+    word = match.group()
+    if word.casefold() in _OPENERS or sentence[match.end() :].startswith(":"):
+        return True
+    return re.search(rf"(?<![\w’'-]){re.escape(word.lower())}(?![\w’'-])", passage) is not None
+
+
 def supported(sentence: str, quote: str, passage: str) -> bool:
     inside = set(words(quote))
     if not _numbers(sentence) <= _numbers(quote):
@@ -126,10 +137,11 @@ def supported(sentence: str, quote: str, passage: str) -> bool:
     # Every name must stand in the quote itself, including one that opens the sentence;
     # a name elsewhere in the passage does not back this sentence.
     for match in _NAME.finditer(sentence):
+        if match.start() == 0 and _ordinary_opening(sentence, match, passage):
+            continue
         for word in words(match.group()):
             if len(word) > 1 and not held(word, inside):
-                if not (match.start() == 0 and word in _OPENERS):
-                    return False
+                return False
     said = content(sentence)
     return bool(said) and sum(held(w, inside) for w in said) >= MIN_SHARED * len(said)
 

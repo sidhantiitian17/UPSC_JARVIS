@@ -351,6 +351,20 @@ def test_sentence_check(sentence, ok):
     assert check.supported(sentence, quote, MONEY) is ok
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "When a money bill is in question, the Speaker certifies it.",
+        "Verdict: the Speaker certifies a money bill.",
+        "Under the rules, the Speaker certifies a money bill.",
+        "Introduced as a money bill, the Speaker certifies it.",
+    ],
+)
+def test_an_ordinary_opening_word_is_not_read_as_a_name(sentence):
+    quote = "The Speaker certifies whether a bill is a money bill."
+    assert check.supported(sentence, quote, MONEY)
+
+
 def test_spelled_out_numbers_are_checked_against_the_quote():
     quote = "The Rajya Sabha must return it within 14 days."
     assert not check.supported("The Rajya Sabha must return it within thirty days.", quote, MONEY)

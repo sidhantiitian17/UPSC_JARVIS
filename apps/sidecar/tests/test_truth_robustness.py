@@ -1,25 +1,29 @@
 """Truth Dashboard robustness: corrupt/legacy rows must not crash or flatter the numbers.
 
-Uses a minimal in-memory schema (NOT NULL constraints relaxed) to simulate
-corrupt or legacy rows that the real schema would normally reject.
+Uses the real schema, with the session and gate tables rebuilt without their constraints,
+to simulate corrupt or legacy rows that the real schema would normally reject.
 """
 
-import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from jarvis.db.migrate import connect, migrate
 from jarvis.insights.service import DEFAULT_EXAM_DATE, truth
 
 NOW = datetime(2026, 11, 5, 18, 0).astimezone()
 
 
 def make_conn():
-    conn = sqlite3.connect(":memory:")
-    conn.row_factory = sqlite3.Row
+    conn = connect(":memory:")
+    migrate(conn)
+    conn.execute("pragma foreign_keys=off")
     conn.executescript(
         """
-        create table setting(key text primary key, value_json text);
+        drop table study_session;
+        drop table gate_result;
+        drop table attempt;
+        drop table gate_question;
         create table study_session(id integer primary key, document_id integer,
             started_at text, ended_at text, focused_seconds integer, status text);
         create table gate_result(session_id integer primary key, total integer,
