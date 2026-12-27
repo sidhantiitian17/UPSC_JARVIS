@@ -98,7 +98,7 @@ def _retained_by_day(conn: sqlite3.Connection) -> dict[date, float]:
         if day is None or hours is None or isinstance(raw_pct, bool) or not isinstance(raw_pct, (int, float)):
             continue
         pct = max(0.0, min(100.0, float(raw_pct)))
-        out[day] += hours * (pct / 100.0)
+        out[day] += hours * 60 * (pct / 100.0)  # retained is read as minutes downstream
     return out
 
 
@@ -282,7 +282,9 @@ def _report(
 
 def truth(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
     today = (now or datetime.now(UTC)).astimezone().date()
-    claimed, verified, retained_map = _claimed_by_day(conn, today), _verified_by_day(conn, today), _retained_by_day(conn)
+    claimed = _claimed_by_day(conn, today)
+    verified = _verified_by_day(conn, today)
+    retained_map = _retained_by_day(conn)
     weekly = _weekly(claimed, verified, today)
     retained = _retained(verified, retained_map, today)
     calibration = _calibration(conn)

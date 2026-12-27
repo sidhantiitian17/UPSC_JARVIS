@@ -34,6 +34,8 @@ export type TimerState =
       kind: TimerKind
       totalMs: number
       focusedMs: number
+      /** When the block ended. A timer saved by an older version has none. */
+      endedAt?: number
       pauses?: Pauses
     }
 
@@ -75,6 +77,7 @@ export function tick(s: TimerState, now: number): TimerState {
     kind: s.kind,
     totalMs: s.totalMs,
     focusedMs: s.bankedMs + segmentFocus(s, s.endsAt),
+    endedAt: s.endsAt,
     pauses: s.pauses
   }
 }

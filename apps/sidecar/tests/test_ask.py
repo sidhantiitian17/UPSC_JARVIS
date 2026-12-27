@@ -141,6 +141,14 @@ def test_existing_answer_does_not_rebind_to_same_text_with_changed_source(app, c
     assert not read["passages"] and not read["sentences"] and read["gone"] == 1
 
 
+def test_saved_citation_survives_reopening_the_chat(app):
+    turn = app.ask()
+    citation = turn["passages"][0]["citation"]
+    assert citation is not None
+    (read,) = app.call("GET", f"/ask/chats/{turn['chat_id']}")["turns"]
+    assert read["passages"][0]["citation"] == citation
+
+
 def test_legacy_unbound_chat_does_not_mint_a_citation_on_reopen(app):
     turn = app.ask()
     conn = app.state.conn

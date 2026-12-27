@@ -186,7 +186,11 @@ def test_rejected_folder_update_persists_nothing(tmp_path):
     r = c.put(
         "/settings",
         headers=H,
-        json={"library_path": str(tmp_path / "a"), "vault_path": str(tmp_path / "missing"), "focus_minutes": 33},
+        json={
+            "library_path": str(tmp_path / "a"),
+            "vault_path": str(tmp_path / "missing"),
+            "focus_minutes": 33,
+        },
     )
     assert r.status_code == 422
     body = c.get("/settings", headers=H).json()

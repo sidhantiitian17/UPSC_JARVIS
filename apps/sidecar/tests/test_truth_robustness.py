@@ -177,3 +177,14 @@ def test_tiny_sessions_do_not_invent_a_total_the_days_do_not_show():
     weekly = truth(conn, NOW)["weekly"]
     assert weekly["claimed_hours"] == 0.0  # not round(14 / 60, 1) == 0.2
     assert weekly["verified_share"] is None
+
+
+def test_retained_minutes_are_minutes_not_hours():
+    conn = make_conn()
+    add_session(conn, NOW, 60, passed=True)  # 60 verified minutes at 90%
+    retained = truth(conn, NOW)["retained"]
+    assert retained["verified_minutes"] == 60
+    assert retained["retained_minutes"] == 54
+    assert retained["retention_share_pct"] == 90
+    assert retained["days"][-1]["retained_minutes"] == 54
+    assert retained["avg_daily_retained_minutes"] == 2

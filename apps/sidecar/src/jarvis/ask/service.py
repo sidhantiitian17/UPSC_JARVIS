@@ -106,7 +106,15 @@ def _clean(result: object) -> dict:
         result = {}
     passages = (
         [
-            {"chunk_id": p["chunk_id"], "digest": p["digest"]}
+            {
+                "chunk_id": p["chunk_id"],
+                "digest": p["digest"],
+                **(
+                    {"source_digest": p["source_digest"]}
+                    if isinstance(p.get("source_digest"), str)
+                    else {}
+                ),
+            }
             for p in result.get("passages", [])
             if isinstance(p, dict) and _whole(p.get("chunk_id")) and isinstance(p.get("digest"), str)
         ]
