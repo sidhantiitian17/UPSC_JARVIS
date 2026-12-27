@@ -217,6 +217,12 @@ async function getInterviewSetupInner(store, args, ctx) {
     await store.deleteSession(sessionId); // unfetched data goes after a day
     session = null;
   }
+  // Owner-scoped explicit id: cross-owner is indistinguishable not-found.
+  if (session && ctx.owner_explicit &&
+      sessionOwnerId(session) !== ctx.owner_id) {
+    throw new ToolError("SETUP_NOT_FOUND",
+      "No setup for this interview_id yet. The app must PUT /app/setup first.");
+  }
   if (session?.app_setup) return withSilentVoiceRule(session.app_setup);
   if (!session && INTERVIEW_ID_RE.test(sessionId)) {
     // A contract interview_id the app has not PUT yet: "not there yet",
@@ -245,12 +251,14 @@ async function getInterviewSetupInner(store, args, ctx) {
   return { session_id: session.session_id, ...snapshot };
 }
 
-async function requireSession(store, sessionId) {
+async function requireSession(store, sessionId, ctx) {
   let session = await store.getSession(sessionId);
   if (session && isExpiredAppSession(session)) {
     await store.deleteSession(sessionId);
     session = null;
   }
+  if (session && ctx?.owner_explicit &&
+      sessionOwnerId(session) !== ctx.owner_id) session = null;
   if (!session) {
     throw new ToolError(
       "SESSION_NOT_FOUND",
@@ -264,7 +272,7 @@ export function setCurrentSpeaker(store, args, ctx) {
   return serialized(() =>
     setCurrentSpeakerInner(store, normalizeArgs(args), normalizeContext(ctx)));
 }
-async function setCurrentSpeakerInner(store, args, _ctx) {
+async function setCurrentSpeakerInner(store, args, ctx) {
   const sessionId = requireId({ session_id: resolveIdArg(args) }, "session_id");
   // Contract: member is a board id, or null while the candidate answers.
   // Legacy aliases kept: member_id, and "none" for the clear call.
@@ -274,7 +282,7 @@ async function setCurrentSpeakerInner(store, args, _ctx) {
       (typeof memberId !== "string" || memberId.trim() === "" || memberId.length > LIMITS.member_id)) {
     throw new ToolError("INVALID_ARGUMENT", "member must be a board member id, or null while the candidate answers");
   }
-  const session = await requireSession(store, sessionId);
+  const session = await requireSession(store, sessionId, ctx);
   const boardIds = session.app_setup
     ? session.app_setup.board.map((m) => m.member)
     : session.setup_snapshot.panel.map((m) => m.id);
@@ -323,7 +331,7 @@ export function saveInterviewResult(store, args, ctx) {
   return serialized(() =>
     saveInterviewResultInner(store, normalizeArgs(args), normalizeContext(ctx)));
 }
-async function saveInterviewResultInner(store, args, _ctx) {
+async function saveInterviewResultInner(store, args, ctx) {
   const sessionId = requireId({ session_id: resolveIdArg(args) }, "session_id");
 
   // Contract shape (PR #86): { interview_id, transcript[], scorecard:
@@ -349,7 +357,7 @@ async function saveInterviewResultInner(store, args, _ctx) {
       throw new ToolError("INVALID_ARGUMENT",
         "This interview uses the contract result shape: transcript[] + scorecard{criteria[{id,score,comment}],summary} (criteria: facts, balance, ethics, structure).");
     }
-    const session = await requireSession(store, sessionId);
+    const session = await requireSession(store, sessionId, ctx);
     const setupInterviewId = session.app_setup?.interview_id ?? session.session_id;
     if (args.interview_id !== setupInterviewId) {
       throw new ToolError("INTERVIEW_ID_MISMATCH",
@@ -406,7 +414,8 @@ async function saveInterviewResultInner(store, args, _ctx) {
                ? { warnings: alignmentWarnings } : {}) };
   }
 
-  const idempotencyKey = requireId(args, "idempotency_key");
+  // Idempotency keys are scoped per owner: B reusing A's key is fresh.
+  const idempotencyKey = `${ctx.owner_id}:${requireId(args, "idempotency_key")}`;
 
   // Idempotency before payload validation: a retry after a timeout (even one
   // with a mangled/partial payload) returns the original result.
@@ -420,7 +429,7 @@ async function saveInterviewResultInner(store, args, _ctx) {
     }
     return { result_id: existing.result_id, saved_at: existing.saved_at, deduplicated: true };
   }
-  const session = await requireSession(store, sessionId);
+  const session = await requireSession(store, sessionId, ctx);
   // One final result per session: a second save under a fresh key must not
   // orphan the first result (which deletion would then miss).
   if (await store.getResultBySession(sessionId)) {
@@ -530,9 +539,12 @@ export const TOOL_DEFINITIONS = [
     name: "set_current_speaker",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description:
-      "Signal which board member is about to ask, and the exact question " +
-      "(at most 600 characters). Call immediately BEFORE speaking each " +
-      "question. Use member null while the candidate answers. The app polls " +
+      "Signal which board member is about to speak, with question set " +
+      "to the exact full text about to be spoken, including any " +
+      "greeting/welcome (at most 600 characters) - e.g. the " +
+      "Chairperson's opening welcome and first question together in " +
+      "one call, never the question alone. Call immediately BEFORE " +
+      "speaking. Use member null while the candidate answers. The app polls " +
       "this as GET /app/now; seq grows with each call. " +
       SILENT_VOICE_SUMMARY,
     inputSchema: {
@@ -542,7 +554,7 @@ export const TOOL_DEFINITIONS = [
         session_id: { type: "string", description: "Legacy prototype alias." },
         member: { type: ["string", "null"], description: "Board member id from the setup, or null while the candidate answers." },
         member_id: { type: "string", description: "Legacy alias for member (\"none\" clears)." },
-        question: { type: "string", maxLength: 600, description: "Exact question text about to be spoken." },
+        question: { type: "string", maxLength: 600, description: "Exact full text about to be spoken, including any greeting/welcome (welcome + first question together); never the question alone." },
         seq: { type: "integer", minimum: 1, description: "Optional; server assigns a growing seq if omitted." },
       },
       required: ["member"],
