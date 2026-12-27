@@ -1,3 +1,4 @@
+import { useFoundationsCopy } from '../i18n/screens/foundations'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { getSyllabusTree, type SyllabusNode } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -13,20 +14,26 @@ import {
 } from './link-api'
 
 const STEP = 20
-const STATE: Record<TopicLink['state'], string> = {
-  suggested: 'Suggested, not looked at yet',
-  confirmed: 'Confirmed by you',
-  own: 'Added by you',
-  rejected: 'Marked as not related, not used'
+const STATE: Record<
+  TopicLink['state'],
+  'stateSuggested' | 'stateConfirmed' | 'stateOwn' | 'stateRejected'
+> = {
+  suggested: 'stateSuggested',
+  confirmed: 'stateConfirmed',
+  own: 'stateOwn',
+  rejected: 'stateRejected'
 }
-const CHOICES: Record<TopicLink['state'], [LinkDecision, string][]> = {
+const CHOICES: Record<
+  TopicLink['state'],
+  [LinkDecision, 'confirm' | 'reject' | 'undo' | 'remove'][]
+> = {
   suggested: [
-    ['confirm', 'Confirm'],
-    ['reject', 'Not related']
+    ['confirm', 'confirm'],
+    ['reject', 'reject']
   ],
-  confirmed: [['undo', 'Undo']],
-  own: [['undo', 'Remove']],
-  rejected: [['undo', 'Undo']]
+  confirmed: [['undo', 'undo']],
+  own: [['undo', 'remove']],
+  rejected: [['undo', 'undo']]
 }
 const FIELD = 'mt-1 block min-h-10 w-full rounded-lg border border-line bg-app-bg px-3'
 
@@ -50,18 +57,15 @@ function inPlace(old: TopicLink[], next: TopicLink[]): TopicLink[] {
 }
 
 export function LinkReview(): React.JSX.Element {
+  const text = useFoundationsCopy()
   const { privacyRevision } = useGate()
   const [open, setOpen] = useState(false)
   return (
     <Card className="flex max-w-3xl flex-col items-start gap-3">
-      <h2 className="text-lg font-semibold">Which topics build on which</h2>
-      <p className="text-sm text-muted">
-        After a wrong answer the app uses these links to name an earlier topic that may be weak.
-        They were drafted by the assistant, not taken from UPSC, and stay suggestions until you
-        confirm them.
-      </p>
+      <h2 className="text-lg font-semibold">{text('heading')}</h2>
+      <p className="text-sm text-muted">{text('intro')}</p>
       <Button aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? 'Hide the links' : 'Review the links'}
+        {open ? text('hideLinks') : text('reviewLinks')}
       </Button>
       {open && <Links key={privacyRevision} />}
     </Card>
@@ -69,6 +73,7 @@ export function LinkReview(): React.JSX.Element {
 }
 
 function Links(): React.JSX.Element {
+  const text = useFoundationsCopy()
   const [data, setData] = useState<TopicLinks | null>(null)
   const [tries, setTries] = useState(0)
   const [paper, setPaper] = useState('')
@@ -111,10 +116,12 @@ function Links(): React.JSX.Element {
   )
   return (
     <div className="flex w-full flex-col gap-4 text-sm">
-      {!data && !error && <p role="status">Loading the links…</p>}
+      {!data && !error && <p role="status">{text('loadingLinks')}</p>}
       {error && (
         <p role="alert" className="text-danger">
-          {error}
+          {error === 'That did not work. Check that the local service is running, then try again.'
+            ? text('linkFailed')
+            : error}
         </p>
       )}
       {!data && error && (
@@ -125,7 +132,7 @@ function Links(): React.JSX.Element {
               setTries(tries + 1)
             }}
           >
-            Try again
+            {text('retry')}
           </Button>
         </div>
       )}
@@ -133,7 +140,7 @@ function Links(): React.JSX.Element {
         <>
           <div className="flex flex-wrap gap-3">
             <label className="min-w-40">
-              Paper
+              {text('paper')}
               <select
                 value={paper}
                 className={FIELD}
@@ -142,7 +149,7 @@ function Links(): React.JSX.Element {
                   setLimit(STEP)
                 }}
               >
-                <option value="">All papers</option>
+                <option value="">{text('allPapers')}</option>
                 {[...papers].map(([id, title]) => (
                   <option key={id} value={id}>
                     {title}
@@ -151,7 +158,7 @@ function Links(): React.JSX.Element {
               </select>
             </label>
             <label className="min-w-60 flex-1">
-              Find a link
+              {text('findLink')}
               <input
                 value={query}
                 maxLength={100}
@@ -164,29 +171,34 @@ function Links(): React.JSX.Element {
             </label>
           </div>
           <p role="status" className="text-muted">
-            {data.links.length} links, {data.undecided} not looked at yet.
+            {text('linkCount', { total: data.links.length, undecided: data.undecided })}
           </p>
-          {found.length === 0 && <p>No link matches.</p>}
-          <ul aria-label="Links between topics" className="flex flex-col gap-3">
+          {found.length === 0 && <p>{text('noMatches')}</p>}
+          <ul aria-label={text('linksBetween')} className="flex flex-col gap-3">
             {found.slice(0, limit).map((l) => (
               <li
                 key={`${l.topic.id}>${l.needs.id}`}
                 className="flex flex-col gap-1 border-t border-line pt-3"
               >
                 <p className="wrap-anywhere">
-                  <strong>{l.topic.title}</strong> needs <strong>{l.needs.title}</strong>
+                  <strong>{l.topic.title}</strong> {text('needsConnector')}{' '}
+                  <strong>{l.needs.title}</strong>
                 </p>
                 {l.why && <p className="text-muted">{l.why}</p>}
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted">{STATE[l.state]}</span>
+                  <span className="text-muted">{text(STATE[l.state])}</span>
                   {CHOICES[l.state].map(([decision, label]) => (
                     <Button
                       key={decision}
                       disabled={busy}
-                      aria-label={`${label}: ${l.topic.title} needs ${l.needs.title}`}
+                      aria-label={text('linkAction', {
+                        action: text(label),
+                        topic: l.topic.title,
+                        earlier: l.needs.title
+                      })}
                       onClick={() => void decide(l.topic.id, l.needs.id, decision)}
                     >
-                      {label}
+                      {text(label)}
                     </Button>
                   ))}
                 </div>
@@ -196,7 +208,7 @@ function Links(): React.JSX.Element {
           {found.length > limit && (
             <div>
               <Button onClick={() => setLimit(limit + STEP)}>
-                Show {STEP} more of {found.length - limit}
+                {text('showMore', { step: STEP, remaining: found.length - limit })}
               </Button>
             </div>
           )}
@@ -214,6 +226,7 @@ function AddLink({
   busy: boolean
   onAdd: (topic: string, node: string) => Promise<boolean>
 }): React.JSX.Element | null {
+  const text = useFoundationsCopy()
   const options = useId()
   const [tree, setTree] = useState<SyllabusNode[]>([])
   const [topic, setTopic] = useState('')
@@ -243,13 +256,13 @@ function AddLink({
   return (
     <form
       onSubmit={(e) => void add(e)}
-      aria-label="Add your own link"
+      aria-label={text('addOwn')}
       className="flex flex-col items-start gap-3 border-t border-line pt-4"
     >
-      <h3 className="font-semibold">Add your own link</h3>
-      <p className="text-muted">Type a few words and choose a topic from the list.</p>
+      <h3 className="font-semibold">{text('addOwn')}</h3>
+      <p className="text-muted">{text('chooseTopic')}</p>
       <label className="w-full">
-        This topic
+        {text('thisTopic')}
         <input
           list={options}
           value={topic}
@@ -258,7 +271,7 @@ function AddLink({
         />
       </label>
       <label className="w-full">
-        needs this one first
+        {text('needsFirst')}
         <input
           list={options}
           value={node}
@@ -272,7 +285,7 @@ function AddLink({
         ))}
       </datalist>
       <Button type="submit" disabled={busy || !from || !to}>
-        Add link
+        {text('addLink')}
       </Button>
     </form>
   )
