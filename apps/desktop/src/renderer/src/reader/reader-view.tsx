@@ -369,8 +369,8 @@ export function ReaderView({
       data-reader-density={profile.reader_density}
       className={
         compact
-          ? 'reader-screen flex h-full flex-col gap-2'
-          : 'reader-screen flex h-full flex-col gap-3'
+          ? 'reader-screen look-quiet flex h-full flex-col gap-2'
+          : 'reader-screen look-quiet flex h-full flex-col gap-3'
       }
     >
       <header

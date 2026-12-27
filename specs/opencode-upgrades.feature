@@ -38,6 +38,38 @@ Feature: Ask the bot for a feature and let OpenCode build it
     Then that tap saves exactly the request on the card
     And a start requires verified operating-system isolation separately
 
+  # --- OpenCode's own free models ----------------------------------------------------------------
+  Scenario: One of OpenCode's own free models writes the mod
+    Given the owner chose DeepSeek V4.1 Flash or Hy4.1 Flash under OpenCode's own free models
+    When the owner's bot or the owner writes a request
+    Then the plan says that OpenCode and the AI company behind the model get it, on which terms, and what is free
+    And nothing is started, asked or sent before the owner's tap on that plan
+    When the owner taps Start
+    Then OpenCode writes a mod with that model, without any saved key or the router's address
+    And the mod waits in Mods until the owner installs and allows it
+
+  Scenario: A free model never turns into a paid one or into another AI
+    When OpenCode says the free limit is used up, the model is gone or a request had a price
+    Then the run stops with that reason, nothing is changed and no other model is asked
+
+  Scenario: Free models write mods only
+    When a change to the app's own source is requested while a free model is chosen
+    Then it cannot be started
+
+  Scenario: OpenCode 1 and OpenCode 2 are both called opencode
+    Given the owner's router or local model is chosen
+    Then the run works with either version, with the settings that version understands
+    Given a free model is chosen and OpenCode 1 is installed
+    Then the run says that OpenCode 2 is needed, which version is there and that nothing was sent
+
+  Scenario: OpenCode 2 says first what it would do
+    When its settings come from another place too, a rule is wider than ours or the model is not on its list
+    Then the run is refused before any model is asked
+
+  Scenario: A forbidden try is refused, not the whole run
+    When the model asks for a shell, the web or a file outside the mod folder
+    Then OpenCode refuses that one step, the panel counts it, and the work goes on
+
   # --- containment -----------------------------------------------------------------------------
   Scenario: OpenCode gets a small world
     When OpenCode runs

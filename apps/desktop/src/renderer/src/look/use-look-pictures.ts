@@ -18,12 +18,20 @@ export function showLookPictures(root: HTMLElement, pictures: LookPictures): voi
 export function useLookPictures(): void {
   useEffect(() => {
     let alive = true
-    window.jarvis?.ext?.look
-      ?.pictures()
-      .then((pictures) => alive && showLookPictures(document.documentElement, pictures))
-      .catch(() => undefined) // every look is complete without them
+    const root = document.documentElement
+    const read = (): void => {
+      if (root.dataset.pictures?.split(' ').length === NAMES.length) return
+      window.jarvis?.ext?.look
+        ?.pictures()
+        .then((pictures) => alive && showLookPictures(root, pictures))
+        .catch(() => undefined) // every look is complete without them
+    }
+    read()
+    // A picture put into the folder while the app runs shows when the owner comes back to the window.
+    window.addEventListener('focus', read)
     return () => {
       alive = false
+      window.removeEventListener('focus', read)
     }
   }, [])
 }

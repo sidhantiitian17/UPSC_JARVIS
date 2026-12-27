@@ -43,8 +43,8 @@ Sidebar se **Settings** khol kar ye basic values set karo:
 
 5. **Look of the app (app ka roop):**
    - Settings mein sabse upar teen roop hain: **Graphite** (halka dark, app isi mein khulta hai), **Graphite, black** (poora kaala) aur **Kaanch** (light, peeche academy). Ek click mein badalta hai, font aur text size waisa hi rehta hai.
-   - **UPSC logo aur photo:** ye sirf aapke PC par rehte hain, GitHub par nahi. App ke data folder mein `look` naam ka folder banao aur usme `emblem.svg`, `kaanch.jpg` aur `graphite.jpg` rakho (`.png` aur `.webp` bhi chalte hain, har file 3 MB tak), phir app dobara kholo. Windows par app ka data folder `%APPDATA%` ke andar hota hai. Folder na ho to bhi app poora theek dikhta hai.
-   - Kitaab padhte waqt, PYQ practice, Focus Browser aur Distraction-free mein logo aur photo nahi dikhte.
+   - **UPSC logo aur photo:** ye sirf aapke PC par rehte hain, GitHub par nahi. Isi card mein **Add logo and photos** dabao aur `emblem.svg`, `kaanch.jpg` aur `graphite.jpg` ek saath chuno (`.png` aur `.webp` bhi chalte hain, har file 3 MB tak). App unhe apne data folder ke `look` folder mein copy karta hai aur turant dikhata hai. Photo na ho to bhi har screen par roop ke apne rang rehte hain.
+   - Photo aur logo har screen ke upar dikhte hain aur page ke saath scroll ho jaate hain. Khuli kitaab, khule web page, ek PYQ sawaal aur Distraction-free mein nahi dikhte.
    - Pehle ke dono rang hat gaye hain. Purana saved roop Graphite mein khulta hai.
    - Window band, chhoti aur poori karne ke button ab upar baayen kone mein teen gol button hain.
 
