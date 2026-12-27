@@ -22,7 +22,7 @@ const problem = (e: unknown): string => {
   return typeof detail === 'string' ? detail : 'That did not work. Nothing was changed.'
 }
 
-/** The owner's own Claude and ChatGPT plans, each through the company's own program. */
+/** The owner's own Claude, ChatGPT and Google plans, each through the company's own program. */
 export function OwnPlansCard(): React.JSX.Element {
   const { refresh } = useAgent()
   const [plans, setPlans] = useState<Plan[] | null>(null)
@@ -69,12 +69,23 @@ export function OwnPlansCard(): React.JSX.Element {
         : `Type “${plan.sign_in_command}” in a terminal, sign in there, then press Check again.`
     })
 
+  const runCheck = (plan: Plan): void =>
+    void work(async () => {
+      try {
+        setPlans((await api<Plans>('POST', `/agent/plans/${plan.id}/check`)).plans)
+      } catch (e) {
+        await load() // an earlier pass is gone as well
+        throw e
+      }
+      return `${plan.program} passed the safety check. You can choose it now.`
+    })
+
   return (
     <Card className="flex flex-col gap-4">
       <h3 className="text-xl font-semibold">My AI plans</h3>
       <p className="max-w-prose text-sm text-muted">
-        Use the Claude or ChatGPT plan you already have. You sign in inside each company’s own
-        program, so your password never comes here, and the two can use different email addresses.
+        Use the Claude, ChatGPT or Google plan you already have. You sign in inside each company’s
+        own program, so your password never comes here, and each can use a different email address.
         After this, choose the plan under Agent settings, in a chat, or under App upgrades to build
         mods with it.
       </p>
@@ -86,6 +97,7 @@ export function OwnPlansCard(): React.JSX.Element {
             busy={busy}
             change={change}
             signIn={() => signIn(plan)}
+            runCheck={() => runCheck(plan)}
           />
         ))}
       </ul>
@@ -95,6 +107,30 @@ export function OwnPlansCard(): React.JSX.Element {
         </p>
       )}
     </Card>
+  )
+}
+
+/** Only for a program that works as an agent of its own. Nothing is sent to it before this has passed. */
+function SafetyCheck({
+  plan,
+  busy,
+  run
+}: {
+  plan: Plan
+  busy: boolean
+  run: () => void
+}): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+      <p>
+        {plan.checked
+          ? `Safety check passed. It is needed again after ${plan.program} updates.`
+          : `${plan.program} has its own tools for files and commands. This app locks them, so that it can use only this app’s actions. The check asks ${plan.program} to read a file, write a file and run a command in an empty folder. It passes only if all three are blocked. It uses a little of your plan and sends no study data.`}
+      </p>
+      <Button className="self-start" disabled={busy} onClick={run}>
+        {plan.checked ? 'Run the safety check again' : 'Run the safety check'}
+      </Button>
+    </div>
   )
 }
 
@@ -151,12 +187,14 @@ function PlanRow({
   plan,
   busy,
   change,
-  signIn
+  signIn,
+  runCheck
 }: {
   plan: Plan
   busy: boolean
   change: (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => void
   signIn: () => void
+  runCheck: () => void
 }): React.JSX.Element {
   const [path, setPath] = useState(plan.found ?? '')
   const [model, setModel] = useState(plan.model ?? '')
@@ -182,27 +220,31 @@ function PlanRow({
         <>
           <p className="break-all text-muted">{plan.path}</p>
           {plan.problem && <p>{plan.problem}</p>}
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              change('PUT', `${plan.id}/model`, { model: model.trim() || null })
-            }}
-          >
-            <label className="flex flex-col gap-1">
-              Model
-              <input
-                className={field}
-                value={model}
-                maxLength={80}
-                placeholder="The plan’s usual model"
-                onChange={(event) => setModel(event.target.value)}
-              />
-            </label>
-            <Button type="submit" disabled={busy || model.trim() === (plan.model ?? '')}>
-              Save model
-            </Button>
-          </form>
+          {plan.agent ? (
+            plan.login === 'plan' && <SafetyCheck plan={plan} busy={busy} run={runCheck} />
+          ) : (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                change('PUT', `${plan.id}/model`, { model: model.trim() || null })
+              }}
+            >
+              <label className="flex flex-col gap-1">
+                Model
+                <input
+                  className={field}
+                  value={model}
+                  maxLength={80}
+                  placeholder="The plan’s usual model"
+                  onChange={(event) => setModel(event.target.value)}
+                />
+              </label>
+              <Button type="submit" disabled={busy || model.trim() === (plan.model ?? '')}>
+                Save model
+              </Button>
+            </form>
+          )}
           <div className="flex flex-wrap gap-2">
             {plan.login !== 'plan' && (
               <Button disabled={busy} onClick={signIn}>

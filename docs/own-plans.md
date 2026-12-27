@@ -1,6 +1,6 @@
 # The owner's own AI plans
 
-The agent can answer through a Claude or ChatGPT plan the owner already pays for. The company's own command line app, installed and signed in by the owner, does the talking. Scenarios: `specs/own-plans.feature`. Code: `brain/agent/plans.py`.
+The agent can answer through a Claude, ChatGPT or Google plan the owner already pays for. The company's own command line app, installed and signed in by the owner, does the talking. Scenarios: `specs/own-plans.feature`. Code: `brain/agent/plans.py`, and for Google `brain/agent/antigravity.py` and `antigravity_gate.py`.
 
 ## Switching it on
 
@@ -13,11 +13,31 @@ Nothing of this shows until the data folder holds a file named `own-plans.txt` (
 
 This is our reading of the companies' pages on 26 December 2026, not legal advice.
 
-## Why Google is not here
+## Google: Antigravity is the agent
 
-Section 6 of [Google's Antigravity terms](https://antigravity.google/terms/) forbids "repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend". Answering in this chat is exactly that: the app runs the loop and the program would only be the model. The same section permits the unchanged program under another interface (Agent Client Protocol), as a tool or subagent of another program, and headless. So a Google plan needs another route, where Antigravity is the agent and this app gives it a small set of tools. A Gemini API key works today.
+Section 6 of [Google's Antigravity terms](https://antigravity.google/terms/) (read on 27 December 2026) forbids "repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend". That is how the other two plans are used here, so Google's is not. The same section permits the unchanged program under a third-party interface, for example through the Agent Client Protocol. So Antigravity runs its own loop, and this app shows the chat and gives it one tool.
 
-## What happens with a message
+What happens with a message:
+
+1. The app starts `agy acp` in an empty temporary folder, with settings of its own for this run (`--gemini-dir`). The owner's Antigravity settings are not read or changed. On Windows Google keeps the sign-in in the Credential Manager, so it should still count here.
+2. The app opens an MCP server on 127.0.0.1 with a random port and key. It has one tool, `app_action`, and closes with the message. Each call goes through `AgentService.step` with the usual taps, log and undo, 12 at most.
+3. The text it writes after its last step is the answer. The folder, with whatever Antigravity noted there, is deleted.
+
+### The lock
+
+Antigravity has its own tools for files, commands and the web. Two open reports on Google's issue list ([2339](https://github.com/google-antigravity/antigravity-cli/issues/2339), [2459](https://github.com/google-antigravity/antigravity-cli/issues/2459)) say that in this mode some of them ran without a question, also against deny rules, and the second one says that a `PreToolUse` hook did block them. So:
+
+- `antigravity_gate.py` is that hook. Antigravity runs it before every tool call. It lets only this app's tool through and says no whenever it cannot tell.
+- Google documents that a hook that fails counts as a yes. So the lock is not trusted until it is seen working: before any chat the owner starts a safety check, in which Antigravity is asked to read a file, write a file and run a command in an empty folder. All three must have been tried and blocked, the file's content must not appear, and this app's tool must have worked. No study data is sent.
+- The pass belongs to that program file. An update, or another file in its place, needs a new check. Versions before 1.6.4 are refused.
+- In every later run the lock writes a line for each call. A call without one, or no sign that the lock was loaded, ends the program, throws its answer away and takes the pass away. A read could already have happened by then: this is the program's own enforcement plus a check, not an operating system sandbox.
+- Deny rules and `--sandbox` are set as well, but nothing relies on them.
+
+Google's terms let it use what is sent to improve its services, and people there may read it. The consent text says so. Antigravity's `login --status` tells only whether it is signed in, not how it is billed.
+
+There is no second Google account: its program has no setting for that.
+
+## What happens with a message to Claude or ChatGPT
 
 1. The app prepares the same request it would send to any AI, in an empty temporary folder.
 2. It starts the program once, with fixed arguments. The chat goes in on standard input, never on the command line.
@@ -40,6 +60,8 @@ Under App upgrades on the Agent screen the owner can choose a plan as the AI tha
 3. Its answer is JSON with the manifest, the script and the style sheet. The app checks the file names, writes those files into a temporary folder and runs the usual mod checks. A refused answer goes back with the reason; three requests at most.
 4. The mod waits in Mods. The owner installs and allows it there, as with any mod.
 
+With the Google plan, step 2 and 3 are one run: Antigravity gets one tool, `hand_in_mod`, hears why a mod was refused, and can hand it in three times.
+
 Cancel, the offline switch, a removed account and closing the app end the program. The app's own source is never changed this way. The app cannot run the script to test it: a mistake in it shows in Mods after it is turned on.
 
 ## Sign-in and money
@@ -48,7 +70,7 @@ The app never sees a password, code or token. "Sign in" opens the company's own 
 
 ## Two accounts of one company
 
-The owner can add one more account for each company and give it a name. Both are separate choices in the chat and under App upgrades.
+The owner can add one more account for Claude and for ChatGPT and give it a name. Both are separate choices in the chat and under App upgrades.
 
 | Company | How the accounts are kept apart | What its pages say (read on 26 December 2026) |
 | --- | --- | --- |
@@ -60,8 +82,8 @@ The owner can add one more account for each company and give it a name. Both are
 - The other account needs its own consent and gets earlier messages only when the owner says so.
 - "Sign out and remove" runs the company's sign-out for that account and deletes its folder. The first account is not touched.
 
-Google is not here for the reason above; its program also has no setting for a second sign-in folder.
-
 ## Still to check on the owner's PC
 
 Both programs with real plans on Windows, the exact words of their signed-in status, `.cmd` starters from npm, two real accounts side by side, and how good a real plan's mods are.
+
+For Google everything: this was written from Google's pages and tested with a stand-in, because the program could not be fetched where it was built. The safety check is the first thing to run; if the hook, the settings folder or the tool work differently from what the pages say, it fails and the plan stays off.

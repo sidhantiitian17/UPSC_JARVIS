@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from jarvis.brain.agent import chats, plans
+from jarvis.brain.agent import antigravity, chats, plans
 from jarvis.brain.agent.plans import ACCOUNTS, PLANS, AccountId, Login, PlanName, Saved, is_second, plan_of
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
@@ -45,6 +45,8 @@ class OwnPlanOut(BaseModel):
     model: str | None
     problem: str | None = Field(description="Why it cannot answer yet")
     can_add_second: bool
+    agent: bool = Field(description="true when it works as an agent of its own and needs a safety check")
+    checked: bool = Field(description="The program now at that place passed the safety check")
     install_page: str
     sign_in_command: str
     sign_out_command: str
@@ -134,12 +136,34 @@ def build_router(state: AppState) -> APIRouter:
         allowed()
         account: AccountId = f"{name}-2"
         with alone():
+            if PLANS[name].home_env is None:
+                raise HTTPException(409, f"{PLANS[name].program} has no setting for a second account.")
             first = chosen(name)
             if saved_for(account) is not None:
                 raise HTTPException(409, f"There is already a second {PLANS[name].title} account.")
             fresh = plans.add_second(PLANS[name], first, body.name)
             with state.lock:
                 plans.save(state.conn, account, fresh)
+        return listed()
+
+    @router.post("/{account}/check", response_model=OwnPlansOut)
+    def check_own_plan(account: AccountId) -> OwnPlansOut:
+        """The owner's tap: one request of the plan, with no study data, that must find its tools blocked."""
+        may_start()
+        if not plan_of(account).agent:
+            raise HTTPException(409, "This plan needs no safety check.")
+        with alone():
+            saved = chosen(account)
+            if saved.login != "plan" or plans.too_old(saved):
+                raise plans.PlanError(plans.why_not(account, saved) or "")
+            with state.lock:  # an earlier pass counts no more while this one is open
+                plans.unchecked(state.conn, account, saved)
+            passed = antigravity.check(saved, stopped=lambda: blocked() is not None)
+            with state.lock:
+                now = plans.load(state.conn).get(account)
+                if now is None or now.path != saved.path:
+                    raise plans.PlanError("The program was changed during the check. Run it again.")
+                plans.save(state.conn, account, now.model_copy(update={"checked": passed}))
         return listed()
 
     @router.post("/{account}/sign-in", response_model=OwnPlanSignInOut)
@@ -196,7 +220,12 @@ def _out(account: AccountId, every: dict[AccountId, Saved]) -> OwnPlanOut:
         checked_at=saved.checked_at if saved else None,
         model=saved.model if saved else None,
         problem=plans.why_not(account, saved),
-        can_add_second=saved is not None and not is_second(account) and f"{account}-2" not in every,
+        can_add_second=saved is not None
+        and plan.home_env is not None
+        and not is_second(account)
+        and f"{account}-2" not in every,
+        agent=plan.agent,
+        checked=saved is not None and plan.agent and plans.passed_check(saved),
         install_page=plan.install_page,
         sign_in_command=plans.command(plan, plan.sign_in_args, saved),
         sign_out_command=plans.command(plan, plan.sign_out_args, saved),

@@ -26,6 +26,8 @@ const plan = (more: Partial<Plan> = {}): Plan => ({
   sign_out_command: 'claude auth logout',
   name: null,
   can_add_second: false,
+  agent: false,
+  checked: false,
   ...more
 })
 const EXE = 'C:\\Users\\me\\.local\\bin\\claude.exe'
@@ -135,4 +137,34 @@ it('adds a second account under the owner’s name and says it is not a way roun
   await userEvent.click(within(second).getByRole('button', { name: 'Sign out and remove' }))
   await waitFor(() => expect(second).not.toBeInTheDocument())
   expect(last()).toMatchObject({ method: 'DELETE', path: '/agent/plans/claude-2' })
+})
+
+it('asks for the safety check of a program that is an agent, and says how it went', async () => {
+  const google = (more: Partial<Plan> = {}): Plan =>
+    on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true, ...more })
+  plans = [google({ problem: 'Run the safety check for Antigravity in Settings first.' })]
+  next = [google({ checked: true })]
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google' })
+  expect(within(here).queryByLabelText('Model')).toBeNull()
+  expect(within(here).getByText(/all three are blocked/)).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
+  await userEvent.click(within(here).getByRole('button', { name: 'Run the safety check' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Antigravity passed the safety check')
+  expect(within(here).getByRole('button', { name: 'Run the safety check again' })).toBeEnabled()
+})
+
+it('shows why a safety check failed and that an earlier pass is gone', async () => {
+  const google = on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true })
+  plans = [{ ...google, checked: true }]
+  api.mockImplementationOnce(async () => ({ status: 200, body: { available: true, plans } }))
+  api.mockImplementationOnce(async () => {
+    plans = [google]
+    return { status: 422, body: { detail: 'Antigravity used its own file or command tools.' } }
+  })
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google' })
+  await userEvent.click(within(here).getByRole('button', { name: 'Run the safety check again' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('own file or command tools')
+  expect(within(here).getByRole('button', { name: 'Run the safety check' })).toBeEnabled()
 })

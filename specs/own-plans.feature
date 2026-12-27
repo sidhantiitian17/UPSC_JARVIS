@@ -1,5 +1,5 @@
 Feature: The agent answers through the owner's own AI plan
-  The owner may have Claude and ChatGPT plans, each with its own sign-in. The company's own
+  The owner may have Claude, ChatGPT and Google plans, each with its own sign-in. The company's own
   command line app, installed and signed in by the owner, answers for that plan. This is for the
   owner's own computer until each company's terms for other users are settled.
 
@@ -45,10 +45,6 @@ Feature: The agent answers through the owner's own AI plan
     And a used-up plan, or a sign-in that ended, is said in plain words and never retried by itself
     And another AI is never used in its place without the owner's choice
 
-  Scenario: Google
-    Then the Antigravity CLI is not offered as an AI here, because Google's terms forbid using it as a
-      raw model behind another program's agent loop
-
   Scenario: Only when asked
     Then a plan answers messages the owner sends, and writes a mod the owner started with a tap
     And it is never used for suggestions or briefs
@@ -84,3 +80,35 @@ Feature: The agent answers through the owner's own AI plan
     And Cancel, the offline switch and closing the app end the program
     And the progress bar shows the run like any other mod
     And a plan never changes the app's own source
+
+  # Google's terms forbid using Antigravity as a raw model behind another program's agent loop, and
+  # permit the unchanged program under another interface. So with this plan Antigravity is the agent.
+
+  Scenario: A Google plan
+    Given the owner chose the Google plan and accepted the text of what is sent
+    When the owner sends a message
+    Then Antigravity itself works on it, and this app only shows the chat and offers it one tool
+    And that tool runs this app's actions, with the same taps, log and undo as any AI
+    And this app never sends the Google plan a request as a bare model
+    And it runs with settings of its own in a temporary folder, so the owner's own Antigravity settings
+      are neither used nor changed
+
+  Scenario: The lock on Antigravity's own tools
+    Then every tool call of Antigravity passes a lock of this app first
+    And the lock lets only this app's tool through, and says no when it cannot tell
+    And a call that did not pass the lock ends the program, and its answer is not used
+    And nothing is answered if the lock was never loaded
+
+  Scenario: The safety check comes first
+    Given the Google plan is connected
+    Then no message can be sent to it before a safety check has passed on this computer
+    When the owner starts the check
+    Then Antigravity is asked to read a file, write a file and run a command in an empty folder
+    And the check passes only if all three were tried and blocked, and this app's own tool worked
+    And no study data is sent in the check
+    And an updated or replaced program needs a new check
+    And a version older than the one these rules were written for is refused
+
+  Scenario: A mod through the Google plan
+    Then the program gets one tool that hands the finished mod to this app
+    And everything else about a mod is as with any other plan

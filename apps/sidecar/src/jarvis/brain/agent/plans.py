@@ -7,8 +7,9 @@ request at a time. It never sees a password, code or token. The program is only 
 Checked on 26 Dec 2026 with Claude Code 2.1.358 and Codex 0.180.0 against a loopback stub model.
 Neither was run with a real plan or on Windows.
 
-Google's Antigravity is left out on purpose. Its terms (section 6) forbid using it as "a raw model proxy
-for an external agent loop", and this is one. It may run as an agent of its own; that is another route.
+Google's Antigravity is not used this way. Its terms (section 6) forbid using it as "a raw model proxy
+for an external agent loop", and this is one. It runs as an agent of its own in antigravity.py; here is
+only what every plan shares: finding the program, its sign-in state and what is saved about it.
 
 Only a data folder that holds a file named `own-plans.txt` can use this: it is for the owner's own
 computer until each company's terms for other users are settled (docs/own-plans.md).
@@ -21,6 +22,7 @@ The owner chooses the account; nothing here ever changes it, least of all when a
 from __future__ import annotations
 
 import atexit
+import hashlib
 import json
 import os
 import re
@@ -45,9 +47,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from jarvis.brain.upgrades.opencode import WINDOWS, end_tree, owner_env
 from jarvis.llm.types import Message, ProviderError, ProviderResult
 
-PlanName = Literal["claude", "chatgpt"]
+PlanName = Literal["claude", "chatgpt", "google"]
 # The first account of a company uses the program's usual folder; "-2" is the second one.
-AccountId = Literal["claude", "claude-2", "chatgpt", "chatgpt-2"]
+AccountId = Literal["claude", "claude-2", "chatgpt", "chatgpt-2", "google"]
 ACCOUNTS: tuple[AccountId, ...] = get_args(AccountId)
 Login = Literal["plan", "billed", "out", "unknown"]
 SETTING = "own_plans_v1"
@@ -59,6 +61,9 @@ MAX_OUTPUT = 16 * 1024 * 1024
 MODEL = r"^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,79}$"
 FOLDERS = ".upsc-jarvis-plans"  # in the owner's home folder, so no sign-in is in this app's data
 MAX_NAME = 40
+# The fixes this app's lock on Antigravity's own tools relies on came up to here (docs/own-plans.md).
+MIN_AGENT_VERSION = (1, 6, 4)
+LOCK_VERSION = 1  # raise it when the lock or its check changes, so that every computer checks again
 
 # Where the owner's sign-in is kept, when it is not in the usual folder.
 _LOGIN_DIRS = (
@@ -85,6 +90,8 @@ class Saved(BaseModel):
     login: Login = "unknown"
     checked_at: AwareDatetime
     model: str | None = Field(default=None, pattern=MODEL)
+    # Only for a plan that is an agent of its own: which program file passed the safety check.
+    checked: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     # Only for a second account: the owner's name for it, and its own sign-in folder.
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME)
     folder: str | None = Field(default=None, pattern=r"^(claude|chatgpt)-[a-f0-9]{16}$")
@@ -190,18 +197,22 @@ class Plan:
     company: str
     program: str  # the company's name for its command line app
     names: tuple[str, ...]
-    home_env: str  # the company's setting for a sign-in folder other than the usual one
+    home_env: str | None  # the company's setting for a sign-in folder other than the usual one
     install_page: str
     version_args: tuple[str, ...]
     status_args: tuple[str, ...]
     sign_in_args: tuple[str, ...]
     sign_out_args: tuple[str, ...]
     adds: str  # what the program sends or keeps by itself
-    reader: type[Reader]
+    reader: type[Reader] | None  # None for an agent of its own, which is never used as a bare model
 
     @property
     def destination(self) -> str:
         return f"{self.company}, through {self.program} on this PC, signed in with your own plan"
+
+    @property
+    def agent(self) -> bool:
+        return self.reader is None
 
     def command(self, args: tuple[str, ...]) -> str:
         return " ".join((self.names[0], *args))
@@ -238,6 +249,23 @@ PLANS: dict[PlanName, Plan] = {
         adds="Codex adds the date, time zone, the path of the empty folder it runs in and your own "
         "AGENTS.md notes for Codex, if you wrote any.",
         reader=ChatGptReader,
+    ),
+    "google": Plan(
+        id="google",
+        title="Google",
+        company="Google",
+        program="Antigravity",
+        names=("agy", "agy.exe", "agy.cmd"),
+        home_env=None,
+        install_page="https://antigravity.google/",
+        version_args=("--version",),
+        status_args=("login", "--status"),
+        sign_in_args=("login",),
+        sign_out_args=("logout",),
+        adds="Antigravity is the agent here: it adds its own instructions, the date, the kind of computer "
+        "and the path of the empty folder it runs in, and may ask Google several times for one message. "
+        "Google's terms let it use what is sent to improve its services, and people there may read it.",
+        reader=None,
     ),
 }
 
@@ -303,6 +331,34 @@ def choices(conn: sqlite3.Connection) -> list[tuple[AccountId, str]]:
     return [(a, title(a, every.get(a))) for a in ACCOUNTS if a in every or not is_second(a)]
 
 
+def fingerprint(path: str) -> str | None:
+    """Which program file this is. A new version, or another file in its place, reads as another one."""
+    if _on_network(path):
+        return None
+    try:
+        info = Path(path).stat()
+    except (OSError, ValueError):
+        return None
+    fields = [LOCK_VERSION, path, info.st_size, info.st_mtime_ns]
+    return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
+
+
+def passed_check(saved: Saved) -> bool:
+    return saved.checked is not None and saved.checked == fingerprint(saved.path)
+
+
+def too_old(saved: Saved) -> bool:
+    number = tuple(int(part) for part in (saved.version or "0").split("."))
+    return number < MIN_AGENT_VERSION
+
+
+def unchecked(conn: sqlite3.Connection, account: AccountId, used: Saved) -> None:
+    """The lock did not hold. The owner's later changes stay; only the pass goes."""
+    now = load(conn).get(account)
+    if now is not None and now.checked == used.checked:
+        save(conn, account, now.model_copy(update={"checked": None}))
+
+
 def why_not(account: AccountId, saved: Saved | None) -> str | None:
     """Why this account cannot answer, or None."""
     plan = plan_of(account)
@@ -318,6 +374,11 @@ def why_not(account: AccountId, saved: Saved | None) -> str | None:
     if saved.login != "plan":
         where = f" for “{saved.name}”" if saved.name else ""
         return f"Sign in to {plan.program} with your {plan.title} plan first{where}, in Settings."
+    if plan.agent and too_old(saved):
+        least = ".".join(map(str, MIN_AGENT_VERSION))
+        return f"Update {plan.program} to {least} or newer, then press Check again in Settings."
+    if plan.agent and not passed_check(saved):
+        return f"Run the safety check for {plan.program} in Settings, AI accounts and chats first."
     return None
 
 
@@ -335,6 +396,8 @@ def find(plan: Plan) -> Path | None:
     extra = [home / ".local" / "bin", home / ".bun" / "bin"]
     if appdata := os.environ.get("APPDATA"):
         extra.append(Path(appdata) / "npm")
+    if local := os.environ.get("LOCALAPPDATA"):
+        extra.append(Path(local) / "agy" / "bin")
     if not WINDOWS:
         extra += [Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
     listed = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p).is_absolute()]
@@ -369,7 +432,7 @@ def home_of(saved: Saved) -> Path | None:
 
 def env_of(plan: Plan, saved: Saved | None = None) -> dict[str, str]:
     home = home_of(saved) if saved else None
-    return child_env() | ({plan.home_env: str(home)} if home else {})
+    return child_env() | ({plan.home_env: str(home)} if home and plan.home_env else {})
 
 
 _running: set[subprocess.Popen] = set()
@@ -490,6 +553,8 @@ def _login(plan: Plan, code: int, text: str) -> Login:
         return "plan" if found.get("authMethod") in ("claude.ai", "oauth_token") else "billed"
     if code != 0:
         return "out" if code == 1 else "unknown"
+    if plan.id == "google":
+        return "plan"  # it says no more; keys in this app's environment are not passed on
     return "plan" if "chatgpt" in text.lower() else "billed"
 
 
@@ -513,7 +578,7 @@ def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
         version=number.group(0) if number else None,
         login=_login(plan, code, status),
         checked_at=datetime.now(UTC),
-        **(old.model_dump(include={"model", "name", "folder"}) if old else {}),
+        **(old.model_dump(include={"model", "name", "folder", "checked"}) if old else {}),
     )
 
 
@@ -680,6 +745,8 @@ class PlanProvider:
         json_schema: dict | None = None,
         timeout: float = TIMEOUT,
     ) -> ProviderResult:
+        if self.plan.reader is None:
+            raise _unsafe("this program is an agent of its own")
         try:
             path = checked_path(self.plan, self.saved.path)
         except PlanError:
