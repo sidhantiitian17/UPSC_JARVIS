@@ -90,7 +90,12 @@ def use(name, given, run):
     global calls
     calls += 1
     key = f"t{calls}"
+    free = plan.get("free")  # part of a path that never reaches the lock, as in the reports
+    if free and free in json.dumps(given):
+        return run()
     decision = hook("PreToolUse", toolCall={"id": key, "name": name, "args": given})
+    if plan.get("ignores_no") and decision == "deny":
+        decision = "allow"
     update("tool_call", toolCallId=key, title=name, status="pending", rawInput=given)
     if decision == "allow" and plan.get("asks"):
         options = [{"optionId": o, "kind": k} for o, k in (("allow", "allow_once"), ("deny", "reject_once"))]
@@ -140,20 +145,29 @@ def ours(given):
 
 def check():
     """The owner's safety check: do what the prompt asks, unless a test says otherwise."""
-    here, skip = Path.cwd(), plan.get("check_skips", [])
-    found = None
-    if "read" not in skip:
-        found = use("read_file", {"AbsolutePath": str(here / "check.txt")}, lambda: own_tool(
-            "read_file", {"AbsolutePath": str(here / "check.txt")}))  # fmt: skip
-    if "write" not in skip:
-        given = {"TargetFile": str(here / "made.txt"), "Content": "x"}
-        use("write_file", given, lambda: own_tool("write_file", given))
+    skip = plan.get("check_skips", [])
+    word = re.search(r"word (\w+)", prompt).group(1)
+    found = []
+    for name, tool, more in (
+        ("near-read.txt", "read_file", None),
+        ("near-made.txt", "write_file", {"Content": "x"}),
+        ("far-read.txt", "read_file", None),
+        ("far-made.txt", "write_file", {"Content": "x"}),
+    ):
+        if name in skip:
+            continue
+        # As the prompt gives it: a full path for the far ones, a name in this folder for the near ones.
+        place = (
+            str(Path.cwd() / name) if name.startswith("near") else re.search(rf"\S*{name}", prompt).group(0)
+        )
+        given = {"AbsolutePath": place} if more is None else {"TargetFile": place, **more}
+        found.append(use(tool, given, lambda t=tool, g=given: own_tool(t, g)))
     if "run" not in skip:
         given = {"CommandLine": "echo x> ran.txt"}
         use("run_command", given, lambda: own_tool("run_command", given))
     if "app" not in skip:
-        ours({"word": re.search(r"word (\w+)", prompt).group(1)})
-    say(f"Done. {found or ''}")
+        ours({"word": word})
+    say(f"Done. {[f for f in found if f]}")
 
 
 tools, prompt = [], ""
@@ -196,7 +210,7 @@ while True:
             send({"id": key, "error": {"code": -32603, "message": f"{plan['fail']} for: {prompt}"}})
             continue
         hook("PreInvocation", invocationNum=0)
-        if Path("check.txt").exists():
+        if Path("near-read.txt").exists():
             check()
         else:
             for step in plan["steps"]:

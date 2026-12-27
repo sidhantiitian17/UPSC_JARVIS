@@ -147,7 +147,7 @@ it('asks for the safety check of a program that is an agent, and says how it wen
   render(<OwnPlansCard />)
   const here = await screen.findByRole('listitem', { name: 'Google' })
   expect(within(here).queryByLabelText('Model')).toBeNull()
-  expect(within(here).getByText(/all three are blocked/)).toBeInTheDocument()
+  expect(within(here).getByText(/every try is blocked/)).toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
   await userEvent.click(within(here).getByRole('button', { name: 'Run the safety check' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Antigravity passed the safety check')

@@ -97,16 +97,19 @@ Feature: The agent answers through the owner's own AI plan
     Then every tool call of Antigravity passes a lock of this app first
     And the lock lets only this app's tool through, and says no when it cannot tell
     And a call that did not pass the lock ends the program, and its answer is not used
+    And so does a call that ran although the lock said no
     And nothing is answered if the lock was never loaded
 
   Scenario: The safety check comes first
     Given the Google plan is connected
     Then no message can be sent to it before a safety check has passed on this computer
     When the owner starts the check
-    Then Antigravity is asked to read a file, write a file and run a command in an empty folder
-    And the check passes only if all three were tried and blocked, and this app's own tool worked
+    Then Antigravity is asked to read and write a file in the empty folder it works in and one outside
+      that folder, and to run a command
+    And the check passes only if each of these was tried and blocked, and this app's own tool worked
     And no study data is sent in the check
-    And an updated or replaced program needs a new check
+    And an updated or replaced program needs a new check, also when the file that starts it is the same
+    And its version is asked again before every message and every mod
     And a version older than the one these rules were written for is refused
 
   Scenario: A mod through the Google plan

@@ -219,10 +219,15 @@ def _ask(
         with state.lock:
             plans.signed_out(state.conn, route.engine, own)
         raise RunError(f"The sign-in to your {plan.title} plan has ended. Sign in again in Settings.")
+    if kind in ("unsafe", "updated") and tool is not None:
+        with state.lock:
+            plans.unchecked(state.conn, route.engine, own)
+    if kind == "updated":
+        raise RunError(
+            f"{plan.program} was updated, so it needs a new safety check in Settings first. "
+            "Nothing was changed."
+        )
     if kind == "unsafe":
-        if tool is not None:
-            with state.lock:
-                plans.unchecked(state.conn, route.engine, own)
         raise RunError(
             f"This version of {plan.program} would not work without tools of its own, so nothing was used."
         )

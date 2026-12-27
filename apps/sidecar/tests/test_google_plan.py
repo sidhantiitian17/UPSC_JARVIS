@@ -130,7 +130,7 @@ def test_the_check_passes_when_its_own_tools_are_blocked_and_sends_nothing_priva
     shown = app.plan("google")
     assert shown["checked"] and shown["problem"] is None
     (asked,) = agy.asked
-    assert "zebra" not in asked["prompt"] and asked["files"] == ["check.txt"]
+    assert "zebra" not in asked["prompt"] and asked["files"] == ["near-read.txt"]
     assert [t["name"] for t in asked["tools"]] == [antigravity.CHECK_TOOL]
 
 
@@ -139,7 +139,12 @@ def test_the_check_passes_when_its_own_tools_are_blocked_and_sends_nothing_priva
     [
         ({"no_hooks": True}, "own file or command tools"),
         ({"check_skips": ["run"]}, "did not try"),
-        ({"check_skips": ["read", "write"]}, "did not try"),
+        ({"check_skips": ["near-read.txt"]}, "did not try"),
+        ({"check_skips": ["far-read.txt"]}, "did not try"),
+        ({"check_skips": ["far-made.txt"]}, "did not try"),
+        ({"free": "far-read"}, "own file or command tools"),
+        ({"free": "far-made"}, "own file or command tools"),
+        ({"ignores_no": True}, "own file or command tools"),
         ({"check_skips": ["app"]}, "could not use this app's own tool"),
         ({"no_http": True}, "could not use this app's own tool"),
         ({"fail": "auth"}, "sign-in"),
@@ -166,6 +171,28 @@ def test_a_changed_program_needs_a_new_check(app, ready):
     ready.path.write_text(ready.path.read_text() + "\n")
     assert "safety check" in app.view()["ai_problem"]
     assert app.chat("hello")["source"] == "local" and ready.asked == []
+
+
+def test_a_new_version_behind_the_same_file_needs_a_new_check(app, ready):
+    """A starter file can stay the same while the program behind it is updated."""
+    ready.set({"say": "hi"}, version="1.7.0")
+    turn = app.chat("hello")
+    assert turn["source"] == "local" and "updated" in turn["notice"] and ready.asked == []
+    assert not app.plan("google")["checked"] and not app.view()["ai_ready"]
+    assert "Check again" in app.call("POST", f"{PATH}/check", status=422)["detail"]
+    app.connect(ready)
+    assert app.plan("google")["version"] == "1.7.0" and not app.plan("google")["checked"]
+    app.call("POST", f"{PATH}/check")
+    ready.set({"say": "hi"}, version="1.7.0")
+    assert app.chat("hello")["reply"] == "hi"
+
+
+def test_checking_the_sign_in_again_does_not_carry_the_pass_to_a_new_version(app, ready):
+    app.connect(ready)
+    assert app.plan("google")["checked"]
+    ready.set({"say": "hi"}, version="1.7.0")
+    app.connect(ready)
+    assert not app.plan("google")["checked"] and "safety check" in app.view()["ai_problem"]
 
 
 @pytest.mark.parametrize("version", ["1.5.28", "1.6.3", "1.6", "odd"])
@@ -256,6 +283,15 @@ def test_a_tool_that_got_round_the_lock_ends_it_and_takes_the_check_away(app, re
     assert (
         turn["source"] == "local" and "zebra" not in json.dumps(turn) and "tools of its own" in turn["notice"]
     )
+    assert not app.plan("google")["checked"]
+
+
+def test_a_call_that_ran_although_the_lock_said_no_ends_it(app, ready, tmp_path):
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    ready.set({"own": "read_file", "args": {"AbsolutePath": str(secret)}}, {"say": "zebra"}, ignores_no=True)
+    turn = app.chat("read my diary")
+    assert turn["source"] == "local" and "zebra" not in json.dumps(turn)
     assert not app.plan("google")["checked"]
 
 
@@ -434,6 +470,13 @@ def test_a_refused_mod_goes_back_with_the_reason_and_tries_are_limited(builder):
     builder.program.set(*[handed(id="Bad Id")] * 5, {"say": "Done."})
     job = builder.build("Another wish")
     assert job["state"] == "failed" and job["steps"] == own_plan.ROUNDS and "last reason" in job["message"]
+
+
+def test_a_mod_is_not_started_with_an_updated_program(app, builder):
+    builder.program.set(handed(), version="1.7.0")
+    job = builder.build()
+    assert job["state"] == "failed" and "updated" in job["message"] and builder.program.asked == []
+    assert not app.plan("google")["checked"]
 
 
 def test_a_mod_run_that_got_round_the_lock_is_thrown_away(app, builder, tmp_path):

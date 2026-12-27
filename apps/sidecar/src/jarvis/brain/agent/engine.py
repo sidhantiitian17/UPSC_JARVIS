@@ -36,9 +36,16 @@ TEXT_DATA = (
     "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
 )
 
-Failure = Literal["unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe"]
+Failure = Literal[
+    "unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe", "updated"
+]
 # What an own plan reports, where the owner can do something about it.
-PLAN_FAILURES: dict[str, Failure] = {"rate_limit": "limit", "auth": "signed_out", "unsafe": "unsafe"}
+PLAN_FAILURES: dict[str, Failure] = {
+    "rate_limit": "limit",
+    "auth": "signed_out",
+    "unsafe": "unsafe",
+    "updated": "updated",
+}
 
 
 @dataclass(frozen=True)
@@ -296,7 +303,7 @@ def ask(
             if kind == "auth":
                 with state.lock:
                     plans.signed_out(state.conn, route.engine, own)
-            if kind == "unsafe" and tool is not None:
+            if kind in ("unsafe", "updated") and tool is not None:
                 with state.lock:
                     plans.unchecked(state.conn, route.engine, own)
             if kind in PLAN_FAILURES:

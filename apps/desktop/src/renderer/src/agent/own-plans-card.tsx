@@ -125,7 +125,7 @@ function SafetyCheck({
       <p>
         {plan.checked
           ? `Safety check passed. It is needed again after ${plan.program} updates.`
-          : `${plan.program} has its own tools for files and commands. This app locks them, so that it can use only this app’s actions. The check asks ${plan.program} to read a file, write a file and run a command in an empty folder. It passes only if all three are blocked. It uses a little of your plan and sends no study data.`}
+          : `${plan.program} has its own tools for files and commands. This app locks them, so that it can use only this app’s actions. The check asks ${plan.program} to read and write files made for this check, inside and outside its empty folder, and to run a command. It passes only if every try is blocked. It uses a little of your plan and sends no study data.`}
       </p>
       <Button className="self-start" disabled={busy} onClick={run}>
         {plan.checked ? 'Run the safety check again' : 'Run the safety check'}

@@ -63,7 +63,7 @@ FOLDERS = ".upsc-jarvis-plans"  # in the owner's home folder, so no sign-in is i
 MAX_NAME = 40
 # The fixes this app's lock on Antigravity's own tools relies on came up to here (docs/own-plans.md).
 MIN_AGENT_VERSION = (1, 6, 4)
-LOCK_VERSION = 1  # raise it when the lock or its check changes, so that every computer checks again
+LOCK_VERSION = 2  # raise it when the lock or its check changes, so that every computer checks again
 
 # Where the owner's sign-in is kept, when it is not in the usual folder.
 _LOGIN_DIRS = (
@@ -90,7 +90,7 @@ class Saved(BaseModel):
     login: Login = "unknown"
     checked_at: AwareDatetime
     model: str | None = Field(default=None, pattern=MODEL)
-    # Only for a plan that is an agent of its own: which program file passed the safety check.
+    # Only for a plan that is an agent of its own: which program file and version passed the safety check.
     checked: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     # Only for a second account: the owner's name for it, and its own sign-in folder.
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME)
@@ -331,20 +331,21 @@ def choices(conn: sqlite3.Connection) -> list[tuple[AccountId, str]]:
     return [(a, title(a, every.get(a))) for a in ACCOUNTS if a in every or not is_second(a)]
 
 
-def fingerprint(path: str) -> str | None:
-    """Which program file this is. A new version, or another file in its place, reads as another one."""
+def fingerprint(path: str, version: str | None) -> str | None:
+    """Which program this is. Another file in its place, or another version behind the same starter file,
+    reads as another one."""
     if _on_network(path):
         return None
     try:
         info = Path(path).stat()
     except (OSError, ValueError):
         return None
-    fields = [LOCK_VERSION, path, info.st_size, info.st_mtime_ns]
+    fields = [LOCK_VERSION, path, version, info.st_size, info.st_mtime_ns]
     return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
 
 def passed_check(saved: Saved) -> bool:
-    return saved.checked is not None and saved.checked == fingerprint(saved.path)
+    return saved.checked is not None and saved.checked == fingerprint(saved.path, saved.version)
 
 
 def too_old(saved: Saved) -> bool:
@@ -558,6 +559,12 @@ def _login(plan: Plan, code: int, text: str) -> Login:
     return "plan" if "chatgpt" in text.lower() else "billed"
 
 
+def version_of(plan: Plan, path: Path, room: Path, env: dict[str, str]) -> str | None:
+    _code, text = _text([str(path), *plan.version_args], room, env)
+    number = re.search(r"\d+(?:\.\d+){1,3}", text)
+    return number.group(0) if number else None
+
+
 def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
     """Ask the program for its version and sign-in state. What it prints is classified, never kept.
 
@@ -566,16 +573,15 @@ def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
     env = env_of(plan, old)
     with _Room() as room:
         try:
-            _code, version = _text([str(path), *plan.version_args], room, env)
+            version = version_of(plan, path, room, env)
             code, status = _text([str(path), *plan.status_args], room, env)
         except ProviderError:
             raise PlanError(
                 f"{plan.program} did not answer. Start it once yourself, then try again."
             ) from None
-    number = re.search(r"\d+(?:\.\d+){1,3}", version)
     return Saved(
         path=str(path),
-        version=number.group(0) if number else None,
+        version=version,
         login=_login(plan, code, status),
         checked_at=datetime.now(UTC),
         **(old.model_dump(include={"model", "name", "folder", "checked"}) if old else {}),

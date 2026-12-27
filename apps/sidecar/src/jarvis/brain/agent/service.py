@@ -222,6 +222,8 @@ NOTICES = {
     "Sign in again in Settings.",
     "unsafe": "This version of the program would not work without tools of its own, so its answer was not "
     "used. Local rules handled this.",
+    "updated": "The program was updated, so it needs a new safety check in Settings before it can answer. "
+    "Local rules handled this.",
     "secret": "This text contained a saved key, so nothing was sent or shown. Local rules handled this.",
 }
 
