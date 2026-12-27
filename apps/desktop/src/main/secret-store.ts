@@ -50,7 +50,7 @@ export function createSecretStore({
   const loadForWrite = (): Items => {
     const items = parse()
     if (items !== null) return items
-    let kept = ''
+    let kept: string
     do {
       kept = join(dir, `secrets.unreadable-${Date.now()}-${randomBytes(4).toString('hex')}.json`)
     } while (existsSync(kept))
