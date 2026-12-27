@@ -62,7 +62,9 @@ const api = (win, method, route, body) =>
     body
   })
 const modLocale = async (win, from, to) => {
-  await go(win, from, 'mods')
+  // Experience mods (locale preview/apply) lives on the Settings screen,
+  // not the Mods route.
+  await go(win, from, 'settings')
   // The panel loads its state only after this explicit open/refresh click;
   // the locale preview buttons do not exist before it.
   await win
