@@ -11,7 +11,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from jarvis.brain import proactive_provider
-from jarvis.brain.agent import plans, store
+from jarvis.brain.agent import antigravity, plans, store
 from jarvis.brain.agent.say import TIP_LANGUAGE
 from jarvis.brain.agent.store import Config, EngineName
 from jarvis.llm.client import AllProvidersFailed, LLMClient
@@ -36,9 +36,16 @@ TEXT_DATA = (
     "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
 )
 
-Failure = Literal["unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe"]
+Failure = Literal[
+    "unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe", "updated"
+]
 # What an own plan reports, where the owner can do something about it.
-PLAN_FAILURES: dict[str, Failure] = {"rate_limit": "limit", "auth": "signed_out", "unsafe": "unsafe"}
+PLAN_FAILURES: dict[str, Failure] = {
+    "rate_limit": "limit",
+    "auth": "signed_out",
+    "unsafe": "unsafe",
+    "updated": "updated",
+}
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,11 @@ class Route:
         return f"your AI router at {host} ({self.model}), which may pass it to other AI companies"
 
     @property
+    def is_agent(self) -> bool:
+        """It runs its own loop and calls this app's tool; the others only answer."""
+        return self.engine in plans.ACCOUNTS and plans.plan_of(self.engine).agent
+
+    @property
     def label(self) -> str:
         """Short name for the answer it gave."""
         if self.engine == "local":
@@ -89,9 +101,12 @@ class Route:
         sent = f"{BASE_DATA}, and {TEXT_DATA}" if share_text else BASE_DATA
         if self.engine in plans.ACCOUNTS:
             kept += f" {plans.plan_of(self.engine).adds} It counts towards your plan's limits."
+        never = "Saved keys, other chats and other files are never sent."
+        if self.is_agent:  # it has tools of its own, so this can speak only for the app
+            never = "This app itself does not send saved keys, other chats or other files."
         return (
             f"Each time you message the agent, this is sent to {self.destination}: {sent}.{kept} "
-            "Saved keys, other chats and other files are never sent. You can withdraw this at any time."
+            f"{never} You can withdraw this at any time."
         )
 
 
@@ -186,6 +201,7 @@ def ask(
     privacy_revision: int | None = None,
     extra_admission: Callable[[datetime], bool] | None = None,
     dispatch_clock: Callable[[], datetime] = _dispatch_now,
+    tool: antigravity.Tool | None = None,
 ) -> tuple[str, object | None]:
     """A bounded request. Each provider attempt is counted; no app lock during replies, no cache or queue."""
     with state.lock:
@@ -202,6 +218,8 @@ def ask(
             raise AskFailed("stopped")
         selected = found.route
         assert selected is not None
+        if selected.is_agent != (tool is not None):
+            raise AskFailed("unavailable")  # an agent of its own is never asked as a bare model
         # ProviderSpec is mutable; freeze the selected route so an in-place
         # edit cannot also mutate the comparison baseline for later attempts.
         route = replace(selected, spec=selected.spec.model_copy(deep=True))
@@ -233,7 +251,11 @@ def ask(
             )
 
     if own is not None:
-        providers = {route.provider: plans.PlanProvider(route.engine, own, stopped)}
+        providers = {
+            route.provider: antigravity.AgentProvider(own, tool, stopped)
+            if tool is not None
+            else plans.PlanProvider(route.engine, own, stopped)
+        }
 
     def admit():
         # This callback runs immediately before every actual provider attempt,
@@ -271,7 +293,7 @@ def ask(
             messages,
             json_schema=schema,
             local_only=not route.online,
-            timeout=TIMEOUT if own is None else plans.TIMEOUT,
+            timeout=TIMEOUT if own is None else antigravity.TIMEOUT if tool else plans.TIMEOUT,
             repair_schema=False,  # a retry is a second request and must be counted by the caller
             cache_enabled=False,
             before_dispatch=admit,
@@ -284,6 +306,9 @@ def ask(
             if kind == "auth":
                 with state.lock:
                     plans.signed_out(state.conn, route.engine, own)
+            if kind in ("unsafe", "updated") and tool is not None:
+                with state.lock:
+                    plans.unchecked(state.conn, route.engine, own)
             if kind in PLAN_FAILURES:
                 raise AskFailed(PLAN_FAILURES[kind]) from None
         bad = any(a.endswith("schema_invalid") for a in error.attempts)

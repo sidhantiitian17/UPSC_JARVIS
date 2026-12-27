@@ -11,6 +11,7 @@ const build: PreloadExtension<DesktopPlayerApi> = ({ invoke, on }) => ({
   nowPlaying: () => invoke('now-playing') as Promise<PlayerState | null>,
   display: (source, bounds) => invoke('display', source, bounds) as Promise<void>,
   stop: () => invoke('stop') as Promise<void>,
-  onEscape: (listener) => on('escape', listener)
+  onEscape: (listener) => on('escape', listener),
+  onFullscreenToggle: (listener) => on('fullscreen-toggle', listener)
 })
 export default build

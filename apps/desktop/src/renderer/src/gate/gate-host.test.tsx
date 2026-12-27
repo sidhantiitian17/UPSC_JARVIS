@@ -56,7 +56,7 @@ function Probe(): React.JSX.Element {
   )
 }
 
-function setup(awaiting: object | null): ReturnType<typeof vi.fn> {
+function setup(awaiting: object | null, startupUnavailable = false): ReturnType<typeof vi.fn> {
   const api = vi.fn(async (req: { method: string; path: string }) => {
     if (req.path === '/review/queue')
       return {
@@ -76,7 +76,13 @@ function setup(awaiting: object | null): ReturnType<typeof vi.fn> {
       }
     if (req.path.endsWith('/rate'))
       return { status: 200, body: { card_id: 1, due: '2026-11-02T00:00:00Z', interval_days: 1 } }
-    if (req.path === '/sessions/awaiting-gate') return { status: 200, body: awaiting }
+    if (req.path === '/sessions/awaiting-gate') {
+      if (startupUnavailable) {
+        startupUnavailable = false
+        return { status: 503, body: { error: 'sidecar-not-ready' } }
+      }
+      return { status: 200, body: awaiting }
+    }
     if (req.path === '/sessions/3/gate' && req.method === 'POST') return { status: 200, body: GATE }
     if (req.path === '/sessions/3/gate/answer')
       return {
@@ -125,6 +131,28 @@ describe('GateProvider', () => {
     expect(await screen.findByRole('dialog', { name: /recall gate/i })).toBeInTheDocument()
     expect(screen.getByLabelText('annotation lock')).toHaveTextContent(/^locked$/)
   })
+
+  it.each([null, SESSION])(
+    'keeps startup locked until the real awaiting-gate retry succeeds (%j)',
+    async (awaiting) => {
+      const api = setup(awaiting, true)
+      mount()
+      expect(screen.getByLabelText('annotation lock')).toHaveTextContent(/^locked$/)
+      await waitFor(() =>
+        expect(
+          api.mock.calls.filter(([req]) => req.path === '/sessions/awaiting-gate')
+        ).toHaveLength(2)
+      )
+      if (awaiting) {
+        expect(await screen.findByRole('dialog', { name: /recall gate/i })).toBeInTheDocument()
+        expect(screen.getByLabelText('annotation lock')).toHaveTextContent(/^locked$/)
+      } else {
+        await waitFor(() =>
+          expect(screen.getByLabelText('annotation lock')).toHaveTextContent(/^unlocked$/)
+        )
+      }
+    }
+  )
 
   it('shows nothing when no gate is waiting', async () => {
     setup(null)

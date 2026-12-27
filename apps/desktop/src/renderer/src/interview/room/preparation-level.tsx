@@ -1,14 +1,18 @@
 import type { components } from '@jarvis/shared'
+import {
+  usePanelRoomText,
+  type InterviewPanelRoomKey
+} from '../../i18n/screens/interview-panel-room'
 
 type Schemas = components['schemas']
 type Status = Schemas['RoomStatus']
 type Level = NonNullable<Status['preparation']['level']>
 type Assessment = Schemas['Assessment']
-const LEVELS: Record<Level, string> = {
-  foundation: 'Foundation',
-  developing: 'Developing',
-  advanced: 'Advanced',
-  'board-ready': 'Board-ready'
+const LEVELS: Record<Level, InterviewPanelRoomKey> = {
+  foundation: 'foundation',
+  developing: 'developing',
+  advanced: 'advanced',
+  'board-ready': 'boardReady'
 }
 
 /** How far the owner has prepared, from their own records on this PC. */
@@ -16,26 +20,27 @@ export function PreparationCard({
   preparation: { level, why, basis, subjects, headings },
   last
 }: Pick<Status, 'preparation' | 'last'>): React.JSX.Element {
+  const tx = usePanelRoomText()
   const lines: [string, string][] = [
+    [tx('syllabusRead'), level === null ? tx('counted') : `${basis.coverage_pct}%`],
     [
-      'Syllabus read and recalled',
-      level === null ? 'nothing counted yet' : `${basis.coverage_pct}%`
+      tx('revised45'),
+      basis.revision_score_pct === null ? tx('noDue') : `${basis.revision_score_pct}%`
     ],
     [
-      'Revised in the last 45 days',
-      basis.revision_score_pct === null ? 'nothing due yet' : `${basis.revision_score_pct}%`
-    ],
-    [
-      'Interview practice',
+      tx('practice'),
       basis.mock_score_pct === null
-        ? 'none yet'
-        : `${basis.mock_score_pct} of 100 (${basis.mocks_taken} ${basis.mocks_taken === 1 ? 'interview' : 'interviews'})`
+        ? tx('noneYet')
+        : tx(basis.mocks_taken === 1 ? 'mockOne' : 'mockMany', {
+            score: basis.mock_score_pct,
+            count: basis.mocks_taken
+          })
     ]
   ]
   return (
-    <section aria-label="My preparation level" className="flex flex-col gap-3">
+    <section aria-label={tx('levelRegion')} className="flex flex-col gap-3">
       <h3 className="text-lg font-semibold">
-        My preparation level: {level === null ? 'not known yet' : LEVELS[level]}
+        {tx('level', { level: level === null ? tx('unknown') : tx(LEVELS[level]) })}
       </h3>
       <ol className="flex flex-wrap gap-2 text-sm">
         {(Object.keys(LEVELS) as Level[]).map((name) => (
@@ -44,7 +49,7 @@ export function PreparationCard({
             aria-current={name === level ? 'step' : undefined}
             className={`rounded-lg border px-3 py-1 ${name === level ? 'border-accent font-semibold' : 'border-line text-muted'}`}
           >
-            {LEVELS[name]}
+            {tx(LEVELS[name])}
           </li>
         ))}
       </ol>
@@ -59,9 +64,7 @@ export function PreparationCard({
       </dl>
       {subjects.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm font-semibold">
-            Topics the board may ask from
-          </summary>
+          <summary className="cursor-pointer text-sm font-semibold">{tx('topicsBoard')}</summary>
           <ul className="mt-2 flex flex-col gap-2 text-sm">
             {subjects.map((s) => (
               <li key={s.subject} className="wrap-anywhere">
@@ -76,17 +79,13 @@ export function PreparationCard({
       )}
       {level !== null && headings > 0 && (
         <p className="text-sm">
-          {headings === 1 ? 'One heading was' : `${headings} headings were`} read as a whole. Tag
-          such readings to the smaller parts, so that they count.
+          {tx(headings === 1 ? 'headingOne' : 'headingMany', { count: headings })}
         </p>
       )}
-      <p className="text-sm text-muted">
-        Counted on this PC from readings whose recall check you passed. It is an estimate, not a
-        prediction.
-      </p>
+      <p className="text-sm text-muted">{tx('estimate')}</p>
       {last?.assessment && (
         <>
-          <p className="text-sm">In your last interview:</p>
+          <p className="text-sm">{tx('last')}</p>
           <AssessmentView assessment={last.assessment} />
         </>
       )}
@@ -96,6 +95,7 @@ export function PreparationCard({
 
 /** What the agent concluded from the answers. Its words are plain text. */
 export function AssessmentView({ assessment }: { assessment: Assessment }): React.JSX.Element {
+  const tx = usePanelRoomText()
   const list = (title: string, items: string[]): React.JSX.Element | null =>
     items.length === 0 ? null : (
       <div>
@@ -111,15 +111,14 @@ export function AssessmentView({ assessment }: { assessment: Assessment }): Reac
     )
   return (
     <section
-      aria-label="How prepared you were"
+      aria-label={tx('assessment')}
       className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm"
     >
       <p>
-        The agent judged your answers:{' '}
-        <strong>{LEVELS[assessment.assessed_preparation_level]}</strong>
+        {tx('judged')} <strong>{tx(LEVELS[assessment.assessed_preparation_level])}</strong>
       </p>
-      {list('To work on', assessment.coverage_gaps)}
-      {list('Strong', assessment.strong_areas)}
+      {list(tx('workOn'), assessment.coverage_gaps)}
+      {list(tx('strong'), assessment.strong_areas)}
       {assessment.note && <p className="wrap-anywhere">{assessment.note}</p>}
     </section>
   )

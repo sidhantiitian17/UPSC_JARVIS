@@ -1,5 +1,5 @@
 {
-  "description": "UPSC JARVIS MCP interview prototype v0.2.2 (prepared, not yet deployed; live trial stays v0.2.1 until review - rebuild bundle before deploy). Fake-DAF trial at https://<worker-name>.<account-subdomain>.workers.dev/mcp (97/97 tests; Claude #130 fixes: integer score + non-empty transcript question enforced at save, new setup deletes same owner's old setups with 24h expiry swept + Durable Object alarm deletes expired setup/speaker/result without a request, trial guard checks token+size before capped body read, Chairperson one short daf.name welcome exception; tolerant adapter default, DAF caps 200, advanced mock>=50 gate OFF by default for app parity with board-ready mock>=60 kept, silent-voice rule injected server-side as rules[0]). Real DAF gated behind OAuth + explicit sign-off; no credentials in code.",
+  "description": "UPSC JARVIS MCP interview prototype v0.2.3 (prepared, not yet deployed; live trial stays v0.2.1 until review - rebuild bundle before deploy). Fake-DAF trial at https://<worker-name>.<account-subdomain>.workers.dev/mcp (98/98 tests; Claude #130 fixes: integer score + non-empty transcript question enforced at save, new setup deletes same owner's old setups with 24h expiry swept + Durable Object alarm deletes expired setup/speaker/result without a request, trial guard checks token+size before capped body read, Chairperson one short daf.name welcome exception; greeting full-text rule (set_current_speaker question = exact full spoken text incl. welcome); tolerant adapter default, DAF caps 200, advanced mock>=50 gate OFF by default for app parity with board-ready mock>=60 kept, silent-voice rule injected server-side as rules[0]). Real DAF gated behind OAuth + explicit sign-off; no credentials in code.",
   "engines": {
     "node": ">=20"
   },
@@ -10,5 +10,5 @@
     "test": "node --test"
   },
   "type": "module",
-  "version": "0.2.2"
+  "version": "0.2.3"
 }
