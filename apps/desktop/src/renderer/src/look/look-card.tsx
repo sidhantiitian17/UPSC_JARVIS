@@ -7,6 +7,7 @@ import { LOOK_MESSAGES, type LookMessageKey } from '../i18n/screens/look'
 import { screenText } from '../i18n/screens/types'
 import { cn } from '../lib/utils'
 import { readTheme, type ThemeV2 } from '../mods/theme-profile'
+import { PictureRow } from './picture-row'
 
 type Mods = {
   profile: { theme: unknown }
@@ -133,6 +134,7 @@ export function LookCard(): React.JSX.Element {
           {msg(problem)}
         </p>
       )}
+      <PictureRow />
     </Card>
   )
 }

@@ -161,6 +161,7 @@ export function Shell(): React.JSX.Element {
             tabIndex={-1}
             className="shell-main relative min-h-0 min-w-0 flex-1 overflow-auto p-8 pt-1"
           >
+            <div aria-hidden className="look-band" />
             <SidecarStatus />
             <MiniPlayer />
             <OfflineBanner />
@@ -174,7 +175,9 @@ export function Shell(): React.JSX.Element {
             <BreakReminders gateOpen={gate.annotationsLocked} />
             {focusing && <LateNightNotice />}
             <ModSlot slot="band" />
-            <Outlet />
+            <div className="look-sheet">
+              <Outlet />
+            </div>
           </main>
           {panel.hidden && !free.active && (
             // Its own row under the screen, so it never covers a button. Gone while no timer runs.

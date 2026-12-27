@@ -15,8 +15,8 @@ describe('Kaanch rules a jsdom render cannot show', () => {
   })
 
   it('grows the sky under the white Today header with the first steps, with or without pictures', () => {
-    const start = css.indexOf("  [data-on='today'] {\n    background: linear-gradient(")
-    const plain = css.slice(start, css.indexOf("&[data-pictures~='kaanch'] [data-on='today']"))
+    const start = css.indexOf('  .look-backdrop {\n    background: linear-gradient(')
+    const plain = css.slice(start, css.indexOf("&[data-pictures~='kaanch'] .look-backdrop"))
     expect(plain.match(/\+ var\(--sky, 0px\)/g)).toHaveLength(3)
   })
 })
