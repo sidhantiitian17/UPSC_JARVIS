@@ -1,9 +1,12 @@
 # DAF alignment patch — ready for either decision (2026-12-27)
 
-Status: implemented locally (version 0.2.0), **not pushed, not
-deployed** - bundle prepared, see `deploy/BUNDLE-0.2.0.md`. Fake DAF
+Status: implemented locally (version 0.2.0; since superseded by
+0.2.1's Claude #130 fixes - see README), **not pushed, not
+deployed** - 0.2.0 bundle prepared, see `deploy/BUNDLE-0.2.0.md`
+(rebuild before deploy). Fake DAF
 only in tests; trial guard (`candidate:"fake"` only,
-`deploy/worker.js`) unchanged and re-pinned by test. Suite: 89/89
+`deploy/worker.js`) re-pinned by test (0.2.1: token+size checked
+before the capped body read). Suite: 95/95
 (`node --test`; was 76/76 before the alignment lane, 88/88 after it,
 +1 deploy-version test). Decisions landed 2026-12-27: tolerant adapter
 default (owner), length caps 200, advanced mock>=50 gate OFF by
@@ -51,7 +54,7 @@ those.
 - `src/app-contract.js` — `DAF_TEXT_MAX = 200` caps;
   `computePreparationLevel(basis, {requireMockForAdvanced = false})`
   (gate off by default, board-ready mock>=60 always).
-- `src/version.js` — `APP_VERSION = "0.2.0"` deploy identifier
+- `src/version.js` — `APP_VERSION = "0.2.1" (was 0.2.0 in this lane)` deploy identifier
   (`/health` + MCP `serverInfo`, pinned to `package.json`).
 - `src/http.js`, `src/tools.js` — wiring + warnings; save-tool
   description/schema cap aligned.

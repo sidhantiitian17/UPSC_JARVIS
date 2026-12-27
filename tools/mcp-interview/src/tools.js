@@ -184,6 +184,11 @@ async function getInterviewSetupInner(store, args, ctx) {
     // saved yet; an in-progress interview (speaker set, setup already
     // fetched) stays eligible so a reconnect/retry re-reads the same setup.
     const sessions = store.listSessions ? await store.listSessions() : [];
+    // Purge expired setups on sight (#130: 24h expiry must actually
+    // delete, not just hide - an old setup may carry a real daf.name).
+    for (const x of sessions) {
+      if (isExpiredAppSession(x)) await store.deleteSession(x.session_id);
+    }
     const candidates = sessions
       .filter((x) => x.app_setup && !isExpiredAppSession(x) &&
                      sessionOwnerId(x) === ctx.owner_id)
@@ -553,7 +558,8 @@ export const TOOL_DEFINITIONS = [
       "get_interview_setup; a missing or mismatched interview_id is " +
       "rejected. Include transcript turns (member/question/answer, at " +
       "most 60) and a scorecard with all four criteria once (facts, " +
-      "balance, ethics, structure; score 0-100, comment) plus a summary. " +
+      "balance, ethics, structure; INTEGER score 0-100, comment) plus a " +
+      "summary. Transcript questions must be non-empty. " +
       "If the setup carried preparation_level, assessment is also required: " +
       "assessed_preparation_level (the level the answers actually showed), " +
       "coverage_gaps[{subject, topic, severity, next_step}] (structured " +
@@ -574,7 +580,7 @@ export const TOOL_DEFINITIONS = [
             type: "object",
             properties: {
               member: { type: "string" },
-              question: { type: "string", maxLength: 500 },
+              question: { type: "string", minLength: 1, maxLength: 500 },
               answer: { type: "string", maxLength: 6000 },
             },
             required: ["member", "question", "answer"],
@@ -590,7 +596,7 @@ export const TOOL_DEFINITIONS = [
                 type: "object",
                 properties: {
                   id: { type: "string", enum: ["facts", "balance", "ethics", "structure"] },
-                  score: { type: "number", minimum: 0, maximum: 100 },
+                  score: { type: "integer", minimum: 0, maximum: 100 },
                   comment: { type: "string", maxLength: 600 },
                 },
                 required: ["id", "score", "comment"],

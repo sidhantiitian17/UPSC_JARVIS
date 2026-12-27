@@ -95,17 +95,23 @@ export const SILENT_VOICE_RULE =
   "ask the question directly (seedha sawal). Never announce, introduce " +
   "or explain a member/voice change: never say a member's number, name, " +
   "voice or role, never say who speaks next or that the voice changed, " +
-  "and never announce tool use. No introduction or welcome before the " +
-  "first question either - begin directly with the first question " +
-  "(seedha sawal), with no greeting, welcome or panel introduction. " +
-  "Speaker identity is conveyed ONLY via set_current_speaker (call it " +
-  "immediately before speaking each question); never state it aloud. " +
-  "The voice itself is the only cue to who is speaking.";
+  "and never announce tool use. One greeting exception: at the very " +
+  "start, the Chairperson may give one short welcome using the " +
+  "candidate's daf.name if present (once only), then the first " +
+  "question; the board may occasionally use the candidate's name " +
+  "mid-interview. No other greeting, welcome or panel introduction at " +
+  "any point. Speaker identity is conveyed ONLY via " +
+  "set_current_speaker (call it immediately before speaking each " +
+  "question); never state it aloud. The voice itself is the only cue " +
+  "to who is speaking.";
 export const SILENT_VOICE_SUMMARY =
   "Silent voice rule: switch voice silently and ask directly (seedha " +
-  "sawal); never announce member number/name/voice/role or tool use, " +
-  "no introduction/welcome before the first question; speaker identity " +
-  "ONLY via set_current_speaker, never aloud.";
+  "sawal); never announce member number/name/voice/role or tool use. " +
+  "One exception: the Chairperson may give one short welcome at the " +
+  "start using daf.name if present (once only) and the board may " +
+  "occasionally use the candidate's name mid-interview; no other " +
+  "greeting, welcome or panel introduction. Speaker identity ONLY " +
+  "via set_current_speaker, never aloud.";
 
 // Canonical agent rules for DAF/coverage/level. The app should include these
 // verbatim in setup.rules whenever it sends daf/syllabus_coverage/
@@ -559,7 +565,11 @@ function validateAssessment(assessment) {
 }
 
 // Result exactly as GET /app/result returns it. Unknown fields refused;
-// all four criteria once, 0..100; caps 60 turns / 500 / 6000 / 600 / 1500.
+// all four criteria once, INTEGER score 0..100 and non-empty transcript
+// question (Claude #130: the app may refuse a decimal score or an empty
+// question, which would lose a result the server had accepted - so both
+// are rejected here, at save time, where the agent can still fix them);
+// caps 60 turns / 500 / 6000 / 600 / 1500.
 // assessment is optional in general but REQUIRED when the setup carried
 // preparation_level (requireAssessment), so a calibrated interview always
 // reports back how the claimed level held up.
@@ -576,7 +586,7 @@ export function validateResult(body, interviewId, { requireAssessment = false } 
   arr(body.transcript, "result.transcript", 60).forEach((t, i) => {
     exactKeys(t, ["member", "question", "answer"], `result.transcript[${i}]`);
     str(t.member, `result.transcript[${i}].member`, 64);
-    str(t.question, `result.transcript[${i}].question`, 500, { allowEmpty: true });
+    str(t.question, `result.transcript[${i}].question`, 500); // non-empty (#130)
     str(t.answer, `result.transcript[${i}].answer`, 6000, { allowEmpty: true });
   });
   exactKeys(body.scorecard, ["criteria", "summary"], "result.scorecard");
@@ -590,8 +600,8 @@ export function validateResult(body, interviewId, { requireAssessment = false } 
     }
     if (seen.has(c.id)) fail(`result.scorecard.criteria: duplicate "${c.id}"`);
     seen.add(c.id);
-    if (typeof c.score !== "number" || !Number.isFinite(c.score) || c.score < 0 || c.score > 100) {
-      fail(`result.scorecard.criteria[${i}].score must be a number from 0 to 100`);
+    if (!Number.isInteger(c.score) || c.score < 0 || c.score > 100) {
+      fail(`result.scorecard.criteria[${i}].score must be an integer from 0 to 100`);
     }
     str(c.comment, `result.scorecard.criteria[${i}].comment`, 600, { allowEmpty: true });
   });
@@ -601,7 +611,12 @@ export function validateResult(body, interviewId, { requireAssessment = false } 
   return structuredClone(body);
 }
 
+// Every app setup expires 24h after it was PUT (#130). A setup with no
+// usable timestamp cannot prove it is within the day, so it counts as
+// expired too - an old setup (which may carry a real daf.name) must
+// never linger just because its timestamp is missing/corrupt.
 export const isExpiredAppSession = (session, nowMs = Date.now()) =>
   Boolean(session?.app_setup) &&
-  typeof session.app_setup_at_ms === "number" &&
-  nowMs - session.app_setup_at_ms > APP_TTL_MS;
+  (typeof session.app_setup_at_ms !== "number" ||
+    !Number.isFinite(session.app_setup_at_ms) ||
+    nowMs - session.app_setup_at_ms > APP_TTL_MS);

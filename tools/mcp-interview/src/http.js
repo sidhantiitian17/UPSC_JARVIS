@@ -232,6 +232,20 @@ export function createFetchHandler(store) {
         }
         const id = setup.interview_id;
         await serialized(async () => {
+          // Claude #130: an old setup may carry a real daf.name, so it
+          // must not persist. A new setup deletes every OTHER app setup
+          // of the same owner (with its speaker + results), and sweeps
+          // any owner's expired (>24h) setups while it is here.
+          if (store.listSessions) {
+            for (const old of await store.listSessions()) {
+              if (!old.app_setup || old.session_id === id) continue;
+              const sameOwner =
+                (old.owner_id ?? LOCAL_OWNER_ID) === auth.owner_id;
+              if (sameOwner || isExpiredAppSession(old)) {
+                await store.deleteSession(old.session_id);
+              }
+            }
+          }
           // A new setup replaces the old one and removes old speaker+result.
           await store.clearSpeakerAndResults(id);
           await store.putSession({

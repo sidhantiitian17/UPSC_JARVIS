@@ -110,9 +110,11 @@ test("save_interview_result: missing interview_id is rejected, correct id then s
 });
 
 test("save_interview_result: mismatched interview_id is rejected and saves nothing", async () => {
-  const { store, putSetup } = harness();
-  await putSetup(fakeSetup(ID_A1, "A1"));
-  await putSetup(fakeSetup(ID_B1, "B1"));
+  // Two owners: since #130 a second setup from the SAME owner deletes
+  // the first, so A and B setups must belong to different owners here.
+  const { store, putSetup } = harness(OWNER_ENV);
+  await putSetup(fakeSetup(ID_A1, "A1"), "fake-token-a");
+  await putSetup(fakeSetup(ID_B1, "B1"), "fake-token-b");
 
   // session_id names A, interview_id names B: refuse rather than guess.
   const crossed = await handleMcpMessage(store, call("save_interview_result",
@@ -177,21 +179,18 @@ test("get_interview_setup no-id: latest waiting setup of the same owner only", a
   assert.equal((await putSetup(fakeSetup(ID_A1, "x"), "fake-token-nope")).status, 401);
 });
 
-test("get_interview_setup no-id: completed setups are not waiting; earlier waiting one is next", async () => {
-  const { putSetup, mcp } = harness(OWNER_ENV);
+test("get_interview_setup no-id: completed setup is not waiting; old same-owner setup is gone (#130)", async () => {
+  const { store, putSetup, mcp } = harness(OWNER_ENV);
   await putSetup(fakeSetup(ID_A1, "A-first"), "fake-token-a");
   await putSetup(fakeSetup(ID_B1, "B-only"), "fake-token-b");
   await putSetup(fakeSetup(ID_A2, "A-latest"), "fake-token-a");
+  // #130: A's new setup deleted A's earlier one (it may carry a real
+  // daf.name) - there is no earlier waiting setup to fall back to.
+  assert.equal(await store.getSession(ID_A1), null);
 
-  // Finish A's latest; A's next no-id fetch falls back to A's earlier
-  // still-waiting setup, not to B's and not to the completed one.
+  // Finish A's latest: A has nothing waiting, B is unaffected.
   const saved = await mcp("save_interview_result", fakeResult(ID_A2), "fake-token-a");
   assert.equal(saved.body.result.isError, false);
-  const next = await mcp("get_interview_setup", {}, "fake-token-a");
-  assert.equal(next.body.result.structuredContent.interview_id, ID_A1);
-
-  // Finish that too: A has nothing waiting, B is unaffected.
-  await mcp("save_interview_result", fakeResult(ID_A1), "fake-token-a");
   const none = await mcp("get_interview_setup", {}, "fake-token-a");
   assert.equal(none.body.result.structuredContent.error, "SETUP_NOT_FOUND");
   const forB = await mcp("get_interview_setup", {}, "fake-token-b");

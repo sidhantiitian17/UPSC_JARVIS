@@ -1,14 +1,16 @@
 # Deploy runbook — fake-data trial on Cloudflare Workers (free)
 
-Status: **deployed** (2026-12-27). The project owner approved deploy 21:47 IST
+Status: **deployed** (2026-12-27). owner approved deploy 21:47 IST
 2026-12-26 (free Cloudflare Workers, fake DAF prototype first), created
 his free Cloudflare account, and the fake-DAF trial is live at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` (health verified `fake_data_only`;
 unauthenticated requests get 401; authenticated initialize/tools-list
-verified). Local suite: **89/89 tests**, local version **0.2.0**
-prepared but **not yet deployed** (bundle: `deploy/BUNDLE-0.2.0.md`;
-live `/health` has no `version` field = pre-0.2.0 build). Tolerant
-DAF alignment adapter is the default, approved by the project owner on
+verified). Local suite: **95/95 tests**, local version **0.2.1**
+prepared but **not yet deployed** (the `deploy/BUNDLE-0.2.0.md`
+bundle is superseded by 0.2.1's Claude #130 fixes - rebuild the
+bundle before deploying; live `/health` has no `version` field =
+pre-0.2.0 build). Tolerant
+DAF alignment adapter is the default, approved by owner on
 2026-12-27; DAF text caps 200; advanced mock>=50 gate OFF by default
 (Claude, 2026-12-27, app parity), board-ready mock>=60 gate kept;
 silent-voice rule injected server-side as `rules[0]`. **Real DAF
@@ -53,7 +55,7 @@ redeploys/rollback; the original blockers are recorded in
 ## Commands (from prototype dir, after login)
 
 ```sh
-npm test                                   # 89/89 prototype + deploy tests, all local
+npm test                                   # 95/95 prototype + deploy tests, all local
 npx wrangler@latest --version              # wrangler is not installed; npx fetches it
 npx wrangler login                         # browser OAuth — human approves (skip if API token)
 npx wrangler whoami                        # confirm correct account before deploying
@@ -74,7 +76,7 @@ Local dry check without any account: `npx wrangler dev` with a local
 
 ```sh
 BASE=https://<worker-name>.<account-subdomain>.workers.dev
-curl -s $BASE/health                       # 503 until secret set, then {"ok":true,"version":"0.2.0",...}
+curl -s $BASE/health                       # 503 until secret set, then {"ok":true,"version":"0.2.1",...}
 curl -s -X POST $BASE/mcp -H 'content-type: application/json' \
   -H "Authorization: Bearer <token>" -H 'mcp-protocol-version: 2025-06-18' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'

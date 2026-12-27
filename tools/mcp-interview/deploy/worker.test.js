@@ -47,7 +47,8 @@ test("trialGuard checks setup.candidate field directly: only \"fake\" passes, el
   const mk = (body, headers = {}) =>
     new Request("https://example.workers.dev/app/setup", {
       method: "PUT",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json",
+        authorization: `Bearer ${env.MCP_TEST_TOKEN}`, ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
   // "own" (real profile) rejected even if the body is full of the word fake:
@@ -83,7 +84,8 @@ test("trialGuard: fake candidate + unlabelled daf.name accepted; own/missing sti
   const mk = (body) =>
     new Request("https://example.workers.dev/app/setup", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json",
+        authorization: `Bearer ${env.MCP_TEST_TOKEN}` },
       body: JSON.stringify(body),
     });
   const daf = { name: "Aarav Sharma", home_state: "Example Pradesh (fake)" };

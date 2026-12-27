@@ -86,7 +86,9 @@ const CANONICAL = [
   /never announce[^.]*member/i,
   /member'?s number, name, voice or role/i,
   /never announce tool use/i,
-  /no introduction or welcome before the first question/i,
+  /chairperson may give one short welcome[^.]*daf\.name/i,
+  /occasionally use the candidate's name mid-interview/i,
+  /no other greeting, welcome or panel introduction/i,
   /seedha sawal/i,
   /speaker identity is conveyed ONLY via set_current_speaker/i,
 ];
@@ -125,7 +127,8 @@ test("silent-voice rule is summarised in tool descriptions + initialize instruct
     const desc = TOOL_DEFINITIONS.find((t) => t.name === name).description;
     assert.match(desc, /silently/i, name);
     assert.match(desc, /never announce member number\/name\/voice\/role/i, name);
-    assert.match(desc, /no introduction\/welcome before the first question/i, name);
+    assert.match(desc, /chairperson may give one short welcome[^.]*daf\.name/i, name);
+    assert.match(desc, /no other greeting/i, name);
     assert.match(desc, /seedha sawal/i, name);
     assert.match(desc, /ONLY via set_current_speaker/i, name);
   }
@@ -135,7 +138,8 @@ test("silent-voice rule is summarised in tool descriptions + initialize instruct
   });
   assert.match(init.result.instructions, /silently/i);
   assert.match(init.result.instructions, /never announce member number\/name\/voice\/role/i);
-  assert.match(init.result.instructions, /no introduction\/welcome before the first question/i);
+  assert.match(init.result.instructions, /chairperson may give one short welcome[^.]*daf\.name/i);
+  assert.match(init.result.instructions, /no other greeting/i);
   assert.match(init.result.instructions, /seedha sawal/i);
   assert.match(init.result.instructions, /ONLY via set_current_speaker/i);
 });

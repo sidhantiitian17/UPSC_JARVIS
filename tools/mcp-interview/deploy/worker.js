@@ -39,6 +39,7 @@
 // never from this file or wrangler.toml.
 
 import { createFetchHandler } from "../src/http.js";
+import { APP_MAX_BYTES } from "../src/app-contract.js";
 
 // Store interface (src/store.js) backed by Durable Object storage.
 // Values must be structured-cloneable plain objects — sessions, speaker
@@ -104,37 +105,138 @@ const json = (body, status) =>
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 
+// Bearer-token check mirroring src/http.js authContext (owner tokens
+// take precedence over the single test token; malformed/ambiguous config
+// fails closed). Duplicated here because the guard must decide BEFORE
+// reading the body (#130), while http.js only exports the full handler.
+function tokenMatches(given, expected) {
+  if (given.length !== expected.length) return false;
+  let diff = 0; // constant-time-ish compare
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+function bearerAccepted(request, env) {
+  const configuredOwner = env?.MCP_OWNER_ID;
+  if (configuredOwner !== undefined &&
+      (typeof configuredOwner !== "string" || configuredOwner.trim() === "" ||
+       configuredOwner.length > 128 || /[\u0000-\u001f\u007f]/.test(configuredOwner))) {
+    return false; // malformed owner config: fail closed, as http.js does
+  }
+  const given = request.headers.get("authorization") ?? "";
+  const bearer = given.startsWith("Bearer ") ? given.slice("Bearer ".length) : null;
+  if (bearer === null) return false;
+  const raw = env?.MCP_OWNER_TOKENS;
+  if (raw !== undefined && raw !== null && raw !== "") {
+    let parsed = raw;
+    if (typeof raw === "string") {
+      try { parsed = JSON.parse(raw); } catch { return false; }
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+    const seen = new Set();
+    let accepted = false;
+    for (const [ownerId, token] of Object.entries(parsed)) {
+      if (typeof ownerId !== "string" || ownerId.trim() === "" ||
+          typeof token !== "string" || token === "" || seen.has(token)) {
+        return false; // bad/ambiguous entry poisons the config
+      }
+      seen.add(token);
+      if (tokenMatches(bearer, token)) accepted = true;
+    }
+    return accepted;
+  }
+  const token = env?.MCP_TEST_TOKEN;
+  return Boolean(token) && tokenMatches(bearer, token);
+}
+
+// Read the body with a hard byte cap: stops (and cancels) as soon as
+// the cap is exceeded instead of buffering an unbounded body. Returns
+// the text, or null when over the cap. This consumes the original
+// request (reading a clone() while the original stays unread can stall
+// on tee backpressure for large bodies), so the caller rebuilds the
+// request from the returned text for the handler.
+async function readBodyCapped(request, maxBytes) {
+  if (!request.body?.getReader) {
+    const text = await request.text();
+    return new TextEncoder().encode(text).length > maxBytes ? null : text;
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 // Trial guards, applied before the request reaches the prototype handler.
-// Returns a Response to short-circuit, or null to proceed. Exported for tests.
-export async function trialGuard(request, env) {
+// Returns { response } to short-circuit, or { request } to proceed (the
+// request is rebuilt when the guard consumed the setup body - see
+// readBodyCapped). Order matters (Claude #130): for PUT /app/setup the
+// token and the size are checked FIRST; the body is read (capped at
+// APP_MAX_BYTES) only for an authenticated, in-size request, so an
+// unauthenticated caller can never make the worker buffer/parse a body.
+export async function trialGuardRequest(request, env) {
   const url = new URL(request.url);
   const hasAuth = Boolean(env?.MCP_OWNER_TOKENS || env?.MCP_TEST_TOKEN);
   if (!hasAuth) {
     // Never serve the open-localhost mode on a public workers.dev URL.
-    return json(
+    return { response: json(
       { error: "trial not configured: set MCP_OWNER_TOKENS or MCP_TEST_TOKEN secret" },
       503,
-    );
+    ) };
   }
   if (url.pathname === "/app/setup" && request.method === "PUT") {
+    if (!bearerAccepted(request, env)) {
+      return { response: json({ error: "unauthorized" }, 401) };
+    }
+    if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {
+      return { response: json({ error: "request body too large" }, 413) };
+    }
+    const text = await readBodyCapped(request, APP_MAX_BYTES);
+    if (text === null) {
+      return { response: json({ error: "request body too large" }, 413) };
+    }
     let body = null;
     try {
-      body = await request.clone().json();
+      body = JSON.parse(text);
     } catch {
       body = null; // unparseable body has no candidate field -> 422 below
     }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         body.candidate !== "fake") {
-      return json(
+      return { response: json(
         {
           error:
             'fake-data trial only: setup.candidate must be "fake" (invented trial candidate). "own" (real profile) is not accepted on this endpoint and nothing was saved.',
         },
         422,
-      );
+      ) };
     }
+    // Body consumed above: hand the handler a rebuilt request with the
+    // exact same method/headers/body text.
+    return { request: new Request(request.url, {
+      method: request.method, headers: request.headers, body: text,
+    }) };
   }
-  return null;
+  return { request };
+}
+
+// Compatibility wrapper (existing tests/callers): Response to
+// short-circuit, or null to proceed. The DO fetch below uses
+// trialGuardRequest so it receives the rebuilt setup request.
+export async function trialGuard(request, env) {
+  const { response } = await trialGuardRequest(request, env);
+  return response ?? null;
 }
 
 export class InterviewTrialDO {
@@ -144,9 +246,9 @@ export class InterviewTrialDO {
   }
   async fetch(request) {
     try {
-      const blocked = await trialGuard(request, this.env);
-      if (blocked) return blocked;
-      return await this.handler(request, this.env);
+      const guarded = await trialGuardRequest(request, this.env);
+      if (guarded.response) return guarded.response;
+      return await this.handler(guarded.request, this.env);
     } catch {
       // Generic only, and deliberately not logged: an exception message
       // could echo setup/DAF content, and trial daf.name may be the

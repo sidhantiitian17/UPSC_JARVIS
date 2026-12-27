@@ -337,13 +337,15 @@ test("adapter is idempotent and never repairs sensitive/unknown fields", () => {
 test("trial guard stays: candidate own still 422, adapter never touches it", async () => {
   const env = { MCP_TEST_TOKEN: "invented-test-token" };
   const own = new Request("http://local/app/setup", {
-    method: "PUT", headers: { "content-type": "application/json" },
+    method: "PUT", headers: { "content-type": "application/json",
+      authorization: `Bearer ${env.MCP_TEST_TOKEN}` },
     body: JSON.stringify(setupWith({ candidate: "own" })),
   });
   const blocked = await trialGuard(own, env);
   assert.equal(blocked.status, 422);
   const fake = new Request("http://local/app/setup", {
-    method: "PUT", headers: { "content-type": "application/json" },
+    method: "PUT", headers: { "content-type": "application/json",
+      authorization: `Bearer ${env.MCP_TEST_TOKEN}` },
     body: JSON.stringify(setupWith()),
   });
   assert.equal(await trialGuard(fake, env), null);

@@ -4,10 +4,14 @@ Status (2026-12-27): **fake-DAF trial deployed** at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` on owner's free Cloudflare account
 (subdomain `<account-subdomain>.workers.dev`); health verified
 `fake_data_only`, unauthenticated requests get 401. Local suite:
-**89/89 tests**, local version **0.2.0** (`src/version.js`; prepared,
+**95/95 tests**, local version **0.2.1** (`src/version.js`; prepared,
 **not yet deployed** - live `/health` has no `version` field, i.e.
-pre-0.2.0). The tolerant DAF alignment adapter is the default,
-approved by the project owner on 2026-12-27; advanced mock>=50 gate OFF by
+pre-0.2.0; 0.2.0 bundle superseded by the Claude #130 fixes in
+0.2.1: integer score + non-empty transcript question at save,
+same-owner old-setup deletion + swept 24h expiry, trial guard
+token/size before capped body read, Chairperson daf.name welcome
+exception). The tolerant DAF alignment adapter is the default,
+approved by owner on 2026-12-27; advanced mock>=50 gate OFF by
 default (Claude, 2026-12-27, app parity), board-ready mock>=60 kept. **Real DAF/scores remain gated:**
 OAuth, consent, owner-scoping, TTL purge, CORS and explicit
 owner+project-lead sign-off are all still required before any real DAF.
@@ -145,7 +149,7 @@ strict validators. Canonical stored shapes are unchanged; the
 alternative shape normalizes with `{code, field}` warnings (never
 values). Defaulted gap severity/next_step are placeholders, not
 assessment. Trial guard untouched. Tolerant mode is the default,
-approved by the project owner on 2026-12-27 (strict mode remains a one-line
+approved by owner on 2026-12-27 (strict mode remains a one-line
 flip at each wiring site if ever wanted).
 
 Privacy: a real DAF is personal data. `candidate:"own"` setups are
@@ -175,7 +179,7 @@ error. Real DAF (`"own"`) only after the trial passes.
 1. Local skeleton + tests — **done** (89/89 at local 0.2.0).
 2. Fake-DAF trial deploy — **done 2026-12-27** (pre-0.2.0 build)
    (`https://<worker-name>.<account-subdomain>.workers.dev/mcp`); tolerant adapter default
-   approved by the project owner 2026-12-27. 0.2.0 bundle prepared
+   approved by owner 2026-12-27. 0.2.0 bundle prepared
    (`deploy/BUNDLE-0.2.0.md`), redeploy pending approval; verify via
    `/health` `version` after deploy.
 3. Test 1 (mid-call tool latency) + Test 2 (per-member voices, Hindi/Hinglish)
