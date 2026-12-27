@@ -85,4 +85,27 @@ describe('usePageTime', () => {
     unmount()
     expect(post.mock.calls.at(-1)![0].body.ms).toBe(20_000)
   })
+
+  it('does not drop backed-up time over one report cap after a long outage', async () => {
+    let failing = true
+    let credited = 0
+    post.mockImplementation(async (req: { body: { ms: number } }) => {
+      if (failing) return { status: 500, body: null }
+      credited += req.body.ms
+      return { status: 200, body: { credited_ms: req.body.ms } }
+    })
+    const { unmount } = start()
+    // Three minutes of reading while every report fails (input keeps it active).
+    for (let minute = 0; minute < 3; minute++) {
+      await vi.advanceTimersByTimeAsync(60_000)
+      window.dispatchEvent(new Event('pointermove'))
+    }
+    failing = false
+    await vi.advanceTimersByTimeAsync(40_000)
+    unmount()
+    // About 220s was read; one report may carry at most 120s, so the rest
+    // must follow in later reports instead of being discarded.
+    expect(credited).toBeGreaterThanOrEqual(215_000)
+    expect(credited).toBeLessThanOrEqual(220_000)
+  })
 })
