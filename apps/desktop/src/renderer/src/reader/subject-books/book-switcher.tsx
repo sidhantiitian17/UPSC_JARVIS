@@ -91,7 +91,7 @@ export function BookSwitcher({
   return (
     <div
       ref={box}
-      className="relative"
+      className="button-menu-scope"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation()
@@ -100,6 +100,7 @@ export function BookSwitcher({
       }}
     >
       <Button
+        className="button-menu-button"
         aria-expanded={open}
         aria-controls={listId}
         disabled={disabled}
@@ -116,7 +117,7 @@ export function BookSwitcher({
           id={listId}
           role="group"
           aria-label={editing ? txt('chooseBooks') : txt('listLabel')}
-          className="absolute right-0 top-full z-20 mt-1 max-h-[70vh] w-[min(26rem,90vw)] overflow-auto rounded-card border border-line bg-surface p-2 shadow-lg"
+          className="button-menu z-20 w-[min(26rem,90vw)] overflow-auto rounded-card border border-line bg-surface p-2 shadow-lg"
         >
           {editing ? (
             <ShelfForm

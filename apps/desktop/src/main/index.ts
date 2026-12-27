@@ -9,6 +9,7 @@ import {
   Tray,
   Menu,
   Notification,
+  screen,
   session,
   protocol,
   type WebContents,
@@ -79,7 +80,7 @@ import { isTrustedSender } from './trusted-sender'
 import { startMainExtensions } from './extensions'
 import { createPermissionGrants } from './permission-grants'
 import { exactOwner, existingPermissionAllowed, sameAppDocument } from './microphone-permission'
-import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
+import { isAllowedExternalUrl, secureWebPreferences, windowSize } from './window-options'
 import {
   createModHandler,
   guardModFrames,
@@ -313,10 +314,7 @@ function assertTrusted(frameUrl: string | undefined): void {
 function createWindow(): void {
   focusGuardRef?.start()
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 1100,
-    minHeight: 700,
+    ...windowSize(screen.getPrimaryDisplay().workAreaSize),
     show: false,
     title: 'UPSC JARVIS',
     autoHideMenuBar: true,
