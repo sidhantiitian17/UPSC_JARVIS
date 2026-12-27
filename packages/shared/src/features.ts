@@ -53,6 +53,7 @@ type Bounds = { x: number; y: number; width: number; height: number }
 export type FocusBrowserApi = {
   breakTime: (action?: 'start' | 'end') => Promise<{ remaining: number; cooldown: number }>
   onShorts: (listener: () => void) => () => void
+  onBreakEnded: (listener: () => void) => () => void
   /** Escape pressed inside the open page, which the app's own window cannot see. */
   onEscape: (listener: () => void) => () => void
   open: (

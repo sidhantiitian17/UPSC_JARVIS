@@ -203,3 +203,17 @@ def test_cancel_marks_skipped_without_tags(ctx):
     r = client.post(f"/sessions/{sid}/cancel", headers=H)
     assert r.status_code == 200 and r.json()["status"] == "skipped" and r.json()["tags"] == []
     assert client.get("/sessions/active", headers=H).json() is None and llm.calls == []
+
+
+def test_oversized_ids_and_tag_names_are_refused_not_a_server_error(ctx):
+    client, doc, *_ = ctx
+    huge = 10**30  # beyond SQLite's 64-bit integers
+    assert (
+        client.post("/sessions", headers=H, json={"document_id": doc, "start_chunk_id": huge}).status_code
+        == 422
+    )
+    assert client.post(f"/sessions/{huge}/cancel", headers=H).status_code == 422
+    assert client.get("/sessions", headers=H, params={"document_id": huge}).status_code == 422
+    sid = start(client, doc).json()["id"]
+    assert client.post(f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": huge}).status_code == 422
+    assert client.put(f"/sessions/{sid}/tags", headers=H, json={"node_ids": ["x" * 201]}).status_code == 422

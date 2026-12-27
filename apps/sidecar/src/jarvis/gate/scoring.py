@@ -271,6 +271,13 @@ def _finish_gate(conn: sqlite3.Connection, session_id: int) -> dict:
 def skip_gate(
     conn: sqlite3.Connection, session_id: int, today: date | None = None, penalty: bool = True
 ) -> dict:
+    # Result, closed session and penalty are one award, like finish_gate: a
+    # failed write must leave the gate open and the skip retryable.
+    with transaction(conn):
+        return _skip_gate(conn, session_id, today, penalty)
+
+
+def _skip_gate(conn: sqlite3.Connection, session_id: int, today: date | None, penalty: bool) -> dict:
     session = _require_session(conn, session_id)
     if session["status"] != "gate":
         raise SessionConflict(session_id, "This session has no open recall gate to skip.")

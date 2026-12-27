@@ -444,3 +444,103 @@ def test_pending_review_is_scrubbed_but_real_manual_source_binding_survives(tmp_
     not_created = tmp_path / "refuse.db"
     assert restore(forged_archive, not_created).returncode != 0
     assert not not_created.exists()
+
+
+def test_publish_falls_back_to_exclusive_copy_without_hard_links(tmp_path, monkeypatch):
+    """FAT/exFAT USB drives have no hard links; a backup there must still be written."""
+    staged = tmp_path / "staged.zip"
+    staged.write_bytes(b"private backup bytes")
+    output = tmp_path / "usb" / "backup.zip"
+    output.parent.mkdir()
+
+    def no_links(*_args):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(study_backup.os, "link", no_links)
+    study_backup._publish(staged, output, database=False)
+    assert output.read_bytes() == b"private backup bytes"
+    # The fallback still never overwrites.
+    with pytest.raises(study_backup.BackupError):
+        study_backup._publish(staged, output, database=False)
+    assert output.read_bytes() == b"private backup bytes"
+
+
+def test_publish_takes_back_a_partial_fallback_copy(tmp_path, monkeypatch):
+    staged = tmp_path / "staged.zip"
+    staged.write_bytes(b"private backup bytes")
+    output = tmp_path / "backup.zip"
+    monkeypatch.setattr(
+        study_backup.os, "link", lambda *_a: (_ for _ in ()).throw(PermissionError(1, "no links"))
+    )
+
+    def fail_copy(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(study_backup.shutil, "copyfileobj", fail_copy)
+    with pytest.raises(OSError, match="disk full"):
+        study_backup._publish(staged, output, database=False)
+    assert not output.exists()
+
+
+def test_missing_destination_folder_is_a_clear_refusal(tmp_path):
+    gone = tmp_path / "deleted" / "backup.zip"
+    with pytest.raises(study_backup.BackupError, match="folder that exists"):
+        study_backup.create_backup(tmp_path / "jarvis.db", gone)
+    with pytest.raises(study_backup.BackupError, match="folder that exists"):
+        study_backup.restore_backup(tmp_path / "backup.zip", tmp_path / "deleted" / "new.db")
+    assert not (tmp_path / "deleted").exists()
+def test_device_consent_is_not_exported_and_legacy_consent_is_scrubbed_on_restore(tmp_path):
+    source = tmp_path / "source"
+    TestClient(create_app(TOKEN, data_dir=source))
+    consent = "c" * 64
+    grant = "d" * 32
+    with sqlite3.connect(source / "jarvis.db") as conn:
+        conn.execute(
+            "insert into setting values ('study_ai_policy_v1',?)",
+            (json.dumps({"mode": "online", "consent": consent, "daily_limits": {"p": 3}}),),
+        )
+        conn.execute(
+            "insert into setting values ('ca_live_fetch_v1',?)",
+            (json.dumps({"sources": {"pib": {"grant": grant, "feed_url": "https://example.test/feed"}}}),),
+        )
+    archive = tmp_path / "study.zip"
+    study_backup.create_backup(source / "jarvis.db", archive)
+    payload = contents(archive)["jarvis.db"]
+    assert consent.encode() not in payload and grant.encode() not in payload
+    assert b"ca_live_fetch_v1" not in payload
+
+    restored = tmp_path / "restored.db"
+    study_backup.restore_backup(archive, restored)
+    with sqlite3.connect(restored) as conn:
+        policy = json.loads(
+            conn.execute("select value_json from setting where key='study_ai_policy_v1'").fetchone()[0]
+        )
+        assert policy["consent"] is None and policy["mode"] == "local"
+        assert policy["daily_limits"] == {"p": 3}
+        assert conn.execute("select count(*) from setting where key='ca_live_fetch_v1'").fetchone()[0] == 0
+
+    # An archive made before this scrub existed still restores, with consent retired.
+    layers = contents(archive)
+    legacy_db = tmp_path / "legacy.db"
+    legacy_db.write_bytes(layers["jarvis.db"])
+    with sqlite3.connect(legacy_db) as conn:
+        conn.execute(
+            "update setting set value_json=? where key='study_ai_policy_v1'",
+            (json.dumps({"mode": "online", "consent": consent, "daily_limits": {"p": 3}}),),
+        )
+        conn.execute(
+            "insert into setting values ('ca_live_fetch_v1',?)",
+            (json.dumps({"sources": {"pib": {"grant": grant}}}),),
+        )
+    layers["jarvis.db"] = legacy_db.read_bytes()
+    layers["manifest.json"] = make_manifest(layers["manifest.json"], layers["jarvis.db"])
+    legacy = tmp_path / "legacy.zip"
+    repack(legacy, **layers)
+    legacy_out = tmp_path / "legacy-restored.db"
+    study_backup.restore_backup(legacy, legacy_out)
+    with sqlite3.connect(legacy_out) as conn:
+        policy = json.loads(
+            conn.execute("select value_json from setting where key='study_ai_policy_v1'").fetchone()[0]
+        )
+        assert policy["consent"] is None and policy["mode"] == "local"
+        assert conn.execute("select count(*) from setting where key='ca_live_fetch_v1'").fetchone()[0] == 0

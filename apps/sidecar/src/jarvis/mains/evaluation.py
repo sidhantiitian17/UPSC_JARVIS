@@ -393,8 +393,14 @@ def combine_parts(parts: list[str], ratings: list[dict[str, int]]) -> dict[str, 
     combined = {}
     for key in ids:
         rated = [(len(p.split()), r[key]) for p, r in zip(parts, ratings, strict=True) if key in r]
-        size = sum(words for words, _ in rated) or 1
-        combined[key] = sum(words * value for words, value in rated) / size
+        size = sum(words for words, _ in rated)
+        # Parts with no words (blank or punctuation-only chunks) still carry a rating;
+        # average those plainly instead of collapsing the criterion to zero.
+        combined[key] = (
+            sum(words * value for words, value in rated) / size
+            if size
+            else sum(value for _, value in rated) / len(rated)
+        )
     return combined
 
 

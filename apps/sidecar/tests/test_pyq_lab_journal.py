@@ -154,3 +154,16 @@ def test_full_mock_result_is_stored_and_old_attempts_stay_unchanged(client):
 def test_malformed_mock_result_is_refused(client, mock):
     state = filled(client) | {"history": [{**ATTEMPT, "mock": mock}]}
     assert client.put(PATH, json=state).status_code == 422
+
+
+def test_duplicate_ids_and_blank_notes_are_normalised(client):
+    state = filled(client) | {
+        "saved": ["q1", "q1", "q2"],
+        "notes": {"q1": "  ", "q3": "Check the passage"},
+        "history": [{**ATTEMPT, "ids": ["q1", "q1", "q2"]}],
+    }
+    assert client.put(PATH, json=state).status_code == 200
+    stored = client.get(PATH).json()
+    assert stored["saved"] == ["q1", "q2"]
+    assert stored["notes"] == {"q3": "Check the passage"}
+    assert stored["history"][0]["ids"] == ["q1", "q2"]

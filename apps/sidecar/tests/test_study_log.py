@@ -174,6 +174,26 @@ def test_date_filter_uses_local_days(ctx):  # noqa: F811
     assert log(client, last_day="9999-12-31")["total"] == 1
 
 
+def test_extreme_date_filter_days_do_not_crash(ctx, monkeypatch):  # noqa: F811
+    import time
+
+    if not hasattr(time, "tzset"):
+        pytest.skip("needs a POSIX timezone switch")
+    client, doc, *_ = ctx
+    finish(client, doc)
+    monkeypatch.setenv("TZ", "Asia/Kolkata")  # ahead of UTC: year 1 and year 9999 overflow
+    time.tzset()
+    try:
+        assert log(client, first_day="0001-01-01")["total"] == 1
+        assert log(client, first_day="9999-12-31")["total"] == 0
+        assert log(client, last_day="9999-12-31")["total"] == 1
+        out = client.get("/sessions/export", headers=H, params={"first_day": "0001-01-01"}).json()
+        assert out["sessions"] == 1
+    finally:
+        monkeypatch.delenv("TZ", raising=False)
+        time.tzset()
+
+
 def test_csv_has_every_matching_session_and_no_formulas(ctx):  # noqa: F811
     client, doc, *_ = ctx
     finish(client, doc)
@@ -208,3 +228,13 @@ def test_retag_replaces_topics_only_for_finished_sessions(ctx):  # noqa: F811
     client.post(f"/sessions/{running}/cancel", headers=H)
     assert retag(running).status_code == 409
     assert log(client, result="cancelled")["sessions"][0]["topics"] == []
+
+
+def test_csv_empty_book_and_topics_stay_empty(ctx):  # noqa: F811
+    client, doc, *_ = ctx
+    sid = start(client, doc).json()["id"]
+    client.post(f"/sessions/{sid}/cancel", headers=H)  # no topics
+    client.app.state.jarvis.conn.execute("update document set title=''")
+    out = client.get("/sessions/export", headers=H).json()
+    rows = list(csv.DictReader(io.StringIO(out["csv"])))
+    assert rows[0]["book"] == "" and rows[0]["topics"] == ""
