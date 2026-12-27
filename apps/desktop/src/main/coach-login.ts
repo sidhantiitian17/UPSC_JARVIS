@@ -131,6 +131,10 @@ export function createLoginReminder(deps: LoginDeps): LoginController {
       if (item) {
         deps.setOwned(false)
         uncertainWrite = own() !== null
+      } else {
+        // Verified: nothing of ours is registered, so an earlier write that
+        // could not be confirmed left nothing behind to clean up.
+        uncertainWrite = false
       }
       return cleared && !uncertainWrite && own() === null
     } catch {

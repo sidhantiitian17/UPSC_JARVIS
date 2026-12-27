@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'fs'
+import { mkdtempSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
@@ -67,6 +67,17 @@ describe('secret store (Electron safeStorage; never plaintext)', () => {
     expect(createSecretStore({ dir, safeStorage: fakeSafeStorage() }).getAll()).toEqual({
       gemini_key: 'v'
     })
+  })
+
+  it('keeps an unreadable file aside instead of destroying it on the next save', () => {
+    const dir = newDir()
+    writeFileSync(join(dir, 'secrets.json'), '{"version":1,"items":{"gemini_key":"ENC-partial')
+    const s = createSecretStore({ dir, safeStorage: fakeSafeStorage() })
+    s.set('omniroute_key', 'v2')
+    const kept = readdirSync(dir).filter((name) => name.startsWith('secrets.unreadable-'))
+    expect(kept).toHaveLength(1)
+    expect(readFileSync(join(dir, kept[0]), 'utf-8')).toContain('ENC-partial')
+    expect(s.getAll()).toEqual({ omniroute_key: 'v2' })
   })
 
   it('treats a corrupt file as empty instead of crashing', () => {

@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { join } from 'path'
 
@@ -29,18 +30,32 @@ export function createSecretStore({
 } {
   const file = join(dir, 'secrets.json')
 
-  const load = (): Items => {
+  const parse = (): Items | null => {
+    if (!existsSync(file)) return {}
     try {
-      if (!existsSync(file)) return {}
       const raw = JSON.parse(readFileSync(file, 'utf-8'))
       if (!raw || typeof raw.items !== 'object' || !raw.items || Array.isArray(raw.items))
-        return {}
+        return null
       return Object.fromEntries(
         Object.entries(raw.items).filter(([, value]) => typeof value === 'string')
       ) as Items
     } catch {
-      return {}
+      return null
     }
+  }
+
+  const load = (): Items => parse() ?? {}
+
+  /** A save must never silently destroy an unreadable file: keep it aside for recovery first. */
+  const loadForWrite = (): Items => {
+    const items = parse()
+    if (items !== null) return items
+    let kept = ''
+    do {
+      kept = join(dir, `secrets.unreadable-${Date.now()}-${randomBytes(4).toString('hex')}.json`)
+    } while (existsSync(kept))
+    renameSync(file, kept)
+    return {}
   }
 
   const save = (items: Items): void => {
@@ -56,13 +71,13 @@ export function createSecretStore({
       if (typeof value !== 'string' || value.length === 0 || value.length > 4096)
         throw new Error('invalid secret value')
       if (!safeStorage.isEncryptionAvailable()) throw new Error('encryption-unavailable')
-      const items = load()
+      const items = loadForWrite()
       items[name] = safeStorage.encryptString(value).toString('base64')
       save(items)
     },
     delete(name) {
       if (!isValidSecretName(name)) throw new Error('invalid secret name')
-      const items = load()
+      const items = loadForWrite()
       delete items[name]
       save(items)
     },
