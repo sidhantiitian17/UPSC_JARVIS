@@ -303,11 +303,13 @@ it('exits and refuses fullscreen when a gate locks the background or a break exp
   refresh()
   expect(pane).not.toHaveClass('fixed')
   expect(wayBack()).toBeNull()
+  expect(screen.getByRole('button', { name: 'Full screen' })).toBeDisabled()
   fireEvent.keyDown(window, { key: 'F11' })
   act(() => page.f11())
   expect(pane).not.toHaveClass('fixed')
   flags.gateLocked = false
   refresh()
+  expect(screen.getByRole('button', { name: 'Full screen' })).toBeEnabled()
   fireEvent.keyDown(window, { key: 'F11' })
   expect(pane).toHaveClass('fixed')
   flags.timerExpired = true

@@ -6,7 +6,11 @@ import type { FullPage } from './use-full-page'
 
 export function FullScreenButton({ full }: { full: FullPage }): React.JSX.Element {
   const t = useBrowserCopy()
-  return <Button onClick={full.enter}>{t('fullScreen')}</Button>
+  return (
+    <Button disabled={!full.canEnter} onClick={full.enter}>
+      {t('fullScreen')}
+    </Button>
+  )
 }
 
 /** The one line that stays above the page: what is open, the study timer and the way back. */

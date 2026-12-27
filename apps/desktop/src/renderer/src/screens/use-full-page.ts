@@ -9,6 +9,7 @@ export const FULL_PANE =
 
 export type FullPage = {
   active: boolean
+  canEnter: boolean
   enter: (event: MouseEvent<HTMLButtonElement>) => void
   leave: () => void
 }
@@ -77,5 +78,5 @@ export function useFullPage(
       if (back?.isConnected && !back.closest('[inert], [hidden]')) back.focus()
     }
   }, [active, leave, onEscape])
-  return { active: active && allowed, enter, leave }
+  return { active: active && allowed, canEnter: allowed, enter, leave }
 }
