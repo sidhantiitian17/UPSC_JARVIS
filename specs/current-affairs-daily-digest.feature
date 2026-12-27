@@ -12,6 +12,7 @@ Feature: A daily news digest worth 35 minutes
     Given two publishers carry almost the same headline on one day
     Then one story is shown with every original headline and link under it
     But headlines with different numbers, different names or opposite verdicts stay apart
+    And the same number written with Indian digit grouping or a trailing decimal zero is the same number
     And no saved headline is changed or removed
 
   Scenario: Score relevance with rules

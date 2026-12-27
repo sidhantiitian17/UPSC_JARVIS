@@ -150,6 +150,26 @@ def head(title, n=0, summary=None):
         ("Heavy rain alert today on Kerala coast", "Heavy rain alert today on Assam coast", False),
         ("India, Japan hold new talks round on trade", "India, Japan hold new talks round on defence", False),
         ("India and Oman pact", "India and Oman pact on fish", False),  # too short to be sure
+        (
+            "Centre approves 1,00,000 crore railway station redevelopment programme",
+            "Centre approves 100000 crore railway station redevelopment programme",
+            True,
+        ),
+        (
+            "Inflation eases to 4.5 percent in November on food prices",
+            "Inflation eases to 4.50 percent in November on food prices",
+            True,
+        ),
+        (
+            "Centre approves 1,00,000 crore railway station redevelopment programme",
+            "Centre approves 100001 crore railway station redevelopment programme",
+            False,
+        ),
+        (
+            "कैबिनेट ने ५०० करोड़ रुपये की हरित हाइड्रोजन योजना मंजूर की",
+            "कैबिनेट ने 500 करोड़ रुपये की हरित हाइड्रोजन योजना मंजूर की",
+            True,
+        ),
     ],
 )  # fmt: skip
 def test_near_duplicates(first, second, same):
