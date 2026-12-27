@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import stat
@@ -37,6 +38,7 @@ _TEXT_LIMIT = 2_000_000
 _PAGE_PIXELS = 24_000_000
 _OCR_DEADLINE_SECONDS = 300
 _OCR_REGION_SECONDS = 25
+_OCR_MIN_RENDER_DPI = 180
 _OCR_TSV_LIMIT = 4_000_000
 _YEAR_RANGE = range(2016, 2027)
 _QUESTION = re.compile(r"^(?:[Qq]\.?\s*)?([0-9०-९]{1,3})[.)।]\s+(\S.*)$")
@@ -146,14 +148,28 @@ def _ocr_parts(page, exe: str, language: str, deadline: float) -> list[str | _Un
     """OCR gutter-cut regions in reading order, preserving failures as barriers."""
     if monotonic() >= deadline:
         return [_Unread("ocr_budget_exhausted")]
+    # Keep normal scans at the established DPI, but for oversized physical
+    # page canvases choose the highest bounded DPI, not a larger pixel budget.
+    # Round each raster stage upwards to budget before allocating the image.
     try:
-        w, h = (round(coord * OCR_DPI / 72 * OCR_SCALE) + 2 * OCR_BORDER for coord in (page.width, page.height))
+        width, height = float(page.width), float(page.height)
+        if not all(math.isfinite(v) and v > 0 for v in (width, height)):
+            return [_Unread("ocr_page_geometry")]
+        dpi = None
+        for candidate in range(OCR_DPI, _OCR_MIN_RENDER_DPI - 1, -1):
+            raw_w, raw_h = (math.ceil(v * candidate / 72) for v in (width, height))
+            w, h = (math.ceil(v * OCR_SCALE) + 2 * OCR_BORDER for v in (raw_w, raw_h))
+            if raw_w * raw_h <= _PAGE_PIXELS and w * h <= _PAGE_PIXELS:
+                dpi = candidate
+                break
     except (TypeError, ValueError, OverflowError):
         return [_Unread("ocr_page_geometry")]
-    if w <= 2 * OCR_BORDER or h <= 2 * OCR_BORDER or w * h > _PAGE_PIXELS:
+    if dpi is None:
         return [_Unread("ocr_page_geometry")]
     try:
-        image = page.to_image(resolution=OCR_DPI).original
+        image = page.to_image(resolution=dpi).original
+        if min(image.size) <= 0 or image.width * image.height > _PAGE_PIXELS:
+            return [_Unread("ocr_page_geometry")]
         proposed = find_gutter(image)
         cut = _confirm_gutter(image) if proposed is not None else None
         if proposed is not None and cut is None:
@@ -190,7 +206,7 @@ def _ocr_parts(page, exe: str, language: str, deadline: float) -> list[str | _Un
                 proc = subprocess.run(
                     [
                         exe, str(png), "stdout", "-l", language, "--psm", "6",
-                        "--dpi", str(round(OCR_DPI * OCR_SCALE)), "tsv",
+                        "--dpi", str(round(dpi * OCR_SCALE)), "tsv",
                     ],
                     capture_output=True,
                     timeout=min(_OCR_REGION_SECONDS, remaining),

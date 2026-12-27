@@ -390,6 +390,7 @@ def test_ocr_timeout_marks_only_the_region_and_does_not_log_command(tmp_path, mo
     monkeypatch.setattr(local, "tsv_to_text", lambda tsv: "A fictional continuation")
     parts = local._ocr_parts(RasterPage(), "synthetic-ocr", "eng", local.monotonic() + 60)
     assert len(calls) == 2 and all(args[4] == "eng" for args in calls)
+    assert all(int(args[args.index("--dpi") + 1]) == round(local.OCR_DPI * local.OCR_SCALE) for args in calls)
     assert parts[0].reason == "ocr_timeout"
     assert parts[1] == "A fictional continuation"
 
@@ -454,3 +455,65 @@ def test_gutter_never_cuts_through_one_dark_pixel_in_a_tall_page():
     assert seam is not None
     assert seam != 200
     assert raster.crop((seam, 0, seam + 1, raster.height)).getextrema() == (255, 255)
+
+
+def test_adaptive_raster_accepts_large_but_bounded_page(monkeypatch):
+    from math import ceil
+
+    from PIL import Image
+
+    # Exercise the same geometry logic on a smaller synthetic raster.
+    monkeypatch.setattr(local, "_PAGE_PIXELS", 2_000_000)
+    resolutions = []
+    calls = []
+
+    class RasterPage:
+        width = 320
+        height = 400
+
+        def to_image(self, *, resolution):
+            resolutions.append(resolution)
+            size = tuple(ceil(v * resolution / 72) for v in (self.width, self.height))
+            return type("Rendered", (), {"original": Image.new("RGB", size, "white")})()
+
+    def run(args, **kwargs):
+        with Image.open(args[1]) as img:
+            assert img.width * img.height <= local._PAGE_PIXELS
+        calls.append(args)
+        return local.subprocess.CompletedProcess(args, 0, "synthetic TSV")
+
+    monkeypatch.setattr(local, "find_gutter", lambda image: None)
+    monkeypatch.setattr(local.subprocess, "run", run)
+    monkeypatch.setattr(local, "tsv_to_text", lambda tsv: "Fictional candidate")
+    assert local._ocr_parts(RasterPage(), "fake", "eng", local.monotonic() + 60) == ["Fictional candidate"]
+    assert len(resolutions) == 1 and 180 <= resolutions[0] < local.OCR_DPI
+    assert int(calls[0][calls[0].index("--dpi") + 1]) == round(resolutions[0] * local.OCR_SCALE)
+
+
+@pytest.mark.parametrize("width,height", [(float("nan"), 612), (612, float("inf")), (0, 612), (-1, 612), (10**10, 10**10)])
+def test_unusable_geometry_never_renders(width, height):
+    class RasterPage:
+        def to_image(self, *, resolution):
+            pytest.fail("invalid/over-limit geometry rendered")
+
+    page = RasterPage()
+    page.width, page.height = width, height
+    result = local._ocr_parts(page, "fake", "eng", local.monotonic() + 60)
+    assert len(result) == 1 and result[0].reason == "ocr_page_geometry"
+
+
+def test_unexpected_raster_size_rejected_before_ocr(monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(local, "_PAGE_PIXELS", 1_000_000)
+
+    class RasterPage:
+        width = 100
+        height = 100
+
+        def to_image(self, *, resolution):
+            return type("Rendered", (), {"original": Image.new("L", (1001, 1001), "white")})()
+
+    monkeypatch.setattr(local, "find_gutter", lambda image: pytest.fail("over-limit raster reached gutter"))
+    result = local._ocr_parts(RasterPage(), "fake", "eng", local.monotonic() + 60)
+    assert len(result) == 1 and result[0].reason == "ocr_page_geometry"
