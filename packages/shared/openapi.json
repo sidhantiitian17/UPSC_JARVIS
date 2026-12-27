@@ -2567,7 +2567,7 @@
           },
           "coverage_gaps": {
             "items": {
-              "maxLength": 300,
+              "maxLength": 1000,
               "minLength": 1,
               "type": "string"
             },
@@ -2589,7 +2589,7 @@
           },
           "strong_areas": {
             "items": {
-              "maxLength": 300,
+              "maxLength": 1000,
               "minLength": 1,
               "type": "string"
             },
