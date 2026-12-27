@@ -154,6 +154,31 @@ try {
   await win.getByLabel('Page number').press('Enter')
   await win.locator('.textLayer span', { hasText: 'Money Bills' }).waitFor()
   await showBooks()
+  // The toolbar wraps here, so the button stands beside the side panel (specs/side-panel.feature).
+  const inside = async (where) => {
+    const list = await win
+      .getByRole('group', { name: 'Same topic in the other books' })
+      .evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        const at = (x, y) => node.contains(document.elementFromPoint(x, y))
+        const whole =
+          at(box.left + 3, box.top + box.height / 2) &&
+          at(box.right - 3, box.top + box.height / 2) &&
+          at(box.left + box.width / 2, box.top + 3) &&
+          at(box.left + box.width / 2, box.bottom - 3)
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, whole }
+      })
+    assert(list.whole, `${where}: ${JSON.stringify(list)}`)
+  }
+  for (const [width, height] of [
+    [1264, 680],
+    [1084, 661],
+    [1092, 536],
+    [1366, 768]
+  ]) {
+    await win.setViewportSize({ width, height })
+    await inside(`${width} x ${height}`)
+  }
   await row(/Constitution Explained.*p\. 6 /s).waitFor()
   await row(/Governance Notes.*p\. 2 /s).waitFor()
   await row(/Indian Government Reader.*p\. 1 /s).waitFor()

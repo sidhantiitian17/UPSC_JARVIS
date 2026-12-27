@@ -1,7 +1,7 @@
 import { MiniPlayer } from './mini-player'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Maximize2 } from 'lucide-react'
+import { Maximize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { APP_NAME, SCREENS, type ScreenId } from '@jarvis/shared'
 import { SidecarStatus } from './components/sidecar-status'
 import { BackgroundProgressStrip } from './components/background-progress-strip'
@@ -11,6 +11,7 @@ import { BreakAfterGate } from './timer/break-after-gate'
 import { BreakReminders } from './timer/break-reminders'
 import { LateNightNotice } from './timer/late-night-notice'
 import { useDistractionFree } from './timer/distraction-free'
+import { useSidePanel } from './use-side-panel'
 import { useGate } from './gate/gate-host'
 import { Button } from './components/ui/button'
 import { SCREEN_META } from './screens'
@@ -77,6 +78,8 @@ export function Shell(): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
   const { locale, t } = useLocale()
   const free = useDistractionFree()
+  const panel = useSidePanel()
+  const PanelIcon = panel.hidden ? PanelLeftOpen : PanelLeftClose
   const gate = useGate()
   const { state: timer } = useTimer()
   const focusing = timer.status === 'running' && timer.kind === 'focus'
@@ -100,8 +103,16 @@ export function Shell(): React.JSX.Element {
           <TimerChip />
           <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
         </div>
+      ) : panel.hidden ? (
+        // Below a full-screen page (z-30), which shows the timer in its own bar.
+        <div className="fixed right-4 bottom-4 z-20 bg-surface">
+          <TimerChip />
+        </div>
       ) : (
-        <aside className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
+        <aside
+          id="side-panel"
+          className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4"
+        >
           <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
             {APP_NAME}
           </div>
@@ -119,11 +130,28 @@ export function Shell(): React.JSX.Element {
           </div>
         </aside>
       )}
+      <div className="relative flex min-w-0 flex-1">
+      {!free.active && (
+        // One button in one place, so it keeps the focus. It sits in the empty left margin of the screen.
+        <button
+          type="button"
+          lang={locale}
+          aria-label={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
+          title={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
+          aria-expanded={!panel.hidden}
+          aria-controls={panel.hidden ? undefined : 'side-panel'}
+          onClick={panel.toggle}
+          className="shell-panel-toggle absolute top-1 left-[2px] z-10 grid size-[28px] place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+        >
+          <PanelIcon aria-hidden size={18} />
+        </button>
+      )}
+      {/* relative: hidden text for screen readers must scroll with the page, not stretch the window */}
       <main
         id="main-content"
         ref={main}
         tabIndex={-1}
-        className="shell-main min-w-0 flex-1 overflow-auto p-8"
+        className="shell-main relative min-w-0 flex-1 overflow-auto p-8"
       >
         <SidecarStatus />
         <MiniPlayer />
@@ -137,6 +165,7 @@ export function Shell(): React.JSX.Element {
         <ModSlot slot="band" />
         <Outlet />
       </main>
+      </div>
       <ModSlot slot="side" />
     </div>
     </AgentProvider>
