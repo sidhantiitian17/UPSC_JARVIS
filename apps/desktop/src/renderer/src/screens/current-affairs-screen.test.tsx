@@ -558,5 +558,6 @@ it('switches the current affairs shelf to Hindi and back without changing source
   fireEvent.click(screen.getByRole('button', { name: 'Switch locale' }))
   expect(screen.getByRole('heading', { name: 'Current Affairs', level: 1 })).toBeVisible()
   expect(screen.getByText('1 saved, 0 duplicates, 1 skipped.')).toBeVisible()
-  expect(screen.getByRole('link', { name: ENTRY.title })).toHaveAttribute('href', ENTRY.url)
+  // The import reloads the shelf, so the link may be away for a moment on a slow machine.
+  expect(await screen.findByRole('link', { name: ENTRY.title })).toHaveAttribute('href', ENTRY.url)
 })
