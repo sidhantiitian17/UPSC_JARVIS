@@ -1,6 +1,6 @@
 # UPSC JARVIS — User Guide (Hinglish)
 
-> Ye guide **sirf wahi cheezein** batati hai jo default branch (`claude/gallant-volta-orla5n` @ `1861981`) par **code mein sach mein maujood hain**. Jo features abhi open PR ya branch par hain, unhe saaf alag se mark kiya gaya hai.
+> Guide ka original code audit `1861981` par tha. 2026-12-27 ki default source revision `2a899b07` ke liye [feature re-audit](FEATURE-REAUDIT.md) dekhein. Source code aur merged PR evidence poore app ke native Windows/7-day test ka proof nahi hain.
 
 ---
 
@@ -105,20 +105,20 @@ Focus Browser mein lecture search (`apps/sidecar/src/jarvis/lecture_search.py`) 
 
 ---
 
-## 5. Telegram Setup (Secrets Ready, Features In-Flight)
+## 5. Telegram Setup (Optional)
 
-Default branch (`1861981`) par **Telegram ke teen secret slots** already `safeStorage` mein validated hain (`apps/sidecar/src/jarvis/routers/settings.py`):
+Current source mein **Telegram ke teen secret slots** `safeStorage` mein validated hain (`apps/sidecar/src/jarvis/routers/settings.py`):
 
 | Secret Name | Format Check | Kis kaam ke liye |
 |---|---|---|
-| `telegram_api_id` | Digits (`1–12` chars) | Telegram library sync (in-flight, Claude lane) |
-| `telegram_api_hash` | 32 hex chars | Telegram library sync (in-flight, Claude lane) |
+| `telegram_api_id` | Digits (`1–12` chars) | Telegram library sync |
+| `telegram_api_hash` | 32 hex chars | Telegram library sync |
 | `telegram_bot_token` | `<digits>:<token>` | Phone nudges (`sendPlan` + quick MCQ polls) |
 
-**Current status (`1861981`):**
-- Default branch par sirf encrypted secret storage & validation hai.
-- **Phone nudges (M13.8):** Open **PR #32** (`antigravity/telegram-nudges-m13-8`) — default OFF, token `safeStorage`-only, IST daily scheduler.
-- **Telegram library (M10.3–M10.5):** Claude ki lane mein chal raha hai (protected-content bypass **nahi** hai).
+**Current source status:**
+- **Phone nudges (M13.8):** PR #32 merged; default OFF, token `safeStorage`-only, IST daily scheduler.
+- **Telegram library (M10.3–M10.5):** PR #42 merged; sign-in, channel selection aur material inbox available hain; PR #143 folder/publication guards bhi merged. Protected-content bypass **nahi** hai.
+- Real Telegram account, sync aur native Windows acceptance is audit mein test nahi hue. Sirf explicitly authorized material use karein.
 
 ---
 

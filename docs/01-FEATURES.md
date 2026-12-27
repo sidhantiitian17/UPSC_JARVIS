@@ -7,7 +7,9 @@
 - **Phase:** `P1`…`P10` = `agents/roadmap/PHASE_*.md`
 - **Difficulty:** 🟢 aasan · 🟡 medium · 🔴 mushkil/risky
 - **Kaise:** kaun si library/approach. Repo ka status `docs/02-REPO-BOM.md` mein hai.
-- **Status (`1861981` code audit, 166 features):** ✅ built `112` · 🟡 partial `29` · ⏳ open PR/branch `21` · ⬜ not yet on default `4`
+- **Historical status (PR #39; `1861981` audit, original 166 features):** ✅ built `112` · 🟡 partial `29` · ⏳ open PR/branch `21` · ⬜ not yet on default `4`
+
+**Current audit:** [Feature re-audit (2a899b07)](FEATURE-REAUDIT.md) checks the current 168 catalogue IDs, explains stale statuses and preserves the original baseline. Source evidence is not full runtime acceptance.
 
 **North Star:** *Verified Retained Minutes*: wo focused minutes jinke baad aapne recall test (≥70%) pass kiya. Time-on-app nahi, **yaad kitna raha**, ye asli metric hai (`docs/04-UX-STRATEGY.md`).
 
@@ -288,5 +290,5 @@
 ---
 
 ## Count
-- Kul features: **166** (16 modules; addendum shamil) · P0: 3 · P1–P2: 40 · P3: 34 · baaki P4–P10
+- Historical count: **166** (PR #39). Current catalogue: **168** unique IDs (original 166 plus M4.12 and M7.19); see the re-audit for current evidence.
 - Sabko ek saath mat banao. Phase 2 ka 7-din dogfood complete hone ke baad hi aage badho.
