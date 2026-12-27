@@ -97,14 +97,23 @@ _COMMON = frozenset(
     "which while will with without words would your example examples country question "
     "statement".casefold().split()
 )
+# Hindi-medium answers meet the same checks in Hindi (WU-P05-724): closing
+# words, cited Articles/figures and mentioned diagrams are recognised, and an
+# answer is never faulted for not reusing the other language's question words.
+_JUDGEMENT_HI = r"अतः|निष्कर्षतः|अंततः|कुल मिलाकर|आगे का रास्ता|चाहिए"
+_DIGITS = r"[0-9०-९]"
 _CLAIM = re.compile(
     r"\b(?:1[5-9]|20)\d\d\b|\d+(?:\.\d+)?\s*(?:%|per\s?cent|crore|lakh|million|billion|km|GW|MW)|"
     r"\b(?:Article|Section|Schedule|Amendment)s?\s+\d+|\b\d+(?:st|nd|rd|th)\b.{0,30}\bAmendment\b|"
     r"\b[A-Z][\w.]+(?:\s+[A-Z][\w.]+)*\s+(?:Committee|Commission|Report|Survey|Index|Act|Judgment|Case)\b|"
-    r"\baccording to\b",
+    r"\baccording to\b|"
+    rf"(?:अनुच्छेद|धारा|अनुसूची)\s*{_DIGITS}+|{_DIGITS}+(?:\.{_DIGITS}+)?\s*(?:%|प्रतिशत|करोड़|लाख)|"
+    rf"(?:1[5-9]|20){_DIGITS}{{2}}",
 )
 _VISUAL = re.compile(
-    r"\b(?:diagram|flow\s?-?chart|figure|map|sketch|table|graph|mind\s?map)s?\b|-->|→|\|.+\|", re.I
+    r"\b(?:diagram|flow\s?-?chart|figure|map|sketch|table|graph|mind\s?map)s?\b|-->|→|\|.+\||"
+    r"आरेख|रेखाचित्र|मानचित्र|तालिका|प्रवाह\s?चित्र|ग्राफ",
+    re.I,
 )
 _VISUAL_PLACE = re.compile(
     r"\b(?:stages?|steps?|process|cycle|types?|components?|factors?|pillars?|hierarchy|structure|regions?|"
@@ -141,6 +150,11 @@ def _with(pattern: str, pieces: list[str]) -> str | None:
 
 
 def missing_terms(prompt: str, answer: str) -> list[str]:
+    # A Hindi answer to an English question (or the reverse) cannot reuse the
+    # question's words; naming them all as missing would fault the medium.
+    if any(c.isalpha() for c in prompt) and any(c.isalpha() for c in answer):
+        if _is_latin(prompt) != _is_latin(answer):
+            return []
     asked = _DIRECTIVE.sub(" ", prompt)
     # The first letters are enough: "federal" answers "federalism".
     have = {w[:5] for w in re.findall(r"[^\W\d_]+", answer.casefold())}
@@ -260,7 +274,7 @@ def _shape(answer: str, pieces: list[str], blocks: list[str], kind: Kind) -> lis
             quote=max(sentences(longest) or [longest[:300]], key=lambda s: len(s.split())),
         )
     )
-    closes = _with(_JUDGEMENT, closing) if _is_latin(answer) else None
+    closes = _with(_JUDGEMENT if _is_latin(answer) else _JUDGEMENT_HI, closing)
     checks.append(
         AnswerCheck(
             dimension="conclusion",
