@@ -176,7 +176,7 @@ Every catalogue ID is retained below. For unchanged rows, a current tracked sour
 | M7.19 | Added later | `apps/sidecar/src/jarvis/routers/ext/topper_answers.py` | Later addition; links only |
 | M12.9 | ⏳ | `apps/sidecar/src/jarvis/quotes.py` | Merged #31; owner-reviewed source |
 | M12.10 | ⏳ | `apps/desktop/src/main/pet/wellbeing-service.ts` | Merged #30; default-off |
-| M16.9 | ⏳ | `apps/sidecar/src/jarvis/review/phone_export.py` | Phone revision export source present; TSV fallback, .apkg not certified |
+| M16.9 | ⏳ | `apps/sidecar/src/jarvis/review/phone_export.py` | APKG and TSV export source present; format regression tests exist; actual Anki import unverified |
 | M16.10 | ✅ | `apps/desktop/build/windows_stage.py` | Historical source locator still present; detailed acceptance not rerun |
 
 ## Eleven disputed partials — focused inspection
@@ -243,10 +243,10 @@ Tests below are existing regression sources. The selected backend regression sub
 - M2.5: no actual completion forecast; current planner explicitly rejects that interpretation. Owner/Spark should decide whether to expand scope.
 - M3.14: local whole-day focus view is merged; external ActivityWatch weekly integration is not established.
 - M7.18: implemented SVG alternative, no Excalidraw dependency. Do not replace solely to match the old library name.
-- M16.7: version reporting exists, automatic updater not established. M16.9: phone export exists, original .apkg requirement not established.
+- M16.7: version reporting exists, automatic updater not established. M16.9: APKG and TSV materialization exist with digest-checked preview and stable note IDs; actual Anki mobile import not verified.
 - M16.4: deliberate partial/unknown native parity; Dot owns related PRs, no Hindi implementation or review here.
 - Remaining historical partial rows have source locators, not a conclusive end-to-end acceptance pass. Verify before commissioning implementation; Spark owns newly identified functional gaps.
 
 ## Verification gates
 
-No new application behavior, migrations, packages, API contract, private material or credentials. Local report consistency checks: 3 passed (original 166 + two additions, one valid source locator per ID, 11 focused findings, catalogue and guide linkage); the baseline failed all three checks. Existing backend regression run on the source revision: 29 passed (next-study, review risk, bouncers, Mains coach, current affairs reading) + 13 passed (PYQ trainers). One existing Starlette/httpx deprecation warning per run; no failures. Renderer suites and full CI not run in this audit. Independently rerun applicable project suites and native acceptance before any release. This report is not a release sign-off.
+No new application behavior, migrations, packages, API contract, private material or credentials. Local report consistency checks: 3 passed (original 166 + two additions, one valid source locator per ID, 11 focused findings, catalogue and guide linkage); the baseline failed all three checks. Existing backend regression run on the source revision: 29 passed (next-study, review risk, bouncers, Mains coach, current affairs reading) + 13 passed (PYQ trainers) + 5 passed (phone pack and revision export). One existing Starlette/httpx deprecation warning per run; no failures. Renderer suites and full CI not run in this audit. Independently rerun applicable project suites and native acceptance before any release. This report is not a release sign-off.
