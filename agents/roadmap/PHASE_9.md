@@ -176,5 +176,12 @@ ending. The server may give a remark of the assessment as text or in parts, and 
 level formula is unchanged. Verify with `pytest tests/test_interview_room.py`. Open: the real server, a real call and
 Windows.
 
+### WU-P09-488 — No result lost between server and app (ready-for-review)
+
+The app was run against the code of the interview server from PR 130, on one machine: a trial goes from the setup to
+the saved result, and the server refuses an own profile. Two results that the server takes were refused by the app: a
+score that is not whole, and an empty question. The app now rounds the one and names the other as not noted. Verify
+with `pytest tests/test_interview_room.py`. Open: the deployed server, a real call and Windows.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
