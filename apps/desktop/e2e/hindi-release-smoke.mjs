@@ -201,7 +201,7 @@ try {
         await control.click()
         assert.equal(await control.getAttribute('aria-pressed'), 'true')
       },
-      'Syllabus Cover localization is a separate pending lane'
+      'Syllabus Cover controls not exercised'
     ],
     [
       'pyq',
@@ -251,9 +251,9 @@ try {
     ],
     [
       'browser',
-      'Focus Browser',
+      'फोकस ब्राउज़र',
       async () => {},
-      'English authored heading; no guest or external page opened'
+      'Localized heading only; no guest or external page opened'
     ],
     [
       'insights',
