@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api, type ChunkInfo } from '../api/client'
+import { useLocale } from '../i18n/locale-context'
+import {
+  READER_PRACTICE_MESSAGES,
+  type ReaderPracticeMessageKey
+} from '../i18n/screens/reader-practice'
+import { screenText } from '../i18n/screens/types'
 import { Button } from '../components/ui/button'
 
 type Card = { before: string; answer: string; after: string }
@@ -29,6 +35,9 @@ export function StudyCardPanel({
   chunk: ChunkInfo
   onClose: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: ReaderPracticeMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(READER_PRACTICE_MESSAGES, locale, key, vars)
   const [cards, setCards] = useState<Card[] | null>(null)
   const [error, setError] = useState(false)
   const [index, setIndex] = useState(0)
@@ -38,7 +47,7 @@ export function StudyCardPanel({
   const [chosen, setChosen] = useState(0)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [saveStatus, setSaveStatus] = useState('')
+  const [saveStatus, setSaveStatus] = useState<ReaderPracticeMessageKey | ''>('')
   const route = `/library/documents/${documentId}/chunks/${chunk.id}/study-cards`
 
   useEffect(() => {
@@ -114,50 +123,47 @@ export function StudyCardPanel({
       })
       if (!Number.isInteger(saved.card_id) || saved.card_id < 1)
         throw new Error('Invalid save receipt')
-      setSaveStatus('Saved to the existing review queue. No rating or study credit was added.')
+      setSaveStatus('practiceSaved')
     } catch {
-      setSaveStatus('Could not save the exact cloze. Reopen the current passage and try again.')
+      setSaveStatus('practiceSaveFailed')
     } finally {
       setBusy(false)
     }
   }
   return (
     <section
-      aria-label="Passage recall practice"
+      aria-label={copy('practiceRegion')}
       className="mt-2 flex flex-col gap-3 rounded-lg border border-line bg-surface p-3"
     >
       <header className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">Passage recall</h3>
+        <h3 className="font-semibold">{copy('practiceTitle')}</h3>
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {copy('practiceClose')}
         </Button>
       </header>
       <p className="text-muted">
-        Page {chunk.page}, paragraph {chunk.ordinal + 1}. Free self-check saves nothing; eligible
-        review clozes can be saved separately.
+        {copy('practiceLocator', { page: chunk.page, ordinal: chunk.ordinal + 1 })}
       </p>
       {error ? (
-        <p role="alert">
-          Could not verify this passage. Close practice and reopen the current edition.
-        </p>
+        <p role="alert">{copy('practiceVerifyFailed')}</p>
       ) : cards === null ? (
-        <p role="status">Verifying the selected passage…</p>
+        <p role="status">{copy('practiceVerifying')}</p>
       ) : card ? (
         <>
           <p className="text-muted">
-            Card {index + 1} of {cards.length}
+            {copy('practiceCount', { index: index + 1, total: cards.length })}
           </p>
           <p className="whitespace-pre-wrap break-words" aria-live="polite">
             {card.before}
             {revealed ? (
               <strong>{card.answer}</strong>
             ) : (
-              <span aria-label="Missing word">_____</span>
+              <span aria-label={copy('practiceMissing')}>_____</span>
             )}
             {card.after}
           </p>
           {!revealed ? (
-            <Button onClick={() => setRevealed(true)}>Reveal answer</Button>
+            <Button onClick={() => setRevealed(true)}>{copy('practiceReveal')}</Button>
           ) : (
             <Button
               onClick={() => {
@@ -168,20 +174,17 @@ export function StudyCardPanel({
                 }
               }}
             >
-              {index + 1 === cards.length ? 'Finish practice' : 'Next card'}
+              {copy(index + 1 === cards.length ? 'practiceFinish' : 'practiceNext')}
             </Button>
           )}
         </>
       ) : (
-        <p>No distinct terms in this passage. Try a different paragraph.</p>
+        <p>{copy('practiceEmpty')}</p>
       )}
       {!error &&
         receipt &&
         (receipt.choices.length === 0 ? (
-          <p className="text-xs text-muted">
-            No schedulable review cloze: this exact paragraph needs at least four distinct supported
-            numerical or proper-name spans. Free recall is still available.
-          </p>
+          <p className="text-xs text-muted">{copy('practiceNoCloze')}</p>
         ) : (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-2">
             <Button
@@ -192,12 +195,12 @@ export function StudyCardPanel({
                 setSaveStatus('')
               }}
             >
-              {scheduling ? 'Hide schedulable clozes' : 'Review schedulable clozes'}
+              {copy(scheduling ? 'practiceHide' : 'practiceReview')}
             </Button>
             {scheduling && selected && (
               <>
                 <label className="flex flex-col gap-1 text-sm">
-                  Select source-checked review cloze
+                  {copy('practiceChoose')}
                   <select
                     value={chosen}
                     disabled={busy}
@@ -209,7 +212,7 @@ export function StudyCardPanel({
                   >
                     {receipt.choices.map((q, index) => (
                       <option key={q.preview_id} value={index}>
-                        Review cloze {index + 1}
+                        {copy('practiceOption', { index: index + 1 })}
                       </option>
                     ))}
                   </select>
@@ -219,7 +222,7 @@ export function StudyCardPanel({
                   {selected.options.map((option, index) => (
                     <li key={index}>
                       {option}
-                      {index === selected.answer_index ? ' (source answer)' : ''}
+                      {index === selected.answer_index ? copy('practiceSourceAnswer') : ''}
                     </li>
                   ))}
                 </ol>
@@ -231,14 +234,14 @@ export function StudyCardPanel({
                     onChange={(e) => setConfirmed(e.target.checked)}
                     disabled={busy}
                   />
-                  Save this exact cloze to my spaced-repetition queue.
+                  {copy('practiceConfirm')}
                 </label>
                 <Button disabled={!confirmed || busy} onClick={() => void saveSelected()}>
-                  Save to review queue
+                  {copy('practiceSave')}
                 </Button>
                 {saveStatus && (
                   <p role="status" className="text-sm">
-                    {saveStatus}
+                    {copy(saveStatus)}
                   </p>
                 )}
               </>

@@ -3,6 +3,7 @@ import {
   computePercent,
   estimateEta,
   formatProgressSummary,
+  formatTerminalAnnouncement,
   type BackgroundTask
 } from './progress-model'
 
@@ -84,4 +85,28 @@ describe('background progress model', () => {
       estimateEta(makeTask({ kind: 'mod-build', current: 10, total: null }), 150_000, 120_000)
     ).toEqual({ kind: 'longer' })
   })
+})
+
+it('localizes known and unknown units without changing numeric progress or raw phase', () => {
+  expect(formatProgressSummary(makeTask({ current: 4, total: 12, unit: 'pages' }), 'hi')).toBe(
+    '12 में से 4 पृष्ठ (33%)'
+  )
+  expect(
+    formatProgressSummary(
+      makeTask({ current: 16, total: null, limit: 80, unit: 'steps', phase: 'Raw status' }),
+      'hi'
+    )
+  ).toBe('चरण 16 · Raw status')
+})
+
+it('preserves unexpected event labels without interpreting them as catalogue keys', () => {
+  expect(
+    formatProgressSummary(
+      makeTask({ current: 2, total: null, unit: '__proto__' as BackgroundTask['unit'] }),
+      'hi'
+    )
+  ).toBe('2 __proto__')
+  expect(formatTerminalAnnouncement('Raw title', '__proto__' as 'completed', 'hi')).toBe(
+    'Raw title: __proto__'
+  )
 })

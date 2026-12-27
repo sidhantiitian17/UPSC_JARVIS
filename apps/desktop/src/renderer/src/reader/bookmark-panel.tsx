@@ -11,6 +11,9 @@ import {
   type StudySession,
   type SyllabusNode
 } from '../api/client'
+import { useLocale } from '../i18n/locale-context'
+import { READER_MESSAGES, type ReaderMessageKey } from '../i18n/screens/reader'
+import { screenText } from '../i18n/screens/types'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
 import { LateNightNotice } from '../timer/late-night-notice'
@@ -23,14 +26,18 @@ import { StudyCardPanel } from './study-card-panel'
 import { TextOrigin } from './text-origin'
 import { PyqRelevancePanel } from './pyq-relevance-panel'
 
-function messageOf(e: unknown): string {
+type BookmarkError = { detail?: string }
+type ParagraphError =
+  { kind: 'differentPage' } | { kind: 'paragraphFailure'; problem: BookmarkError }
+
+function messageOf(e: unknown): BookmarkError {
   if (e instanceof ApiError) {
     const d = (e.body as { detail?: unknown } | null)?.detail
-    if (typeof d === 'string') return d
+    if (typeof d === 'string') return { detail: d }
     if (d && typeof d === 'object' && 'message' in d)
-      return String((d as { message: unknown }).message)
+      return { detail: String((d as { message: unknown }).message) }
   }
-  return 'Something went wrong. Is the local service running?'
+  return {}
 }
 
 function leaves(nodes: SyllabusNode[]): SyllabusNode[] {
@@ -71,9 +78,13 @@ export function BookmarkPanel({
   onCancelled,
   onActive
 }: Props): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: ReaderMessageKey, vars?: Record<string, number | string>): string =>
+    screenText(READER_MESSAGES, locale, key, vars)
+  const errorText = (error: BookmarkError): string => error.detail ?? copy('localProblem')
   const [chunkResult, setChunkResult] = useState<
     | { key: string; chunks: ChunkInfo[]; error?: never }
-    | { key: string; error: string; chunks?: never }
+    | { key: string; error: ParagraphError; chunks?: never }
     | null
   >(null)
   const { state: timer, stop: stopTimer } = useTimer()
@@ -82,7 +93,7 @@ export function BookmarkPanel({
   const pendingWrite = useRef(false)
   const [active, setActive] = useState<StudySession | null>(null)
   const [saved, setSaved] = useState<StudySession | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<BookmarkError | null>(null)
   const [nodes, setNodes] = useState<SyllabusNode[]>([])
   const [pick, setPick] = useState('')
   const [annotation, setAnnotation] = useState<{ key: string; chunkId: number } | null>(null)
@@ -129,14 +140,15 @@ export function BookmarkPanel({
         if (chunks.some((chunk) => chunk.page !== page)) {
           setChunkResult({
             key,
-            error: 'The local engine returned paragraphs from a different page.'
+            error: { kind: 'differentPage' }
           })
         } else {
           setChunkResult({ key, chunks })
         }
       })
       .catch((e) => {
-        if (alive) setChunkResult({ key, error: `Could not load paragraphs. ${messageOf(e)}` })
+        if (alive)
+          setChunkResult({ key, error: { kind: 'paragraphFailure', problem: messageOf(e) } })
       })
     return () => {
       alive = false
@@ -222,20 +234,23 @@ export function BookmarkPanel({
 
   return (
     <aside
-      aria-label="Bookmarks"
+      aria-label={copy('bookmarks')}
       className="reader-bookmarks flex w-80 shrink-0 flex-col gap-3 overflow-auto"
     >
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
-          {error}
+          {errorText(error)}
         </div>
       )}
 
       {active && (
         <div role="status" className="rounded-lg border border-line p-3 text-sm">
           <p>
-            Reading since page {active.start?.page}, paragraph {(active.start?.ordinal ?? 0) + 1} in{' '}
-            <strong>{active.document_title}</strong>.
+            {copy('readingSince', {
+              page: active.start?.page ?? '',
+              ordinal: (active.start?.ordinal ?? 0) + 1,
+              title: active.document_title
+            })}
           </p>
           <Button
             className="mt-2"
@@ -248,46 +263,51 @@ export function BookmarkPanel({
               })
             }
           >
-            Cancel session
+            {copy('cancelSession')}
           </Button>
         </div>
       )}
 
       {here && guidedEnd && (
         <section
-          aria-label="Finish this session"
+          aria-label={copy('finishSession')}
           className="rounded-lg border-2 border-accent bg-surface-2 p-3 text-sm"
         >
-          <h2 className="font-semibold">Time is up — finish and recall</h2>
-          <p className="mt-1 text-muted">
-            End this session at the last paragraph you reached and go straight to the recall gate.
-            Or pick a different paragraph below — nothing ends until you click.
-          </p>
+          <h2 className="font-semibold">{copy('finishHeading')}</h2>
+          <p className="mt-1 text-muted">{copy('finishHint')}</p>
           <Button
             variant="primary"
             className="mt-2 w-full"
             disabled={saving}
             onClick={() => finish(here.id, guidedEnd.id)}
           >
-            End at page {guidedEnd.page}, paragraph {guidedEnd.ordinal + 1} and open recall gate
+            {copy('finishButton', { page: guidedEnd.page, ordinal: guidedEnd.ordinal + 1 })}
           </Button>
         </section>
       )}
 
       {saved && (
-        <section aria-label="Session saved" className="rounded-lg border border-line p-3 text-sm">
-          <h2 className="font-semibold">Session saved</h2>
+        <section
+          aria-label={copy('sessionSaved')}
+          className="rounded-lg border border-line p-3 text-sm"
+        >
+          <h2 className="font-semibold">{copy('sessionSaved')}</h2>
           <p className="text-muted">
-            Pages {saved.start?.page}–{saved.end?.page}, {Math.round(saved.focused_seconds / 60)}{' '}
-            min focused. The recall gate is next.
+            {copy('savedPages', {
+              start: saved.start?.page ?? '',
+              end: saved.end?.page ?? '',
+              minutes: Math.round(saved.focused_seconds / 60)
+            })}
           </p>
           {saved.quality && (
             <details className="text-muted">
               <summary className="cursor-pointer">
-                Session quality: {qualityLabel(saved.quality)}
+                {copy('sessionQuality', { quality: qualityLabel(saved.quality, locale) })}
               </summary>
-              <p>{qualityReason(saved.quality)}</p>
-              {saved.quality.status === 'scored' && <p>Quality = {saved.quality.formula}.</p>}
+              <p>{qualityReason(saved.quality, locale)}</p>
+              {saved.quality.status === 'scored' && (
+                <p>{copy('qualityFormula', { formula: saved.quality.formula })}</p>
+              )}
             </details>
           )}
           {saved.tags.length > 0 && (
@@ -301,14 +321,14 @@ export function BookmarkPanel({
           )}
           {saved.needs_tagging && (
             <div className="mt-2 flex flex-col gap-2">
-              <p>No syllabus node matched automatically. Pick one:</p>
+              <p>{copy('pickTopic')}</p>
               <select
-                aria-label="Syllabus node"
+                aria-label={copy('syllabusNode')}
                 value={pick}
                 onChange={(e) => setPick(e.target.value)}
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
               >
-                <option value="">Choose a node…</option>
+                <option value="">{copy('chooseNode')}</option>
                 {nodes.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.title}
@@ -319,57 +339,53 @@ export function BookmarkPanel({
                 disabled={saving || !pick}
                 onClick={() => run(async () => setSaved(await setSessionTags(saved.id, [pick])))}
               >
-                Save tag
+                {copy('saveTag')}
               </Button>
             </div>
           )}
           {saved.source_budget.map((b) => (
             <p key={b.node_id} className="mt-2 rounded border border-warning p-2 text-warning">
-              “{b.title}” now has {b.sources} sources. Top rankers use fewer sources and revise
-              more.
+              {copy('readingHistory', { title: b.title, count: b.sources })}
             </p>
           ))}
         </section>
       )}
 
       {!active && <LateNightNotice />}
-      <h2 className="text-sm font-semibold">Page {page} paragraphs</h2>
+      <h2 className="text-sm font-semibold">{copy('pageParagraphs', { page })}</h2>
       {!visible && (
         <p aria-live="polite" className="text-sm text-muted">
-          Loading paragraphs for page {page}…
+          {copy('loadingParagraphs', { page })}
         </p>
       )}
       {visible?.error && (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-danger p-2">
           <p role="alert" className="text-sm text-danger">
-            {visible.error}
+            {visible.error.kind === 'differentPage'
+              ? copy('differentPage')
+              : copy('paragraphFailure', { detail: errorText(visible.error.problem) })}
           </p>
-          <Button onClick={() => setPageReloads((n) => n + 1)}>Retry paragraphs</Button>
+          <Button onClick={() => setPageReloads((n) => n + 1)}>{copy('retryParagraphs')}</Button>
         </div>
       )}
       {chunks && chunks.length === 0 && (
         <p className="text-sm text-muted">
-          {readingOnly
-            ? 'Reading only. This scanned book has no readable text, so bookmarks, study sessions, recall questions and progress credit are not available. Use “Make searchable” in the library to read its pages with OCR.'
-            : 'No readable text on this page (it may be an image).'}
+          {readingOnly ? copy('readingOnly') : copy('noReadableText')}
         </p>
       )}
       {here && fallbackChunks && (
         <div className="rounded-lg border border-line p-2 text-sm">
-          <p>
-            Time is up and this page has no paragraph to end on. Finish at page{' '}
-            {fallbackChunks[0].page}, the last readable page of this session.
-          </p>
+          <p>{copy('fallbackFinish', { page: fallbackChunks[0].page })}</p>
           <ul className="mt-2 flex flex-col gap-2">
             {fallbackChunks.map((c) => (
               <li key={c.id}>
                 <p className="mb-1 text-muted">{snippet(c.text)}</p>
                 <Button
                   disabled={saving || beforeStart(c)}
-                  aria-label={`Set end bookmark at paragraph ${c.ordinal + 1} of page ${c.page}`}
+                  aria-label={copy('endAtOnPage', { ordinal: c.ordinal + 1, page: c.page })}
                   onClick={() => finish(here.id, c.id)}
                 >
-                  End here
+                  {copy('endHere')}
                 </Button>
               </li>
             ))}
@@ -377,10 +393,7 @@ export function BookmarkPanel({
         </div>
       )}
       {chunks?.some((c) => c.text_source) && (
-        <p className="text-xs text-muted">
-          You can set bookmarks and study from this text. Highlights, exact quotations and practice
-          cards need a PDF with its own text.
-        </p>
+        <p className="text-xs text-muted">{copy('ocrLimits')}</p>
       )}
       <ol className="flex flex-col gap-2">
         {chunks?.map((c) => (
@@ -394,14 +407,14 @@ export function BookmarkPanel({
             {here ? (
               <Button
                 disabled={saving || beforeStart(c)}
-                aria-label={`Set end bookmark at paragraph ${c.ordinal + 1}`}
+                aria-label={copy('endAt', { ordinal: c.ordinal + 1 })}
                 onClick={() => finish(here.id, c.id)}
               >
-                End here
+                {copy('endHere')}
               </Button>
             ) : (
               <Button
-                aria-label={`Set start bookmark at paragraph ${c.ordinal + 1}`}
+                aria-label={copy('startAt', { ordinal: c.ordinal + 1 })}
                 disabled={saving || !!active}
                 onClick={() =>
                   run(async () => {
@@ -412,39 +425,39 @@ export function BookmarkPanel({
                   })
                 }
               >
-                Start here
+                {copy('startHere')}
               </Button>
             )}
             {!c.text_source && (
               <Button
                 variant="ghost"
-                aria-label={`Ask from paragraph ${c.ordinal + 1}`}
+                aria-label={copy('askAt', { ordinal: c.ordinal + 1 })}
                 onClick={() => {
                   setPractice(null)
                   setRelated(null)
                   setAsk({ key, chunkId: c.id })
                 }}
               >
-                Ask from this passage
+                {copy('askPassage')}
               </Button>
             )}
             {!annotationsLocked && !c.text_source && (
               <Button
                 variant="ghost"
-                aria-label={`Annotate paragraph ${c.ordinal + 1}`}
+                aria-label={copy('annotateAt', { ordinal: c.ordinal + 1 })}
                 onClick={() => {
                   setPractice(null)
                   setRelated(null)
                   setAnnotation({ key, chunkId: c.id })
                 }}
               >
-                Annotate paragraph
+                {copy('annotate')}
               </Button>
             )}
             {!annotationsLocked && !c.text_source && (
               <Button
                 variant="ghost"
-                aria-label={`Practice recall from paragraph ${c.ordinal + 1}`}
+                aria-label={copy('recallAt', { ordinal: c.ordinal + 1 })}
                 onClick={() => {
                   setAsk(null)
                   setAnnotation(null)
@@ -452,13 +465,13 @@ export function BookmarkPanel({
                   setPractice({ key, chunkId: c.id })
                 }}
               >
-                Practice recall
+                {copy('practiceRecall')}
               </Button>
             )}
             {!annotationsLocked && loadedBookSha256 && !c.text_source && (
               <Button
                 variant="ghost"
-                aria-label={`Related PYQs from paragraph ${c.ordinal + 1}`}
+                aria-label={copy('pyqAt', { ordinal: c.ordinal + 1 })}
                 onClick={() => {
                   setPractice(null)
                   setAsk(null)
@@ -466,7 +479,7 @@ export function BookmarkPanel({
                   setRelated({ key, chunkId: c.id })
                 }}
               >
-                Related PYQs
+                {copy('relatedPyqs')}
               </Button>
             )}
             {!annotationsLocked &&

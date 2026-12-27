@@ -11,20 +11,23 @@ import {
   type PyqBouncerMark
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { usePyqNotebookThemesText } from '../i18n/screens/pyq-notebook-themes'
 import { Card } from '../components/ui/card'
 
-function describe(error: unknown): string {
+type BouncerError = { key: 'bouncerError' } | { detail: string }
+function describe(error: unknown): BouncerError | null {
   if (error instanceof ApiError) {
     const message = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof message === 'string') return message
+    if (typeof message === 'string') return message ? { detail: message } : null
   }
-  return 'Could not update your local Bouncer set. Try again.'
+  return { key: 'bouncerError' }
 }
 
 export function BouncerMark({ questionId }: { questionId: string }): React.JSX.Element {
+  const text = usePyqNotebookThemesText()
   const [mark, setMark] = useState<PyqBouncerMark | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<BouncerError | null>(null)
 
   useEffect(() => {
     let live = true
@@ -51,20 +54,16 @@ export function BouncerMark({ questionId }: { questionId: string }): React.JSX.E
   return (
     <div className="flex flex-col items-start gap-2">
       <Button onClick={() => void toggle()} disabled={busy || mark === null}>
-        {mark?.current
-          ? 'Remove from Bouncer set'
-          : mark?.saved
-            ? 'Save current revision as Bouncer'
-            : 'Save as Bouncer'}
+        {text(mark?.current ? 'removeBouncer' : mark?.saved ? 'saveRevision' : 'saveBouncer')}
       </Button>
       {mark?.current && (
         <p role="status" className="text-sm text-muted">
-          Saved to your Bouncer set.
+          {text('bouncerSaved')}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       )}
     </div>
@@ -80,10 +79,11 @@ export function BouncerList({
   onPractise: (id: string) => Promise<void>
   onOpen: (id: string) => Promise<void>
 }): React.JSX.Element {
+  const text = usePyqNotebookThemesText()
   const [rows, setRows] = useState<PyqBouncer[] | null>(null)
   const [suggestions, setSuggestions] = useState<PyqBouncerSuggestion[]>([])
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<BouncerError | null>(null)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
 
@@ -128,29 +128,25 @@ export function BouncerList({
   }
 
   return (
-    <section aria-label="Bouncer set" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('bouncer')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <Button disabled={busy} onClick={onBack}>
-          Back to PYQ Lab
+          {text('backLab')}
         </Button>
-        <h1 className="text-xl font-semibold">Bouncer set</h1>
+        <h1 className="text-xl font-semibold">{text('bouncer')}</h1>
       </header>
-      <p className="text-sm text-muted">
-        Questions for practising when to skip. Suggestions below carry their reasons — nothing is
-        saved until you confirm it. A Bouncer label does not rate difficulty or change the practice
-        score.
-      </p>
+      <p className="text-sm text-muted">{text('bouncerIntro')}</p>
       {suggestions.filter((q) => !dismissed.has(q.question_id)).length > 0 && (
         <div className="flex flex-col gap-3">
-          <h2 className="font-semibold">Suggested bouncers — confirm karna tumhara call hai</h2>
-          <ul aria-label="Bouncer suggestions" className="flex flex-col gap-3">
+          <h2 className="font-semibold">{text('suggested')}</h2>
+          <ul aria-label={text('suggestions')} className="flex flex-col gap-3">
             {suggestions
               .filter((q) => !dismissed.has(q.question_id))
               .map((q) => (
                 <li key={q.question_id}>
                   <Card className="flex flex-col gap-2">
                     <p className="text-sm text-muted">
-                      {q.year} Prelims GS-I · Question {q.number}
+                      {text('bouncerQuestion', { year: q.year, number: q.number })}
                     </p>
                     <p className="font-semibold">{q.stem}</p>
                     <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
@@ -164,7 +160,7 @@ export function BouncerList({
                         disabled={busy}
                         onClick={() => void confirmSuggestion(q.question_id)}
                       >
-                        Confirm — add to Bouncer set
+                        {text('confirmBouncer')}
                       </Button>
                       <Button
                         disabled={busy}
@@ -172,7 +168,7 @@ export function BouncerList({
                           setDismissed((previous) => new Set(previous).add(q.question_id))
                         }
                       >
-                        Not a bouncer for me
+                        {text('dismiss')}
                       </Button>
                     </div>
                   </Card>
@@ -184,7 +180,7 @@ export function BouncerList({
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'detail' in error ? error.detail : text(error.key)}
           </p>
           {rows === null && (
             <Button
@@ -193,48 +189,39 @@ export function BouncerList({
                 setReload((n) => n + 1)
               }}
             >
-              Try again
+              {text('retry')}
             </Button>
           )}
         </div>
       )}
-      {!rows && !error && <p role="status">Loading saved questions…</p>}
-      {rows?.length === 0 && (
-        <p>Open a verified Prelims GS-I question and choose Save as Bouncer.</p>
-      )}
+      {!rows && !error && <p role="status">{text('loadingBouncer')}</p>}
+      {rows?.length === 0 && <p>{text('emptyBouncer')}</p>}
       {rows && rows.length > 0 && (
         <ul className="flex flex-col gap-3">
           {rows.map((q) => (
             <li key={q.question_id}>
               <Card className="flex flex-col gap-2">
                 <p className="text-sm text-muted">
-                  {q.year} Prelims GS-I · Question {q.number}
+                  {text('bouncerQuestion', { year: q.year, number: q.number })}
                 </p>
                 <p className="font-semibold">{q.stem}</p>
-                <p className="text-sm text-muted">
-                  Manually selected or explicitly confirmed by you.
-                </p>
-                {!q.current && (
-                  <p className="text-sm text-muted">
-                    This revision changed. Verify and save the current prompt before practising it
-                    here.
-                  </p>
-                )}
+                <p className="text-sm text-muted">{text('manual')}</p>
+                {!q.current && <p className="text-sm text-muted">{text('changedBouncer')}</p>}
                 <div className="flex flex-wrap gap-2">
                   {q.current ? (
                     <Button
                       disabled={busy}
                       onClick={() => void act(() => onPractise(q.question_id))}
                     >
-                      Practise saved Bouncer
+                      {text('practise')}
                     </Button>
                   ) : (
                     <Button disabled={busy} onClick={() => void act(() => onOpen(q.question_id))}>
-                      Open revised question
+                      {text('revised')}
                     </Button>
                   )}
                   <Button disabled={busy} onClick={() => void remove(q.question_id)}>
-                    Remove from set
+                    {text('removeSet')}
                   </Button>
                 </div>
               </Card>

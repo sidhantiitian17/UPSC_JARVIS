@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookmarkPanel } from './bookmark-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const chunk = {
   id: 11,
@@ -154,4 +155,75 @@ describe('Private paragraph annotations', () => {
     await screen.findByRole('alert')
     expect(screen.queryByLabelText('Private margin note')).not.toBeInTheDocument()
   })
+})
+
+it('keeps the private note and owner confirmation across locale switches, with one explicit save', async () => {
+  const api = setup()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BookmarkPanel documentId={7} page={5} />
+    </LocaleProvider>
+  )
+  const user = userEvent.setup()
+  const rr = render(view('en'))
+  await user.click(await screen.findByRole('button', { name: 'Annotate paragraph 1' }))
+  await user.type(await screen.findByLabelText('Private margin note'), 'Private note')
+  await user.click(screen.getByLabelText('I confirm this exact paragraph and note.'))
+  const reads = api.mock.calls.length
+  rr.rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'अनुच्छेद का निजी नोट' })).toHaveTextContent(chunk.text)
+  expect(screen.getByLabelText('निजी मार्जिन नोट')).toHaveValue('Private note')
+  expect(screen.getByLabelText('मैं इस सटीक अनुच्छेद और नोट की पुष्टि करता हूँ।')).toBeChecked()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByRole('button', { name: 'हाइलाइट सहेजें' }))
+  await screen.findByText('इंडेक्स किए गए अनुच्छेद का हाइलाइट सहेजा गया')
+  expect(api).toHaveBeenCalledWith({
+    method: 'POST',
+    path: route,
+    body: { source_digest: source.source_digest, note: 'Private note', confirmed: true }
+  })
+  expect(api.mock.calls.filter(([r]) => r.path === route && r.method === 'POST')).toHaveLength(1)
+  const savedCalls = api.mock.calls.length
+  rr.rerender(view('en'))
+  expect(screen.getByRole('region', { name: 'Paragraph annotation' })).toHaveTextContent(chunk.text)
+  expect(screen.getByLabelText('Private margin note')).toHaveValue('Private note')
+  expect(screen.getByLabelText('I confirm this exact paragraph and note.')).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Delete annotation' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(savedCalls)
+})
+
+it('requires the same explicit versioned delete after switching a hidden-source annotation', async () => {
+  const api = setup(() => ({
+    status: 200,
+    body: { source: null, annotation: null, reference: { id: saved.id, version: 2 } }
+  }))
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BookmarkPanel documentId={7} page={5} />
+    </LocaleProvider>
+  )
+  const rr = render(view('en'))
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Annotate paragraph 1' }))
+  await screen.findByText(/stored note is not shown/)
+  const reads = api.mock.calls.length
+  rr.rerender(view('hi'))
+  expect(screen.getByText(/सहेजा हुआ नोट नहीं दिखाया जा रहा/)).toBeVisible()
+  expect(screen.queryByLabelText('निजी मार्जिन नोट')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'नोट हटाएँ' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByLabelText('मैं इस सहेजे हुए नोट को हटाना चाहता हूँ।'))
+  rr.rerender(view('en'))
+  expect(screen.getByLabelText('I want to delete this saved annotation.')).toBeChecked()
+  expect(api).toHaveBeenCalledTimes(reads)
+  await user.click(screen.getByRole('button', { name: 'Delete annotation' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'DELETE',
+      path: route,
+      body: { id: saved.id, version: 2, confirmed: true }
+    })
+  )
+  expect(api.mock.calls.filter(([r]) => r.method === 'DELETE' && r.path === route)).toHaveLength(1)
+  expect(screen.queryByRole('region', { name: 'Paragraph annotation' })).not.toBeInTheDocument()
 })

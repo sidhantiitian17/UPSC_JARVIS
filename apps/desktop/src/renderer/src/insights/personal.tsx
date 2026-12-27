@@ -1,3 +1,4 @@
+import { usePersonalText, type PersonalKey } from '../i18n/screens/insights-personal'
 import type { components } from '@jarvis/shared'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
@@ -7,13 +8,27 @@ import { Card } from '../components/ui/card'
 type Schedule = components['schemas']['PersonalSchedule']
 type Decisions = Record<string, components['schemas']['StudyDecision']>
 const fields = {
-  prompt: 'Question',
-  topic: 'Candidate syllabus topic',
-  quote: 'Source quote',
-  answer: 'Answer to check'
-}
+  prompt: 'fieldPrompt',
+  topic: 'fieldTopic',
+  quote: 'fieldQuote',
+  answer: 'fieldAnswer'
+} as const
 
+const DECISION_LABEL: Record<string, PersonalKey | undefined> = {
+  syllabus_node: 'headSyllabus',
+  grounded: 'headGrounded',
+  directive: 'headDirective',
+  trap_flag: 'headTrap',
+  upsc_relevance: 'headRelevance'
+}
 function DecisionCheck(): React.JSX.Element {
+  const t = usePersonalText()
+  const labelFor = (name: string): string => {
+    const label = Object.prototype.hasOwnProperty.call(DECISION_LABEL, name)
+      ? DECISION_LABEL[name]
+      : undefined
+    return label ? t(label) : name.replaceAll('_', ' ')
+  }
   const [input, setInput] = useState({ prompt: '', topic: '', quote: '', answer: '' })
   const [results, setResults] = useState<Decisions>()
   const [busy, setBusy] = useState(false)
@@ -34,19 +49,13 @@ function DecisionCheck(): React.JSX.Element {
 
   return (
     <Card className="space-y-3">
-      <h2 className="text-xl font-semibold">Study decisions</h2>
-      <p className="text-sm text-muted">
-        Local English word matches only. Topic overlap scores 0–4. A literal quote match cannot
-        verify an answer. Nothing is saved, graded or tagged.
-      </p>
-      <p className="text-sm text-muted">
-        AI decisions are off until a model beats these rules on independently reviewed test examples
-        it was not trained on. This check stays on this device.
-      </p>
+      <h2 className="text-xl font-semibold">{t('decisionHeading')}</h2>
+      <p className="text-sm text-muted">{t('decisionRules')}</p>
+      <p className="text-sm text-muted">{t('decisionAiOff')}</p>
       <fieldset disabled={busy} className="grid gap-3 md:grid-cols-2">
         {Object.entries(fields).map(([key, label]) => (
           <label key={key} className="text-sm">
-            {label}
+            {t(label)}
             <textarea
               className="mt-1 block w-full rounded-lg border border-line bg-surface-2 p-2"
               maxLength={key === 'topic' ? 200 : key === 'answer' ? 1000 : 4000}
@@ -59,13 +68,13 @@ function DecisionCheck(): React.JSX.Element {
         ))}
       </fieldset>
       <Button disabled={busy || !input.prompt.trim()} onClick={check}>
-        {busy ? 'Checking…' : 'Check decisions'}
+        {busy ? t('decisionChecking') : t('decisionCheck')}
       </Button>
-      {error && <p role="alert">Could not check decisions. Try again.</p>}
+      {error && <p role="alert">{t('decisionError')}</p>}
       <ul aria-live="polite">
         {Object.entries(results ?? {}).map(([name, decision]) => (
           <li key={name} className="break-words text-sm">
-            {name.replaceAll('_', ' ')}: {decision.value} · {decision.by}
+            {labelFor(name)}: {decision.value} · {decision.by}
           </li>
         ))}
       </ul>
@@ -74,6 +83,7 @@ function DecisionCheck(): React.JSX.Element {
 }
 
 export function Personal(): React.JSX.Element {
+  const t = usePersonalText()
   const [schedule, setSchedule] = useState<Schedule>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -107,23 +117,22 @@ export function Personal(): React.JSX.Element {
   return (
     <>
       <Card className="space-y-3">
-        <h2 className="text-xl font-semibold">Personal review schedule</h2>
-        <p className="text-sm text-muted">
-          Fit FSRS decay locally on the first 70% of at least 1,000 distinct cards with delayed,
-          measured answers. Apply only if prediction error drops on the later 30%. Changes affect
-          future reviews, not existing due dates.
-        </p>
-        {failed && <p role="status">Cannot confirm schedule. Reopen Insights to refresh.</p>}
+        <h2 className="text-xl font-semibold">{t('scheduleHeading')}</h2>
+        <p className="text-sm text-muted">{t('scheduleHint')}</p>
+        {failed && <p role="status">{t('scheduleError')}</p>}
         {schedule && !failed && (
           <>
             <p role="status">
-              {schedule.reason} · decay {schedule.decay}
+              {t('scheduleValues', { reason: schedule.reason, decay: schedule.decay })}
               {schedule.default_brier != null &&
                 schedule.personal_brier != null &&
-                ` · Held-out Brier (lower is better): default ${schedule.default_brier.toFixed(5)}, candidate ${schedule.personal_brier.toFixed(5)}`}
+                t('scheduleBrier', {
+                  default: schedule.default_brier.toFixed(5),
+                  candidate: schedule.personal_brier.toFixed(5)
+                })}
             </p>
             <Button disabled={busy} onClick={change}>
-              {schedule.active ? 'Restore defaults' : 'Fit and apply if better'}
+              {schedule.active ? t('scheduleDefaults') : t('scheduleApply')}
             </Button>
           </>
         )}

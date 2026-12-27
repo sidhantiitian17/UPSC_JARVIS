@@ -8,15 +8,15 @@ import {
   type PyqNotebookEntry,
   type PyqNotebookQuestion
 } from '../api/client'
+import { usePyqNotebookThemesText } from '../i18n/screens/pyq-notebook-themes'
 import { Button } from '../components/ui/button'
 
 type Selection = { id: string; revision?: string }
-const message = (error: unknown): string =>
+type NotebookError = 'notebookChanged' | 'notebookError'
+const message = (error: unknown): NotebookError =>
   error instanceof ApiError && (error.status === 409 || error.status === 404)
-    ? 'This question or bookmark changed. Go back and reopen it.'
-    : 'Could not access the local notebook. Try again.'
-const label = (q: Pick<PyqNotebookEntry, 'year' | 'phase' | 'paper' | 'number'>): string =>
-  `${q.year} ${q.phase} ${q.paper} · Question ${q.number}`
+    ? 'notebookChanged'
+    : 'notebookError'
 
 function NotebookQuestion({
   selection,
@@ -25,9 +25,10 @@ function NotebookQuestion({
   selection: Selection
   onBack: () => void
 }): React.JSX.Element {
+  const text = usePyqNotebookThemesText()
   const [question, setQuestion] = useState<PyqNotebookQuestion | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<NotebookError | ''>('')
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -67,22 +68,29 @@ function NotebookQuestion({
     }
   }
   return (
-    <section className="flex max-w-3xl flex-col gap-4" aria-label="Notebook question">
+    <section className="flex max-w-3xl flex-col gap-4" aria-label={text('notebookQuestion')}>
       <div>
         <Button onClick={onBack} disabled={busy}>
-          Back
+          {text('back')}
         </Button>
       </div>
       {error && (
         <p role="alert" className="text-danger">
-          {error}
+          {text(error)}
         </p>
       )}
-      {!question && !error && <p role="status">Opening exact question…</p>}
+      {!question && !error && <p role="status">{text('opening')}</p>}
       {question && (
         <>
-          <h1 className="text-2xl font-semibold">{label(question)}</h1>
-          <p className="whitespace-pre-wrap">{question.stem || 'Question text is unavailable.'}</p>
+          <h1 className="text-2xl font-semibold">
+            {text('notebookLabel', {
+              year: question.year,
+              phase: question.phase,
+              paper: question.paper,
+              number: question.number
+            })}
+          </h1>
+          <p className="whitespace-pre-wrap">{question.stem || text('noText')}</p>
           {question.options.length > 0 && (
             <ol type="a" className="list-[lower-alpha] space-y-1 pl-6">
               {question.options.map((option, index) => (
@@ -91,11 +99,11 @@ function NotebookQuestion({
             </ol>
           )}
           <p className="break-words text-sm text-muted">
-            Source: {question.source_url ?? 'Not recorded'}
-            {question.page != null && ` · Page ${question.page}`}
+            {text('source', { source: question.source_url ?? text('notRecorded') })}
+            {question.page != null && text('page', { page: question.page })}
           </p>
           <label className="flex flex-col gap-2">
-            Private note (optional)
+            {text('privateNote')}
             <textarea
               className="rounded border border-line bg-app-bg p-2"
               rows={4}
@@ -110,10 +118,10 @@ function NotebookQuestion({
           </label>
           <div>
             <Button variant="primary" onClick={() => void save()} disabled={busy}>
-              {question.entry ? 'Save private note' : 'Save bookmark'}
+              {text(question.entry ? 'saveNote' : 'saveBookmark')}
             </Button>
           </div>
-          {saved && <p role="status">Saved to your private notebook.</p>}
+          {saved && <p role="status">{text('notebookSaved')}</p>}
         </>
       )}
     </section>
@@ -127,11 +135,12 @@ export function PrivateNotebook({
   onBack: () => void
   initialQuestionId?: string
 }): React.JSX.Element {
+  const text = usePyqNotebookThemesText()
   const [selection, setSelection] = useState<Selection | null>(
     initialQuestionId ? { id: initialQuestionId } : null
   )
   const [entries, setEntries] = useState<PyqNotebookEntry[] | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<NotebookError | ''>('')
   const [removing, setRemoving] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -179,22 +188,17 @@ export function PrivateNotebook({
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div>
-        <Button onClick={onBack}>Back to PYQ Lab</Button>
+        <Button onClick={onBack}>{text('backLab')}</Button>
       </div>
-      <h1 className="text-2xl font-semibold">Private PYQ notebook</h1>
-      <p className="text-sm text-muted">
-        Bookmarks and short notes stay on this device and are included in full local study backups.
-        Changed or unavailable questions show metadata only.
-      </p>
+      <h1 className="text-2xl font-semibold">{text('notebook')}</h1>
+      <p className="text-sm text-muted">{text('notebookIntro')}</p>
       {error && (
         <p role="alert" className="text-danger">
-          {error}
+          {text(error)}
         </p>
       )}
-      {!entries && !error && <p role="status">Loading bookmarks…</p>}
-      {entries?.length === 0 && (
-        <p>No bookmarks yet. Open a question’s bookmark action to save one.</p>
-      )}
+      {!entries && !error && <p role="status">{text('loadingBookmarks')}</p>}
+      {entries?.length === 0 && <p>{text('noBookmarks')}</p>}
       <ul className="flex flex-col gap-3">
         {entries?.map((entry) => (
           <li
@@ -202,11 +206,16 @@ export function PrivateNotebook({
             className="flex flex-wrap items-center gap-2 rounded border border-line p-3"
           >
             <div className="mr-auto min-w-0">
-              <p className="font-medium">{label(entry)}</p>
+              <p className="font-medium">
+                {text('notebookLabel', {
+                  year: entry.year,
+                  phase: entry.phase,
+                  paper: entry.paper,
+                  number: entry.number
+                })}
+              </p>
               {entry.stale ? (
-                <p className="text-sm text-muted">
-                  Stale bookmark · question changed or unavailable
-                </p>
+                <p className="text-sm text-muted">{text('staleBookmark')}</p>
               ) : (
                 entry.note && (
                   <p className="whitespace-pre-wrap break-words text-sm text-muted">{entry.note}</p>
@@ -217,21 +226,21 @@ export function PrivateNotebook({
               <Button
                 onClick={() => setSelection({ id: entry.question_id, revision: entry.revision })}
               >
-                Open exact question
+                {text('openQuestion')}
               </Button>
             )}
             {removing === entry.token ? (
               <>
                 <Button onClick={() => void remove(entry)} disabled={busy}>
-                  Confirm delete
+                  {text('confirmDelete')}
                 </Button>
                 <Button onClick={() => setRemoving('')} disabled={busy}>
-                  Cancel
+                  {text('cancel')}
                 </Button>
               </>
             ) : (
               <Button onClick={() => setRemoving(entry.token)} disabled={busy}>
-                Delete bookmark
+                {text('deleteBookmark')}
               </Button>
             )}
           </li>

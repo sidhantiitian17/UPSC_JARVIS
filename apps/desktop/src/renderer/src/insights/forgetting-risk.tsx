@@ -1,3 +1,4 @@
+import { useInsightsText } from '../i18n/screens/insights'
 import { useRef, useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -8,6 +9,7 @@ type Snapshot = components['schemas']['RiskOut']
 const percent = (value: number): string => `${Math.round(value * 1000) / 10}%`
 
 export function ForgettingRisk(): React.JSX.Element {
+  const t = useInsightsText()
   const [result, setResult] = useState<Snapshot | null>(null)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -36,13 +38,9 @@ export function ForgettingRisk(): React.JSX.Element {
   }
 
   return (
-    <Card role="region" aria-label="Forgetting risk estimates">
-      <h2 className="text-xl font-semibold">Forgetting risk</h2>
-      <p className="mt-1 text-sm text-muted">
-        FSRS estimates for eligible scheduled cards, grouped by their stored syllabus assignment.
-        These are not syllabus mastery or exam predictions. Due dates and modeled retention are
-        separate.
-      </p>
+    <Card role="region" aria-label={t('riskEstimates')}>
+      <h2 className="text-xl font-semibold">{t('riskTitle')}</h2>
+      <p className="mt-1 text-sm text-muted">{t('riskEstimateHint')}</p>
       <Button
         className="mt-3"
         type="button"
@@ -50,50 +48,54 @@ export function ForgettingRisk(): React.JSX.Element {
         disabled={busy}
         onClick={() => void load()}
       >
-        Load retention estimates
+        {t('riskLoad')}
       </Button>
       {busy && (
         <p role="status" className="mt-2">
-          Loading retention estimates…
+          {t('riskLoading')}
         </p>
       )}
       {error && (
         <p role="alert" className="mt-2 text-danger">
-          Could not load retention estimates.
+          {t('riskError')}
         </p>
       )}
       {result && (
         <div className="mt-4 space-y-3">
           <p className="text-sm">
-            {result.total_cards} eligible cards · FSRS target {percent(result.target_retention)}
+            {t('riskCardSummary', {
+              cards: result.total_cards,
+              target: percent(result.target_retention)
+            })}
           </p>
           <p className="text-xs text-muted">
-            Snapshot: {result.as_of} UTC. {result.nodes_without_cards} syllabus nodes have no
-            eligible cards; this is not zero recall.
+            {t('riskSnapshot', { date: result.as_of, nodes: result.nodes_without_cards })}
           </p>
-          {!result.groups.length && (
-            <p className="text-sm text-muted">No eligible cards to model.</p>
-          )}
+          {!result.groups.length && <p className="text-sm text-muted">{t('riskEmpty')}</p>}
           <ul className="space-y-2">
             {result.groups.map((group) => (
               <li key={group.node_id ?? 'unassigned'} className="rounded-lg border border-line p-3">
                 <h3 className="font-medium">{group.title}</h3>
                 <p className="text-xs text-muted">
                   {group.node_reviewed === null
-                    ? 'Assignment unavailable'
+                    ? t('riskAssignmentUnavailable')
                     : group.node_reviewed
-                      ? 'Owner-reviewed syllabus node'
-                      : 'Draft syllabus node'}{' '}
-                  · {group.cards} cards
+                      ? t('riskOwnerReviewed')
+                      : t('riskDraft')}{' '}
+                  {t('riskCards', { count: group.cards })}
                 </p>
                 <p className="mt-2 text-sm">
                   {group.mean_retrievability === null
-                    ? 'No modeled estimate'
-                    : `${percent(group.mean_retrievability)} modeled mean`}
+                    ? t('riskNoEstimate')
+                    : t('riskMean', { pct: percent(group.mean_retrievability) })}
                 </p>
                 <p className="text-xs text-muted">
-                  {group.modeled} modeled · {group.unknown} unknown · {group.below_target} below
-                  target · {group.due_now} due now
+                  {t('riskGroupCounts', {
+                    modeled: group.modeled,
+                    unknown: group.unknown,
+                    below: group.below_target,
+                    due: group.due_now
+                  })}
                 </p>
               </li>
             ))}

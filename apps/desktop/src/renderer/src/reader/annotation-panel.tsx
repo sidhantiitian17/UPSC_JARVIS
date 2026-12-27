@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, type ChunkInfo } from '../api/client'
+import { useLocale } from '../i18n/locale-context'
+import {
+  READER_PRIVATE_MESSAGES,
+  type ReaderPrivateMessageKey
+} from '../i18n/screens/reader-private'
+import { screenText } from '../i18n/screens/types'
 import { Button } from '../components/ui/button'
 import { paragraphNotesChanged } from './use-page-marks'
 
@@ -17,11 +23,14 @@ export function AnnotationPanel({
   chunk: ChunkInfo
   onClose: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: ReaderPrivateMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(READER_PRIVATE_MESSAGES, locale, key, vars)
   const [state, setState] = useState<State | null>(null)
   const [note, setNote] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [deleteConfirmed, setDeleteConfirmed] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ReaderPrivateMessageKey | ''>('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const pending = useRef(false)
@@ -52,14 +61,14 @@ export function AnnotationPanel({
               data.annotation.version !== data.reference?.version)) ||
           (data.source && data.reference && !data.annotation)
         ) {
-          setError('Selected paragraph changed. Close and reopen the correct source.')
+          setError('annChanged')
           return
         }
         setState(data)
         setNote(data.annotation?.note ?? '')
       })
       .catch(() => {
-        if (alive) setError('The exact source could not be loaded. Refresh or reopen the PDF.')
+        if (alive) setError('annLoadFailed')
       })
     return () => {
       alive = false
@@ -120,7 +129,7 @@ export function AnnotationPanel({
         setNote('')
         setConfirmed(false)
         setDeleteConfirmed(false)
-        setError('Could not confirm the saved annotation. Refresh to check its current state.')
+        setError('annSaveFailed')
       }
     } finally {
       pending.current = false
@@ -147,7 +156,7 @@ export function AnnotationPanel({
         setNote('')
         setConfirmed(false)
         setDeleteConfirmed(false)
-        setError('Could not confirm deletion. Refresh to check the current state.')
+        setError('annDeleteFailed')
       }
     } finally {
       pending.current = false
@@ -157,41 +166,38 @@ export function AnnotationPanel({
 
   return (
     <section
-      aria-label="Paragraph annotation"
+      aria-label={copy('annRegion')}
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3 text-sm"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Indexed paragraph highlight</h3>
+        <h3 className="font-semibold">{copy('annTitle')}</h3>
         <Button onClick={onClose} disabled={busy}>
-          Close annotation
+          {copy('annClose')}
         </Button>
       </header>
-      <p className="text-muted">
-        Private local note, tied to this exact PDF paragraph. The paragraph is underlined on the
-        page.
-      </p>
+      <p className="text-muted">{copy('annPrivacy')}</p>
       {error && (
         <>
           <p role="alert" className="text-danger">
-            {error}
+            {copy(error)}
           </p>
           <Button onClick={refresh} disabled={busy}>
-            Refresh annotation
+            {copy('annRefresh')}
           </Button>
         </>
       )}
-      {!state && !error && <p role="status">Checking exact local PDF…</p>}
+      {!state && !error && <p role="status">{copy('annChecking')}</p>}
       {state?.source && (
         <>
-          {state.annotation && <p role="status">Saved indexed paragraph highlight</p>}
+          {state.annotation && <p role="status">{copy('annSaved')}</p>}
           <p className="text-xs text-muted">
-            Page {chunk.page}, paragraph {chunk.ordinal + 1} · verified at preview
+            {copy('annLocator', { page: chunk.page, ordinal: chunk.ordinal + 1 })}
           </p>
           <blockquote className="whitespace-pre-wrap break-words rounded-lg border border-warning bg-surface-2 p-2">
             {state.source.quote}
           </blockquote>
           <label className="flex flex-col gap-1">
-            Private margin note
+            {copy('annNote')}
             <textarea
               className="rounded-lg border border-line bg-app-bg p-2"
               rows={4}
@@ -211,20 +217,16 @@ export function AnnotationPanel({
               disabled={busy}
               onChange={(e) => setConfirmed(e.target.checked)}
             />
-            I confirm this exact paragraph and note.
+            {copy('annConfirm')}
           </label>
           <Button disabled={busy || !confirmed} onClick={() => void save()}>
-            {state.annotation ? 'Save note changes' : 'Save highlight'}
+            {copy(state.annotation ? 'annSaveChanges' : 'annSave')}
           </Button>
         </>
       )}
       {state?.reference && (
         <>
-          {!state.source && (
-            <p role="status">
-              Source unavailable; the stored note is not shown. You may delete this annotation.
-            </p>
-          )}
+          {!state.source && <p role="status">{copy('annHidden')}</p>}
           <label className="flex items-center gap-2 min-h-10">
             <input
               type="checkbox"
@@ -232,10 +234,10 @@ export function AnnotationPanel({
               checked={deleteConfirmed}
               onChange={(e) => setDeleteConfirmed(e.target.checked)}
             />
-            I want to delete this saved annotation.
+            {copy('annDeleteConfirm')}
           </label>
           <Button disabled={busy || !deleteConfirmed} onClick={() => void remove()}>
-            Delete annotation
+            {copy('annDelete')}
           </Button>
         </>
       )}

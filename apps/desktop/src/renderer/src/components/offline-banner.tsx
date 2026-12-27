@@ -1,3 +1,4 @@
+import { useGlobalTimerText } from '../i18n/screens/global-timer'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -15,6 +16,7 @@ type BannerState = 'online' | 'offline' | 'unknown'
  */
 export function OfflineBanner(): React.JSX.Element {
   // Empty region until the first check answers; not yet a claim either way.
+  const copy = useGlobalTimerText()
   const [state, setState] = useState<BannerState>('online')
 
   useEffect(() => {
@@ -53,14 +55,12 @@ export function OfflineBanner(): React.JSX.Element {
       <p className="text-sm" role="status">
         {state === 'offline' && (
           <>
-            <strong>Offline.</strong> Only this computer is used: a local model may still answer,
-            but online AI, speech, news checks, lecture search and downloads are stopped.
+            <strong>{copy('offline')}</strong> {copy('offlineBody')}
           </>
         )}
         {state === 'unknown' && (
           <>
-            <strong>Connection status unknown.</strong> Could not check whether offline mode is on,
-            so do not assume online AI and downloads are stopped.
+            <strong>{copy('unknown')}</strong> {copy('unknownBody')}
           </>
         )}
       </p>
@@ -69,7 +69,7 @@ export function OfflineBanner(): React.JSX.Element {
           to="/settings"
           className="text-sm font-semibold text-info underline underline-offset-4"
         >
-          Open Settings
+          {copy('settings')}
         </Link>
       )}
     </div>

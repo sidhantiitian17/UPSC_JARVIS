@@ -1,23 +1,23 @@
+import { useBrainText } from '../i18n/screens/insights-brain'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
 const reasons = {
-  'history-cap': 'The local history exceeds the bounded check; no partial metrics were calculated.',
-  'insufficient-distinct': 'Not enough distinct eligible cards for a meaningful held-out check.',
-  'insufficient-chronological-split':
-    'Not enough chronologically separate earlier and later cards.',
-  'insufficient-label-support': 'Too few correct or incorrect outcomes in one of the cohorts.',
-  'available-descriptive': 'Retrospective held-out description available.'
+  'history-cap': 'fsrsHistCap',
+  'insufficient-distinct': 'fsrsDistinct',
+  'insufficient-chronological-split': 'fsrsChronology',
+  'insufficient-label-support': 'fsrsLabels',
+  'available-descriptive': 'fsrsReadyReason'
 } as const
 const exclusions = {
-  invalid_receipt: 'Invalid receipt or chronology',
-  missing_predecessor: 'No prior logged review',
-  unmeasured_interval: 'No measured interval',
-  interval_mismatch: 'Interval inconsistent with prior review',
-  short_delay: 'Less than one day',
-  invalid_snapshot: 'Unreadable or inconsistent prior state'
+  invalid_receipt: 'fsrsInvalid',
+  missing_predecessor: 'fsrsNoPrior',
+  unmeasured_interval: 'fsrsNoInterval',
+  interval_mismatch: 'fsrsMismatch',
+  short_delay: 'fsrsShort',
+  invalid_snapshot: 'fsrsUnreadable'
 } as const
 type Cohort = {
   cards: number
@@ -157,17 +157,22 @@ function valid(s: Snapshot): boolean {
   )
 }
 function CohortRow({ label, cohort }: { label: string; cohort: Cohort }): React.JSX.Element {
+  const t = useBrainText()
   return (
     <div className="rounded border border-line p-2">
-      <p className="font-medium">
-        {label}: {cohort.cards} distinct cards
-      </p>
+      <p className="font-medium">{t('fsrsCohort', { label, count: cohort.cards })}</p>
       <p>
-        {cohort.correct} objectively correct · {cohort.cards - cohort.correct} incorrect
+        {t('fsrsCohortCorrect', {
+          correct: cohort.correct,
+          incorrect: cohort.cards - cohort.correct
+        })}
       </p>
       {cohort.first_answered_at && cohort.last_answered_at && (
         <p className="text-xs text-muted">
-          {cohort.first_answered_at.slice(0, 10)} to {cohort.last_answered_at.slice(0, 10)} (UTC)
+          {t('fsrsCohortDate', {
+            first: cohort.first_answered_at.slice(0, 10),
+            last: cohort.last_answered_at.slice(0, 10)
+          })}
         </p>
       )}
     </div>
@@ -175,6 +180,7 @@ function CohortRow({ label, cohort }: { label: string; cohort: Cohort }): React.
 }
 
 export function FsrsCalibration(): React.JSX.Element {
+  const t = useBrainText()
   const [data, setData] = useState<Snapshot | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -193,56 +199,48 @@ export function FsrsCalibration(): React.JSX.Element {
     }
   }
   return (
-    <Card className="space-y-3" role="region" aria-label="FSRS calibration readiness">
+    <Card className="space-y-3" role="region" aria-label={t('fsrsTitle')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">FSRS calibration readiness</h2>
-          <p className="text-sm text-muted">
-            Check the current default retrieval curve against your recorded delayed responses.
-          </p>
+          <h2 className="text-xl font-semibold">{t('fsrsTitle')}</h2>
+          <p className="text-sm text-muted">{t('fsrsHint')}</p>
         </div>
         <Button disabled={busy} onClick={() => void load()}>
-          {data ? 'Refresh calibration check' : 'Check local calibration readiness'}
+          {data ? t('fsrsRefresh') : t('fsrsLoad')}
         </Button>
       </div>
-      <p className="text-xs text-muted">
-        Local retrospective evidence only. No training, personal parameter changes, or live
-        predictions guaranteed.
-      </p>
-      {busy && <p role="status">Reading local receipt history…</p>}
-      {error && (
-        <p role="alert">
-          Could not verify the calibration snapshot. Retry after reopening the local engine.
-        </p>
-      )}
+      <p className="text-xs text-muted">{t('fsrsCaution')}</p>
+      {busy && <p role="status">{t('fsrsLoading')}</p>}
+      {error && <p role="alert">{t('fsrsError')}</p>}
       {data && (
         <div className="space-y-3 text-sm" aria-live="polite">
           <p className="font-medium">
-            {data.status === 'ready-descriptive'
-              ? 'Descriptive check available'
-              : 'Abstaining from metrics'}
-            : {reasons[data.reason]}
+            {data.status === 'ready-descriptive' ? t('fsrsReady') : t('fsrsAbstain')}:{' '}
+            {t(reasons[data.reason])}
           </p>
           <p>
-            {data.total_review_logs} logged reviews · {data.objective_receipts} objective receipts ·{' '}
-            {data.unlabelled_review_logs} unlabelled reviews.
+            {t('fsrsLogCounts', {
+              logs: data.total_review_logs,
+              receipts: data.objective_receipts,
+              unlabelled: data.unlabelled_review_logs
+            })}
           </p>
           {data.distinct_cards !== null && (
             <p>
-              {data.eligible_receipts} eligible delayed receipts · {data.distinct_cards} distinct
-              cards · {data.repeat_eligible_receipts} additional eligible repeats excluded from
-              cohorts.
+              {t('fsrsEligible', {
+                eligible: data.eligible_receipts ?? '',
+                distinct: data.distinct_cards,
+                repeat: data.repeat_eligible_receipts ?? ''
+              })}
             </p>
           )}
           {data.excluded && (
             <details>
-              <summary className="cursor-pointer font-medium">
-                Why objective receipts were excluded
-              </summary>
+              <summary className="cursor-pointer font-medium">{t('fsrsExcluded')}</summary>
               <ul className="space-y-1">
                 {Object.entries(exclusions).map(([key, label]) => (
                   <li key={key}>
-                    {label}: {data.excluded?.[key as keyof typeof exclusions]}
+                    {t(label)}: {data.excluded?.[key as keyof typeof exclusions]}
                   </li>
                 ))}
               </ul>
@@ -250,48 +248,46 @@ export function FsrsCalibration(): React.JSX.Element {
           )}
           {data.earlier && data.heldout && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <CohortRow label="Earlier cohort" cohort={data.earlier} />
-              <CohortRow label="Later held-out cohort" cohort={data.heldout} />
+              <CohortRow label={t('fsrsEarlier')} cohort={data.earlier} />
+              <CohortRow label={t('fsrsHeldout')} cohort={data.heldout} />
             </div>
           )}
           {data.metrics && (
             <section
-              aria-label="Descriptive held-out metrics"
+              aria-label={t('fsrsMetrics')}
               className="rounded border border-line p-2 space-y-2"
             >
               <p>
-                Held-out objective correctness: {(data.metrics.observed_fraction * 100).toFixed(1)}
-                %; mean default-curve probability: {(data.metrics.mean_predicted * 100).toFixed(1)}
-                %.
+                {t('fsrsObserved', {
+                  observed: (data.metrics.observed_fraction * 100).toFixed(1),
+                  predicted: (data.metrics.mean_predicted * 100).toFixed(1)
+                })}
               </p>
               <div className="grid gap-1 sm:grid-cols-2">
                 <div>
-                  <p className="font-medium">Current default curve</p>
+                  <p className="font-medium">{t('fsrsDefault')}</p>
                   <p>
-                    Brier {data.metrics.brier.toFixed(4)} · log loss{' '}
-                    {data.metrics.log_loss.toFixed(4)}
+                    {t('fsrsLosses', {
+                      brier: data.metrics.brier.toFixed(4),
+                      loss: data.metrics.log_loss.toFixed(4)
+                    })}
                   </p>
                 </div>
                 <div>
-                  <p className="font-medium">Earlier-prevalence baseline</p>
+                  <p className="font-medium">{t('fsrsBaseline')}</p>
                   <p>
-                    Brier {data.metrics.prevalence_brier.toFixed(4)} · log loss{' '}
-                    {data.metrics.prevalence_log_loss.toFixed(4)}
+                    {t('fsrsLosses', {
+                      brier: data.metrics.prevalence_brier.toFixed(4),
+                      loss: data.metrics.prevalence_log_loss.toFixed(4)
+                    })}
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-muted">
-                Lower losses are better for these observed labels. They do not measure mastery or
-                exam performance.
-              </p>
+              <p className="text-xs text-muted">{t('fsrsLossHint')}</p>
             </section>
           )}
           <p className="text-xs text-muted">
-            FSRS {data.fsrs_version}; snapshot {data.as_of}. One earliest eligible receipt per card;
-            70/30 chronological split, ties in the later cohort. Requires 100 cards, 70 earlier, 30
-            later, ≥5 correct and incorrect in each. Missing early histories, historical model
-            versions and off-app exposure cannot be reconstructed. This is not a prospective or
-            sealed evaluation.
+            {t('fsrsProvenance', { version: data.fsrs_version, date: data.as_of })}
           </p>
         </div>
       )}

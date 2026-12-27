@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { PrivacySummary } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { PRIVACY_MESSAGES, type PrivacyMessageKey } from '../i18n/screens/privacy'
+import { screenText } from '../i18n/screens/types'
 
 type PrivacyId = PrivacySummary['categories'][number]['id'] | 'local_lecture_feed'
 
@@ -23,6 +26,13 @@ export function PrivacyDeleteDialog({
   onCancel: () => void
   onConfirm: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (key: PrivacyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PRIVACY_MESSAGES, locale, key, vars)
+  // The captured request stays unchanged. Only the app-authored local lecture label and
+  // warning follow the current locale; server category titles and warnings stay verbatim.
+  const title = request.id === 'local_lecture_feed' ? t('lectureDeleteTitle') : request.title
+  const warning = request.id === 'local_lecture_feed' ? t('lectureDeleteWarning') : request.warning
   const dialog = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (busy) dialog.current?.focus()
@@ -71,25 +81,23 @@ export function PrivacyDeleteDialog({
       ref={dialog}
       role="alertdialog"
       aria-modal="true"
-      aria-label={`Delete ${request.title}?`}
+      aria-label={t('eraseDialog', { title })}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className="study-confirm-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
     >
       <div className="study-confirm-content flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
-        <p className="font-semibold">
-          Delete {request.title}? {request.count} items will be removed.
-        </p>
-        <p>{request.warning}</p>
+        <p className="font-semibold">{t('eraseQuestion', { title, count: request.count })}</p>
+        <p>{warning}</p>
         <div className="study-confirm-actions flex gap-2">
           <Button data-privacy-remove="" disabled={busy} onClick={onConfirm}>
-            Delete permanently
+            {t('eraseConfirm')}
           </Button>
           <Button data-privacy-keep="" disabled={busy} onClick={onCancel}>
-            Keep my data
+            {t('eraseKeep')}
           </Button>
         </div>
-        {busy && <p role="status">Deleting selected data…</p>}
+        {busy && <p role="status">{t('eraseBusy')}</p>}
       </div>
     </div>
   )
