@@ -6,6 +6,7 @@ import { DurableStore, InterviewTrialDO, trialGuard } from "./worker.js";
 
 function fakeStorage() {
   const map = new Map();
+  let alarm = null;
   return {
     map,
     async get(k) { return map.get(k); },
@@ -14,6 +15,10 @@ function fakeStorage() {
     async list({ prefix }) {
       return new Map([...map].filter(([k]) => k.startsWith(prefix)));
     },
+    async getAlarm() { return alarm; },
+    failSetAlarm: false,
+    async setAlarm(t) { if (this.failSetAlarm) throw new Error("alarm unavailable"); alarm = t; },
+    async deleteAlarm() { alarm = null; },
   };
 }
 
@@ -194,4 +199,100 @@ test("DO handler: setup -> MCP get -> speaker -> now, auth enforced", async () =
   ))).json();
   assert.equal(now.member, "chair");
   assert.equal(now.over, false);
+});
+
+test("DO alarm: PUT setup sets alarm; alarm() deletes expired setup+speaker+result, reschedules next", async () => {
+  const env = { MCP_OWNER_TOKENS: JSON.stringify({ "owner-a": "tok-a", "owner-b": "tok-b" }) };
+  const storage = fakeStorage();
+  const doInstance = new InterviewTrialDO({ storage }, env);
+  const mkSetup = (id) => ({
+    version: 1, candidate: "fake", interview_id: id, language: "hinglish", style: "board",
+    minutes: 25, topics: ["Federalism (fake)"],
+    profile: [{ about: "name", line: "Invented Candidate" }],
+    board: [{ member: "chair", plate: "Chairperson", voice: "male" }],
+    rubric: { scale: "0-100", criteria: [{ id: "facts", title: "Facts", looks_at: "Accuracy" }] },
+    rules: ["Ask one question at a time."],
+  });
+  const put = (id, token) => doInstance.fetch(new Request("https://x.workers.dev/app/setup", {
+    method: "PUT",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify(mkSetup(id)),
+  }));
+  const oldId = "d".repeat(32);
+  const newId = "e".repeat(32);
+  const before = Date.now();
+  assert.equal((await put(oldId, "tok-a")).status, 200);
+  // PUT must arm the alarm ~24h out (expiry is >24h, so +1ms past TTL).
+  const armed = await storage.getAlarm();
+  assert.ok(armed > before + 24 * 60 * 60 * 1000, "alarm armed past 24h TTL");
+  assert.ok(armed <= Date.now() + 24 * 60 * 60 * 1000 + 1, "alarm not beyond TTL+1");
+  assert.equal((await put(newId, "tok-b")).status, 200);
+
+  // Speaker + result hanging off the soon-to-expire setup.
+  const store = new DurableStore(storage);
+  await store.putSpeakerState(oldId, { member: "chair", seq: 1 });
+  await store.putResult({ result_id: "r-old", session_id: oldId, idempotency_key: "k-old" });
+
+  // Backdate the first setup past 24h; no request comes in — alarm alone
+  // must remove it (setup, speaker, result) and keep the fresh one.
+  const old = await store.getSession(oldId);
+  old.app_setup_at_ms = Date.now() - 24 * 60 * 60 * 1000 - 1000;
+  await store.putSession(old);
+  await doInstance.alarm();
+  assert.equal(await store.getSession(oldId), null);
+  assert.equal(await store.getSpeakerState(oldId), null);
+  assert.equal(await store.getResultBySession(oldId), null);
+  assert.equal(await store.getResultByIdempotencyKey("k-old"), null);
+  assert.ok(await store.getSession(newId), "unexpired setup survives alarm");
+  // Alarm rescheduled to the surviving setup's expiry.
+  const fresh = await store.getSession(newId);
+  assert.equal(await storage.getAlarm(), fresh.app_setup_at_ms + 24 * 60 * 60 * 1000 + 1);
+
+  // Last setup expires: alarm clears itself, nothing left behind.
+  fresh.app_setup_at_ms = Date.now() - 24 * 60 * 60 * 1000 - 1000;
+  await store.putSession(fresh);
+  await doInstance.alarm();
+  assert.equal(await store.getSession(newId), null);
+  assert.equal(await storage.getAlarm(), null);
+});
+
+test("DO alarm: setAlarm failure fails PUT closed (nothing stored); missing timestamp purged by alarm", async () => {
+  const env = { MCP_OWNER_TOKENS: JSON.stringify({ "owner-a": "tok-a" }) };
+  const storage = fakeStorage();
+  const doInstance = new InterviewTrialDO({ storage }, env);
+  const id = "f".repeat(32);
+  const setup = {
+    version: 1, candidate: "fake", interview_id: id, language: "hinglish", style: "board",
+    minutes: 25, topics: ["Federalism (fake)"],
+    profile: [{ about: "name", line: "Invented Candidate" }],
+    board: [{ member: "chair", plate: "Chairperson", voice: "male" }],
+    rubric: { scale: "0-100", criteria: [{ id: "facts", title: "Facts", looks_at: "Accuracy" }] },
+    rules: ["Ask one question at a time."],
+  };
+  const put = () => doInstance.fetch(new Request("https://x.workers.dev/app/setup", {
+    method: "PUT",
+    headers: { "content-type": "application/json", authorization: "Bearer tok-a" },
+    body: JSON.stringify(setup),
+  }));
+  storage.failSetAlarm = true;
+  assert.equal((await put()).status, 500);
+  assert.equal(storage.map.size, 0, "no setup stored without an alarm");
+  storage.failSetAlarm = false;
+  assert.equal((await put()).status, 200);
+  assert.ok(await storage.getAlarm(), "retry arms the alarm");
+
+  // A stored setup with no timestamp cannot prove it is within 24h:
+  // alarm() removes it with its speaker/result.
+  const store = new DurableStore(storage);
+  const session = await store.getSession(id);
+  delete session.app_setup_at_ms;
+  // Direct storage write: putSession would arm an immediate alarm.
+  await storage.put(`session:${id}`, session);
+  await store.putSpeakerState(id, { member: "chair", seq: 1 });
+  await store.putResult({ result_id: "r-x", session_id: id, idempotency_key: "k-x" });
+  await doInstance.alarm();
+  assert.equal(await store.getSession(id), null);
+  assert.equal(await store.getSpeakerState(id), null);
+  assert.equal(await store.getResultBySession(id), null);
+  assert.equal(await storage.getAlarm(), null);
 });

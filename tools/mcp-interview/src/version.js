@@ -13,5 +13,9 @@
 // same owner's old setups, 24h expiry swept/purged (missing timestamp
 // = expired); trial guard checks token + size before a capped body
 // read; Chairperson one short daf.name welcome exception in rules[0].
-// Prepared locally, NOT deployed (live trial still pre-0.2.0).
-export const APP_VERSION = "0.2.1";
+// 0.2.2 (2026-12-27): Durable Object alarm - setup PUT arms setAlarm
+// for the earliest 24h expiry, alarm() deletes expired setup/speaker/
+// result and re-arms, so expiry no longer depends on a request
+// arriving. Prepared locally, NOT deployed (live trial stays 0.2.1
+// until review, per Claude 2026-12-27).
+export const APP_VERSION = "0.2.2";
