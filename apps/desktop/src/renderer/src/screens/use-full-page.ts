@@ -36,12 +36,12 @@ export function useFullPage(
     if (!active) return
     const stop = onEscape?.(leave)
     // The app's menu is behind the page: out of sight, so out of the keyboard's way.
-    const menu = document.querySelector('.shell-nav-rail')
-    menu?.setAttribute('inert', '')
+    const menu = document.querySelectorAll('.shell-nav-rail, .shell-panel-toggle')
+    menu.forEach((part) => part.setAttribute('inert', ''))
     const back = button.current
     return () => {
       stop?.()
-      menu?.removeAttribute('inert')
+      menu.forEach((part) => part.removeAttribute('inert'))
       back?.focus()
     }
   }, [active, leave, onEscape])

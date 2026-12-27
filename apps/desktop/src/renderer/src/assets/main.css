@@ -75,6 +75,14 @@ body {
   outline-offset: 2px;
 }
 
+/* A long option must not make its list wider than the page. In the base layer, so a narrower
+   width set on one list still wins. */
+@layer base {
+  select {
+    max-width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.001ms !important;
@@ -122,6 +130,34 @@ body {
   background: rgb(108 124 255 / 0.35);
 }
 
+/* A list that opens from a button. The browser puts it on whichever side of the button has room,
+   and no scrolling box can cut it off. */
+.button-menu-scope {
+  anchor-scope: --button-menu;
+}
+.button-menu-button {
+  anchor-name: --button-menu;
+}
+.button-menu {
+  position: fixed;
+  position-anchor: --button-menu;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
+  margin-block: 0.25rem;
+  min-height: 12rem; /* with less room than this below the button, it opens above */
+  max-height: 100%;
+}
+
+/* A short window, or a running timer, must not push the last entries out of reach. */
+.shell-nav-rail {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-muted) transparent;
+}
+
 /* Minimum desktop window: keep the 18px icons and a 44px+ target instead
    of shrinking a padded wide navigation item into the 64px rail. */
 @media (width < 1200px) {
@@ -129,7 +165,7 @@ body {
      timer chip ended below the viewport. Tighten the vertical rhythm to keep it inside. */
   .shell-nav-rail {
     width: 4rem;
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem; /* leaves 44px targets beside a thin scrollbar */
     gap: 0;
   }
 
@@ -147,13 +183,18 @@ body {
     gap: 0;
   }
 
+  /* Fixed to its link, so the scrolling rail cannot cut it off. */
+  .shell-nav-link {
+    anchor-name: --nav-link;
+    anchor-scope: --nav-link;
+  }
+
   .shell-nav-label {
     display: none;
-    position: absolute;
+    position: fixed;
     z-index: 30;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
+    position-anchor: --nav-link;
+    position-area: inline-end center;
     white-space: nowrap;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--app-line);
@@ -218,12 +259,7 @@ body {
 }
 
 /* At larger requested text sizes, all links remain reachable in a scrolling
-   rail. In compact windows, keep labels in the normal flow rather than
-   clipping hover/focus flyouts inside that scroll container. */
-:root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
-  overflow-y: auto;
-}
-
+   rail. In compact windows, keep labels in the normal flow. */
 @media (width < 1200px) {
   :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
     width: min(10rem, 32vw);
@@ -271,6 +307,11 @@ body {
   .shell-main,
   .study-gate-overlay {
     padding: clamp(16px, 2vw, 32px);
+  }
+
+  /* Room for the side panel's button. */
+  .shell-main {
+    padding-left: 32px;
   }
 
   .study-gate-overlay > div {
