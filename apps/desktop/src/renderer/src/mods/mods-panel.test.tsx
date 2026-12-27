@@ -161,7 +161,7 @@ it('previews a natural owner phrase via the same local confirmation controller',
 })
 
 const theme: Theme = {
-  palette_version: 1,
+  palette_version: 2,
   mode: 'custom',
   bg: '#101820',
   surface: '#171B2E',
@@ -207,10 +207,10 @@ it('previews custom theme swatches without changing the app until consent', asyn
         theme: {
           mode: 'custom',
           bg: '#101820',
-          surface: '#171B2E',
-          surface2: '#1F2440',
-          fg: '#E8EAF2',
-          accent: '#F4A340',
+          surface: '#27292D',
+          surface2: '#303338',
+          fg: '#ECEEF0',
+          accent: '#F0A544',
           font: 'system',
           text_scale: 125
         }

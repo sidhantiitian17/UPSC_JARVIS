@@ -211,8 +211,8 @@ it('labels an AI hint, shows what was searched for and passes it on', async () =
 it('lets the owner skip the hint, but not as the main button', async () => {
   show()
   await userEvent.type(box(), 'money bill')
-  expect(button('Give me a hint').className).toContain('bg-accent')
-  expect(button('Skip the hint').className).not.toContain('bg-accent')
+  expect(button('Give me a hint')).toHaveAttribute('data-variant', 'primary')
+  expect(button('Skip the hint')).not.toHaveAttribute('data-variant', 'primary')
   await userEvent.click(button('Skip the hint'))
   expect(await screen.findByText('Speaker ise certify karta hai.')).toBeVisible()
   expect(api.mock.calls.map(([r]) => r.path)).toEqual(['/doubt/answer'])

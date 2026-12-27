@@ -23,7 +23,7 @@ export function FullPageBar({
     <div
       role="region"
       aria-label="Full screen"
-      className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 text-sm"
+      className="full-page-bar fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 text-sm"
     >
       <span className="min-w-0 flex-1 truncate text-muted">{label}</span>
       {state.status !== 'idle' && (

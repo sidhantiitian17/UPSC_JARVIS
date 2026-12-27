@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { applyTheme, readTheme } from './theme-profile'
 
 const VALID = {
-  palette_version: 1,
+  palette_version: 2,
   mode: 'custom',
   bg: '#FFFFFF',
   surface: '#F5F5F5',
@@ -49,7 +49,7 @@ it.each([
   { text_scale: 201 },
   { text_scale: 176 },
   { mode: 'system' },
-  { palette_version: 2 },
+  { palette_version: 1 },
   { extra_css: 'color: red' }
 ])('fails closed on malformed or unsafe theme: %o', (patch) => {
   expect(readTheme({ ...VALID, ...patch })).toBeNull()
@@ -69,4 +69,18 @@ it.each([175, 200])('admits and resets explicitly approved %i percent text scale
   expect(document.documentElement.style.fontSize).toBe(`${text_scale}%`)
   applyTheme(document.documentElement, null)
   expect(document.documentElement.style.fontSize).toBe('')
+})
+
+it.each([
+  ['dark', 'graphite', 'dark'],
+  ['black', 'black', 'dark'],
+  ['light', 'kaanch', 'light'],
+  ['custom', 'own', 'light']
+])('names the look and the scheme of %s', (mode, look, scheme) => {
+  const root = document.documentElement
+  applyTheme(root, { ...VALID, mode })
+  expect(root).toHaveAttribute('data-look', look)
+  expect(root).toHaveAttribute('data-theme', scheme)
+  applyTheme(root, null)
+  expect(root).not.toHaveAttribute('data-look')
 })

@@ -17,7 +17,7 @@ import {
 const inputClass =
   'w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const mainButton =
-  'min-h-11 max-w-full whitespace-normal break-words rounded-lg bg-accent px-4 py-2 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+  'min-h-11 max-w-full whitespace-normal break-words rounded-lg bg-primary px-4 py-2 font-semibold text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const quietButton =
   'min-h-11 max-w-full whitespace-normal break-words rounded-lg border border-line px-4 py-2 text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
