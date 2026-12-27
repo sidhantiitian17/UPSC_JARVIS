@@ -86,6 +86,12 @@ The agent follows `rules` word for word. They also say how to speak: each member
 is silent, a turn begins with the question itself, and nobody says a member number, a name, a role, a voice or a
 stage direction aloud. The screen shows who is asking, from `set_current_speaker` alone.
 
+`language` alone does not say how to speak it, so the app also puts it in `rules`: `hinglish` is Hindi in Roman
+letters mixed naturally with English terms (technical terms stay English), greeting included, and the
+`set_current_speaker` question is written the same way so the lips follow it; `hindi` is spoken Hindi with the
+question in Devanagari; `english` is English only; `follow` matches the candidate turn by turn, Hinglish when
+they mix. Mixing Hindi and English is never scored down.
+
 Answer: any `2xx`. A new setup replaces the old one and removes the old speaker and result. Without an id,
 `get_interview_setup` returns the newest setup that waits for the same owner, so the agent needs no id by voice.
 
