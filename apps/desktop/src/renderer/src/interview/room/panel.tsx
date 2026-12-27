@@ -5,6 +5,10 @@ import { api } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { useGate } from '../../gate/gate-host'
+import {
+  usePanelRoomText,
+  type InterviewPanelRoomKey
+} from '../../i18n/screens/interview-panel-room'
 import { useDistractionFree } from '../../timer/distraction-free'
 import { field } from '../profile/styles'
 import { DAF_ID, PROFILE_CHANGED } from '../profile/profile-panel'
@@ -22,19 +26,12 @@ type Saved = Schemas['RoomSaved']
 type Criterion = Schemas['RoomCriterion']
 const PATH = '/interview/room'
 const CODE = 'interview_room_code'
-const TITLES: Record<Criterion['id'], string> = {
-  facts: 'Facts and examples',
-  balance: 'Balance',
-  ethics: 'Ethics and fairness',
-  structure: 'Structure'
+const TITLES: Record<Criterion['id'], InterviewPanelRoomKey> = {
+  facts: 'facts',
+  balance: 'balance',
+  ethics: 'ethics',
+  structure: 'structure'
 }
-const LANGUAGES = {
-  follow: 'Follow the language I speak',
-  english: 'English',
-  hindi: 'Hindi',
-  hinglish: 'Hinglish'
-}
-const STYLES = { board: 'Formal board', friendly: 'Friendly', stern: 'Stern' }
 const showDaf = (): void => {
   const daf = document.getElementById(DAF_ID)
   daf?.scrollIntoView({ block: 'start' })
@@ -49,6 +46,7 @@ export function InterviewRoomPanel(): React.JSX.Element | null {
 }
 
 function Panel(): React.JSX.Element {
+  const tx = usePanelRoomText()
   const [status, setStatus] = useState<Status | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [saved, setSaved] = useState<(Saved & { scored: boolean }) | null>(null)
@@ -76,21 +74,16 @@ function Panel(): React.JSX.Element {
   }
 
   return (
-    <Card role="region" aria-label="Interview room" className="flex max-w-4xl flex-col gap-4">
+    <Card role="region" aria-label={tx('region')} className="flex max-w-4xl flex-col gap-4">
       <div>
-        <h2 className="text-xl font-semibold">Panel room</h2>
-        <p className="mt-1 text-sm text-muted">
-          A full-screen board for a phone interview with your own agent. The member who asks moves
-          their lips to the words of the question.
-        </p>
+        <h2 className="text-xl font-semibold">{tx('heading')}</h2>
+        <p className="mt-1 text-sm text-muted">{tx('intro')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => open(sampleSignals(), 'Sample questions, without a voice.')}>
-          See the panel
-        </Button>
+        <Button onClick={() => open(sampleSignals(), tx('sampleNote'))}>{tx('seePanel')}</Button>
         {status && (
           <Button onClick={showDaf}>
-            {status.profile_lines.length > 0 || status.name ? 'Change my DAF' : 'Fill in my DAF'}
+            {status.profile_lines.length > 0 || status.name ? tx('changeDaf') : tx('fillDaf')}
           </Button>
         )}
       </div>
@@ -102,10 +95,8 @@ function Panel(): React.JSX.Element {
       {saved && (
         <>
           <p className="text-sm">
-            The agent&apos;s practice score of {saved.result.overall} was saved on this PC.{' '}
-            {saved.deleted_there
-              ? 'The interview was deleted on the server.'
-              : 'It is still on the server.'}
+            {tx('localScore', { score: saved.result.overall })}{' '}
+            {tx(saved.deleted_there ? 'deletedServer' : 'stillServer')}
           </p>
           <SavedAnswers ids={saved.answer_ids} scored={saved.scored} />
         </>
@@ -191,6 +182,14 @@ function Connection({
   onResult: () => void
   onWipe: () => void
 }): React.JSX.Element {
+  const tx = usePanelRoomText()
+  const languages = {
+    follow: tx('follow'),
+    english: tx('english'),
+    hindi: tx('hindi'),
+    hinglish: tx('hinglish')
+  }
+  const styles = { board: tx('board'), friendly: tx('friendly'), stern: tx('stern') }
   const id = useId()
   const [settings, setSettings] = useState(status.settings)
   const [topics, setTopics] = useState(status.settings.topics.join(', '))
@@ -226,11 +225,11 @@ function Connection({
   )
   return (
     <details open={status.settings.address !== '' || undefined} className="flex flex-col gap-4">
-      <summary className="cursor-pointer font-semibold">Phone interview with your agent</summary>
+      <summary className="cursor-pointer font-semibold">{tx('connection')}</summary>
       <div className="mt-3 flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label htmlFor={`${id}-a`} className="text-sm font-semibold">
-            Address of your interview server
+            {tx('address')}
             <input
               id={`${id}-a`}
               className={field}
@@ -242,28 +241,32 @@ function Connection({
             />
           </label>
           <label htmlFor={`${id}-c`} className="text-sm font-semibold">
-            Code of the server
+            {tx('code')}
             <input
               id={`${id}-c`}
               className={field}
               type="password"
               autoComplete="off"
               maxLength={300}
-              placeholder={status.code_set ? 'Saved. Type a new one to change it' : ''}
+              placeholder={status.code_set ? tx('savedCode') : ''}
               value={code}
               onChange={(e) => setCode(e.target.value.trim())}
             />
           </label>
-          {select('Language', settings.language, LANGUAGES, (language) => set({ language }))}
-          {select('Interviewers', settings.style, STYLES, (style) => set({ style }))}
+          {select(tx('language'), settings.language, languages, (language) => set({ language }))}
+          {select(tx('interviewers'), settings.style, styles, (style) => set({ style }))}
           {select(
-            'Longest interview',
+            tx('longest'),
             String(settings.minutes) as '10' | '20' | '30',
-            { '10': '10 minutes', '20': '20 minutes', '30': '30 minutes' },
+            {
+              '10': tx('minutes', { minutes: 10 }),
+              '20': tx('minutes', { minutes: 20 }),
+              '30': tx('minutes', { minutes: 30 })
+            },
             (minutes) => set({ minutes: Number(minutes) as Settings['minutes'] })
           )}
           <label htmlFor={`${id}-t`} className="text-sm font-semibold">
-            Topics, separated by commas
+            {tx('topics')}
             <input
               id={`${id}-t`}
               className={field}
@@ -274,9 +277,7 @@ function Connection({
           </label>
         </div>
         <p className="text-sm">
-          {status.name
-            ? `The board calls you ${status.name}.`
-            : 'Write your name in your DAF, so that the board can call you by it.'}
+          {status.name ? tx('boardCalls', { name: status.name }) : tx('giveName')}
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -287,9 +288,8 @@ function Connection({
             onChange={(e) => set({ trial: e.target.checked })}
           />
           <span>
-            Trial: send my name, and an invented person instead of the rest of my DAF and my study
-            {status.prepared &&
-              '. To change this, first delete the prepared interview on the server.'}
+            {tx('trial')}
+            {status.prepared && tx('trialLocked')}
           </span>
         </label>
         {!settings.trial && (
@@ -300,7 +300,7 @@ function Connection({
               checked={settings.send_coverage}
               onChange={(e) => set({ send_coverage: e.target.checked })}
             />
-            <span>Also send the syllabus topics I have covered and my preparation level</span>
+            <span>{tx('sendCoverage')}</span>
           </label>
         )}
         {!settings.trial && status.profile_lines.length > 0 && (
@@ -311,7 +311,9 @@ function Connection({
               checked={settings.send_profile}
               onChange={(e) => set({ send_profile: e.target.checked })}
             />
-            <span>Also send my DAF: {status.profile_lines.join('; ')}</span>
+            <span>
+              {tx('sendDaf')} {status.profile_lines.join('; ')}
+            </span>
           </label>
         )}
         {changed ? (
@@ -321,7 +323,7 @@ function Connection({
               disabled={busy || !next.address || !(code || status.code_set)}
               onClick={() => onSave(next, code, false)}
             >
-              Save these choices
+              {tx('saveChoices')}
             </Button>
           </div>
         ) : (
@@ -341,7 +343,7 @@ function Connection({
                   disabled={busy}
                   onClick={() => onSave(status.settings, '', true)}
                 >
-                  I agree
+                  {tx('agree')}
                 </Button>
               </div>
             </div>
@@ -350,7 +352,7 @@ function Connection({
         {status.blocked && status.consent && <p className="text-sm">{status.blocked}</p>}
         <div className="flex flex-wrap gap-2">
           <Button disabled={busy || changed || status.blocked !== null} onClick={onPrepare}>
-            Prepare interview
+            {tx('prepare')}
           </Button>
           {status.prepared && (
             <>
@@ -359,21 +361,21 @@ function Connection({
                 disabled={busy || changed || status.blocked !== null}
                 onClick={onOpen}
               >
-                Open the room
+                {tx('openRoom')}
               </Button>
               <Button disabled={busy || changed || status.blocked !== null} onClick={onResult}>
-                Get the result
+                {tx('getResult')}
               </Button>
               {sure ? (
                 <>
                   <Button variant="danger" disabled={busy} onClick={onWipe}>
-                    Yes, delete there
+                    {tx('deleteYes')}
                   </Button>
-                  <Button onClick={() => setSure(false)}>Keep</Button>
+                  <Button onClick={() => setSure(false)}>{tx('keep')}</Button>
                 </>
               ) : (
                 <Button variant="ghost" disabled={busy} onClick={() => setSure(true)}>
-                  Delete on the server
+                  {tx('deleteServer')}
                 </Button>
               )}
             </>
@@ -395,6 +397,7 @@ function ResultReview({
   onSave: (body: Schemas['RoomSaveIn']) => void
   onClose: () => void
 }): React.JSX.Element {
+  const tx = usePanelRoomText()
   const heading = useRef<HTMLHeadingElement>(null)
   const [turns, setTurns] = useState(
     result.transcript.map(({ question, answer }) => ({ question, answer }))
@@ -405,36 +408,29 @@ function ResultReview({
   const overall = Math.round(criteria.reduce((sum, c) => sum + c.score, 0) / criteria.length)
   useEffect(() => heading.current?.focus(), [])
   return (
-    <section aria-label="Interview result" className="flex flex-col gap-4">
+    <section aria-label={tx('result')} className="flex flex-col gap-4">
       <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold">
-        {overall} of 100
+        {tx('outOf100', { score: overall })}
       </h3>
-      <p className="text-sm text-muted">
-        This is the practice score of your agent. It is not a UPSC mark, and AI can be mistaken.
-      </p>
+      <p className="text-sm text-muted">{tx('aiScoreNotice')}</p>
       <p className="text-sm whitespace-pre-line wrap-anywhere">{summary}</p>
       {result.assessment && <AssessmentView assessment={result.assessment} />}
       <ul className="flex flex-col gap-2 text-sm">
         {criteria.map((c) => (
           <li key={c.id} className="border-t border-line pt-2">
             <p className="font-semibold">
-              {TITLES[c.id]}: {c.score}
+              {tx(TITLES[c.id])}: {c.score}
             </p>
             <p className="wrap-anywhere">{c.comment}</p>
           </li>
         ))}
       </ul>
-      {turns.length > 0 && (
-        <p className="text-sm text-muted">
-          A machine wrote your words down. Correct what it heard wrongly. Empty an answer to leave
-          it out.
-        </p>
-      )}
+      {turns.length > 0 && <p className="text-sm text-muted">{tx('transcriptNotice')}</p>}
       {turns.map((turn, i) => (
         <div key={i} className="flex flex-col gap-1">
           <p className="font-semibold wrap-anywhere">{turn.question}</p>
           <textarea
-            aria-label={`Your answer ${i + 1}`}
+            aria-label={tx('answer', { number: i + 1 })}
             className={field}
             rows={3}
             maxLength={6000}
@@ -447,11 +443,11 @@ function ResultReview({
       ))}
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={score} onChange={(e) => setScore(e.target.checked)} />
-        <span>Also ask the AI I allowed in Settings to score each answer</span>
+        <span>{tx('scoreAnswers')}</span>
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-        <span>Also delete this interview on the server</span>
+        <span>{tx('wipe')}</span>
       </label>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -465,10 +461,10 @@ function ResultReview({
             })
           }
         >
-          Save on this PC
+          {tx('savePC')}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={onClose}>
-          Close without saving
+          {tx('closeUnsaved')}
         </Button>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../../api/client'
+import { usePanelRoomText } from '../../i18n/screens/interview-panel-room'
 import { AnswerReviewView } from '../profile/answer-review'
 
 type Answer = components['schemas']['InterviewAnswerOut']
@@ -14,6 +15,7 @@ export function SavedAnswers({
   ids: number[]
   scored: boolean
 }): React.JSX.Element {
+  const tx = usePanelRoomText()
   const [answers, setAnswers] = useState<Answer[]>([])
 
   useEffect(() => {
@@ -42,18 +44,15 @@ export function SavedAnswers({
   }, [ids, scored])
 
   const state = (answer: Answer): string => {
-    if (answer.state === 'running') return 'AI is reading it now.'
-    if (answer.state === 'stopped') return 'The AI review did not finish.'
-    if (answer.state === 'checks') return scored ? 'Waiting for its turn.' : 'No AI score asked.'
+    if (answer.state === 'running') return tx('aiReading')
+    if (answer.state === 'stopped') return tx('reviewStopped')
+    if (answer.state === 'checks') return scored ? tx('awaiting') : tx('noAiScore')
     const score = answer.result?.score
-    return score ? `Practice score ${score.median} of 100.` : 'No practice score.'
+    return score ? tx('practiceScore', { score: score.median }) : tx('noPracticeScore')
   }
   return (
-    <section aria-label="Saved answers" className="flex flex-col gap-2 text-sm">
-      <p>
-        Saved {ids.length} {ids.length === 1 ? 'answer' : 'answers'} on this PC. You can leave this
-        screen; they stay under “Reviewed answers” in Answer review.
-      </p>
+    <section aria-label={tx('savedAnswers')} className="flex flex-col gap-2 text-sm">
+      <p>{tx(ids.length === 1 ? 'savedOne' : 'savedMany', { count: ids.length })}</p>
       {answers.map((answer) => (
         <details key={answer.id} className="rounded-lg border border-line p-3">
           <summary className="cursor-pointer wrap-anywhere">
