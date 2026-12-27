@@ -37,13 +37,9 @@ def fake(request: httpx.Request) -> httpx.Response:
         seen["now"] += 1
         began = began or time.monotonic()
         since = time.monotonic() - began
-        said = {"interview_id": seen["setup"]["interview_id"], "over": False, "age_ms": int(since * 1000)}
-        if since < 7:
-            said |= {
-                "seq": 1,
-                "member": "w2",
-                "question": "Why did you choose the civil services after engineering?",
-            }
+        said = {"interview_id": seen["setup"]["interview_id"], "over": False, "age_ms": int(since * 1000) + 2000}
+        if since < 7:  # a short greeting that is first seen late, as on a real call
+            said |= {"seq": 1, "member": "chair", "question": "Namaste."}
         else:
             said |= {"seq": 2, "member": None, "question": ""}
         reply = httpx.Response(200, json=said)

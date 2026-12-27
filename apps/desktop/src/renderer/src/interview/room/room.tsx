@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { Button } from '../../components/ui/button'
 import { MEMBERS } from './members'
-import { speech } from './speech'
+import { phoneTurn } from './speech'
 import type { Stage } from './stage'
 
 export type Signal = components['schemas']['RoomNow']
@@ -56,18 +56,24 @@ export function InterviewRoom({
       asking = false
       setShown((now) => ({ ...now, asking: null, ...changed }))
     }
+    const lost = (problem: string): void => {
+      last = 0 // when the line is back, the same question goes on if there is time left
+      listen({ problem })
+    }
     const take = (signal: Signal): void => {
       if (signal.over) return listen({ over: true, problem: null })
-      if (signal.problem || !signal.member) return listen({ problem: signal.problem })
+      if (signal.problem) return lost(signal.problem)
+      if (!signal.member) return listen({ problem: null })
       if (signal.seq === last) return setShown((now) => ({ ...now, problem: null }))
       last = signal.seq
       const ago = signal.age_ms / 1000
-      const left = speech(signal.question).seconds - ago
+      const { words, seconds } = phoneTurn(signal.question)
+      const left = seconds - ago
       // Too late to look right: the question can still be read, but nobody's lips move.
       if (left <= 0) return listen({ question: signal.question, problem: null })
       clearTimeout(end)
       asking = true
-      stage?.say(signal.member, signal.question, { ago })
+      stage?.say(signal.member, words, { ago })
       setShown({ asking: signal.member, question: signal.question, over: false, problem: null })
       end = setTimeout(() => listen(), left * 1000)
     }
@@ -80,7 +86,7 @@ export function InterviewRoom({
         take(signal)
       } catch {
         if (!open) return
-        listen({ problem: 'The local service did not answer.' })
+        lost('The local service did not answer.')
       }
       if (!over) poll = setTimeout(() => void next(), POLL_MS)
     }

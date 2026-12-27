@@ -59,7 +59,7 @@ it('lets only the member who asks speak, and shows the question', async () => {
   const { tick } = await open([asks({ age_ms: 400 })])
   expect(stage.say).toHaveBeenCalledExactlyOnceWith(
     'w1',
-    'Why is the Gram Sabha weak in your district?',
+    expect.stringMatching(/^Why is the Gram Sabha weak in your district\?/),
     { ago: 0.4 }
   )
   expect(screen.getByRole('status')).toHaveTextContent('Member 1 is asking')
@@ -96,6 +96,48 @@ it('stops the lips when the candidate answers, and when the line is lost while s
   await tick()
   expect(stage.listen).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('status')).toHaveTextContent(/listening/)
+})
+
+it('moves the lips for a short line that is seen late', async () => {
+  await open([asks({ member: 'chair', question: 'Namaste.', age_ms: 2500 })])
+  expect(stage.say).toHaveBeenCalledExactlyOnceWith('chair', expect.any(String), { ago: 2.5 })
+  expect(screen.getByRole('status')).toHaveTextContent('Chairperson is asking')
+})
+
+it('keeps them moving for a welcome that is not in the text, and then stops by itself', async () => {
+  const line = asks({ member: 'chair', question: 'Apna parichay dijiye.', age_ms: 800 })
+  const { tick } = await open([line])
+  await tick(5000)
+  expect(stage.listen).not.toHaveBeenCalled()
+  expect(screen.getByRole('status')).toHaveTextContent('Chairperson is asking')
+  await tick(3000)
+  expect(stage.listen).toHaveBeenCalledOnce()
+  expect(screen.getByRole('status')).toHaveTextContent(/listening/)
+})
+
+it.each([
+  ['the candidate answers', { ...quiet, seq: 2 }],
+  ['the interview is over', { ...quiet, seq: 1, over: true }]
+])('stops them at once when %s', async (_, signal) => {
+  const { tick } = await open([asks({ question: 'Namaste.' }), signal])
+  await tick()
+  expect(stage.listen).toHaveBeenCalledOnce()
+})
+
+it('goes on with the same question after one lost signal', async () => {
+  const { tick } = await open([
+    asks({}),
+    { ...quiet, problem: 'The last signal was unusable.' },
+    asks({ age_ms: 2000 }),
+    asks({ age_ms: 3000 })
+  ])
+  await tick()
+  expect(screen.getByRole('status')).toHaveTextContent(/listening/)
+  await tick()
+  expect(stage.say).toHaveBeenLastCalledWith('w1', expect.any(String), { ago: 2 })
+  expect(screen.getByRole('status')).toHaveTextContent('Member 1 is asking')
+  await tick()
+  expect(stage.say).toHaveBeenCalledTimes(2)
 })
 
 it('asks nothing more after it is over or left', async () => {
