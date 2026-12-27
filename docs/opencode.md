@@ -120,3 +120,43 @@ The agent's explicitly reviewed End Session action saves the end bookmark and
 recall-gate transition atomically, without a second AI tagging request; the
 normal study UI's existing auto-tag pathway is unchanged. This keeps the
 confirmed effect bounded and does not add verified study time.
+
+## OpenCode's own free models
+
+Under **App upgrades → AI that builds it** the owner can choose one of two free models that OpenCode itself
+offers: DeepSeek V4.1 Flash or Hy4.1 Flash. The bot, on the owner's router, or the owner writes the request;
+OpenCode's model writes the mod. Nothing is chosen by default and each run needs its own tap on the plan.
+
+- **Which models.** [OpenCode's list](https://opencode.ai/docs/console/models/) (read 27 Dec 2026) says of
+  these two that the provider keeps nothing and does not train on it. The other free models there keep or use
+  data, or are there to collect feedback, so they are not offered.
+- **Terms.** Requests go to OpenCode and to the company that runs the model. OpenCode's
+  [terms](https://opencode.ai/legal/terms-of-service) let it use what unpaid users send to improve its
+  service. The plan says so before the tap.
+- **No account, no key.** Signed out, OpenCode offers its free models only. The run gets no saved key and no
+  router address. When the limit is used up, the model is gone or a request had a price, the run stops.
+- **OpenCode 2 is needed** (`npm install -g @opencode/cli`, 2.2.6 or later). The package `opencode-ai` is
+  version 1. Both install a program called `opencode`, and version 2 replaces version 1.
+
+### Both versions
+
+`brain/upgrades/opencode.py` speaks to OpenCode 1 and `opencode2.py` holds what is different in OpenCode 2.
+A mod run first asks for the version, then lets that version say which settings, rules and models it uses, and
+only then sends the request. The owner's router and local model work with both.
+
+In OpenCode 2 the rules are: read anywhere in the room, write only under `mod/`, everything else denied, and a
+second layer of policies that says the same. A settings file in a folder above the room is switched off; a
+machine-wide one cannot be, so the run is refused when there is one.
+
+### What was tried
+
+`tests/test_opencode2_real.py` runs the real program against a model made in the test, on Linux: 2.6.7 for both
+kinds of route, and 1.19.6 and 1.14.46 for the local route. The stand-in model asked for a shell, the web, code,
+a sub-agent, files outside the room and changes to the guide; each was refused, and the mod reached Mods. It is
+skipped unless `JARVIS_REAL_OPENCODE` (and `JARVIS_REAL_OPENCODE_1`) names a program.
+
+That run also showed that the check for OpenCode 1 refused every real OpenCode 1, because the program lists its
+own defaults before our rules and reports its first start in between. It now reads only what counts.
+
+**Not tried:** a request to OpenCode's real free models, their quality or limit, and OpenCode 2 on Windows.
+There is still no operating-system sandbox around either version.
