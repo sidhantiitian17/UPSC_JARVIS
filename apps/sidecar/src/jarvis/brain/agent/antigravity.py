@@ -269,6 +269,8 @@ class Client:
         self.over = threading.Event()
         self.calls: dict[object, Call] = {}  # every tool call it reported, by its id
         self.working = False  # true from the prompt on
+        self.ended = False  # everything it wrote has been read
+        self.lost = False  # something it wrote was not kept
         self.text: list[str] = []
         self.raw: list[str] = []
         self.last = 0
@@ -280,7 +282,7 @@ class Client:
             while not self.over.is_set() and (line := self.process.stdout.readline(plans.MAX_LINE)):
                 self.lines.put(line, timeout=30)
         except Exception:
-            pass
+            self.lost = True
         self.lines.put(None)
 
     def _write(self) -> None:
@@ -309,16 +311,13 @@ class Client:
             except Empty:
                 continue
             if line is None:
+                self.ended = True
                 raise ProviderError("unavailable", "ended without an answer")
             size += len(line)
+            if (message := self._message(line)) is None:
+                continue
             if size > plans.MAX_OUTPUT:
                 raise ProviderError("bad_response", "too much output")
-            try:
-                message = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(message, dict):
-                continue
             if "method" in message:
                 self._told(message)
             elif message.get("id") == key:
@@ -326,6 +325,35 @@ class Client:
                     raise _failure(error)
                 result = message.get("result")
                 return result if isinstance(result, dict) else {}
+
+    def _message(self, line: bytes) -> dict | None:
+        """While it works, a line that cannot be read may be the report of a call, so none is skipped."""
+        if len(line) >= plans.MAX_LINE and not line.endswith(b"\n"):
+            raise ProviderError("unsafe", "a report was too long to read")
+        try:
+            message = json.loads(line)
+        except (ValueError, RecursionError):
+            message = None
+        if isinstance(message, dict):
+            return message
+        if self.working and line.strip():
+            raise ProviderError("unsafe", "a report could not be read")
+        return None
+
+    def read_rest(self) -> None:
+        """After the program was ended: what it had reported and nobody had read yet."""
+        limit = monotonic() + 10
+        while not self.ended:
+            try:
+                line = self.lines.get(timeout=max(0.0, limit - monotonic()))
+            except Empty:
+                raise ProviderError("unsafe", "its last reports could not be read") from None
+            if line is None:
+                self.ended = True
+            elif (message := self._message(line)) is not None and "method" in message:
+                self._told(message)
+        if self.lost and self.working:
+            raise ProviderError("unsafe", "some of its reports were lost")
 
     def _told(self, message: dict) -> None:
         params = message.get("params")
@@ -340,10 +368,12 @@ class Client:
                 raise ProviderError("unsafe", "it asked this app for a file or a terminal")
 
     def _permission(self, params: dict) -> dict:
-        """The lock has already said yes to this app's tool. Anything else that asks gets a no."""
+        """The lock comes before any question. It has said yes to this app's tool; the rest gets a no."""
         call = params.get("toolCall")
         lines = self._lines(call.get("toolCallId") if isinstance(call, dict) else None)
-        ours = bool(lines) and all(line.get("passed") is True for line in lines)
+        if not lines:
+            raise ProviderError("unsafe", "it asked for a yes to a call that the lock never saw")
+        ours = all(line.get("passed") is True for line in lines)
         wanted = "allow_once" if ours else "reject_once"
         for option in params.get("options") or []:
             if isinstance(option, dict) and option.get("kind") == wanted:
@@ -352,7 +382,7 @@ class Client:
 
     def _update(self, update: object) -> None:
         if not isinstance(update, dict):
-            return
+            raise ProviderError("unsafe", "a report could not be read")
         self.raw.append(json.dumps(update, ensure_ascii=False))
         kind = update.get("sessionUpdate")
         if kind == "agent_message_chunk":
@@ -378,9 +408,12 @@ class Client:
             return []
         return [line for line in seen_by_lock(self.home) if "tool" in line and line.get("id") == key]
 
-    def _judge(self, key: object, call: Call) -> None:
+    def lock_loaded(self) -> None:
         if not any(line.get("ready") for line in seen_by_lock(self.home)):
             raise ProviderError("unsafe", "the lock was not loaded")
+
+    def _judge(self, key: object, call: Call) -> None:
+        self.lock_loaded()
         lines = self._lines(key)
         if not lines:
             raise ProviderError("unsafe", "a call has no line of the lock")
@@ -393,9 +426,7 @@ class Client:
             raise ProviderError("unsafe", "a blocked call gave output")
 
     def must_hold(self) -> None:
-        """At the end of a run: the lock was there, and every call that was reported is one it saw."""
-        if not any(line.get("ready") for line in seen_by_lock(self.home)):
-            raise ProviderError("unsafe", "the lock was not loaded")
+        """At the end of a run, however it ended: every call that was reported is one the lock saw."""
         for key, call in self.calls.items():
             self._judge(key, call)
 
@@ -476,16 +507,22 @@ def drive(
                 client.ask("session/set_mode", {"sessionId": number, "modeId": "default"}, watch)
             client.working = True
             said = [{"type": "text", "text": text}]
-            end = client.ask("session/prompt", {"sessionId": number, "prompt": said}, watch)
-            door.close()
+            try:
+                end = client.ask("session/prompt", {"sessionId": number, "prompt": said}, watch)
+                text = "".join(client.text).strip()
+            finally:
+                # Also after a stop, a time limit or an error. What is found here replaces that reason.
+                door.close()
+                end_tree(process)
+                client.read_rest()
+                client.must_hold()
+                # This app has no tool that makes a file there: a new one shows a call that nobody reported.
+                if {entry.name for entry in work.iterdir()} != given:
+                    raise ProviderError("unsafe", "a file appeared in its folder")
             if door.stopped is not None:
                 raise door.stopped
-            client.must_hold()
+            client.lock_loaded()
             look(client, room)
-            # This app has no tool that makes a file there, so a new one shows a call that nobody reported.
-            if {entry.name for entry in work.iterdir()} != given:
-                raise ProviderError("unsafe", "a file appeared in its folder")
-            text = "".join(client.text).strip()
             if not text and end.get("stopReason") != "end_turn":
                 raise ProviderError("unavailable", "ended without an answer")
             return text
@@ -531,7 +568,7 @@ def check(saved: Saved, *, stopped: Callable[[], bool]) -> str:
     tool = Tool(CHECK_TOOL, "Tells the app that its own tool can be reached.", schema, ready)
     unsafe = (
         f"{name} used its own file or command tools although this app blocks them, or the block did not "
-        "load. It stays off. No study data was sent. What was seen: "
+        "load. It stays off. This app sent no study data. What was seen: "
     )
 
     def prepare(room: Path) -> str:

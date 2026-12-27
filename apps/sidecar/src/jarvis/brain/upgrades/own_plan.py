@@ -86,14 +86,16 @@ def describe(requirement: str, mod_id: str | None, route: engine.Route) -> str:
         f"limit. {plan.program} has no tools here: it returns text, and this app writes and checks the "
         "files. "
     )
+    data = "No study data is sent."
     if plan.agent:
         use = (
-            "It counts towards your plan's limits and not this app's daily limit. Its own file and command "
-            "tools are blocked: it can only hand the mod to this app, which writes and checks the files. "
+            "It counts towards your plan's limits and not this app's daily limit. It hands the mod to this "
+            "app, which writes and checks the files. "
         )
+        data = "This app itself sends no study data."
     return (
         f"Have {plan.title} {does}: “{requirement}”. This request, the mod guide and a bundled example"
-        f"{files} go to {route.destination}{model}. No study data is sent. {plan.adds} {use}"
+        f"{files} go to {route.destination}{model}. {data} {plan.adds} {use}"
         "The mod then waits in Mods. It runs only after you install and allow it."
     )
 
@@ -208,7 +210,11 @@ def _ask(
         ).text
     except AllProvidersFailed as error:
         kind = error.attempts[-1].rpartition(":")[2] if error.attempts else ""
-    if why := stop():
+    why = stop()  # asked first: switching the plan off below would read as a stop
+    if kind in ("unsafe", "updated") and tool is not None:
+        with state.lock:
+            plans.unchecked(state.conn, route.engine, own)
+    if why:
         raise Stopped(why)
     if kind == "rate_limit":
         raise RunError(
@@ -219,9 +225,6 @@ def _ask(
         with state.lock:
             plans.signed_out(state.conn, route.engine, own)
         raise RunError(f"The sign-in to your {plan.title} plan has ended. Sign in again in Settings.")
-    if kind in ("unsafe", "updated") and tool is not None:
-        with state.lock:
-            plans.unchecked(state.conn, route.engine, own)
     if kind == "updated":
         raise RunError(
             f"{plan.program} is not the version that was tested, so it needs a new lock test in Settings. "

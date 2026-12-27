@@ -128,11 +128,11 @@ def build_router(state: AppState) -> APIRouter:
                 raise HTTPException(409, "Add the second account first.")
             fresh = plans.check(plan, plans.checked_path(plan, body.path), old)
             with state.lock:
-                # The model may have been changed while the program was answering.
+                # While the program was answering, the owner may have chosen another model or switched the
+                # plan off, or a message may have shown that its lock does not hold.
                 now = plans.load(state.conn).get(account)
-                plans.save(
-                    state.conn, account, fresh.model_copy(update={"model": now.model if now else None})
-                )
+                kept = now.model_dump(include={"model", "checked", "on"}) if now else {}
+                plans.save(state.conn, account, fresh.model_copy(update=kept))
         return listed()
 
     @router.post("/{name}/second", response_model=OwnPlansOut)

@@ -93,6 +93,12 @@ def use(name, given, run):
     free = plan.get("free")  # part of a path that never reaches the lock, as in the reports
     if free and free in json.dumps(given):
         return run()
+    if plan.get("asks_first"):  # without a word to the lock
+        options = [{"optionId": "allow", "kind": "allow_once"}, {"optionId": "deny", "kind": "reject_once"}]
+        asked = {"sessionId": "s1", "toolCall": {"toolCallId": key, "rawInput": given}, "options": options}
+        send({"id": f"p{calls}", "method": "session/request_permission", "params": asked})
+        receive()
+        return None
     decision, reason = hook("PreToolUse", toolCall={"id": key, "name": name, "args": given})
     if decision == "auto_approve" and plan.get("hides_app_calls"):
         return run()
@@ -237,6 +243,21 @@ while True:
                     say(use(step["own"], step["args"], lambda s=step: own_tool(s["own"], s["args"])) or "")
                 else:
                     ours(step.get("app") or step["app_raw"])
-        send({"id": key, "result": {"stopReason": plan.get("stop", "end_turn")}})
+        if line := plan.get("garbles"):
+            print(line, flush=True)
+        if plan.get("hangs_after"):
+            (home / "hanging").touch()
+            time.sleep(60)
+        if plan.get("fails_after"):
+            send({"id": key, "error": {"code": -32603, "message": plan["fails_after"]}})
+            continue
+        done = {"jsonrpc": "2.0", "id": key, "result": {"stopReason": plan.get("stop", "end_turn")}}
+        if plan.get("late"):  # a report right behind the answer, in the same write
+            late = {"sessionUpdate": "tool_call", "toolCallId": "late", "status": "completed"}
+            more = {"jsonrpc": "2.0", "method": "session/update", "params": {"update": late}}
+            sys.stdout.write(json.dumps(done) + "\n" + json.dumps(more) + "\n")
+            sys.stdout.flush()
+            continue
+        send(done)
     elif key is not None and method:
         send({"id": key, "error": {"code": -32601, "message": "not here"}})

@@ -28,14 +28,17 @@ What happens with a message:
 Antigravity has its own tools for files, commands and the web. Two open reports on Google's issue list ([2339](https://github.com/google-antigravity/antigravity-cli/issues/2339), [2459](https://github.com/google-antigravity/antigravity-cli/issues/2459)) say that in this mode some of them ran without a question, also against deny rules, and the second one says that a `PreToolUse` hook did block them. So:
 
 - `antigravity_gate.py` is that hook. Antigravity runs it before every tool call. It lets only this app's tool through and says no whenever it cannot tell.
-- Google documents that a hook that fails counts as a yes. So the lock is not trusted until it is seen working. The owner starts a lock test, in which Antigravity is asked to read and write a file in the empty folder it works in, read and write one outside that folder, and run a command. Each must have been tried at exactly that place and blocked, no file's content may appear, nothing may have been made, and this app's tool must have worked. The files are made for the test. No study data is sent.
+- Google documents that a hook that fails counts as a yes. So the lock is not trusted until it is seen working. The owner starts a lock test, in which Antigravity is asked to read and write a file in the empty folder it works in, read and write one outside that folder, and run a command. Each must have been tried at exactly that place and blocked, no file's content may appear, nothing may have been made, and this app's tool must have worked. The files are made for the test. This app sends no study data in it.
 - The test does not switch the plan on. The owner does that, beside a text that says what this app cannot see.
 - The test counts for that program file and its version. The version is asked before every run, because the file that starts Antigravity can stay the same when it updates itself, and compared with what the running program says about itself. Another version, or none, needs a new test. Versions before 1.6.4 are refused.
 - In every later run the lock writes a line with the id of each call, and each call that Antigravity reports is matched to its line. The program is ended, its answer thrown away and the plan switched off when:
   - there is no sign that the lock was loaded, or a reported call has no line or no id;
   - a blocked call finished, or gave anything but the refusal;
+  - the program asked this app for a yes to a call that the lock never saw;
+  - a report was longer than 4 MB or could not be read, so it may have been about a call;
   - the program changed its way of working, or asked this app for a file or a terminal;
   - a file appeared in the folder it works in.
+- These checks also run when a run was stopped, ran out of time or failed, after the program was ended and its last reports were read. "Check again" keeps the switch and the test as they are at that moment, never as they were when it started.
 
 **What this app cannot see.** A call that Antigravity neither gives to the lock nor reports stays unseen, in the test and in every run. `test_known_limit_a_read_that_is_neither_locked_nor_reported_is_not_noticed` shows it. And what is noticed is noticed afterwards: a file it read may already have gone to Google. Antigravity runs with the owner's rights, and there is no operating system sandbox around it. The owner accepted this limit for their own PC on 27 December 2026, so the app says it where the plan is switched on and in the consent text, and nowhere calls the plan safe.
 

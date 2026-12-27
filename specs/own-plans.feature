@@ -100,13 +100,15 @@ Feature: The agent answers through the owner's own AI plan
     And the program is ended, and its answer not used, when a call has no line of the lock, or a blocked
       call finished or gave output, or the program changes its mode, asks this app for a file, leaves a
       file in its folder, or is not the version that was tested
+    And the same when it asks for a yes to a call the lock never saw, or a report is too long or unreadable
+    And a run that was stopped or failed is looked at in the same way
     And nothing is answered if the lock was never loaded
 
   Scenario: What the lock cannot see
     Given a call that Antigravity neither gives to the lock nor reports
     Then this app does not notice it
     And the app says so where the owner switches the plan on, and in the text of what is sent
-    And nowhere calls the plan safe
+    And nowhere calls the plan safe, or promises what Antigravity will not read or send
 
   Scenario: The lock test comes first, and the owner switches the plan on
     Given the Google plan is connected
@@ -116,10 +118,11 @@ Feature: The agent answers through the owner's own AI plan
       that folder, and to run a command
     And the test is done only if each of these was tried, at exactly that place, and blocked, and this app's
       own tool worked
-    And no study data is sent in the test
+    And this app sends no study data in the test
     And after the test the plan is still off until the owner switches it on
     And an updated or replaced program needs a new test, also when the file that starts it is the same
     And its version is asked again before every message and every mod
+    And "Check again" never switches the plan back on
     And a version older than the one these rules were written for is refused
 
   Scenario: A mod through the Google plan

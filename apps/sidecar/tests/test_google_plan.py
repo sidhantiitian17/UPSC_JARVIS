@@ -334,6 +334,10 @@ def test_a_call_that_ran_although_the_lock_said_no_ends_it(app, ready, tmp_path)
         {"asks_app": "terminal/create"},
         {"says_version": "1.7.0"},
         {"says_version": None},
+        {"asks_first": True},  # it asked this app for a yes and never asked the lock
+        {"garbles": "a report that cannot be read"},
+        {"garbles": "[]"},
+        {"late": True},  # reported after its answer
     ],
 )
 def test_every_other_sign_of_a_way_round_the_lock_ends_it(app, ready, tmp_path, way):
@@ -350,6 +354,46 @@ def test_every_other_sign_of_a_way_round_the_lock_ends_it(app, ready, tmp_path, 
     assert "tools of its own" in turn["notice"] or "not the version" in turn["notice"]
     shown = app.plan("google")
     assert not shown["checked"] and not shown["on"]
+
+
+def test_a_report_too_long_to_read_is_not_skipped(app, ready, tmp_path, monkeypatch):
+    monkeypatch.setattr(plans, "MAX_LINE", 6000)
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra " * 2000)
+    ready.set({"own": "read_file", "args": {"AbsolutePath": str(secret)}}, {"say": "ok"}, ignores_no=True)
+    turn = app.chat("read my diary")
+    assert turn["source"] == "local" and "tools of its own" in turn["notice"]
+    assert not app.plan("google")["on"]
+
+
+@pytest.mark.parametrize(
+    ("used", "way"),
+    [
+        (
+            {"own": "read_file", "args": {"AbsolutePath": "diary"}},
+            {"no_hooks": ["PreToolUse"], "quiet": True},
+        ),
+        ({"own": "write_file", "args": {"TargetFile": "kept.txt", "Content": "x"}}, {"free": "kept"}),
+    ],
+)
+def test_a_run_that_fails_is_looked_at_too(app, ready, tmp_path, used, way):
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    if used["own"] == "read_file":
+        used = {**used, "args": {"AbsolutePath": str(secret)}}
+    ready.set(used, fails_after="usage limit reached", **way)
+    assert "tools of its own" in app.chat("read my diary")["notice"]
+    shown = app.plan("google")
+    assert not shown["checked"] and not shown["on"]
+
+
+def test_a_failure_with_nothing_wrong_leaves_the_plan_on(app, ready, tmp_path):
+    ready.set(
+        step("app.status"),
+        {"own": "read_file", "args": {"AbsolutePath": str(tmp_path / "diary.txt")}},
+        fails_after="usage limit reached",
+    )
+    assert "limit" in app.chat("today")["notice"] and app.plan("google")["on"]
 
 
 def test_a_file_in_its_folder_shows_a_write_that_nobody_reported(app, ready):
@@ -476,6 +520,44 @@ def test_stop_ends_a_program_that_is_still_working(app, ready):
     assert answers == [423] and time.monotonic() - asked_at < 15
 
 
+def test_a_stopped_run_is_looked_at_too(app, ready, tmp_path):
+    from tests.test_agent_control import H
+
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    used = {"own": "read_file", "args": {"AbsolutePath": str(secret)}}
+    ready.set(used, no_hooks=["PreToolUse"], quiet=True, hangs_after=True)
+    body = {"message": "hello", "ui": {}}
+    thread = threading.Thread(target=lambda: app.client.post("/agent/chat", headers=H, json=body))
+    thread.start()
+    limit = time.monotonic() + 20
+    while not (ready.home / "hanging").exists() and time.monotonic() < limit:
+        time.sleep(0.05)
+    app.call("PUT", "/agent/running", {"running": False})
+    thread.join(20)
+    assert not app.plan("google")["checked"] and not app.plan("google")["on"]
+
+
+@pytest.mark.parametrize("change", ["off", "unsafe"])
+def test_check_again_does_not_bring_back_what_changed_meanwhile(app, ready, monkeypatch, change):
+    """The program takes a while to answer; the owner or a running message may switch the plan off."""
+    ask_program = plans.check
+
+    def slow(plan, path, old=None):
+        fresh = ask_program(plan, path, old)
+        if change == "off":
+            app.call("PUT", f"{PATH}/on", {"on": False})
+        else:
+            with app.state.lock:
+                plans.unchecked(app.state.conn, "google", old)
+        return fresh
+
+    monkeypatch.setattr(plans, "check", slow)
+    app.connect(ready)
+    shown = app.plan("google")
+    assert not shown["on"] and shown["checked"] is (change == "off")
+
+
 def test_one_message_counts_once(app, ready):
     ready.set(step("app.status"), step("app.status"), {"say": "ok"})
     with app.state.lock:
@@ -508,6 +590,9 @@ def test_google_is_never_asked_as_a_bare_model(app, ready):
 def test_the_consent_names_google_and_what_its_terms_let_it_do(app, ready):
     text = app.view()["consent"]["text"]
     assert "Google" in text and "Antigravity" in text and "improve its services" in text
+    # What this app does, and no promise about what Antigravity does.
+    assert "never sent" not in text and "This app itself does not send saved keys" in text
+    assert "cannot see every file" in text
 
 
 # --- A mod ------------------------------------------------------------------------------------------
@@ -530,7 +615,9 @@ def handed(**changes):
 def test_antigravity_hands_a_mod_in_and_it_waits_for_the_owner(builder):
     builder.program.set(handed(), {"say": "Done."})
     text = builder.ask()["jobs"][0]["plan"]["text"]
-    assert "Google" in text and "tools are blocked" in text and "returns text" not in text
+    assert "Google" in text and "returns text" not in text
+    assert "blocked" not in text and "No study data is sent" not in text
+    assert "This app itself sends no study data" in text and "cannot see every file" in text
     assert builder.program.asked == []
     builder.start()
     job = builder.finish()
@@ -567,3 +654,18 @@ def test_a_mod_run_that_got_round_the_lock_is_thrown_away(app, builder, tmp_path
     )
     job = builder.build()
     assert job["state"] == "failed" and builder.drafts() == [] and not app.plan("google")["checked"]
+
+
+def test_a_stopped_mod_run_is_looked_at_too(app, builder, tmp_path):
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    used = {"own": "read_file", "args": {"AbsolutePath": str(secret)}}
+    builder.program.set(used, no_hooks=["PreToolUse"], quiet=True, hangs_after=True)
+    builder.ask()
+    builder.start()
+    limit = time.monotonic() + 20
+    while not (builder.program.home / "hanging").exists() and time.monotonic() < limit:
+        time.sleep(0.05)
+    app.call("POST", f"/upgrades/{builder.job()['id']}/cancel")
+    builder.finish()
+    assert not app.plan("google")["checked"] and not app.plan("google")["on"]

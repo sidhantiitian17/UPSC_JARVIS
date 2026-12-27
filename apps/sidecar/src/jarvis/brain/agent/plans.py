@@ -578,7 +578,8 @@ def version_of(plan: Plan, path: Path, room: Path, env: dict[str, str]) -> str |
 def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
     """Ask the program for its version and sign-in state. What it prints is classified, never kept.
 
-    `old` is what was saved for this account; its model, name and folder stay.
+    `old` is what was saved for this account; its name and folder stay. The caller adds the model and the
+    lock test as they are when it saves, because this takes a while.
     """
     env = env_of(plan, old)
     with _Room() as room:
@@ -594,7 +595,7 @@ def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
         version=version,
         login=_login(plan, code, status),
         checked_at=datetime.now(UTC),
-        **(old.model_dump(include={"model", "name", "folder", "checked", "on"}) if old else {}),
+        **(old.model_dump(include={"name", "folder"}) if old else {}),
     )
 
 

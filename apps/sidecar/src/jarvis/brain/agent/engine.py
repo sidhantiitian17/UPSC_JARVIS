@@ -101,9 +101,12 @@ class Route:
         sent = f"{BASE_DATA}, and {TEXT_DATA}" if share_text else BASE_DATA
         if self.engine in plans.ACCOUNTS:
             kept += f" {plans.plan_of(self.engine).adds} It counts towards your plan's limits."
+        never = "Saved keys, other chats and other files are never sent."
+        if self.is_agent:  # it has tools of its own, so this can speak only for the app
+            never = "This app itself does not send saved keys, other chats or other files."
         return (
             f"Each time you message the agent, this is sent to {self.destination}: {sent}.{kept} "
-            "Saved keys, other chats and other files are never sent. You can withdraw this at any time."
+            f"{never} You can withdraw this at any time."
         )
 
 
