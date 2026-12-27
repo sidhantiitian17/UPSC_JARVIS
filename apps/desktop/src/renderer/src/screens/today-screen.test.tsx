@@ -523,3 +523,15 @@ it('switches Today chrome in place without changing the next source or warm-up',
   expect(screen.getByText('15 min verified today')).toBeVisible()
   expect(api.mock.calls).toHaveLength(before)
 })
+
+it('starts with the next step and the plan, and keeps the rest below them', async () => {
+  setup(dash({ due_cards: 2 }), [], prog())
+  renderToday()
+  const review = await screen.findByRole('heading', { name: 'Review' })
+  const first = document.querySelector('.today-first')!
+  for (const name of ['Review', 'Plan my day', 'Verified retained minutes', 'Level 2'])
+    expect(first).toContainElement(await screen.findByRole('heading', { name }))
+  const desk = screen.getByRole('heading', { name: 'Your study desk' })
+  expect(first).not.toContainElement(desk)
+  expect(review.compareDocumentPosition(desk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

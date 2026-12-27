@@ -1,4 +1,4 @@
-"""How the app looks: light or dark, font and text size. The same saved look as Settings, Experience mods."""
+"""How the app looks: one of its three looks, font and text size. Same as Settings, Experience mods."""
 
 from __future__ import annotations
 
@@ -12,8 +12,10 @@ from jarvis.brain.ui_theme import Font, PresetTheme, Scale
 
 
 class Look(Closed):
-    mode: Literal["dark", "light", "default"] | None = Field(
-        default=None, description="default is the app's first look; use it alone"
+    mode: Literal["dark", "black", "light", "default"] | None = Field(
+        default=None,
+        description="dark is Graphite, black is Graphite in complete black, light is Kaanch; "
+        "default is the app's first look, use it alone",
     )
     font: Font | None = None
     text_size: Scale | None = Field(default=None, description="Percent")
@@ -40,8 +42,9 @@ def _view(ctx: Context) -> View:
 def _words(profile: Profile) -> str:
     theme = profile.theme
     if theme is None:
-        return "the app's first look (dark), Inter, text size 100%"
-    return f"{theme.mode}, {theme.font} font, text size {theme.text_scale}%"
+        return "the app's first look (Graphite), Inter, text size 100%"
+    name = {"dark": "Graphite", "black": "Graphite, black", "light": "Kaanch"}.get(theme.mode, "own colours")
+    return f"{name}, {theme.font} font, text size {theme.text_scale}%"
 
 
 def _save(ctx: Context, before: View, patch: Patch | None) -> View:
@@ -112,7 +115,7 @@ def register(registry: Registry) -> None:
         Action(
             "look.show",
             "Read how the app looks",
-            "Light or dark, font and text size now in use.",
+            "The look (Graphite, black or Kaanch), font and text size now in use.",
             Risk.READ,
             Nothing,
             _show,
@@ -120,7 +123,8 @@ def register(registry: Registry) -> None:
         Action(
             "look.update",
             "Change how the app looks",
-            "Light or dark, font, and text size of the whole app. No mod is needed for these.",
+            "Graphite (dark), complete black or Kaanch (light), font, and text size of the whole app. "
+            "No mod is needed for these.",
             Risk.REVERSIBLE,
             Look,
             _set,

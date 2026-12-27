@@ -5,6 +5,8 @@ import { getSettings } from './api/client'
 import { GateProvider } from './gate/gate-host'
 import { SETTINGS_CHANGED, TimerProvider } from './timer/timer-context'
 import { ModHostProvider } from './mods/mod-host'
+import { useLookPictures } from './look/use-look-pictures'
+import { WindowButtons } from './look/window-buttons'
 import { useModsTheme } from './mods/use-mods-theme'
 import { LocaleProvider } from './i18n/locale-context'
 import { BackgroundProgressProvider } from './background-progress/progress-context'
@@ -32,6 +34,7 @@ function usePetModeSync(): void {
 function App(): React.JSX.Element {
   usePetModeSync()
   const locale = useModsTheme()
+  useLookPictures()
   return (
     <LocaleProvider locale={locale}>
       <TimerProvider>
@@ -43,6 +46,7 @@ function App(): React.JSX.Element {
               </ModHostProvider>
             </GateProvider>
           </HashRouter>
+          <WindowButtons />
         </BackgroundProgressProvider>
       </TimerProvider>
     </LocaleProvider>

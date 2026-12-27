@@ -316,6 +316,9 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     ...windowSize(screen.getPrimaryDisplay().workAreaSize),
     show: false,
+    // The app draws its own window buttons (renderer look/window-buttons.tsx).
+    titleBarStyle: 'hidden',
+    backgroundColor: '#1d1e21',
     title: 'UPSC JARVIS',
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),

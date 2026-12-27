@@ -9,7 +9,7 @@ const CORE = {
   reader_density: 'comfortable'
 }
 const LIGHT = {
-  palette_version: 1,
+  palette_version: 2,
   mode: 'light',
   bg: '#FFFFFF',
   surface: '#F9F9F9',

@@ -41,6 +41,13 @@ Sidebar se **Settings** khol kar ye basic values set karo:
 4. **OpenPets (Optional):**
    - `PetCard` se mode chuno: **Coach / Strict / Silent**. OpenPets na chal raha ho tab bhi JARVIS aaram se chalta hai.
 
+5. **Look of the app (app ka roop):**
+   - Settings mein sabse upar teen roop hain: **Graphite** (halka dark, app isi mein khulta hai), **Graphite, black** (poora kaala) aur **Kaanch** (light, peeche academy). Ek click mein badalta hai, font aur text size waisa hi rehta hai.
+   - **UPSC logo aur photo:** ye sirf aapke PC par rehte hain, GitHub par nahi. App ke data folder mein `look` naam ka folder banao aur usme `emblem.svg`, `kaanch.jpg` aur `graphite.jpg` rakho (`.png` aur `.webp` bhi chalte hain, har file 3 MB tak), phir app dobara kholo. Windows par app ka data folder `%APPDATA%` ke andar hota hai. Folder na ho to bhi app poora theek dikhta hai.
+   - Kitaab padhte waqt, PYQ practice, Focus Browser aur Distraction-free mein logo aur photo nahi dikhte.
+   - Pehle ke dono rang hat gaye hain. Purana saved roop Graphite mein khulta hai.
+   - Window band, chhoti aur poori karne ke button ab upar baayen kone mein teen gol button hain.
+
 ---
 
 ## 3. AI Key aur Local Model Setup

@@ -65,6 +65,12 @@ export async function modsLocaleSmoke(win, check) {
   const plan = win.getByRole('heading', { name: 'आज की योजना', exact: true })
   const planAction = win.getByRole('button', { name: 'योजना बनाएँ', exact: true })
   await plan.waitFor()
+  // A committed day shows its blocks; the form that makes a new plan is folded under them.
+  const changePlan = win.getByText('योजना बदलें', { exact: true })
+  await changePlan.waitFor({ timeout: 5000 }).then(
+    () => changePlan.click(),
+    () => undefined
+  )
   check(
     'native Today and planner core labels are Hindi with correct language tags on original Today route',
     (await lang(today)) === 'hi' &&
@@ -136,9 +142,7 @@ export async function modsLocaleSmoke(win, check) {
   )
   await hindi.getByRole('link', { name: 'सेटिंग्स', exact: true }).click()
   await win.getByRole('button', { name: 'मॉड्स खोलें', exact: true }).click()
-  await win
-    .getByRole('button', { name: 'अंग्रेज़ी नियंत्रणों का पूर्वावलोकन', exact: true })
-    .waitFor()
+  await win.getByRole('button', { name: 'अंग्रेज़ी नियंत्रणों का पूर्वावलोकन', exact: true }).waitFor()
   const reread = await get('/mods')
   check(
     'native committed Hindi preference survives navigation and reopening Settings',
