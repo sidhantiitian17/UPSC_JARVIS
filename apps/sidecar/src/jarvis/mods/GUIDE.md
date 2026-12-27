@@ -137,7 +137,8 @@ first.
 These CSS variables follow the app's theme: `--bg`, `--surface`, `--surface-2`, `--fg`, `--muted`,
 `--accent`, `--accent-fg`, `--info`, `--success`, `--warning`, `--danger`, `--line`, `--font` and
 `--text` (base size). Buttons, inputs and links already use them. Use the variables instead of fixed
-colours, so the mod stays readable in light and dark themes and at large text sizes.
+colours, so the mod stays readable in all three looks of the app (Graphite, black Graphite and the
+light Kaanch) and at large text sizes.
 
 ## Themes
 
