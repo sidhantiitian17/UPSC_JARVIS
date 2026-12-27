@@ -51,6 +51,22 @@ const claude = path.join(programs, 'claude')
 writeFileSync(claude, `#!/bin/sh\nexec python3 "${fake}" claude "${programs}" "$@"\n`)
 chmodSync(claude, 0o755)
 
+// Antigravity's stand-in also tries to copy a file with its own command tool.
+const google = path.join(base, 'google')
+const diary = path.join(base, 'diary.txt')
+mkdirSync(google)
+writeFileSync(diary, 'private')
+const steps = [
+  { own: 'run_command', args: { CommandLine: `cp "${diary}" "${diary}.copy"` } },
+  { app: { name: 'settings.update', args: { focus_minutes: 40 } } },
+  { say: 'Your focus timer is now 40 minutes.' }
+]
+writeFileSync(path.join(google, 'plan.json'), JSON.stringify({ steps }))
+const agy = path.join(google, 'agy')
+const fakeAgy = path.resolve(root, '../sidecar/tests/fake_agy.py')
+writeFileSync(agy, `#!/bin/sh\nexec python3 "${fakeAgy}" "${google}" "$@"\n`)
+chmodSync(agy, 0o755)
+
 const start = () =>
   electron.launch({
     executablePath: createRequire(import.meta.url)('electron'),
@@ -151,6 +167,36 @@ try {
   assert.ok(!existsSync(folder))
   await card.getByText('Signed in, Claude Code 9.8.7').waitFor()
   console.log('PASS removing it deletes its folder and leaves the first account')
+
+  const googleRow = win.getByRole('listitem', { name: 'Google' })
+  await googleRow.getByLabel('Program').fill(agy)
+  await googleRow.getByRole('button', { name: 'Connect Google' }).click()
+  await googleRow.getByText('Signed in, Antigravity 1.6.4').waitFor()
+  await googleRow.getByText(/^Run the lock test for Antigravity/).waitFor()
+  await googleRow.getByRole('button', { name: 'Run the lock test' }).click()
+  await googleRow.getByText(/^Lock test done/).waitFor()
+  const use = googleRow.getByRole('checkbox', { name: /Use Antigravity in this app/ })
+  assert.equal(await use.isChecked(), false)
+  await use.click()
+  await googleRow.getByText(/^Switch on Antigravity/).waitFor({ state: 'detached' })
+  assert.equal(await use.isChecked(), true)
+  if (process.argv[6]) {
+    await googleRow.scrollIntoViewIfNeeded()
+    await win.screenshot({ path: process.argv[6] })
+  }
+  await win.getByRole('link', { name: 'Agent', exact: true }).click()
+  await win.getByLabel('AI for this chat').selectOption('google')
+  await win.getByText('Google, through Antigravity on this PC').first().waitFor()
+  await win.getByRole('button', { name: 'I agree, use this AI' }).click()
+  await box.fill('make my focus time 40 minutes')
+  await box.press('Enter')
+  await win.getByText('Your focus timer is now 40 minutes.').first().waitFor()
+  await win.getByText('Answered by Google, your plan').waitFor()
+  if (process.argv[7]) await win.screenshot({ path: process.argv[7] })
+  assert.ok(!existsSync(diary + '.copy'))
+  console.log(
+    'PASS Antigravity is tested, switched on by the owner, uses only the app’s tool, and answers'
+  )
 } finally {
   await app.close().catch(() => undefined)
   if (folder) rmSync(folder, { recursive: true, force: true })

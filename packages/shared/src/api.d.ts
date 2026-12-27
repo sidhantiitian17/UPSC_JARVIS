@@ -285,6 +285,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/plans/{account}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Own Plan
+         * @description The owner's tap: one request of the plan, with no study data, that must find its tools blocked.
+         *     It shows that the lock works for what was tried, and leaves the plan off.
+         */
+        post: operations["check_own_plan_agent_plans__account__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/plans/{account}/connect": {
         parameters: {
             query?: never;
@@ -315,6 +336,26 @@ export interface paths {
         get?: never;
         /** Choose Own Plan Model */
         put: operations["choose_own_plan_model_agent_plans__account__model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{account}/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Own Plan
+         * @description The owner's own switch, beside the text about what this app cannot see.
+         */
+        put: operations["switch_own_plan_agent_plans__account__on_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9772,7 +9813,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2" | "google";
             /**
              * Evening Time
              * @default 20:30
@@ -11904,7 +11945,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2" | "google";
             /**
              * Native Model
              * @description One of OpenCode's own free models writes the mod; `engine` then waits unused
@@ -17761,14 +17802,24 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             /** Label */
             label: string;
         };
         /** OwnPlanOut */
         OwnPlanOut: {
+            /**
+             * Agent
+             * @description true when it works as an agent of its own and needs a lock test
+             */
+            agent: boolean;
             /** Can Add Second */
             can_add_second: boolean;
+            /**
+             * Checked
+             * @description The lock test was done with the program now at that place
+             */
+            checked: boolean;
             /** Checked At */
             checked_at: string | null;
             /** Company */
@@ -17782,7 +17833,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             /** Install Page */
             install_page: string;
             /**
@@ -17797,6 +17848,11 @@ export interface components {
              * @description The owner's name for a second account; null for the first
              */
             name: string | null;
+            /**
+             * On
+             * @description The owner switched it on after the lock test
+             */
+            on: boolean;
             /**
              * Path
              * @description The program the owner chose
@@ -18526,6 +18582,11 @@ export interface components {
              */
             model: string | null;
         };
+        /** PlanOnIn */
+        PlanOnIn: {
+            /** On */
+            on: boolean;
+        };
         /** PlanOut */
         PlanOut: {
             /** Blocks */
@@ -18854,7 +18915,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2" | "google";
             /**
              * Evening Time
              * @default 20:30
@@ -25887,7 +25948,38 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_own_plan_agent_plans__account__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             };
             cookie?: never;
         };
@@ -25918,7 +26010,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             };
             cookie?: never;
         };
@@ -25953,7 +26045,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             };
             cookie?: never;
         };
@@ -25983,12 +26075,47 @@ export interface operations {
             };
         };
     };
+    switch_own_plan_agent_plans__account__on_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_own_plan_sign_in_agent_plans__account__sign_in_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
             };
             cookie?: never;
         };
@@ -26019,7 +26146,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt";
+                name: "claude" | "chatgpt" | "google";
             };
             cookie?: never;
         };

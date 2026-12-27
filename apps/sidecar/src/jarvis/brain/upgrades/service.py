@@ -906,7 +906,9 @@ class UpgradeService:
             own = plans.load(self.state.conn).get(route.engine)
         if own is None:
             raise Stopped("Your AI plan was removed after you started it.")
-        messages = own_plan.request(GUIDE.read_text("utf-8"), EXAMPLE, job.requirement, old)
+        messages = own_plan.request(
+            GUIDE.read_text("utf-8"), EXAMPLE, job.requirement, old, agent=route.is_agent
+        )
         self._refuse_keys("\n".join(m.content for m in messages))
         package = own_plan.build(self, job, workspace, route, own, messages, current)
         with self.state.lock, self._lock:
