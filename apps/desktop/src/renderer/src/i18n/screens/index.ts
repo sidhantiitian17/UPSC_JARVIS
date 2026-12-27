@@ -9,6 +9,7 @@ import { INTERVIEW_CORE_MESSAGES } from './interview-core'
 import { INTERVIEW_MEDIA_MESSAGES } from './interview-media'
 import { INTERVIEW_PROFILE_MESSAGES } from './interview-profile'
 import { LIBRARY_MESSAGES } from './library'
+import { LOOK_MESSAGES } from './look'
 import { MODS_MESSAGES } from './mods'
 import { OPINIONS_MESSAGES } from './opinions'
 import { PLANNER_MESSAGES } from './planner'
@@ -85,6 +86,7 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'interview-media': INTERVIEW_MEDIA_MESSAGES,
   'interview-profile': INTERVIEW_PROFILE_MESSAGES,
   library: LIBRARY_MESSAGES,
+  look: LOOK_MESSAGES,
   mods: MODS_MESSAGES,
   opinions: OPINIONS_MESSAGES,
   planner: PLANNER_MESSAGES,
