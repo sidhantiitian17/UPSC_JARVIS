@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -583,4 +584,29 @@ describe('Insights (Truth Dashboard)', () => {
     expect(within(mains).getByRole('alert')).toHaveTextContent(/tagged local Mains marks/i)
     expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
   })
+})
+
+it('switches Insights chrome without changing observed hours, source text or making further reads', async () => {
+  setup({ status: 200, body: TRUTH })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <InsightsScreen />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const { rerender } = render(view('en'))
+  const card = await screen.findByRole('region', { name: 'Claimed versus verified' })
+  expect(within(card).getByText(/9 h claimed/)).toBeVisible()
+  const before = vi.mocked(window.jarvis.api).mock.calls.length
+  rerender(view('hi'))
+  const hindi = screen.getByRole('region', { name: 'दर्ज और सत्यापित समय' })
+  expect(within(hindi).getByText(/9 घंटे दर्ज/)).toBeVisible()
+  expect(within(hindi).getByText(/4 घंटे सत्यापित/)).toBeVisible()
+  expect(screen.getByText('Another kind sentence.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'विलंबित रिकॉल लोड करें' })).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByRole('region', { name: 'Claimed versus verified' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Load delayed retrieval' })).toBeVisible()
+  expect(vi.mocked(window.jarvis.api).mock.calls.length).toBe(before)
 })

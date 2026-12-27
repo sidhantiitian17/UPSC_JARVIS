@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { RevisionPanel } from './revision-panel'
+import { useCaRevisionText } from '../i18n/screens/ca-revision'
 import { useGate } from '../gate/gate-host'
 import { MixedRevisionPanel } from './mixed-revision-panel'
 
@@ -23,15 +24,16 @@ function todayIst(): string {
 }
 
 export function PracticeQueue(): React.JSX.Element {
+  const t = useCaRevisionText()
   const { privacyRevision = 0, privacyPending = false, privacyUncertain = false } = useGate()
   if (privacyPending || privacyUncertain) {
     return (
-      <Card role="region" aria-label="Daily linked passage practice">
-        <h2 className="text-lg font-semibold">Daily linked passage practice</h2>
+      <Card role="region" aria-label={t('practice')}>
+        <h2 className="text-lg font-semibold">{t('practice')}</h2>
         <Button type="button" disabled>
-          Load linked practice
+          {t('load')}
         </Button>
-        <p role="status">Private links are hidden until deletion is resolved.</p>
+        <p role="status">{t('privacyHidden')}</p>
       </Card>
     )
   }
@@ -39,6 +41,7 @@ export function PracticeQueue(): React.JSX.Element {
 }
 
 function ActivePracticeQueue(): React.JSX.Element {
+  const t = useCaRevisionText()
   const [day, setDay] = useState(todayIst)
   const [result, setResult] = useState<Queue | null>(null)
   const [chosen, setChosen] = useState<Entry | null>(null)
@@ -79,11 +82,9 @@ function ActivePracticeQueue(): React.JSX.Element {
   }
 
   return (
-    <Card role="region" aria-label="Daily linked passage practice">
-      <h2 className="text-lg font-semibold">Daily linked passage practice</h2>
-      <p className="text-sm text-muted">
-        Only saved links, not verified files or article facts. No scheduling or study credit.
-      </p>
+    <Card role="region" aria-label={t('practice')}>
+      <h2 className="text-lg font-semibold">{t('practice')}</h2>
+      <p className="text-sm text-muted">{t('practiceHelp')}</p>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -92,7 +93,7 @@ function ActivePracticeQueue(): React.JSX.Element {
         }}
       >
         <label className="flex flex-col gap-1 text-sm">
-          Practice publication date (IST)
+          {t('date')}
           <input
             type="date"
             min="0002-01-01"
@@ -113,22 +114,23 @@ function ActivePracticeQueue(): React.JSX.Element {
           />
         </label>
         <Button type="submit" disabled={busy || !day}>
-          Load linked practice
+          {t('load')}
         </Button>
       </form>
-      {busy && <p role="status">Loading linked metadata…</p>}
-      {error && <p role="alert">Could not load saved linked practice.</p>}
+      {busy && <p role="status">{t('loading')}</p>}
+      {error && <p role="alert">{t('loadError')}</p>}
       {result && (
         <div className="mt-3 space-y-3">
-          <p className="text-sm">
-            {result.total} saved headlines with passage links · Page {result.page}
-          </p>
+          <p className="text-sm">{t('pageCount', { total: result.total, page: result.page })}</p>
           {result.items.map((item) => (
             <div className="border-b border-line py-2" key={`${item.source_id}:${item.url}`}>
               <p className="font-medium">{item.title}</p>
               <p className="text-xs text-muted">
-                {item.source_name} · {item.indexed_links} indexed links, {item.unresolved_links}{' '}
-                unresolved links (file not yet checked)
+                {t('linkCount', {
+                  source: item.source_name,
+                  indexed: item.indexed_links,
+                  unresolved: item.unresolved_links
+                })}
               </p>
               <label className="block text-sm">
                 <input
@@ -154,7 +156,7 @@ function ActivePracticeQueue(): React.JSX.Element {
                     )
                   }}
                 />
-                Select {item.title} for mixed quiz
+                {t('select', { title: item.title })}
               </label>
               <Button
                 type="button"
@@ -163,33 +165,28 @@ function ActivePracticeQueue(): React.JSX.Element {
                   if (mounted.current) setChosen(item)
                 }}
               >
-                Choose {item.title}
+                {t('choose', { title: item.title })}
               </Button>
             </div>
           ))}
-          {result.items.length === 0 && (
-            <p className="text-sm text-muted">No saved links on this page.</p>
-          )}
+          {result.items.length === 0 && <p className="text-sm text-muted">{t('empty')}</p>}
           <div className="flex gap-2">
             <Button
               type="button"
               disabled={result.page <= 1}
               onClick={() => void load(result.page - 1)}
             >
-              Previous practice page
+              {t('previous')}
             </Button>
             <Button
               type="button"
               disabled={!result.has_more}
               onClick={() => void load(result.page + 1)}
             >
-              Next practice page
+              {t('next')}
             </Button>
           </div>
-          <p className="text-sm text-muted">
-            Choose 2–5 distinct linked headlines on this page for a mixed quiz ({mixed.length}{' '}
-            selected).
-          </p>
+          <p className="text-sm text-muted">{t('selectHelp', { count: mixed.length })}</p>
           {mixed.length >= 2 && (
             <MixedRevisionPanel
               key={JSON.stringify([result.day, mixed.map((item) => [item.source_id, item.url])])}
@@ -199,7 +196,7 @@ function ActivePracticeQueue(): React.JSX.Element {
           )}
           {chosen && (
             <div>
-              <p className="font-medium">Selected: {chosen.title}</p>
+              <p className="font-medium">{t('selected', { title: chosen.title })}</p>
               <RevisionPanel
                 key={`${chosen.source_id}:${chosen.url}`}
                 sourceId={chosen.source_id}

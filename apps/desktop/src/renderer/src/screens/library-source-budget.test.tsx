@@ -41,6 +41,8 @@ function setup(initial: BookTopic[]): {
       if (path === '/library/documents') return { status: 200, body: docs }
       if (path === '/library/topics') return { status: 200, body: topics }
       if (path === '/library/missing-files') return { status: 200, body: [] }
+      if (path === '/subject-books' || path === '/subject-books/lines')
+        return { status: 200, body: [] }
     }
     const id = Number(/^\/library\/documents\/(\d+)\/topics$/.exec(path)?.[1])
     if (method === 'POST' && id && body) {
@@ -114,33 +116,75 @@ describe('Library source budget', () => {
         <LibraryScreen />
       </LocaleProvider>
     )
-    const view = render(page('en'))
-    expect(await screen.findByRole('complementary', { name: 'Source budget' })).toHaveTextContent(
-      TOPIC
-    )
-    // The folder-import card asks for its status only after the books arrive.
-    await waitFor(() => expect(api.mock.calls.map(([r]) => r.path)).toContain('/library/ingest'))
-    const oldCalls = api.mock.calls.length
-    view.rerender(page('hi'))
-    expect(screen.getByRole('complementary', { name: 'स्रोत बजट' })).toHaveTextContent(
-      `“${TOPIC}” के लिए 4 स्रोत स्वीकार किए गए हैं`
-    )
-    view.rerender(page('en'))
-    expect(screen.getByRole('complementary', { name: 'Source budget' })).toBeVisible()
-    expect(api.mock.calls).toHaveLength(oldCalls)
-    gate.privacyPending = true
-    view.rerender(page('en'))
-    expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
-    await act(async () => {
-      setTopics([])
-      gate.privacyPending = false
-      gate.privacyRevision += 1
-      view.rerender(page('en'))
+    // Deliberately delay the real initial document response: the folder card cannot mount until
+    // this resolves. The subject-book and folder GETs are legitimate startup traffic even without a locale switch.
+    const read = api.getMockImplementation()!
+    let deliverDocs = (): void => undefined
+    const pendingDocs = new Promise<void>((resolve) => (deliverDocs = resolve))
+    let firstDocumentRead = true
+    api.mockImplementation(async (request: Request) => {
+      if (request.path === '/library/documents' && firstDocumentRead) {
+        firstDocumentRead = false
+        await pendingDocs
+      }
+      return read(request)
     })
-    expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
-    await waitFor(() =>
-      expect(api.mock.calls.filter(([r]) => r.path === '/library/topics')).toHaveLength(2)
-    )
+    // The folder card mounts only after documents load and polls independently of locale.
+    // Settle all six real initial reads before recording the exact request baseline.
+    // Keep the poll clock controlled, not the production component or its API.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let unmount: (() => void) | undefined
+    try {
+      const view = render(page('en'))
+      unmount = view.unmount
+      const initialRequests = [
+        '/library/documents',
+        '/library/missing-files',
+        '/library/topics',
+        '/subject-books',
+        '/subject-books/lines',
+        '/library/ingest'
+      ].map((path) => [{ method: 'GET', path, body: undefined }])
+      expect(api.mock.calls).toEqual(initialRequests.slice(0, 3))
+      expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
+      await act(async () => deliverDocs())
+      expect(screen.getByRole('complementary', { name: 'Source budget' })).toHaveTextContent(TOPIC)
+      expect(api.mock.calls).toEqual(initialRequests)
+      await act(async () => view.rerender(page('hi')))
+      expect(screen.getByRole('complementary', { name: 'स्रोत बजट' })).toHaveTextContent(
+        `“${TOPIC}” के लिए 4 स्रोत स्वीकार किए गए हैं`
+      )
+      await act(async () => view.rerender(page('en')))
+      expect(screen.getByRole('complementary', { name: 'Source budget' })).toBeVisible()
+      expect(api.mock.calls).toEqual(initialRequests)
+
+      // The existing periodic folder read still works when its own timer elapses.
+      await act(() => vi.advanceTimersByTimeAsync(4000))
+      expect(api.mock.calls).toEqual([
+        ...initialRequests,
+        [{ method: 'GET', path: '/library/ingest', body: undefined }]
+      ])
+      gate.privacyPending = true
+      view.rerender(page('en'))
+      expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
+      await act(async () => {
+        setTopics([])
+        gate.privacyPending = false
+        gate.privacyRevision += 1
+        view.rerender(page('en'))
+      })
+      expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
+      await waitFor(() =>
+        expect(api.mock.calls.filter(([r]) => r.path === '/library/topics')).toHaveLength(2)
+      )
+    } finally {
+      deliverDocs()
+      try {
+        unmount?.()
+      } finally {
+        vi.useRealTimers()
+      }
+    }
   })
 
   it('does not reveal an older topic read after a privacy deletion refresh', async () => {

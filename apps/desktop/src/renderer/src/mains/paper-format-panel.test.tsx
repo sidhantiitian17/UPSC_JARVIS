@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PaperFormatPanel } from './paper-format-panel'
 import { api, ApiError } from '../api/client'
 
@@ -167,4 +168,46 @@ it('requires one owner-selected whole Essay from each section, not a fixed candi
     await screen.findByRole('heading', { name: 'Owner manifest fits the supported format' })
   ).toBeVisible()
   expect(api).toHaveBeenCalledExactlyOnceWith('POST', '/mains/paper-format/preview', essay)
+})
+
+it('preserves the private manifest and explicit preview gate across EN-HI-EN', async () => {
+  vi.mocked(api).mockReset()
+  vi.mocked(api).mockResolvedValueOnce(result)
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <PaperFormatPanel />
+    </LocaleProvider>
+  )
+  enter()
+  expect(api).not.toHaveBeenCalled()
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <PaperFormatPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('स्रोत का निजी नाम')).toHaveValue('My reviewed fixture')
+  expect(screen.getByLabelText('समूह 1 की ID')).toHaveValue('Q1')
+  expect(screen.getByLabelText('समूह 1 के भागों की ID और अंक')).toHaveValue('क, 100\nख, 200')
+  expect(screen.getByLabelText('समूह 1 चुनें')).toBeChecked()
+  const confirm = screen.getByRole('checkbox', { name: /मैंने इसी संस्करण की समीक्षा की है/ })
+  const validate = screen.getByRole('button', { name: 'पेपर प्रारूप की जाँच करें' })
+  expect(validate).toBeDisabled()
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(confirm)
+  fireEvent.click(validate)
+  expect(
+    await screen.findByRole('heading', { name: 'आपका प्रारूप समर्थित नियमों से मेल खाता है' })
+  ).toBeVisible()
+  expect(api).toHaveBeenCalledExactlyOnceWith('POST', '/mains/paper-format/preview', body)
+  expect(screen.getByText(/कोई टाइमर शुरू नहीं हुआ/)).toBeVisible()
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <PaperFormatPanel />
+    </LocaleProvider>
+  )
+  expect(
+    screen.getByRole('heading', { name: 'Owner manifest fits the supported format' })
+  ).toBeVisible()
+  expect(screen.getByLabelText('Part IDs and marks 1')).toHaveValue('क, 100\nख, 200')
+  expect(api).toHaveBeenCalledTimes(1)
 })

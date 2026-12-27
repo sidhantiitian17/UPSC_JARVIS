@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useTimedMocksText } from '../i18n/screens/pyq-timed-mocks'
 import { useGate } from '../gate/gate-host'
 import manifest from './booklet-manifest.json'
 
@@ -62,12 +63,14 @@ type Strategy = {
   difference?: string
 }
 
-function describe(error: unknown): string {
+type FullMessage = { key: 'fullError' | 'attemptsError' } | { detail: string }
+
+function describe(error: unknown): FullMessage | null {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return detail ? { detail } : null
   }
-  return 'Could not update the local full paper. Reload it and try again.'
+  return { key: 'fullError' }
 }
 
 function paperOf(id: string): Paper {
@@ -75,6 +78,7 @@ function paperOf(id: string): Paper {
 }
 
 function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = useTimedMocksText()
   const [edition, setEdition] = useState('gs25')
   const [series, setSeries] = useState<Series>('A')
   const [duration, setDuration] = useState('120')
@@ -84,7 +88,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
   const [run, setRun] = useState<Run | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<FullMessage | null>(null)
   const [position, setPosition] = useState(1)
   const [finishOpen, setFinishOpen] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -255,7 +259,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
       ![attemptA, attemptB].every((value) => /^\d{1,3}$/.test(value)) ||
       [a, b].some((value) => value > run.spec.question_count)
     ) {
-      setError('Use whole attempt counts within this paper.')
+      setError({ key: 'attemptsError' })
       return
     }
     setStrategy(null)
@@ -275,38 +279,36 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
   }
 
   return (
-    <section aria-label="Full Prelims mock" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('fullHeading')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
         <Button onClick={onBack} disabled={busy}>
-          Back to PYQs
+          {text('backPyqs')}
         </Button>
-        <h1 className="text-xl font-semibold">Full Prelims mock</h1>
+        <h1 className="text-xl font-semibold">{text('fullHeading')}</h1>
         {active && (
-          <time className="ml-auto tabular-nums" aria-label="Time remaining">
+          <time className="ml-auto tabular-nums" aria-label={text('remaining')}>
             {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
           </time>
         )}
       </header>
-      <p className="text-sm text-muted">
-        Your local paper and owner-confirmed key. Results are practice scores, not predictions.
-      </p>
-      {!loaded && !error && <p role="status">Checking your saved paper…</p>}
+      <p className="text-sm text-muted">{text('fullIntro')}</p>
+      {!loaded && !error && <p role="status">{text('checking')}</p>}
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'detail' in error ? error.detail : text(error.key)}
           </p>
           <Button disabled={busy} onClick={reload}>
-            Reload saved paper
+            {text('reload')}
           </Button>
         </div>
       )}
       {loaded && !run && (
         <fieldset disabled={busy} className="grid gap-3 rounded-lg border border-line p-4">
-          <legend className="px-1 font-semibold">Paper and marking</legend>
+          <legend className="px-1 font-semibold">{text('marking')}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              Booklet
+              {text('booklet')}
               <select
                 className={inputClass}
                 value={edition}
@@ -320,7 +322,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               </select>
             </label>
             <label className="grid gap-1 text-sm">
-              Series
+              {text('series')}
               <select
                 className={inputClass}
                 value={series}
@@ -335,7 +337,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               </select>
             </label>
             <label className="grid gap-1 text-sm">
-              Duration (minutes)
+              {text('duration')}
               <input
                 className={inputClass}
                 inputMode="numeric"
@@ -348,7 +350,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               />
             </label>
             <label className="grid gap-1 text-sm">
-              Correct points
+              {text('correctPoints')}
               <input
                 className={inputClass}
                 maxLength={9}
@@ -360,7 +362,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               />
             </label>
             <label className="grid gap-1 text-sm">
-              Wrong deduction
+              {text('wrongDeduction')}
               <input
                 className={inputClass}
                 maxLength={9}
@@ -372,27 +374,20 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               />
             </label>
           </div>
-          <p className="text-sm text-muted">
-            Exact fractions such as 2/3 work. A skipped question earns zero.
-          </p>
-          <p className="text-sm text-muted">
-            Prepare missing questions in Repair queue and apply the complete series in Official
-            answer key. Viewing a booklet alone does not mark it ready.
-          </p>
+          <p className="text-sm text-muted">{text('fractions')}</p>
+          <p className="text-sm text-muted">{text('readyHelp')}</p>
           {checked && (
             <div role="status" className="border-t border-line pt-2 text-sm">
-              <p>
-                {checked.eligible} of {checked.expected} questions checked.
-              </p>
+              <p>{text('checked', { eligible: checked.eligible, expected: checked.expected })}</p>
               {checked.reason && <p>{checked.reason}</p>}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
             <Button disabled={!setupValid || busy} onClick={check}>
-              Check local paper
+              {text('checkLocal')}
             </Button>
             <Button variant="primary" disabled={!checked?.can_start || busy} onClick={start}>
-              Start timed paper
+              {text('startFull')}
             </Button>
           </div>
         </fieldset>
@@ -400,24 +395,25 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
       {active && (
         <>
           <div className="flex flex-wrap gap-3 text-sm">
+            <span>{text('answered', { answered, total: run.spec.question_count })}</span>
             <span>
-              {answered} / {run.spec.question_count} answered
-            </span>
-            <span>
-              +{run.spec.correct_points} correct; −{run.spec.wrong_deduction} wrong
+              {text('markingSummary', {
+                correct: run.spec.correct_points,
+                wrong: run.spec.wrong_deduction
+              })}
             </span>
           </div>
           {run.blocked_reason && (
-            <p role="alert">{run.blocked_reason} The score will be withheld.</p>
+            <p role="alert">
+              {run.blocked_reason} {text('withheld')}
+            </p>
           )}
-          {remaining === 0 && (
-            <p role="status">Time is up. Finish to score only your saved answers.</p>
-          )}
+          {remaining === 0 && <p role="status">{text('fullTimeout')}</p>}
           {selected && (
             <div className="grid gap-3 rounded-lg border border-line p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 text-sm">
-                  Question
+                  {text('question')}
                   <select
                     className={inputClass}
                     value={position}
@@ -429,12 +425,12 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
                     {run.items.map((item) => (
                       <option key={item.position} value={item.position}>
                         {item.number}
-                        {item.choice !== null ? ' (saved)' : ''}
+                        {item.choice !== null ? text('saved') : ''}
                       </option>
                     ))}
                   </select>
                 </label>
-                <span className="text-sm text-muted">Booklet page {selected.page}</span>
+                <span className="text-sm text-muted">{text('page', { page: selected.page })}</span>
               </div>
               <p className="whitespace-pre-wrap leading-relaxed">{selected.stem}</p>
               {selected.options.map((option, index) => (
@@ -451,13 +447,13 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               ))}
               <div className="flex flex-wrap gap-2 border-t border-line pt-2">
                 <Button disabled={busy || position <= 1} onClick={() => setPosition(position - 1)}>
-                  Previous
+                  {text('previous')}
                 </Button>
                 <Button
                   disabled={busy || position >= run.items.length}
                   onClick={() => setPosition(position + 1)}
                 >
-                  Next
+                  {text('next')}
                 </Button>
                 <Button
                   disabled={
@@ -468,7 +464,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
                   }
                   onClick={() => choose(null)}
                 >
-                  Clear choice
+                  {text('clearChoice')}
                 </Button>
               </div>
             </div>
@@ -476,20 +472,20 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
           {finishOpen ? (
             <div
               role="group"
-              aria-label="Confirm paper finish"
+              aria-label={text('confirmGroup')}
               className="flex flex-wrap items-center gap-2"
             >
-              <p className="text-sm">Finishing locks your saved choices.</p>
+              <p className="text-sm">{text('finishLock')}</p>
               <Button variant="primary" disabled={busy} onClick={finish}>
-                Confirm finish
+                {text('confirmFinish')}
               </Button>
               <Button disabled={busy} onClick={() => setFinishOpen(false)}>
-                Keep paper open
+                {text('keepOpen')}
               </Button>
             </div>
           ) : (
             <Button className="self-start" disabled={busy} onClick={() => setFinishOpen(true)}>
-              Finish paper
+              {text('finishFull')}
             </Button>
           )}
         </>
@@ -499,28 +495,30 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
           <div className="grid gap-2 border-y border-line py-3">
             {run.result ? (
               <>
-                <h2 className="font-semibold">Practice score</h2>
+                <h2 className="font-semibold">{text('score')}</h2>
                 <p className="text-2xl tabular-nums">
                   {run.result.points} / {run.result.max_points}
                 </p>
                 <p className="text-sm">
-                  {run.result.correct} correct, {run.result.incorrect} wrong, {run.result.skipped}{' '}
-                  skipped
+                  {text('resultCounts', {
+                    correct: run.result.correct,
+                    wrong: run.result.incorrect,
+                    skipped: run.result.skipped
+                  })}
                 </p>
               </>
             ) : (
-              <p role="status">No score. {run.blocked_reason}</p>
+              <p role="status">
+                {text('noScore')} {run.blocked_reason}
+              </p>
             )}
           </div>
           <fieldset disabled={busy} className="grid gap-2 rounded-lg border border-line p-3">
-            <legend className="px-1 font-semibold">Compare attempt strategies</legend>
-            <p className="text-sm text-muted">
-              Hypothetical only, not a prediction. Uses the first still-valid result per year with
-              the same paper and marking.
-            </p>
+            <legend className="px-1 font-semibold">{text('compare')}</legend>
+            <p className="text-sm text-muted">{text('compareIntro')}</p>
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1 text-sm">
-                Attempts A
+                {text('attemptsA')}
                 <input
                   className={inputClass + ' w-24'}
                   inputMode="numeric"
@@ -533,7 +531,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
                 />
               </label>
               <label className="grid gap-1 text-sm">
-                Attempts B
+                {text('attemptsB')}
                 <input
                   className={inputClass + ' w-24'}
                   inputMode="numeric"
@@ -545,25 +543,32 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
                   }}
                 />
               </label>
-              <Button onClick={compare}>Compare attempt counts</Button>
+              <Button onClick={compare}>{text('compareCounts')}</Button>
             </div>
             {strategy && (
               <div role="status" className="text-sm">
                 {strategy.status === 'insufficient_history' ? (
                   <p>
-                    Not enough comparable history: {strategy.editions} paper editions,{' '}
-                    {strategy.attempted} answered questions. Need at least two editions and 20
-                    answered questions.
+                    {text('insufficient', {
+                      editions: strategy.editions,
+                      attempted: strategy.attempted
+                    })}
                   </p>
                 ) : (
                   <>
                     <p>
-                      {strategy.correct} correct out of {strategy.attempted} answered across{' '}
-                      {strategy.editions} editions.
+                      {text('historySummary', {
+                        correct: strategy.correct,
+                        attempted: strategy.attempted,
+                        editions: strategy.editions
+                      })}
                     </p>
                     <p>
-                      Hypothetical points: {strategy.a_expected_points} vs{' '}
-                      {strategy.b_expected_points}. Difference: {strategy.difference}.
+                      {text('hypotheticalPoints', {
+                        a: strategy.a_expected_points ?? '',
+                        b: strategy.b_expected_points ?? '',
+                        difference: strategy.difference ?? ''
+                      })}
                     </p>
                   </>
                 )}
@@ -579,7 +584,7 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
               editSetup()
             }}
           >
-            Prepare another paper
+            {text('anotherFull')}
           </Button>
         </>
       )}
@@ -588,9 +593,10 @@ function FullExamWorkspace({ onBack }: { onBack: () => void }): React.JSX.Elemen
 }
 
 export function FullExamPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = useTimedMocksText()
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain) {
-    return <p role="status">Saved full papers are unavailable while Study history changes.</p>
+    return <p role="status">{text('historyPrivate')}</p>
   }
   return <FullExamWorkspace key={privacyRevision} onBack={onBack} />
 }

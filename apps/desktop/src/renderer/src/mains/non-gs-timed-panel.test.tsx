@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { NonGsTimedPanel } from './non-gs-timed-panel'
 import { clearNonGsEditor } from './non-gs-paper-draft-cache'
 import type { Manifest } from './paper-format-panel'
@@ -328,4 +329,132 @@ it('uses only the two selected Essay whole prompts in owner manifest order and r
   expect(screen.getByLabelText('Current answer part')).toHaveTextContent('Q9 whole · 125 marks')
   expect(screen.getByLabelText('Current answer part')).toHaveTextContent('Q2 whole · 125 marks')
   expect(screen.getByLabelText('Current answer part')).not.toHaveTextContent('Q1 whole')
+})
+
+it('keeps exact preview digest, private prompts and active clock across EN-HI-EN without implicit writes', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
+  const privateSlot = { ...slot, media_locator: 'My private printed diagram' }
+  const privatePreview = { ...preview, slots: [privateSlot] }
+  const active = { ...paper, slots: [{ ...privateSlot, answer: '', skipped: false }] }
+  const startBody = {
+    manifest,
+    prompts: [
+      {
+        group_id: 'Q1',
+        part_id: 'whole',
+        prompt: slot.prompt,
+        media_locator: privateSlot.media_locator
+      }
+    ],
+    media_available: true
+  }
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.path === PATH + '/current') return { status: 200, body: null }
+    if (req.path === PATH && req.method === 'GET') return { status: 200, body: [] }
+    if (req.path === PATH + '/preview') return { status: 200, body: privatePreview }
+    if (req.path === PATH && req.method === 'POST') return { status: 201, body: active }
+    if (req.method === 'PUT')
+      return {
+        status: 200,
+        body: {
+          ...active,
+          revision: 1,
+          remaining_ms: 10798000,
+          slots: [{ ...privateSlot, answer: 'Exact private draft', skipped: true }]
+        }
+      }
+    throw Error('unexpected call')
+  })
+  vi.stubGlobal('jarvis', { api })
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <NonGsTimedPanel manifest={manifest} />
+    </LocaleProvider>
+  )
+  try {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+    })
+    fireEvent.change(screen.getByLabelText('Prompt Q1 whole'), { target: { value: slot.prompt } })
+    fireEvent.change(screen.getByLabelText('Optional media label Q1 whole'), {
+      target: { value: privateSlot.media_locator }
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have the private edition/ }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Preview exact non-GS paper' }))
+    })
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'POST',
+      path: PATH + '/preview',
+      body: startBody
+    })
+    expect(screen.getByRole('button', { name: 'Start non-GS paper' })).toBeDisabled()
+    mounted.rerender(
+      <LocaleProvider locale="hi">
+        <NonGsTimedPanel manifest={manifest} />
+      </LocaleProvider>
+    )
+    expect(screen.getByLabelText('प्रश्न Q1 whole')).toHaveValue(slot.prompt)
+    expect(screen.getByLabelText('वैकल्पिक मीडिया नाम Q1 whole')).toHaveValue(
+      privateSlot.media_locator
+    )
+    expect(screen.getByText(privatePreview.preview_digest)).toBeVisible()
+    const start = screen.getByRole('button', { name: 'Non-GS पेपर शुरू करें' })
+    expect(start).toBeDisabled()
+    expect(api).toHaveBeenCalledTimes(3)
+    fireEvent.click(screen.getByRole('checkbox', { name: /इसी सटीक निजी पूर्वावलोकन/ }))
+    await act(async () => {
+      fireEvent.click(start)
+    })
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'POST',
+      path: PATH,
+      body: {
+        ...startBody,
+        preview_digest: privatePreview.preview_digest,
+        confirm: true,
+        private_use: true
+      }
+    })
+    expect(screen.getByRole('timer', { name: 'Non-GS पेपर का शेष समय' })).toHaveTextContent(
+      '180:00'
+    )
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByRole('timer', { name: 'Non-GS पेपर का शेष समय' })).toHaveTextContent(
+      '179:59'
+    )
+    expect(screen.getByText(slot.prompt)).toBeVisible()
+    expect(screen.getByText(/My private printed diagram/)).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Non-GS उत्तर का ड्राफ्ट'), {
+      target: { value: 'Exact private draft' }
+    })
+    expect(screen.getByRole('button', { name: 'Non-GS पेपर समाप्त करें' })).toBeDisabled()
+    mounted.rerender(
+      <LocaleProvider locale="en">
+        <NonGsTimedPanel manifest={manifest} />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('timer', { name: 'Non-GS paper time remaining' })).toHaveTextContent(
+      '179:59'
+    )
+    expect(screen.getByLabelText('Non-GS answer draft')).toHaveValue('Exact private draft')
+    expect(api).toHaveBeenCalledTimes(4)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByRole('timer', { name: 'Non-GS paper time remaining' })).toHaveTextContent(
+      '179:58'
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save and mark non-GS part for revisit' }))
+    })
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'PUT',
+      path: PATH + '/' + paper.id + '/slots/0',
+      body: { revision: 0, answer: 'Exact private draft', skipped: true }
+    })
+    expect(screen.getByLabelText('Non-GS answer draft')).toHaveValue('Exact private draft')
+    expect(api).toHaveBeenCalledTimes(5)
+  } finally {
+    mounted.unmount()
+    vi.useRealTimers()
+  }
 })

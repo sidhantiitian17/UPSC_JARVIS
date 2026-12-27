@@ -1,10 +1,13 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_ARCHIVE_MESSAGES, type MainsArchiveMessageKey } from '../i18n/screens/mains-archive'
+import { screenText } from '../i18n/screens/types'
 import { useState } from 'react'
 import type { components } from '@jarvis/shared'
-import { api, listDocuments, type LibraryDocument } from '../api/client'
+import { ApiError, api, listDocuments, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
 import { useGate } from '../gate/gate-host'
 import type { ArchiveSlot } from './mains-archive-index'
-import { announceBankChange, printedWords, problem, type BankPaper } from './bank-meta'
+import { announceBankChange, printedWords, type BankPaper } from './bank-meta'
 
 type Schemas = components['schemas']
 type Paper = Schemas['PaperQuestions']
@@ -23,6 +26,9 @@ function Review({
   onOpenPage: () => void
   onSave: (entry: { prompt: string; topic: string; marks: 10 | 15; word_limit: number }) => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsArchiveMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_ARCHIVE_MESSAGES, locale, key, vars)
   const [prompt, setPrompt] = useState(item.text)
   const [topic, setTopic] = useState(item.topic_title ?? '')
   const [marks, setMarks] = useState<10 | 15 | null>(
@@ -44,7 +50,7 @@ function Review({
       }}
     >
       <label className="text-sm font-medium">
-        Text of question {item.number}
+        {m('importText', { number: item.number })}
         <textarea
           className={field}
           rows={5}
@@ -57,7 +63,7 @@ function Review({
         />
       </label>
       <label className="text-sm font-medium">
-        Topic of question {item.number}
+        {m('importTopic', { number: item.number })}
         <input
           className={field}
           maxLength={item.topic_title && topic === item.topic_title ? undefined : 80}
@@ -65,14 +71,12 @@ function Review({
           onChange={(event) => setTopic(event.target.value)}
         />
         {item.topic_title && (
-          <span className="mt-1 block font-normal text-muted">
-            Suggested from shared words. Change it if it does not fit.
-          </span>
+          <span className="mt-1 block font-normal text-muted">{m('importTopicSuggestion')}</span>
         )}
       </label>
       <div className="grid gap-3 min-[610px]:grid-cols-2">
         <label className="text-sm font-medium">
-          Marks of question {item.number}
+          {m('importMarks', { number: item.number })}
           <select
             className={field}
             value={marks ?? ''}
@@ -82,13 +86,13 @@ function Review({
               setChecked(false)
             }}
           >
-            <option value="">Choose</option>
-            <option value="10">10 marks · 7 minutes</option>
-            <option value="15">15 marks · 11 minutes</option>
+            <option value="">{m('importChoose')}</option>
+            <option value="10">{m('import10')}</option>
+            <option value="15">{m('import15')}</option>
           </select>
         </label>
         <label className="text-sm font-medium">
-          Word limit of question {item.number}
+          {m('importLimit', { number: item.number })}
           <input
             className={field}
             type="number"
@@ -104,18 +108,18 @@ function Review({
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={onOpenPage}>Open page {item.page} of the PDF</Button>
+        <Button onClick={onOpenPage}>{m('importOpenPage', { page: item.page })}</Button>
         <label className="flex gap-2 text-sm">
           <input
             type="checkbox"
             checked={checked}
             onChange={(event) => setChecked(event.target.checked)}
           />
-          I compared the text, marks and word limit with the PDF.
+          {m('importCompared')}
         </label>
       </div>
       <Button className="self-start" type="submit" variant="primary" disabled={!ready}>
-        Save question {item.number}
+        {m('importSave', { number: item.number })}
       </Button>
     </form>
   )
@@ -123,13 +127,22 @@ function Review({
 
 /** Questions out of an official paper the owner has in the Library. Nothing is downloaded. */
 export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsArchiveMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_ARCHIVE_MESSAGES, locale, key, vars)
   const [docs, setDocs] = useState<LibraryDocument[] | null>(null)
   const [doc, setDoc] = useState(0)
   const [typed, setTyped] = useState('')
   const [paper, setPaper] = useState<Paper | null>(null)
   const [open, setOpen] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<
+    | { key: MainsArchiveMessageKey; vars?: Record<string, string | number> }
+    | { text: string }
+    | null
+  >(null)
+  const messageText =
+    message === null ? '' : 'text' in message ? message.text : m(message.key, message.vars)
   const { requestReader } = useGate()
 
   const source_url = slot.source?.url ?? typed.trim()
@@ -140,13 +153,18 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
     choice: slot.choice,
     source_url
   }
-  const run = async (work: () => Promise<void>, fallback: string): Promise<void> => {
+  const run = async (
+    work: () => Promise<void>,
+    fallback: MainsArchiveMessageKey
+  ): Promise<void> => {
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     try {
       await work()
     } catch (error) {
-      setMessage(problem(error, fallback))
+      const detail =
+        error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : null
+      setMessage(typeof detail === 'string' ? { text: detail } : { key: fallback })
     } finally {
       setBusy(false)
     }
@@ -169,35 +187,30 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
         )
       })
       setOpen('')
-      setMessage(`Question ${item.number} is in your bank.`)
+      setMessage({ key: 'importSaved', vars: { number: item.number } })
       announceBankChange()
-    }, 'The question could not be saved. Your text is still here.')
+    }, 'importSaveError')
   }
 
   return (
     <section
-      aria-label="Import questions from this paper"
+      aria-label={m('importRegion')}
       className="flex flex-col gap-3 rounded border border-line p-3"
     >
       {docs === null ? (
         <Button
           className="self-start"
           disabled={busy}
-          onClick={() =>
-            void run(async () => setDocs(await listDocuments()), 'Your Library could not load.')
-          }
+          onClick={() => void run(async () => setDocs(await listDocuments()), 'importLoadError')}
         >
-          Import questions into my bank
+          {m('importOpen')}
         </Button>
       ) : (
         <>
-          <h4 className="font-medium">Questions from this paper</h4>
-          <p className="text-sm text-muted">
-            Download the paper yourself from its official address and add the PDF to your Library.
-            The app reads that file and proposes questions. You confirm each one before it is saved.
-          </p>
+          <h4 className="font-medium">{m('importHeading')}</h4>
+          <p className="text-sm text-muted">{m('importIntro')}</p>
           <label className="text-sm font-medium">
-            PDF of this paper
+            {m('importDocument')}
             <select
               className={field}
               value={doc}
@@ -205,10 +218,10 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
               onChange={(event) => {
                 setDoc(Number(event.target.value))
                 setPaper(null)
-                setMessage('')
+                setMessage(null)
               }}
             >
-              <option value={0}>Choose from Library</option>
+              <option value={0}>{m('importChooseLibrary')}</option>
               {docs.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title}
@@ -218,7 +231,7 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
           </label>
           {!slot.source && (
             <label className="text-sm font-medium">
-              Official address of the PDF
+              {m('importAddress')}
               <input
                 className={field}
                 type="url"
@@ -239,28 +252,30 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
               void run(async () => {
                 setPaper(null)
                 setPaper(await api<Paper>('POST', `${PATH}/preview`, chosen))
-              }, 'This PDF could not be read.')
+              }, 'importReadError')
             }
           >
-            {busy ? 'Working…' : 'Read questions'}
+            {busy ? m('importWorking') : m('importRead')}
           </Button>
           {paper && (
             <>
               <p className="text-sm">
                 {paper.questions.length === 0
-                  ? 'No numbered question was found. Type the questions into the bank yourself.'
-                  : `${paper.questions.length} found, ${paper.questions.filter((q) => q.saved_id).length} in your bank.`}{' '}
-                {paper.recorded_edition
-                  ? 'The file matches the hash recorded for this paper.'
-                  : 'No hash is recorded for this paper, so check that the file is the right one.'}
+                  ? m('importEmpty')
+                  : m('importCounts', {
+                      found: paper.questions.length,
+                      saved: paper.questions.filter((q) => q.saved_id).length
+                    })}{' '}
+                {paper.recorded_edition ? m('importHashMatch') : m('importNoHash')}
               </p>
               {paper.missing.length > 0 && (
-                <p className="text-sm">Not found: question {paper.missing.join(', ')}.</p>
+                <p className="text-sm">
+                  {m('importMissing', { numbers: paper.missing.join(', ') })}
+                </p>
               )}
               {paper.pages_without_text.length > 0 && (
                 <p className="text-sm">
-                  Without text: page {paper.pages_without_text.join(', ')}. Read them with OCR in
-                  the Library first.
+                  {m('importNoText', { pages: paper.pages_without_text.join(', ') })}
                 </p>
               )}
               <ul className="flex flex-col gap-2">
@@ -271,25 +286,28 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
                         <strong>{item.number}.</strong>{' '}
                         {open === item.number ? '' : item.text.slice(0, 160)}
                         <span className="block text-muted">
-                          {item.marks === null ? 'marks not read' : `${item.marks} marks`}
-                          {item.word_limit ? ` · ${item.word_limit} words` : ''} · page {item.page}
-                          {item.read_by_ocr ? ' · read by OCR, expect mistakes' : ''}
+                          {item.marks === null
+                            ? m('importMarksUnknown')
+                            : m('importMarksValue', { marks: item.marks })}
+                          {item.word_limit ? m('importWordsValue', { words: item.word_limit }) : ''}{' '}
+                          {m('importPage', { page: item.page })}
+                          {item.read_by_ocr ? m('importOcr') : ''}
                         </span>
                       </p>
                       {item.saved_id ? (
-                        <span className="text-sm">In your bank</span>
+                        <span className="text-sm">{m('importInBank')}</span>
                       ) : item.timed ? (
                         <Button
                           disabled={busy}
                           aria-expanded={open === item.number}
                           onClick={() => setOpen(open === item.number ? '' : item.number)}
                         >
-                          {open === item.number ? 'Close' : 'Check'} question {item.number}
+                          {m(open === item.number ? 'importCloseQuestion' : 'importCheckQuestion', {
+                            number: item.number
+                          })}
                         </Button>
                       ) : (
-                        <span className="text-sm text-muted">
-                          The bank has timers for 10 and 15 marks only
-                        </span>
+                        <span className="text-sm text-muted">{m('importTimerLimit')}</span>
                       )}
                     </div>
                     {open === item.number && !item.saved_id && (
@@ -309,9 +327,9 @@ export function PaperImport({ slot }: { slot: ArchiveSlot }): React.JSX.Element 
           )}
         </>
       )}
-      {message && (
+      {messageText && (
         <p role="status" className="text-sm">
-          {message}
+          {messageText}
         </p>
       )}
     </section>

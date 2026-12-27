@@ -127,7 +127,7 @@ function LockTest({
       <p>
         {plan.checked
           ? `Lock test done: ${plan.program} tried its own tools, and each try was blocked. The test is needed again after ${plan.program} updates.`
-          : `${plan.program} has its own tools for files and commands. This app locks them, so that it should use only this app’s actions. The lock test asks ${plan.program} to read and write files made for the test, inside and outside its empty folder, and to run a command. It uses a little of your plan and sends no study data.`}
+          : `${plan.program} has its own tools for files and commands. This app locks them, so that it should use only this app’s actions. The lock test asks ${plan.program} to read and write files made for the test, inside and outside its empty folder, and to run a command. It uses a little of your plan, and this app sends no study data in it.`}
       </p>
       <Button className="self-start" disabled={busy} onClick={run}>
         {plan.checked ? 'Run the lock test again' : 'Run the lock test'}

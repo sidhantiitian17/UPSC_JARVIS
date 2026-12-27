@@ -1,30 +1,33 @@
 import { useRef, useState } from 'react'
 import type { FullCopyPlan, FullCopyResult } from '@jarvis/shared/src/ipc-ext/study-profile'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { PRIVACY_BACKUP_MESSAGES, type PrivacyBackupKey } from '../i18n/screens/privacy-backup'
+import { screenText } from '../i18n/screens/types'
 import { formatSize, studyProfile } from './study-profile'
 import { useCopyProgress } from './use-copy-progress'
 
-function errorOf(result: FullCopyResult): string | null {
+function errorOf(result: FullCopyResult, t: (key: PrivacyBackupKey) => string): string | null {
   switch (result.kind) {
     case 'exists':
-      return 'Choose a new ZIP filename. A copy never overwrites an existing file.'
+      return t('copyExists')
     case 'invalid':
-      return 'Choose an ordinary ZIP path in a private local folder.'
+      return t('copyInvalid')
     case 'busy':
-      return 'Another backup, restore or switch is still open.'
+      return t('switchBusy')
     case 'unavailable':
-      return 'The local backup service is not ready. Try again in a moment.'
+      return t('copyUnavailable')
     case 'error':
-      return (
-        result.message ??
-        'Could not confirm the copy. Check the chosen location before you try again.'
-      )
+      return result.message ?? t('copyError')
     default:
       return null
   }
 }
 
 export function FullCopyPanel(): React.JSX.Element | null {
+  const { locale } = useLocale()
+  const t = (key: PrivacyBackupKey, vars?: Record<string, string | number>): string =>
+    screenText(PRIVACY_BACKUP_MESSAGES, locale, key, vars)
   const api = studyProfile()
   const pending = useRef(false)
   const [busy, setBusy] = useState<'sizes' | 'copy' | null>(null)
@@ -61,30 +64,26 @@ export function FullCopyPanel(): React.JSX.Element | null {
   const total = plan
     ? plan.database_bytes + (pdfs ? plan.pdf_bytes : 0) + (notes ? plan.note_bytes : 0)
     : 0
-  const message = result && errorOf(result)
+  const message = result && errorOf(result, t)
   return (
     <section
       aria-labelledby="full-copy-heading"
       className="flex flex-col items-start gap-3 rounded-lg border border-line p-4"
     >
       <h3 id="full-copy-heading" className="font-semibold">
-        Full copy with PDFs and vault notes
+        {t('copyHeading')}
       </h3>
-      <p className="text-sm text-muted">
-        One larger unencrypted ZIP: the study backup above, your library PDFs, the Markdown notes of
-        your vault and your lecture list. Images and other vault files are not copied. Keep it in a
-        private local folder.
-      </p>
+      <p className="text-sm text-muted">{t('copyExplanation')}</p>
       {!plan && (
         <Button onClick={() => void readSizes()} disabled={busy !== null}>
-          Show the size first
+          {t('copyPreview')}
         </Button>
       )}
       {plan && (
         <fieldset className="flex flex-col gap-2 text-sm" disabled={busy !== null}>
-          <legend className="sr-only">What to copy</legend>
+          <legend className="sr-only">{t('copyChoices')}</legend>
           <p>
-            Study database: {formatSize(plan.database_bytes)} · Lecture list: {plan.lectures}
+            {t('copyDbSize', { size: formatSize(plan.database_bytes), lectures: plan.lectures })}
           </p>
           <label className="flex items-center gap-2">
             <input
@@ -92,12 +91,10 @@ export function FullCopyPanel(): React.JSX.Element | null {
               checked={pdfs}
               onChange={(event) => setPdfs(event.target.checked)}
             />
-            PDFs: {plan.pdfs}, {formatSize(plan.pdf_bytes)}
+            {t('copyPdfs', { count: plan.pdfs, size: formatSize(plan.pdf_bytes) })}
           </label>
           {plan.missing_pdfs > 0 && (
-            <p className="text-muted">
-              {plan.missing_pdfs} library PDFs are not at their saved place and will be left out.
-            </p>
+            <p className="text-muted">{t('copyMissing', { count: plan.missing_pdfs })}</p>
           )}
           <label className="flex items-center gap-2">
             <input
@@ -105,41 +102,36 @@ export function FullCopyPanel(): React.JSX.Element | null {
               checked={notes}
               onChange={(event) => setNotes(event.target.checked)}
             />
-            Vault notes: {plan.notes}, {formatSize(plan.note_bytes)}
+            {t('copyNotes', { count: plan.notes, size: formatSize(plan.note_bytes) })}
           </label>
-          {!plan.vault_found && (
-            <p className="text-muted">No vault folder is set, or it cannot be found.</p>
-          )}
+          {!plan.vault_found && <p className="text-muted">{t('copyVaultMissing')}</p>}
           {plan.skipped_notes > 0 && (
-            <p className="text-muted">
-              {plan.skipped_notes} notes are links, too large, or have names Windows cannot store,
-              and will be left out.
-            </p>
+            <p className="text-muted">{t('copySkipped', { count: plan.skipped_notes })}</p>
           )}
-          <p className="font-semibold">Up to {formatSize(total)} in total</p>
-          <Button onClick={() => void save()}>Save full copy</Button>
+          <p className="font-semibold">{t('copySize', { total: formatSize(total) })}</p>
+          <Button onClick={() => void save()}>{t('copySave')}</Button>
         </fieldset>
       )}
       {busy && (
         <p role="status" className="text-sm text-muted">
-          {busy === 'sizes' ? 'Reading file sizes…' : (progress ?? 'Waiting for your choice…')}
+          {busy === 'sizes' ? t('copyReading') : (progress ?? t('copyWaiting'))}
         </p>
       )}
       {result?.kind === 'cancelled' && (
         <p role="status" className="text-sm text-muted">
-          Full copy cancelled.
+          {t('copyCancelled')}
         </p>
       )}
       {result?.kind === 'saved' && (
         <div role="status" className="text-sm">
-          <p className="font-semibold">Full copy saved</p>
+          <p className="font-semibold">{t('copySaved')}</p>
           <code className="break-all">{result.path}</code>
           <p className="text-muted">
-            {result.pdfs} PDFs and {result.notes} notes copied
-            {result.left_out > 0
-              ? `; ${result.left_out} left out because they are missing, changed or cannot be stored`
-              : ''}
-            .
+            {t(result.left_out > 0 ? 'copyWithOmissions' : 'copyCount', {
+              pdfs: result.pdfs,
+              notes: result.notes,
+              count: result.left_out
+            })}
           </p>
         </div>
       )}

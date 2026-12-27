@@ -1,3 +1,10 @@
+import type { Locale } from '../i18n/catalogue'
+import {
+  BACKGROUND_PROGRESS_MESSAGES,
+  type BackgroundProgressKey
+} from '../i18n/screens/background-progress'
+import { screenText } from '../i18n/screens/types'
+
 export type BackgroundTaskKind =
   'mod-build' | 'ocr' | 'telegram-download' | 'official-download' | 'other'
 
@@ -42,15 +49,53 @@ export function computePercent(task: BackgroundTask): number | null {
 }
 
 /** Formats honest progress text without ever pretending an arbitrary step limit is 100%. */
-export function formatProgressSummary(task: BackgroundTask): string {
+export function formatProgressSummary(task: BackgroundTask, locale: Locale = 'en'): string {
   const pct = computePercent(task)
   const unit = task.unit ?? 'steps'
-  if (pct !== null && task.total !== null) {
-    const unitLabel = unit === 'mb' ? 'MB' : unit
-    return `${task.current} of ${task.total} ${unitLabel} (${pct}%)`
+  const units: Record<ProgressUnit, BackgroundProgressKey> = {
+    pages: 'unitPages',
+    files: 'unitFiles',
+    mb: 'unitMb',
+    steps: 'unitSteps'
   }
-  const base = unit === 'steps' ? `Step ${task.current}` : `${task.current} ${unit}`
+  // Preserve an unexpected raw event unit rather than crashing the strip.
+  const unitLabel = Object.prototype.hasOwnProperty.call(units, unit)
+    ? screenText(BACKGROUND_PROGRESS_MESSAGES, locale, units[unit])
+    : String(unit)
+  if (pct !== null && task.total !== null) {
+    return screenText(BACKGROUND_PROGRESS_MESSAGES, locale, 'progressKnown', {
+      current: task.current,
+      total: task.total,
+      unit: unitLabel,
+      pct
+    })
+  }
+  const base = screenText(
+    BACKGROUND_PROGRESS_MESSAGES,
+    locale,
+    unit === 'steps' ? 'progressStep' : 'progressUnknown',
+    {
+      current: task.current,
+      unit: unitLabel
+    }
+  )
   return task.phase ? `${base} · ${task.phase}` : base
+}
+
+/** Translate only the terminal state label. Keep the exact task title intact. */
+export function formatTerminalAnnouncement(
+  title: string,
+  state: Exclude<BackgroundTaskState, 'running'>,
+  locale: Locale
+): string {
+  const keys = {
+    completed: 'announceCompleted',
+    failed: 'announceFailed',
+    canceled: 'announceCanceled'
+  } as const
+  return Object.prototype.hasOwnProperty.call(keys, state)
+    ? screenText(BACKGROUND_PROGRESS_MESSAGES, locale, keys[state], { title })
+    : `${title}: ${state}`
 }
 
 /**

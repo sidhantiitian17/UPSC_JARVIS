@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { components } from '@jarvis/shared'
@@ -184,4 +185,42 @@ it('offers another try when the review cannot load', async () => {
   ok = true
   await userEvent.click(again)
   expect(await screen.findByRole('region', { name: 'What went well' })).toBeInTheDocument()
+})
+
+it('keeps the actual plan digest, raw facts and selected minutes when changing locale, accepting only explicitly', async () => {
+  let accepted: Week['accepted'] = null
+  const bridge = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.method === 'POST' && req.path === '/insights/week/plan') accepted = saved
+    return { status: 200, body: { ...week, accepted } }
+  })
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api: bridge }
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <WeeklyBrainReview />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await screen.findByRole('button', { name: 'Accept this plan' })
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'क्या अच्छा रहा' })).toHaveTextContent(
+    'You verified 60 minutes of study on 1 day.'
+  )
+  expect(screen.getByRole('spinbutton', { name: 'प्रतिदिन अध्ययन मिनट' })).toHaveValue(90)
+  expect(screen.getByText('Polity, Parliament')).toBeVisible()
+  expect(bridge).toHaveBeenCalledTimes(1)
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'Accept this plan' })).toBeEnabled()
+  rerender(view('hi'))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'यह योजना स्वीकारें' }))
+  })
+  expect(bridge).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/insights/week/plan',
+    body: { daily_minutes: 90, digest: week.plan.digest }
+  })
+  expect(screen.getByText(/योजना स्वीकार हुई/)).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByText(/Plan accepted for/)).toBeVisible()
+  expect(bridge.mock.calls.filter(([req]) => req.path === '/insights/week/wording')).toHaveLength(0)
 })

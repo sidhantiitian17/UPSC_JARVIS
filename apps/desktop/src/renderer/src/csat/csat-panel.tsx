@@ -14,30 +14,33 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useCsatText, type CsatMessageKey } from '../i18n/screens/csat'
 
-const topics: Record<CsatStart['topic'], string> = {
-  mixed: 'Mixed numeracy',
-  percentages: 'Percentages',
-  ratios: 'Ratios',
-  work: 'Time and work',
-  averages: 'Averages',
-  ordering: 'Logical ordering',
-  syllogisms: 'Syllogisms (logical reasoning)',
-  number_series: 'Number series (logical reasoning)',
-  data_interpretation: 'Data interpretation (tables)',
-  reading: 'Reading comprehension (fictional passages)'
+const topics: Record<CsatStart['topic'], CsatMessageKey> = {
+  mixed: 'topicMixed',
+  percentages: 'topicPercentages',
+  ratios: 'topicRatios',
+  work: 'topicWork',
+  averages: 'topicAverages',
+  ordering: 'topicOrdering',
+  syllogisms: 'topicSyllogisms',
+  number_series: 'topicNumberSeries',
+  data_interpretation: 'topicDi',
+  reading: 'topicReading'
 }
 const letters = ['a', 'b', 'c', 'd'] as const
 
-function reason(error: unknown): string {
+type CsatError = { key: 'genericError' | 'expiredError' } | { detail: string }
+function reason(error: unknown): CsatError | null {
   if (error instanceof ApiError) {
     const message = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof message === 'string') return message
+    if (typeof message === 'string') return message ? { detail: message } : null
   }
-  return 'Could not update this local practice set. Try again.'
+  return { key: 'genericError' }
 }
 
 export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = useCsatText()
   const [session, setSession] = useState<CsatSession | null>(null)
   const [history, setHistory] = useState<CsatHistory | null>(null)
   const [position, setPosition] = useState(1)
@@ -51,7 +54,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   const [resumePending, setResumePending] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<CsatError | null>(null)
 
   const refreshHistory = useCallback(() => {
     getCsatHistory()
@@ -102,7 +105,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
         setSecondsPerQuestion(0)
         setReceipts({})
         setSelected(null)
-        setError('This practice set is no longer available. Start a fresh set.')
+        setError({ key: 'expiredError' })
       } else {
         setError(reason(e))
       }
@@ -168,28 +171,25 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   const receipt = receipts[position]
   const answered = session?.items.filter((item) => item.answered).length ?? 0
   return (
-    <section aria-label="Original CSAT practice" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('ariaSection')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <Button disabled={busy} onClick={onBack}>
-          Back to PYQ Lab
+          {text('backToPyqLab')}
         </Button>
-        <h1 className="text-xl font-semibold">CSAT numeracy, reasoning, DI and reading</h1>
+        <h1 className="text-xl font-semibold">{text('heading')}</h1>
       </header>
-      <p className="text-sm text-muted">
-        Original exercises, not official UPSC questions or marks. This set is kept in memory for up
-        to 45 minutes and is lost when the app restarts.
-      </p>
-      {loading && <p role="status">Loading local practice…</p>}
+      <p className="text-sm text-muted">{text('disclaimer')}</p>
+      {loading && <p role="status">{text('loading')}</p>}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       )}
       {!loading && !session && (
         <>
           <Card className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-sm">
-              Practice topic
+              {text('topicLabel')}
               <select
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
                 value={topic}
@@ -197,57 +197,49 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
               >
                 {Object.entries(topics).map(([id, label]) => (
                   <option key={id} value={id}>
-                    {label}
+                    {text(label)}
                   </option>
                 ))}
               </select>
             </label>
-            {topic === 'reading' && (
-              <p className="text-sm text-muted">
-                Ten authored fictional passages; later sets may repeat passages.
-              </p>
-            )}
+            {topic === 'reading' && <p className="text-sm text-muted">{text('readingNote')}</p>}
             <label className="flex flex-col gap-1 text-sm">
-              Questions
+              {text('questionsLabel')}
               <select
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
                 value={size}
                 onChange={(e) => setSize(Number(e.target.value) as CsatStart['size'])}
               >
-                <option value="5">5 questions</option>
-                <option value="10">10 questions</option>
+                <option value="5">{text('questionsFive')}</option>
+                <option value="10">{text('questionsTen')}</option>
               </select>
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              Practice time limit
+              {text('timeLimitLabel')}
               <select
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
                 value={secondsPerQuestion}
                 disabled={busy}
                 onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
               >
-                <option value={0}>Untimed</option>
-                <option value={60}>60 seconds per question</option>
-                <option value={90}>90 seconds per question</option>
-                <option value={120}>120 seconds per question</option>
+                <option value={0}>{text('untimed')}</option>
+                <option value={60}>{text('secondsPerQuestion', { seconds: 60 })}</option>
+                <option value={90}>{text('secondsPerQuestion', { seconds: 90 })}</option>
+                <option value={120}>{text('secondsPerQuestion', { seconds: 120 })}</option>
               </select>
             </label>
-            <p className="text-sm text-muted">
-              An unfinished set with the same choices resumes. Timing is one local countdown for the
-              whole set, including resumed questions, not an exam score or server-enforced deadline.
-              Leaving this screen discards the timer, but not recorded choices.
-            </p>
+            <p className="text-sm text-muted">{text('setupNote')}</p>
             <div>
               <Button variant="primary" disabled={busy} onClick={() => void begin()}>
-                Start CSAT practice
+                {text('startButton')}
               </Button>
             </div>
           </Card>
 
           {history && history.entries.length > 0 && (
             <Card>
-              <section aria-label="Session practice history" className="flex flex-col gap-3">
-                <h2 className="text-lg font-semibold">Session practice history</h2>
+              <section aria-label={text('history')} className="flex flex-col gap-3">
+                <h2 className="text-lg font-semibold">{text('history')}</h2>
                 <p className="text-xs text-muted">{history.note}</p>
                 <ul className="flex flex-col gap-2 text-sm">
                   {history.entries.map((entry) => (
@@ -255,27 +247,31 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
                       key={entry.session_id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2"
                     >
-                      <span className="font-medium">{topics[entry.topic]}</span>
+                      <span className="font-medium">{text(topics[entry.topic])}</span>
                       <span className="text-muted">
-                        {entry.correct}/{entry.answered} correct ({entry.answered} of {entry.size}{' '}
-                        answered)
+                        {text('historyCounts', {
+                          correct: entry.correct,
+                          answered: entry.answered,
+                          total: entry.size
+                        })}
                         {entry.accuracy_pct !== null ? ` · ${entry.accuracy_pct}%` : ''} ·{' '}
-                        {entry.completed ? 'Completed' : 'In progress'}
+                        {text(entry.completed ? 'completed' : 'inProgress')}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {history.by_topic.length > 0 && (
                   <p className="text-xs text-muted">
-                    By topic:{' '}
-                    {history.by_topic
-                      .map(
-                        (row) =>
-                          `${topics[row.topic]} (${row.correct}/${row.answered}${
-                            row.accuracy_pct !== null ? `, ${row.accuracy_pct}%` : ''
-                          })`
-                      )
-                      .join(' · ')}
+                    {text('byTopic', {
+                      summary: history.by_topic
+                        .map(
+                          (row) =>
+                            `${text(topics[row.topic])} (${row.correct}/${row.answered}${
+                              row.accuracy_pct !== null ? `, ${row.accuracy_pct}%` : ''
+                            })`
+                        )
+                        .join(' · ')
+                    })}
                   </p>
                 )}
               </section>
@@ -285,8 +281,8 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
       )}
       {session && resumePending && (
         <Card className="space-y-3">
-          <p>A previous local practice set is available. Its timer is not retained.</p>
-          <Button onClick={() => setResumePending(false)}>Continue untimed</Button>
+          <p>{text('resumeNotice')}</p>
+          <Button onClick={() => setResumePending(false)}>{text('continueUntimed')}</Button>
           <Button
             onClick={() => {
               setResumePending(false)
@@ -294,25 +290,28 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
               refreshHistory()
             }}
           >
-            Back to CSAT setup
+            {text('backToSetup')}
           </Button>
         </Card>
       )}
       {session && !resumePending && question && (
         <>
           <p className="text-sm text-muted">
-            Question {position} of {session.size} · {topics[question.topic]} · {answered} answered
+            {text('progressLine', {
+              position,
+              size: session.size,
+              topic: text(topics[question.topic]),
+              answered
+            })}
           </p>
           {deadline !== null &&
             answered !== session.size &&
             (timedOut ? (
-              <p role="status">
-                Time is up. Review recorded answers or return to setup for untimed practice.
-              </p>
+              <p role="status">{text('timeUp')}</p>
             ) : (
               <p
                 role="timer"
-                aria-label="Practice time remaining"
+                aria-label={text('timerAria')}
                 className="text-xl font-semibold tabular-nums"
               >
                 {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
@@ -347,25 +346,25 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
                 disabled={busy || !selected || timedOut}
                 onClick={() => void check()}
               >
-                Check my answer
+                {text('checkAnswer')}
               </Button>
             </div>
           )}
           {question.answered && !receipt && (
             <div>
               <Button disabled={busy} onClick={() => void viewReceipt()}>
-                Show my worked answer
+                {text('showWorkedAnswer')}
               </Button>
             </div>
           )}
           {receipt && (
             <Card className="flex flex-col gap-2">
               <p role="status" className="font-semibold">
-                {receipt.outcome === 'correct' ? 'Correct.' : 'Not quite.'} Your recorded choice:{' '}
-                {receipt.choice.toUpperCase()}.
+                {text(receipt.outcome === 'correct' ? 'correct' : 'notQuite')}{' '}
+                {text('recordedChoice', { choice: receipt.choice.toUpperCase() })}
               </p>
               <ol
-                aria-label="Worked steps"
+                aria-label={text('workedStepsAria')}
                 className="flex list-decimal flex-col gap-1 pl-5 text-sm"
               >
                 {receipt.worked_steps.map((step, i) => (
@@ -374,13 +373,13 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
               </ol>
             </Card>
           )}
-          {answered === session.size && <p role="status">All questions answered.</p>}
+          {answered === session.size && <p role="status">{text('allAnswered')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy || position === 1} onClick={() => turn(position - 1)}>
-              Previous question
+              {text('previousQuestion')}
             </Button>
             <Button disabled={busy || position === session.size} onClick={() => turn(position + 1)}>
-              Next question
+              {text('nextQuestion')}
             </Button>
             <Button
               disabled={busy}
@@ -394,7 +393,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
                 refreshHistory()
               }}
             >
-              Back to CSAT setup
+              {text('backToSetup')}
             </Button>
           </div>
         </>

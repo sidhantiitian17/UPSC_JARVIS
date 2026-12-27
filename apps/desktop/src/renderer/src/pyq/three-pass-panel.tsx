@@ -13,25 +13,10 @@ import {
   type PyqPractice
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { usePyqProgressionText } from '../i18n/screens/pyq-progression'
 import { Card } from '../components/ui/card'
 import { PracticePanel } from './practice-panel'
 import { WordingCues } from './trap-lab'
-
-const labels: Record<ThreePassPlan['stage'], string> = {
-  baseline: 'Pass 1 recorded — review a local reading candidate',
-  source_confirmed: 'Source confirmed — open the second solve when ready',
-  second_open: 'Pass 2 in progress',
-  second_failed: 'Pass 2 did not produce a current scored receipt',
-  second_complete: 'Pass 2 recorded — review the wording and add your analysis',
-  trap_confirmed: 'Analysis confirmed — open the third solve when ready',
-  third_open: 'Pass 3 in progress',
-  third_failed: 'Pass 3 did not produce a current scored receipt',
-  complete: 'Three distinct scored local solves recorded',
-  invalidated: 'Question revision changed or a receipt is no longer current',
-  source_unavailable: 'Source proof unavailable — review your PDF edition',
-  analysis_unavailable: 'Analysis evidence changed — reset or review the plan',
-  clock_blocked: 'Device clock is behind a recorded milestone'
-}
 
 function DelayField({
   label,
@@ -42,6 +27,7 @@ function DelayField({
   value: string
   onChange: (v: string) => void
 }): React.JSX.Element {
+  const text = usePyqProgressionText()
   return (
     <label className="flex flex-col gap-1 text-sm">
       {label}
@@ -50,22 +36,23 @@ function DelayField({
         onChange={(event) => onChange(event.target.value)}
         className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
       >
-        <option value="">Choose delay</option>
-        <option value="0">0 hours (separate attempt today)</option>
-        <option value="24">24 hours</option>
-        <option value="48">48 hours</option>
-        <option value="72">72 hours</option>
+        <option value="">{text('chooseDelay')}</option>
+        <option value="0">{text('zeroHours')}</option>
+        <option value="24">{text('hours', { hours: 24 })}</option>
+        <option value="48">{text('hours', { hours: 48 })}</option>
+        <option value="72">{text('hours', { hours: 72 })}</option>
       </select>
     </label>
   )
 }
 
-function reason(error: unknown): string {
+type PlanError = { key: 'planError' } | { detail: string }
+function reason(error: unknown): PlanError | null {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return detail ? { detail } : null
   }
-  return 'Could not update this local progression. Refresh and try again.'
+  return { key: 'planError' }
 }
 
 export function ThreePassPanel({
@@ -77,10 +64,11 @@ export function ThreePassPanel({
   baselineId?: string
   onBack: () => void
 }): React.JSX.Element {
+  const text = usePyqProgressionText()
   const [plan, setPlan] = useState<ThreePassPlan | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PlanError | null>(null)
   const [candidates, setCandidates] = useState<CheckedPyqPassage[] | null>(null)
   const [selected, setSelected] = useState<CheckedPyqPassage | null>(null)
   const [sourceConfirmed, setSourceConfirmed] = useState(false)
@@ -230,33 +218,28 @@ export function ThreePassPanel({
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
-        <Button onClick={onBack}>Back to questions</Button>
-        <h1 className="text-xl font-semibold">Three-pass local progression</h1>
+        <Button onClick={onBack}>{text('backQuestions')}</Button>
+        <h1 className="text-xl font-semibold">{text('threePass')}</h1>
       </header>
-      <p className="text-sm text-muted">
-        Three distinct local practice solves on the exact question; no learning proof, exam score,
-        or extra XP. Delays are elapsed hours, not calendar reminders.
-      </p>
+      <p className="text-sm text-muted">{text('threePassIntro')}</p>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       )}
-      {!loaded && <p role="status">Loading local plan…</p>}
+      {!loaded && <p role="status">{text('loadingPlan')}</p>}
       {loaded && !plan && (
         <Card className="flex flex-col gap-3">
-          <p>No progression plan is enrolled for this exact question.</p>
+          <p>{text('noPlan')}</p>
           {baselineId ? (
             <Button
               disabled={busy}
               onClick={() => void act(async () => accept(await enrollThreePass(baselineId)))}
             >
-              Enroll this receipt as pass 1
+              {text('enroll')}
             </Button>
           ) : (
-            <p className="text-sm text-muted">
-              Complete a scored ordinary practice attempt and explicitly enroll it from its result.
-            </p>
+            <p className="text-sm text-muted">{text('enrollHelp')}</p>
           )}
         </Card>
       )}
@@ -264,33 +247,30 @@ export function ThreePassPanel({
         <>
           <Card className="flex flex-col gap-2">
             <p role="status" className="font-semibold">
-              {labels[plan.stage]}
+              {text(plan.stage)}
             </p>
             <p className="text-sm text-muted">
-              Pass 1 receipt recorded. {plan.second_attempt_id ? 'Pass 2 attempt assigned. ' : ''}
-              {plan.third_attempt_id ? 'Pass 3 attempt assigned.' : ''}
+              {text('pass1')} {plan.second_attempt_id ? text('pass2Assigned') : ''}
+              {plan.third_attempt_id ? text('pass3Assigned') : ''}
             </p>
             {plan.second_not_before && (
-              <p className="text-sm">Pass 2 not before (UTC): {plan.second_not_before}</p>
+              <p className="text-sm">{text('pass2NotBefore', { time: plan.second_not_before })}</p>
             )}
             {plan.third_not_before && (
-              <p className="text-sm">Pass 3 not before (UTC): {plan.third_not_before}</p>
+              <p className="text-sm">{text('pass3NotBefore', { time: plan.third_not_before })}</p>
             )}
           </Card>
           {plan.stage === 'baseline' && (
             <Card className="flex flex-col gap-3">
-              <h2 className="font-semibold">Confirm your source mapping</h2>
-              <p className="text-sm text-muted">
-                These are lexical reading candidates, not answers. You must assess relevance
-                yourself. The exact passage and PDF must match the indexed edition at confirmation.
-              </p>
+              <h2 className="font-semibold">{text('mapping')}</h2>
+              <p className="text-sm text-muted">{text('mappingIntro')}</p>
               <Button disabled={busy} onClick={() => void loadCandidates()}>
-                Find source candidates
+                {text('candidates')}
               </Button>
-              {candidates && candidates.length === 0 && <p>No matching local passages.</p>}
+              {candidates && candidates.length === 0 && <p>{text('noCandidates')}</p>}
               {candidates && candidates.length > 0 && (
                 <fieldset className="flex flex-col gap-3">
-                  <legend>Choose one reading candidate</legend>
+                  <legend>{text('chooseCandidate')}</legend>
                   {candidates.map((p) => (
                     <label
                       key={p.chunk_id}
@@ -306,7 +286,7 @@ export function ThreePassPanel({
                             setSourceConfirmed(false)
                           }}
                         />
-                        {p.title} · Page {p.page}
+                        {text('titlePage', { title: p.title, page: p.page })}
                       </span>
                       <span className="whitespace-pre-wrap text-sm">{p.text}</span>
                     </label>
@@ -315,20 +295,20 @@ export function ThreePassPanel({
               )}
               {selected && (
                 <>
-                  <DelayField label="Pass 2 delay" value={delay} onChange={setDelay} />
+                  <DelayField label={text('pass2Delay')} value={delay} onChange={setDelay} />
                   <label className="min-h-10 flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={sourceConfirmed}
                       onChange={(e) => setSourceConfirmed(e.target.checked)}
                     />{' '}
-                    I reviewed this candidate and confirm its relevance.
+                    {text('sourceConsent')}
                   </label>
                   <Button
                     disabled={busy || !sourceConfirmed || delay === ''}
                     onClick={() => void selectSource()}
                   >
-                    Confirm source and delay
+                    {text('confirmSource')}
                   </Button>
                 </>
               )}
@@ -338,7 +318,7 @@ export function ThreePassPanel({
             <Card className="flex flex-col gap-3">
               <WordingCues attemptId={plan.second_attempt_id} />
               <label className="flex flex-col gap-1 text-sm">
-                Private owner analysis
+                {text('privateAnalysis')}
                 <textarea
                   rows={4}
                   maxLength={1000}
@@ -350,56 +330,58 @@ export function ThreePassPanel({
                   className="rounded-lg border border-line bg-app-bg p-2"
                 />
               </label>
-              <DelayField label="Pass 3 delay" value={delay} onChange={setDelay} />
+              <DelayField label={text('pass3Delay')} value={delay} onChange={setDelay} />
               <label className="min-h-10 flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={analysisConfirmed}
                   onChange={(e) => setAnalysisConfirmed(e.target.checked)}
                 />{' '}
-                I reviewed the wording and confirm my own analysis.
+                {text('analysisConsent')}
               </label>
               <Button
                 disabled={busy || !note.trim() || !analysisConfirmed || delay === ''}
                 onClick={() => void confirmAnalysis()}
               >
-                Confirm analysis and delay
+                {text('confirmAnalysis')}
               </Button>
             </Card>
           )}
           {secondAction && (
             <div>
               <Button disabled={busy} onClick={() => void open(2)}>
-                {plan.stage === 'second_open'
-                  ? 'Resume pass 2'
-                  : plan.stage === 'second_failed'
-                    ? 'Retry failed pass 2'
-                    : 'Open pass 2'}
+                {text(
+                  plan.stage === 'second_open'
+                    ? 'resume2'
+                    : plan.stage === 'second_failed'
+                      ? 'retry2'
+                      : 'open2'
+                )}
               </Button>
             </div>
           )}
           {thirdAction && (
             <div>
               <Button disabled={busy} onClick={() => void open(3)}>
-                {plan.stage === 'third_open'
-                  ? 'Resume pass 3'
-                  : plan.stage === 'third_failed'
-                    ? 'Retry failed pass 3'
-                    : 'Open pass 3'}
+                {text(
+                  plan.stage === 'third_open'
+                    ? 'resume3'
+                    : plan.stage === 'third_failed'
+                      ? 'retry3'
+                      : 'open3'
+                )}
               </Button>
             </div>
           )}
           <Card className="flex flex-col gap-2">
-            <p className="text-sm text-muted">
-              Reset only removes this progression; ordinary attempts and saved questions remain.
-            </p>
+            <p className="text-sm text-muted">{text('resetHelp')}</p>
             <label className="min-h-10 flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={resetConfirmed}
                 onChange={(e) => setResetConfirmed(e.target.checked)}
               />{' '}
-              Reset this plan
+              {text('resetConsent')}
             </label>
             <Button
               disabled={busy || !resetConfirmed}
@@ -411,14 +393,14 @@ export function ThreePassPanel({
                 })
               }
             >
-              Reset progression
+              {text('reset')}
             </Button>
           </Card>
         </>
       )}
       <div>
         <Button disabled={busy} onClick={() => void refresh()}>
-          Refresh plan
+          {text('refresh')}
         </Button>
       </div>
     </section>

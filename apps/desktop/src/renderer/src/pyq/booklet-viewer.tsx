@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { PYQ_BOOKLET_MESSAGES, usePyqBookletText } from '../i18n/screens/pyq-booklet'
+import { screenText } from '../i18n/screens/types'
 import { scanDecoders } from '../lib/pdf-decoders'
 
 const MAX_PAGES = 300
@@ -76,19 +79,36 @@ export default function BookletViewer({
   bytes,
   unverified = false,
   initialPage = 1,
-  note = 'No links, selection, or scoring. Unsupported content may be omitted.'
+  note
 }: {
   bytes: ArrayBuffer
   unverified?: boolean
   initialPage?: number
   note?: string
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const text = usePyqBookletText()
+  const localeRef = useRef(locale)
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [pageNumber, setPageNumber] = useState(Math.max(1, Math.floor(initialPage)))
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<'openFailed' | 'pageFailed' | null>(null)
   const [readyPage, setReadyPage] = useState<number | null>(null)
   const stopDocument = useRef<(() => void) | null>(null)
   const slot = useRef<HTMLDivElement>(null)
+  // Translate the accessibility label without reopening the checked local bytes
+  // or restarting the worker or render task.
+  useLayoutEffect(() => {
+    localeRef.current = locale
+    if (readyPage !== null) {
+      const canvas = slot.current?.querySelector('canvas')
+      canvas?.setAttribute(
+        'aria-label',
+        screenText(PYQ_BOOKLET_MESSAGES, locale, unverified ? 'localPage' : 'originalPage', {
+          page: readyPage
+        })
+      )
+    }
+  }, [locale, readyPage, unverified])
 
   useEffect(() => {
     let active = true
@@ -101,7 +121,7 @@ export default function BookletViewer({
     }
     stopDocument.current = stop
     const fail = (): void => {
-      if (active) setFailure(OPEN_FAILED)
+      if (active) setFailure('openFailed')
       stop()
     }
     const timer = setTimeout(fail, PREVIEW_TIMEOUT)
@@ -173,7 +193,7 @@ export default function BookletViewer({
       // Cancelling only a RenderTask does not stop an in-flight getPage/worker.
       stopDocument.current?.()
       setDocument(null)
-      setFailure(PAGE_FAILED)
+      setFailure('pageFailed')
     }
     const timer = setTimeout(fail, PREVIEW_TIMEOUT)
     async function draw(): Promise<void> {
@@ -209,10 +229,6 @@ export default function BookletViewer({
         canvas.height = h
         canvas.className = 'mx-auto block h-auto max-w-full bg-white'
         canvas.setAttribute('role', 'img')
-        canvas.setAttribute(
-          'aria-label',
-          `${unverified ? 'Local PDF' : 'Original booklet'} page ${pageNumber}`
-        )
         render = page.render({ canvas, viewport, annotationMode: pdf.AnnotationMode.DISABLE })
         try {
           await render.promise
@@ -220,6 +236,15 @@ export default function BookletViewer({
           page.cleanup()
         }
         if (!active) return
+        canvas.setAttribute(
+          'aria-label',
+          screenText(
+            PYQ_BOOKLET_MESSAGES,
+            localeRef.current,
+            unverified ? 'localPage' : 'originalPage',
+            { page: pageNumber }
+          )
+        )
         container.replaceChildren(canvas)
         setReadyPage(pageNumber)
       } catch {
@@ -238,25 +263,20 @@ export default function BookletViewer({
   }, [document, pageNumber, unverified])
 
   const loadingPage = readyPage !== pageNumber
-  const status =
-    failure ??
-    (document
+  const status = failure
+    ? text(failure)
+    : document
       ? loadingPage
-        ? `Rendering page ${pageNumber}…`
-        : `Page ${pageNumber} of ${document.numPages}`
-      : unverified
-        ? 'Opening unverified private PDF locally…'
-        : 'Opening checked booklet locally…')
+        ? text('rendering', { page: pageNumber })
+        : text('pageStatus', { page: pageNumber, total: document.numPages })
+      : text(unverified ? 'unverifiedOpening' : 'checkedOpening')
   return (
     <section
-      aria-label={unverified ? 'Unverified private PDF preview' : 'Checked original PDF preview'}
+      aria-label={text(unverified ? 'unverifiedPreview' : 'checkedPreview')}
       className="flex min-w-0 flex-col gap-2"
     >
       <p className="text-sm text-muted">
-        {unverified
-          ? 'Edition unverified. Private local canvas preview only.'
-          : 'Local canvas preview only.'}{' '}
-        {note}
+        {text(unverified ? 'unverifiedNotice' : 'checkedNotice')} {note ?? text('viewerNote')}
       </p>
       {document && (
         <div className="flex flex-wrap gap-2">
@@ -264,13 +284,13 @@ export default function BookletViewer({
             disabled={loadingPage || pageNumber === 1}
             onClick={() => setPageNumber((current) => Math.max(1, current - 1))}
           >
-            Previous page
+            {text('previous')}
           </Button>
           <Button
             disabled={loadingPage || pageNumber === document.numPages}
             onClick={() => setPageNumber((current) => Math.min(document.numPages, current + 1))}
           >
-            Next page
+            {text('next')}
           </Button>
         </div>
       )}

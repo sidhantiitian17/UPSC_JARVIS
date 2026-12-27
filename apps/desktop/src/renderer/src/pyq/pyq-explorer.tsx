@@ -2,6 +2,7 @@ import { ReportWrong } from '../screens/platform-status'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { usePyqExplorerText } from '../i18n/screens/pyq-explorer'
 import { Button } from '../components/ui/button'
 import { CustomMockBuilder } from './custom-mock-builder'
 
@@ -22,11 +23,7 @@ type Results = {
   nodes: { id: string; title: string; kind: NodeKind }[]
 }
 const PAGE_SIZE = 25
-const GROUPS: [NodeKind, string][] = [
-  ['subject', 'Subjects'],
-  ['topic', 'Themes'],
-  ['microtheme', 'Microthemes']
-]
+const GROUPS: NodeKind[] = ['subject', 'topic', 'microtheme']
 const control = 'mt-1 block w-full rounded-md border border-line bg-surface p-2 text-sm'
 
 export function PyqExplorer({
@@ -36,6 +33,7 @@ export function PyqExplorer({
   onBack: () => void
   onMockStarted?: () => void
 }): React.JSX.Element {
+  const text = usePyqExplorerText()
   const matchesRef = useRef<HTMLDivElement>(null)
   const [paper, setPaper] = useState<Paper>('gs-paper-1')
   const [draft, setDraft] = useState('')
@@ -72,19 +70,16 @@ export function PyqExplorer({
   return (
     <section aria-labelledby="pyq-explorer-heading" className="space-y-5">
       <Button onClick={onBack} disabled={mockStartPending}>
-        Back to PYQ library
+        {text('back')}
       </Button>
       <div>
         <h1 id="pyq-explorer-heading" className="text-3xl font-semibold">
-          Explore Prelims PYQs
+          {text('heading')}
         </h1>
-        <p className="mt-1 text-muted">
-          Search locally imported question stems and options by one or more words. Solutions and
-          explanations are not searched. Syllabus filters use accepted local tags only.
-        </p>
+        <p className="mt-1 text-muted">{text('intro')}</p>
       </div>
       <form
-        aria-label="Filter past questions"
+        aria-label={text('filters')}
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
         onSubmit={(event) => {
           event.preventDefault()
@@ -94,7 +89,7 @@ export function PyqExplorer({
         }}
       >
         <label>
-          Paper
+          {text('paper')}
           <select
             className={control}
             disabled={mockStartPending}
@@ -106,12 +101,12 @@ export function PyqExplorer({
               setOffset(0)
             }}
           >
-            <option value="gs-paper-1">General Studies I</option>
-            <option value="csat">CSAT (General Studies II)</option>
+            <option value="gs-paper-1">{text('gs')}</option>
+            <option value="csat">{text('csat')}</option>
           </select>
         </label>
         <label>
-          Search stems and options
+          {text('searchInput')}
           <input
             className={control}
             disabled={mockStartPending}
@@ -122,7 +117,7 @@ export function PyqExplorer({
           />
         </label>
         <label>
-          Year
+          {text('year')}
           <select
             className={control}
             disabled={mockStartPending}
@@ -132,12 +127,12 @@ export function PyqExplorer({
               setOffset(0)
             }}
           >
-            <option value="">All years</option>
+            <option value="">{text('allYears')}</option>
             {facets?.paper === paper && facets.years.map((y) => <option key={y}>{y}</option>)}
           </select>
         </label>
         <label>
-          Syllabus
+          {text('syllabus')}
           <select
             className={control}
             disabled={mockStartPending}
@@ -147,12 +142,12 @@ export function PyqExplorer({
               setOffset(0)
             }}
           >
-            <option value="">All questions (including untagged)</option>
+            <option value="">{text('allQuestions')}</option>
             {facets?.paper === paper &&
-              GROUPS.map(([kind, label]) => {
+              GROUPS.map((kind) => {
                 const nodes = facets.nodes.filter((n) => n.kind === kind)
                 return nodes.length ? (
-                  <optgroup key={kind} label={label}>
+                  <optgroup key={kind} label={text(kind)}>
                     {nodes.map((n) => (
                       <option key={n.id} value={n.id}>
                         {n.title}
@@ -165,7 +160,7 @@ export function PyqExplorer({
         </label>
         <div className="flex items-end">
           <Button type="submit" disabled={mockStartPending}>
-            Search
+            {text('search')}
           </Button>
         </div>
       </form>
@@ -179,7 +174,7 @@ export function PyqExplorer({
         />
       )}
       <div role="status" aria-live="polite">
-        {!current && 'Loading local matches…'}
+        {!current && text('loading')}
         {results &&
           (results.total ? (
             <Button
@@ -188,25 +183,26 @@ export function PyqExplorer({
               className="underline"
               onClick={() => matchesRef.current?.focus()}
             >
-              {results.total} matching {results.total === 1 ? 'question' : 'questions'}
+              {text(results.total === 1 ? 'matchingOne' : 'matchingMany', { total: results.total })}
             </Button>
           ) : (
-            'No imported questions match these filters.'
+            text('noMatches')
           ))}
       </div>
       {current && !results && (
         <div role="alert">
-          Could not load your local questions.{' '}
-          <Button onClick={() => setRetry(retry + 1)}>Retry</Button>
+          {text('error')} <Button onClick={() => setRetry(retry + 1)}>{text('retry')}</Button>
         </div>
       )}
       {results && results.total > 0 && (
         <div ref={matchesRef} id="pyq-explorer-matches" tabIndex={-1} className="space-y-3">
-          <h2 className="sr-only">Matching questions</h2>
+          <h2 className="sr-only">{text('matches')}</h2>
           <p className="text-sm text-muted">
-            Showing {results.items.length ? offset + 1 : 0}–
-            {results.items.length ? offset + results.items.length : 0} of {results.total}. Opening a
-            question record may show a recorded answer.
+            {text('showing', {
+              first: results.items.length ? offset + 1 : 0,
+              last: results.items.length ? offset + results.items.length : 0,
+              total: results.total
+            })}
           </p>
           <ol start={offset + 1} className="space-y-2">
             {results.items.map((question) => (
@@ -215,7 +211,7 @@ export function PyqExplorer({
                   className="text-sm font-semibold underline"
                   to={`/pyq/question/${encodeURIComponent(question.id)}?revision=${encodeURIComponent(question.revision)}`}
                 >
-                  Open {question.year} question {question.number}
+                  {text('openQuestion', { year: question.year, number: question.number })}
                 </Link>
                 <p className="mt-1 whitespace-pre-wrap">{question.stem}</p>
                 <ReportWrong kind="pyq" target={question.id} />
@@ -223,15 +219,15 @@ export function PyqExplorer({
             ))}
           </ol>
           {(offset > 0 || offset + PAGE_SIZE < results.total) && (
-            <nav aria-label="Result pages" className="flex gap-2">
+            <nav aria-label={text('pages')} className="flex gap-2">
               <Button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-                Previous page
+                {text('previous')}
               </Button>
               <Button
                 disabled={offset + PAGE_SIZE >= results.total}
                 onClick={() => setOffset(offset + PAGE_SIZE)}
               >
-                Next page
+                {text('next')}
               </Button>
             </nav>
           )}

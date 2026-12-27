@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -72,16 +73,31 @@ const SUBMITTED = {
   }))
 }
 
-function setup(): ReturnType<typeof vi.fn> {
-  const api = vi.fn(async ({ method, path, body }: { method: string; path: string; body?: { answers: unknown } }) => {
-    if (method === 'GET' && path === '/review/weekly-test') return { status: 200, body: OPEN }
-    if (method === 'PUT' && path === '/review/weekly-test/draft')
-      return { status: 200, body: { ...OPEN, draft_answers: body?.answers ?? [] } }
-    if (method === 'POST' && path === '/review/weekly-test/submit')
-      return { status: 200, body: SUBMITTED }
-    return { status: 404, body: null }
-  })
+function bridge(): ReturnType<typeof vi.fn> {
+  const api = vi.fn(
+    async ({
+      method,
+      path,
+      body
+    }: {
+      method: string
+      path: string
+      body?: { answers: unknown }
+    }) => {
+      if (method === 'GET' && path === '/review/weekly-test') return { status: 200, body: OPEN }
+      if (method === 'PUT' && path === '/review/weekly-test/draft')
+        return { status: 200, body: { ...OPEN, draft_answers: body?.answers ?? [] } }
+      if (method === 'POST' && path === '/review/weekly-test/submit')
+        return { status: 200, body: SUBMITTED }
+      return { status: 404, body: null }
+    }
+  )
   ;(window as unknown as { jarvis: unknown }).jarvis = { platform: 'test', api }
+  return api
+}
+
+function setup(): ReturnType<typeof vi.fn> {
+  const api = bridge()
   render(
     <MemoryRouter>
       <TimerProvider>
@@ -129,7 +145,9 @@ describe('Weekly consolidation test', () => {
     await user.click(within(panel).getByRole('button', { name: /submit weekly test/i }))
     expect(await within(panel).findByText(/1 of 2 correct/i)).toBeVisible()
     expect(within(panel).getByText(/1 answered · 1 skipped/i)).toBeVisible()
-    expect(within(panel).getByText(/saved explanation \(unreviewed\): explanation 1/i)).toBeVisible()
+    expect(
+      within(panel).getByText(/saved explanation \(unreviewed\): explanation 1/i)
+    ).toBeVisible()
     expect(within(panel).getByText(/1 of 2 correct/i)).toHaveFocus()
     expect(
       within(panel).queryByRole('button', { name: /submit weekly test/i })
@@ -138,4 +156,53 @@ describe('Weekly consolidation test', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0][0].body).toEqual({ answers: [{ question_id: 11, chosen_index: 1 }] })
   })
+})
+
+it('keeps private draft choice and exact question while localizing the weekly test, then submits only by explicit action', async () => {
+  const api = bridge()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter>
+        <TimerProvider>
+          <WeeklyTest />
+        </TimerProvider>
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Open this week’s test' }))
+  })
+  expect(screen.getByRole('radio', { name: 'Alpha' })).toBeChecked()
+  const before = api.mock.calls.filter(([req]) => req.path.includes('weekly-test')).length
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'साप्ताहिक समेकन परीक्षा' })).toBeVisible()
+  expect(screen.getByRole('radio', { name: 'Alpha' })).toBeChecked()
+  expect(screen.getByText('Due question?')).toBeVisible()
+  expect(api.mock.calls.filter(([req]) => req.path.includes('weekly-test'))).toHaveLength(before)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'Beta' }))
+  })
+  expect(api).toHaveBeenCalledWith({
+    method: 'PUT',
+    path: '/review/weekly-test/draft',
+    body: { answers: [{ question_id: 11, chosen_index: 1 }] }
+  })
+  rerender(view('en'))
+  expect(screen.getByRole('radio', { name: 'Beta' })).toBeChecked()
+  rerender(view('hi'))
+  expect(api.mock.calls.filter(([req]) => req.method === 'POST')).toHaveLength(0)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'साप्ताहिक परीक्षा जमा करें' }))
+  })
+  expect(api.mock.calls.filter(([req]) => req.method === 'POST')).toHaveLength(1)
+  expect(api).toHaveBeenCalledWith({
+    method: 'POST',
+    path: '/review/weekly-test/submit',
+    body: { answers: [{ question_id: 11, chosen_index: 1 }] }
+  })
+  expect(screen.getByText(/2 में से 1 सही/)).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByText(/1 of 2 correct/)).toBeVisible()
+  expect(screen.getByText(/Explanation 1/)).toBeVisible()
 })

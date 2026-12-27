@@ -1,0 +1,125 @@
+import { useLocale } from '../locale-context'
+import { screenText, type ScreenCatalogue } from './types'
+
+const en = {
+  builderError: 'Could not prepare the local mock. Try again.',
+  builder: 'Custom PYQ mock',
+  hideBuilder: 'Hide custom mock builder',
+  showBuilder: 'Build a custom mock',
+  builderIntro:
+    'Use the paper, year and syllabus selected above. The keyword search is not used. Scored mocks require owner-confirmed GS I questions with paper provenance. CSAT is browse-only here. This is local practice, not an official UPSC score.',
+  quota: 'Question quota',
+  quotaOption: '{size} questions',
+  rubric: 'Practice rubric',
+  thirdPenalty: 'One-third penalty',
+  noPenalty: 'No penalty',
+  preview: 'Preview eligible questions',
+  start: 'Start timed mock',
+  checking: 'Checking your local question set…',
+  eligible: '{eligible} eligible for a quota of {size}.',
+  conceptual: 'Concept gap',
+  revision: 'Recall or revision gap',
+  silly: 'Avoidable slip',
+  over_elimination: 'Wrong elimination',
+  confidenceCounts: '{withConfidence} of {eligible} with confidence · {missing} missing',
+  noConfidence: 'No confidence data.',
+  brier: 'Brier score: {score}',
+  estimated: 'Estimated',
+  attempts: 'Attempts',
+  observed: 'Observed correct',
+  oldRevision: 'Earlier revisions',
+  unscored: 'Unscored when submitted',
+  stale: 'Changed while answering',
+  expired: 'Timed out',
+  skipped: 'Skipped',
+  invalid: 'Invalid receipt timing or key',
+  insights: 'Practice Insights',
+  back: 'Back to PYQ Lab',
+  insightsIntro:
+    'Local practice, not an official score or exam prediction. Only timely owner-confirmed receipts for the current question revision count toward accuracy. Topic groups use today’s accepted syllabus tags; one attempt can appear in several groups but counts once overall.',
+  insightsError: 'Could not load local practice data.',
+  retry: 'Try again',
+  loading: 'Loading local practice…',
+  filter: 'Filter by topic',
+  allTopics: 'All topics',
+  currentEligible: 'Current eligible practice',
+  completed: '{completed} completed attempts in this view',
+  noScore: 'No eligible score yet.',
+  accuracy: '{pct}% · {correct} of {eligible} eligible attempts correct',
+  median: 'Median time: {seconds} seconds',
+  notCounted: 'Not counted toward accuracy',
+  wrongMarked: 'What you marked on wrong answers',
+  unclassified: 'Left unclassified',
+  calibration: 'Practice confidence calibration',
+  allConfidence: 'Practice confidence · all topics',
+  calibrationIntro:
+    'Your own estimates before seeing the answer. Lower Brier scores mean estimates were closer to the recorded practice outcomes. Small samples are descriptive, not a prediction.',
+  first: 'First eligible attempt per current revision',
+  repeats: 'Repeat attempts, separately'
+} as const
+
+type Key = keyof typeof en
+const hi: Record<Key, string> = {
+  builderError: 'स्थानीय मॉक तैयार नहीं कर सके। फिर कोशिश करें।',
+  builder: 'कस्टम PYQ मॉक',
+  hideBuilder: 'कस्टम मॉक बिल्डर छिपाएँ',
+  showBuilder: 'कस्टम मॉक बनाएँ',
+  builderIntro:
+    'ऊपर चुने पेपर, वर्ष और सिलेबस का इस्तेमाल करें। शब्द खोज इस्तेमाल नहीं होती। स्कोर वाले मॉक के लिए मालिक की पुष्टि वाले GS I प्रश्न और प्रश्नपत्र का स्रोत चाहिए। CSAT यहाँ केवल देखने के लिए है। यह स्थानीय अभ्यास है, आधिकारिक UPSC स्कोर नहीं।',
+  quota: 'प्रश्नों का कोटा',
+  quotaOption: '{size} प्रश्न',
+  rubric: 'अभ्यास का अंक नियम',
+  thirdPenalty: 'एक-तिहाई कटौती',
+  noPenalty: 'कोई कटौती नहीं',
+  preview: 'योग्य प्रश्नों का पूर्वावलोकन',
+  start: 'समयबद्ध मॉक शुरू करें',
+  checking: 'स्थानीय प्रश्नों का सेट जाँचा जा रहा है…',
+  eligible: '{size} प्रश्नों के कोटे के लिए {eligible} योग्य हैं।',
+  conceptual: 'अवधारणा में कमी',
+  revision: 'याद करने या दोहराने में कमी',
+  silly: 'टाली जा सकने वाली गलती',
+  over_elimination: 'गलत विकल्प हटाना',
+  confidenceCounts: '{eligible} में से {withConfidence} में अनुमान दर्ज · {missing} में नहीं',
+  noConfidence: 'विश्वास का कोई अनुमान दर्ज नहीं।',
+  brier: 'Brier स्कोर: {score}',
+  estimated: 'अनुमानित',
+  attempts: 'प्रयास',
+  observed: 'दर्ज सही उत्तर',
+  oldRevision: 'पुराने संस्करण',
+  unscored: 'जमा करने पर स्कोर नहीं मिला',
+  stale: 'उत्तर देते समय बदल गया',
+  expired: 'समय खत्म',
+  skipped: 'छोड़ा',
+  invalid: 'रसीद का समय या उत्तर कुंजी अमान्य',
+  insights: 'अभ्यास का विश्लेषण',
+  back: 'PYQ Lab पर वापस जाएँ',
+  insightsIntro:
+    'स्थानीय अभ्यास है, आधिकारिक स्कोर या परीक्षा की भविष्यवाणी नहीं। प्रश्न के वर्तमान संस्करण की समय पर और मालिक की पुष्टि वाली रसीदें ही सटीकता में गिनी जाती हैं। विषय समूह आज के स्वीकृत सिलेबस टैग इस्तेमाल करते हैं; एक प्रयास कई समूहों में दिख सकता है पर कुल में एक ही बार गिना जाता है।',
+  insightsError: 'स्थानीय अभ्यास डेटा लोड नहीं हुआ।',
+  retry: 'फिर कोशिश करें',
+  loading: 'स्थानीय अभ्यास लोड हो रहा है…',
+  filter: 'विषय से फ़िल्टर करें',
+  allTopics: 'सभी विषय',
+  currentEligible: 'वर्तमान योग्य अभ्यास',
+  completed: 'इस दृश्य में {completed} पूरे किए प्रयास',
+  noScore: 'अभी कोई योग्य स्कोर नहीं।',
+  accuracy: '{pct}% · {eligible} योग्य प्रयासों में से {correct} सही',
+  median: 'मध्य समय: {seconds} सेकंड',
+  notCounted: 'सटीकता में नहीं गिने गए',
+  wrongMarked: 'गलत उत्तरों पर आपने क्या चिह्न लगाया',
+  unclassified: 'वर्गीकृत नहीं किया',
+  calibration: 'अभ्यास के विश्वास अनुमानों की जाँच',
+  allConfidence: 'अभ्यास में विश्वास के अनुमान · सभी विषय',
+  calibrationIntro:
+    'उत्तर देखने से पहले आपके अपने अनुमान। कम Brier स्कोर का मतलब अनुमान दर्ज अभ्यास परिणामों के अधिक करीब थे। छोटे नमूने सिर्फ विवरण देते हैं, भविष्यवाणी नहीं।',
+  first: 'वर्तमान संस्करण पर पहला योग्य प्रयास',
+  repeats: 'दोहराए गए प्रयास, अलग से'
+}
+export const PYQ_CUSTOM_INSIGHTS_MESSAGES: ScreenCatalogue<Key> = { en, hi }
+export function usePyqCustomInsightsText(): (
+  key: Key,
+  vars?: Record<string, string | number>
+) => string {
+  const { locale } = useLocale()
+  return (key, vars) => screenText(PYQ_CUSTOM_INSIGHTS_MESSAGES, locale, key, vars)
+}

@@ -9,6 +9,8 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
+import { useLocale } from '../i18n/locale-context'
+import { useStatementText } from '../i18n/screens/statement-trainer'
 import {
   countFromMarks,
   outcomeText,
@@ -16,22 +18,24 @@ import {
   type StatementMark
 } from './statement-count'
 
-function describe(error: unknown): string {
+type StatementError = { key: 'genericError' | 'changed' } | { detail: string }
+function describe(error: unknown): StatementError | null {
   if (error instanceof ApiError) {
     const message = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof message === 'string') return message
+    if (typeof message === 'string') return message ? { detail: message } : null
   }
-  return 'Statement round load nahi hua. Try again.'
+  return { key: 'genericError' }
 }
 
 export function StatementCountPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = useStatementText()
   const { privacyPending, privacyUncertain, privacyRevision, annotationsLocked, gateRevision } =
     useGate()
   if (privacyPending || privacyUncertain || annotationsLocked) {
     return (
       <section>
-        <Button onClick={onBack}>Back to PYQ Lab</Button>
-        <p role="status">Finish the recall or privacy check before opening source practice.</p>
+        <Button onClick={onBack}>{text('back')}</Button>
+        <p role="status">{text('locked')}</p>
       </section>
     )
   }
@@ -63,11 +67,13 @@ function StatementWorkspaceRound({
   onNext: () => void
   onRefresh: () => void
 }): React.JSX.Element {
+  const text = useStatementText()
+  const { locale } = useLocale()
   const [round, setRound] = useState<StatementRound | null>(null)
   const [marks, setMarks] = useState<StatementMark[]>([])
   const [choice, setChoice] = useState<number | null>(null)
   const [receipt, setReceipt] = useState<StatementReceipt | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<StatementError | null>(null)
   const [busy, setBusy] = useState(false)
   const generation = useRef(0)
   const inFlight = useRef(false)
@@ -133,7 +139,7 @@ function StatementWorkspaceRound({
         next.correct_count === next.verdicts.filter((v) => v.truth).length
       if (!same || !aligned) {
         setRound(null)
-        setError('This statement round changed or its source is gone. Refresh the round.')
+        setError({ key: 'changed' })
         return
       }
       setReceipt(next)
@@ -154,28 +160,29 @@ function StatementWorkspaceRound({
   const warning = receipt
     ? reasoningWarning(
         receipt.outcome,
-        receipt.verdicts.map((v) => v.mark_correct)
+        receipt.verdicts.map((v) => v.mark_correct),
+        locale
       )
     : null
 
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
-        <Button onClick={onBack}>Back to PYQ Lab</Button>
-        <h1 className="text-xl font-semibold">Statement trainer</h1>
+        <Button onClick={onBack}>{text('back')}</Button>
+        <h1 className="text-xl font-semibold">{text('heading')}</h1>
         <Button variant="ghost" onClick={onRefresh}>
-          Refresh round
+          {text('refresh')}
         </Button>
       </header>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       )}
-      {!round && !error && <p role="status">Checking current local book sources…</p>}
+      {!round && !error && <p role="status">{text('checking')}</p>}
       {round && !round.available && (
         <Card className="flex flex-col gap-3">
-          <p className="font-semibold">Abhi koi statement question nahi ban sakta.</p>
+          <p className="font-semibold">{text('unavailable')}</p>
           <p className="text-sm text-muted">{round.reason}</p>
           <p className="text-sm text-muted">{round.label}</p>
         </Card>
@@ -183,26 +190,28 @@ function StatementWorkspaceRound({
       {round?.available && round.pyq && (
         <>
           <p className="text-sm text-muted">
-            {round.label} Anchored to {round.pyq.year} Prelims GS-I Question {round.pyq.number}: “
-            {round.pyq.stem}” Match the text, not factual truth. Some statements reproduce exact
-            source lines; one may have an altered number. The original lines appear only after
-            checking or skipping.
+            {text('anchor', {
+              label: round.label,
+              year: round.pyq.year,
+              number: round.pyq.number,
+              stem: round.pyq.stem
+            })}
           </p>
           <Card className="flex flex-col gap-3">
-            <h2 className="font-semibold">Consider the following statements</h2>
-            <ol aria-label="Statements" className="list-decimal space-y-3 pl-5 text-sm">
-              {round.statements.map((text, index) => (
-                <li key={text}>
-                  <p>{text}</p>
+            <h2 className="font-semibold">{text('consider')}</h2>
+            <ol aria-label={text('statements')} className="list-decimal space-y-3 pl-5 text-sm">
+              {round.statements.map((statement, index) => (
+                <li key={statement}>
+                  <p>{statement}</p>
                   <div
                     className="mt-1 flex flex-wrap gap-3"
-                    aria-label={`Mark statement ${index + 1}`}
+                    aria-label={text('mark', { n: index + 1 })}
                   >
                     {(
                       [
-                        ['Matches source', true],
-                        ['Altered', false],
-                        ['Unsure', null]
+                        ['matches', true],
+                        ['altered', false],
+                        ['unsure', null]
                       ] as const
                     ).map(([label, value]) => (
                       <label key={label} className="flex min-h-10 items-center gap-2">
@@ -215,7 +224,7 @@ function StatementWorkspaceRound({
                             setMarks((prev) => prev.map((m, i) => (i === index ? value : m)))
                           }
                         />
-                        {label}
+                        {text(label)}
                       </label>
                     ))}
                   </div>
@@ -223,9 +232,7 @@ function StatementWorkspaceRound({
               ))}
             </ol>
             <fieldset className="flex flex-wrap gap-4" disabled={receipt !== null || busy}>
-              <legend className="mb-2 font-semibold">
-                How many statements match the source verbatim?
-              </legend>
+              <legend className="mb-2 font-semibold">{text('countPrompt')}</legend>
               {round.choices.map((count) => (
                 <label key={count} className="flex min-h-10 items-center gap-2">
                   <input
@@ -239,9 +246,7 @@ function StatementWorkspaceRound({
               ))}
             </fieldset>
             {implied !== null && !receipt && (
-              <p className="text-sm text-muted">
-                Your source-match marks imply a count of {implied}.
-              </p>
+              <p className="text-sm text-muted">{text('imply', { n: implied })}</p>
             )}
             {!receipt && (
               <div className="flex flex-wrap gap-2">
@@ -250,10 +255,10 @@ function StatementWorkspaceRound({
                   disabled={busy || choice === null}
                   onClick={() => void submit(choice)}
                 >
-                  Check count
+                  {text('check')}
                 </Button>
                 <Button disabled={busy} onClick={() => void submit(null)}>
-                  Skip — not sure which lines match
+                  {text('skip')}
                 </Button>
               </div>
             )}
@@ -263,29 +268,32 @@ function StatementWorkspaceRound({
       {receipt && (
         <Card className="flex flex-col gap-3">
           <p role="status" className="font-semibold">
-            {outcomeText(receipt.outcome)} Match count: {receipt.correct_count}.
-            {receipt.chosen_count !== null && ` You chose ${receipt.chosen_count}.`}
+            {outcomeText(receipt.outcome, locale)} {text('count', { n: receipt.correct_count })}
+            {receipt.chosen_count !== null && ` ${text('chosen', { n: receipt.chosen_count })}`}
           </p>
           {warning && <p className="text-sm text-muted">{warning}</p>}
-          <ol aria-label="Statement verdicts" className="list-decimal space-y-3 pl-5 text-sm">
+          <ol aria-label={text('verdicts')} className="list-decimal space-y-3 pl-5 text-sm">
             {receipt.verdicts.map((verdict) => (
               <li key={verdict.statement}>
                 <p className="font-medium">{verdict.statement}</p>
                 <p>
-                  {verdict.truth ? 'Matches source' : 'Altered from source'}
-                  {verdict.mark_correct === false && ' — your source-match mark differed'}
-                  {verdict.mark_correct === true && ' — your source-match mark agreed'}
+                  {text(verdict.truth ? 'matches' : 'alteredFromSource')}
+                  {verdict.mark_correct === false && ` — ${text('markDiffered')}`}
+                  {verdict.mark_correct === true && ` — ${text('markAgreed')}`}
                 </p>
                 <p className="text-muted">
-                  Source ({verdict.source.title}, page {verdict.source.page}): “
-                  {verdict.source.line}”
+                  {text('source', {
+                    title: verdict.source.title,
+                    page: verdict.source.page,
+                    line: verdict.source.line
+                  })}
                 </p>
               </li>
             ))}
           </ol>
           <p className="text-sm text-muted">{receipt.label}</p>
           <div>
-            <Button onClick={onNext}>Next statement round</Button>
+            <Button onClick={onNext}>{text('next')}</Button>
           </div>
         </Card>
       )}

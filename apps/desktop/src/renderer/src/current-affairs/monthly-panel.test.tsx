@@ -2,6 +2,7 @@ import type { components } from '@jarvis/shared'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MonthlyPanel } from './monthly-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 describe('Monthly saved headline review', () => {
   const originalBridge = Object.getOwnPropertyDescriptor(window, 'jarvis')
@@ -53,7 +54,11 @@ describe('Monthly saved headline review', () => {
       value: { writeText: copy }
     })
 
-    render(<MonthlyPanel />)
+    const { rerender } = render(
+      <LocaleProvider locale="en">
+        <MonthlyPanel />
+      </LocaleProvider>
+    )
     expect(bridge).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Publication month (IST)'), {
       target: { value: '2027-01' }
@@ -64,7 +69,21 @@ describe('Monthly saved headline review', () => {
     expect(screen.getByText('Fixture topic')).toBeInTheDocument()
     expect(screen.getByText('Saved entries 1–50 of 51')).toBeInTheDocument()
     expect(screen.getByLabelText('Markdown preview for this page')).toHaveValue(result(1).markdown)
-    fireEvent.click(screen.getByRole('button', { name: 'Copy this page' }))
+    rerender(
+      <LocaleProvider locale="hi">
+        <MonthlyPanel />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('region', { name: 'मासिक सुर्खियों की समीक्षा' })).toBeVisible()
+    expect(screen.getByText('सहेजी गई प्रविष्टियाँ 1–50 / 51')).toBeVisible()
+    expect(screen.getByText('मालिक की श्रेणी: विधेयक')).toBeVisible()
+    expect(screen.getByText('Fictional policy')).toBeVisible()
+    expect(screen.getByText('Fixture topic')).toBeVisible()
+    expect(screen.getByLabelText('इस पृष्ठ का Markdown पूर्वावलोकन')).toHaveValue(
+      result(1).markdown
+    )
+    expect(bridge).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'यह पृष्ठ कॉपी करें' }))
     await waitFor(() => expect(copy).toHaveBeenCalledWith(result(1).markdown))
     expect(bridge).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -72,6 +91,14 @@ describe('Monthly saved headline review', () => {
         path: '/current-affairs/monthly?month=2027-01&page=1'
       })
     )
+    expect(await screen.findByText('यह पृष्ठ आपके क्लिपबोर्ड पर कॉपी किया गया।')).toBeVisible()
+    rerender(
+      <LocaleProvider locale="en">
+        <MonthlyPanel />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('Copied this page to your clipboard.')).toBeVisible()
+    expect(bridge).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(await screen.findByText('Second page bulletin')).toBeInTheDocument()
     expect(screen.queryByText('Fictional policy')).not.toBeInTheDocument()

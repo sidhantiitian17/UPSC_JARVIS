@@ -1,3 +1,4 @@
+import { useInsightsText } from '../i18n/screens/insights'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -8,12 +9,13 @@ type Trends = components['schemas']['TopicTrendsOut']
 
 /** Topic (rows) by year (columns), shaded by count; numbers stay readable without colour. */
 function Chart({ data }: { data: Trends }): React.JSX.Element {
+  const t = useInsightsText()
   const max = Math.max(1, ...data.rows.flatMap((row) => Object.values(row.counts_by_year)))
   const columns = { gridTemplateColumns: `minmax(10rem, 2fr) repeat(${data.years.length}, 1fr)` }
   return (
-    <div role="figure" aria-label="Topic by year chart" className="overflow-x-auto text-sm">
+    <div role="figure" aria-label={t('trendChart')} className="overflow-x-auto text-sm">
       <div className="grid gap-1 text-muted" style={columns} aria-hidden="true">
-        <span>Topic</span>
+        <span>{t('topic')}</span>
         {data.years.map((year) => (
           <span key={year} className="text-center">
             {year}
@@ -50,6 +52,7 @@ function Chart({ data }: { data: Trends }): React.JSX.Element {
 
 /** Accepted-tag inventory of the local Prelims GS-I sample, per topic and year. */
 export function PyqTrendsCard(): React.JSX.Element {
+  const t = useInsightsText()
   const [data, setData] = useState<Trends | null>(null)
   const [failed, setFailed] = useState(false)
   const [asTable, setAsTable] = useState(false)
@@ -69,45 +72,44 @@ export function PyqTrendsCard(): React.JSX.Element {
   }, [])
 
   return (
-    <Card role="region" aria-label="PYQ tags by year" className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">PYQ tags by year</h2>
-      <p className="text-sm text-muted">
-        Counts of your accepted tags in the local Prelims GS-I sample, not official weightage. A
-        question with several tags is split between them.
-      </p>
-      {failed && <p role="status">PYQ tag inventory unavailable.</p>}
+    <Card role="region" aria-label={t('trendTitle')} className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold">{t('trendTitle')}</h2>
+      <p className="text-sm text-muted">{t('trendHint')}</p>
+      {failed && <p role="status">{t('trendError')}</p>}
       {data && (
         <>
           {data.questions_with_text > 0 && (
             <p className="text-sm">
-              {`${data.tagged_questions} of ${data.questions_with_text} readable questions have accepted tags (${data.tagged_pct ?? 0}%).`}
+              {t('trendSample', {
+                tagged: data.tagged_questions,
+                readable: data.questions_with_text,
+                pct: data.tagged_pct ?? 0
+              })}
             </p>
           )}
           {data.rows.length === 0 ? (
-            <p className="text-sm text-muted">
-              No accepted tags yet. Suggest and accept tags in PYQ Lab to fill this in.
-            </p>
+            <p className="text-sm text-muted">{t('trendEmpty')}</p>
           ) : (
             <>
               {data.level === 'subject' && (
-                <p className="text-sm text-muted">No topic-level tags yet, so shown by subject.</p>
+                <p className="text-sm text-muted">{t('trendSubjects')}</p>
               )}
               <div>
                 <Button onClick={() => setAsTable((value) => !value)}>
-                  {asTable ? 'Show chart' : 'Show table'}
+                  {asTable ? t('trendShowChart') : t('trendShowTable')}
                 </Button>
               </div>
               {asTable ? (
                 <div className="overflow-x-auto">
-                  <table aria-label="Questions per topic and year" className="w-full text-sm">
+                  <table aria-label={t('trendTable')} className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-muted">
-                        <th>Topic</th>
+                        <th>{t('topic')}</th>
                         {data.years.map((year) => (
                           <th key={year}>{year}</th>
                         ))}
-                        <th>Total</th>
-                        <th>Share</th>
+                        <th>{t('trendTotal')}</th>
+                        <th>{t('trendShare')}</th>
                       </tr>
                     </thead>
                     <tbody>

@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { OutlinePanel } from './outline-panel'
 import { api } from '../api/client'
 
@@ -150,4 +151,58 @@ it('keeps unsaved prose across notes, requires explicit discard to switch topics
   await user.type(screen.getByLabelText('Practice question'), 'Different essay topic')
   expect(screen.getByLabelText('Essay draft', { exact: true })).toHaveValue('')
   expect(screen.getByLabelText('Essay rewrite')).toHaveValue('')
+})
+
+it('keeps outline notes and exact consent across EN-HI-EN and never implicitly saves', async () => {
+  vi.mocked(api).mockReset()
+  const fields = [{ id: 'directive', label: 'Question directive' }]
+  vi.mocked(api).mockImplementation(async (method, path, body) => {
+    if (method === 'GET') return { mode: 'sociology', fields, draft: null }
+    expect(path).toBe('/mains/outlines/sociology')
+    const request = body as { prompt: string; notes: Record<string, string> }
+    return { record_id: 'exact-draft', revision: 0, prompt: request.prompt, notes: request.notes }
+  })
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <OutlinePanel />
+    </LocaleProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Specialty outline workshop' }))
+  fireEvent.change(await screen.findByLabelText('Practice question'), {
+    target: { value: 'Exact private question' }
+  })
+  fireEvent.change(screen.getByLabelText('Question directive'), {
+    target: { value: 'Exact owner note' }
+  })
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <OutlinePanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('अभ्यास प्रश्न')).toHaveValue('Exact private question')
+  expect(screen.getByLabelText('Question directive')).toHaveValue('Exact owner note')
+  expect(screen.getByLabelText('अभ्यास का विषय')).toBeDisabled()
+  const save = screen.getByRole('button', { name: 'निजी रूपरेखा सहेजें' })
+  expect(save).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('checkbox', { name: /मुझे निजी उपयोग की अनुमति है/ }))
+  fireEvent.click(save)
+  expect(await screen.findByText('निजी रूपरेखा सहेजी गई।')).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith('PUT', '/mains/outlines/sociology', {
+    record_id: null,
+    revision: null,
+    prompt: 'Exact private question',
+    notes: { directive: 'Exact owner note' },
+    confirm: true,
+    private_use: true
+  })
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <OutlinePanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByText('Private outline saved.')).toBeVisible()
+  expect(screen.getByLabelText('Practice question')).toHaveValue('Exact private question')
+  expect(screen.getByLabelText('Question directive')).toHaveValue('Exact owner note')
+  expect(api).toHaveBeenCalledTimes(2)
 })

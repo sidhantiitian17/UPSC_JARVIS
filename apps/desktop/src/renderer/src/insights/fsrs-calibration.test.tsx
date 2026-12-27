@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { FsrsCalibration } from './fsrs-calibration'
@@ -97,4 +98,35 @@ it('only shows descriptive metrics when distinct and chronological support is in
   expect(
     screen.queryByRole('region', { name: 'Descriptive held-out metrics' })
   ).not.toBeInTheDocument()
+})
+
+it('keeps abstention and exact cohort observations while changing read-only calibration controls', async () => {
+  vi.mocked(api).mockReset()
+  vi.mocked(api).mockResolvedValueOnce(base)
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <FsrsCalibration />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Check local calibration readiness' }))
+  })
+  expect(screen.getByText(/Abstaining from metrics/)).toBeVisible()
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'FSRS कैलिब्रेशन की तैयारी' })).toBeVisible()
+  expect(screen.getByText(/मेट्रिक्स नहीं दिखाए जा रहे/)).toBeVisible()
+  expect(
+    screen.getByText(/2 दर्ज पुनरावृत्ति · 1 वस्तुनिष्ठ प्रमाण · 1 बिना लेबल की पुनरावृत्ति/)
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'अलग परीक्षण के वर्णनात्मक मेट्रिक्स' })
+  ).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/review/calibration')
+  rerender(view('en'))
+  expect(screen.getByText(/Abstaining from metrics/)).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Descriptive held-out metrics' })
+  ).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
 })
