@@ -141,11 +141,28 @@ try {
   await nav(win, 'en').waitFor()
   await go(win, 'en', 'settings')
   const offline = win.getByRole('checkbox', { name: 'Offline switch', exact: true })
-  await offline.check()
-  await win.getByText('Offline.', { exact: true }).waitFor()
-  const net = await api(win, 'GET', '/study-ai')
-  assert.equal(net.status, 200)
-  assert.equal(net.body.offline, true)
+  try {
+    assert.equal(await offline.isChecked(), false, 'Fresh disposable profile must start online')
+    // The controlled checkbox updates only after async PUT /study-ai completes.
+    // Click exactly once, then observe its actual saved state and banner.
+    await offline.click()
+    await win
+      .getByRole('checkbox', { name: 'Offline switch', exact: true, checked: true })
+      .waitFor()
+    await win.getByText('Offline.', { exact: true }).waitFor()
+    const net = await api(win, 'GET', '/study-ai')
+    assert.equal(net.status, 200)
+    assert.equal(net.body.offline, true)
+  } catch (error) {
+    const alerts = await win
+      .getByRole('alert')
+      .allTextContents()
+      .catch(() => [])
+    throw new Error(
+      `Offline switch setup failed: ${String(error)}; settings alerts: ${alerts.join(' | ') || 'none'}`,
+      { cause: error }
+    )
+  }
 
   await modLocale(win, 'en', 'hi')
   outcomes.push({ name: 'mods', state: 'PASS', detail: 'owner-approved locale preview and apply' })

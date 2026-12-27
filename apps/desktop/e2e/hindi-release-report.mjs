@@ -25,9 +25,9 @@ export function validateReport(report, status) {
   assert.equal(status, 2, 'Native test must return its documented known-incomplete status')
   const observed = new Map()
   for (const line of report.split(/\r?\n/)) {
-    const result = /^(PASS|PARTIAL|FAIL|NOT RUN)  ([^:]+)(?:: (.*))?$/.exec(line)
+    const result = /^(PASS|PARTIAL|FAIL|NOT RUN) {2}([^:]+)(?:: (.*))?$/.exec(line)
     if (!result) {
-      assert(!/^(PASS|PARTIAL|FAIL|NOT RUN)  /.test(line), 'Malformed native outcome: ' + line)
+      assert(!/^(PASS|PARTIAL|FAIL|NOT RUN) {2}/.test(line), 'Malformed native outcome: ' + line)
       continue
     }
     const [, state, name, detail] = result
