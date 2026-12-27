@@ -226,7 +226,12 @@
   }
 
   [data-on='today'] {
-    background: linear-gradient(#34639a, #4073ab 150px, #a9c8df 420px, #dfe8ef 620px);
+    background: linear-gradient(
+      #34639a,
+      #4073ab calc(150px + var(--sky, 0px)),
+      #a9c8df calc(420px + var(--sky, 0px)),
+      #dfe8ef calc(620px + var(--sky, 0px))
+    );
   }
   &[data-pictures~='kaanch'] [data-on='today'] {
     background: linear-gradient(
@@ -344,6 +349,10 @@
     }
     .window-row[data-buttons-here='true'] + .shell-panel-toggle {
       left: 80px;
+    }
+    /* A blurred panel would hold the menu's hover names inside itself and cut them off. */
+    .shell-nav-rail {
+      backdrop-filter: none;
     }
   }
 }
