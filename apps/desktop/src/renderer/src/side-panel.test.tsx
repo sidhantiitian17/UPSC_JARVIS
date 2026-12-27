@@ -78,6 +78,11 @@ describe('side panel button (specs/side-panel.feature)', () => {
     )
     show()
     expect(screen.getAllByRole('timer')).toHaveLength(1)
+    // It takes its own row, so it cannot lie over a screen's buttons.
+    const chip = screen.getByRole('timer')
+    expect(chip.closest('.fixed')).toBeNull()
+    expect(chip.closest('.shell-timer-row')).not.toBeNull()
+    expect(screen.getByRole('main')).not.toContainElement(chip)
   })
 
   it('leaves distraction-free mode as it was, and the panel as the owner left it', async () => {

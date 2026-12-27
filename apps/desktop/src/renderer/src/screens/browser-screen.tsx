@@ -32,7 +32,7 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   const middle = (x + right) / 2
   if (over(middle, y + 8) || over(middle, (y + bottom) / 2))
     return { x: 0, y: 0, width: 0, height: 0 }
-  const corner = over(right - 24, bottom - 8)?.closest('.fixed')
+  const corner = over(right - 24, bottom - 8)?.closest('.fixed, .shell-timer-row')
   if (corner) bottom = Math.min(bottom, Math.floor(corner.getBoundingClientRect().top))
   return { x, y, width: right - x, height: bottom - y }
 }

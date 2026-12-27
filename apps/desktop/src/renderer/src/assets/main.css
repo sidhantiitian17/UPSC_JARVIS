@@ -75,9 +75,12 @@ body {
   outline-offset: 2px;
 }
 
-/* A long option must not make its list wider than the page. */
-select {
-  max-width: 100%;
+/* A long option must not make its list wider than the page. In the base layer, so a narrower
+   width set on one list still wins. */
+@layer base {
+  select {
+    max-width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

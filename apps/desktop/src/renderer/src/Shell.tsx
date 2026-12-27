@@ -103,12 +103,7 @@ export function Shell(): React.JSX.Element {
           <TimerChip />
           <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
         </div>
-      ) : panel.hidden ? (
-        // Below a full-screen page (z-30), which shows the timer in its own bar.
-        <div className="fixed right-4 bottom-4 z-20 bg-surface">
-          <TimerChip />
-        </div>
-      ) : (
+      ) : panel.hidden ? null : (
         <aside
           id="side-panel"
           className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4"
@@ -130,7 +125,7 @@ export function Shell(): React.JSX.Element {
           </div>
         </aside>
       )}
-      <div className="relative flex min-w-0 flex-1">
+      <div className="relative flex min-w-0 flex-1 flex-col">
       {!free.active && (
         // One button in one place, so it keeps the focus. It sits in the empty left margin of the screen.
         <button
@@ -151,7 +146,7 @@ export function Shell(): React.JSX.Element {
         id="main-content"
         ref={main}
         tabIndex={-1}
-        className="shell-main relative min-w-0 flex-1 overflow-auto p-8"
+        className="shell-main relative min-h-0 min-w-0 flex-1 overflow-auto p-8"
       >
         <SidecarStatus />
         <MiniPlayer />
@@ -165,6 +160,12 @@ export function Shell(): React.JSX.Element {
         <ModSlot slot="band" />
         <Outlet />
       </main>
+      {panel.hidden && !free.active && (
+        // Its own row under the screen, so it never covers a button. Gone while no timer runs.
+        <div className="shell-timer-row flex justify-end px-4 pb-4 empty:hidden">
+          <TimerChip />
+        </div>
+      )}
       </div>
       <ModSlot slot="side" />
     </div>
