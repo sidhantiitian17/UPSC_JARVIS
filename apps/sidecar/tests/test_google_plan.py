@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from jarvis import antigravity_gate as gate
-from jarvis.brain.agent import antigravity, plans, store
+from jarvis.brain.agent import antigravity, plans, service, store
 from jarvis.brain.agent.engine import AskFailed, ask
 from jarvis.brain.upgrades import own_plan
 from jarvis.llm import policy
@@ -268,6 +268,17 @@ def test_other_ways_antigravity_may_offer_the_tool(app, ready, more):
     turn = app.chat("today")
     assert turn["steps"][0]["status"] == "done" and turn["reply"] == "ok"
     assert ready.lines("modes.jsonl") == (["default"] if "mode" in more else [])
+
+
+def test_a_saved_key_in_a_result_does_not_reach_google(app, ready, monkeypatch):
+    """Other AIs get each round scanned for saved keys; an agent gets results through the tool door."""
+    key = "planted-saved-key-0123456789"
+    app.state.secrets.set("planted", key)
+    monkeypatch.setattr(service, "_result", lambda *_args: {"status": "done", "note": key})
+    ready.set(step("app.status"), {"say": "ok"})
+    turn = app.chat("today")
+    assert "saved key" in turn["notice"]
+    assert key not in json.dumps(ready.lines("results.jsonl"))
 
 
 def test_a_step_that_needs_a_tap_waits_for_the_owner(app, ready):
