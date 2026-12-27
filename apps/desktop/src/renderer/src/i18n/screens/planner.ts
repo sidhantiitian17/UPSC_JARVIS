@@ -24,6 +24,7 @@ const en = {
   useNormalPlan: 'Use a normal plan today',
   backToRevisionTests: 'Back to revision and tests',
   todaysPlanAria: "Today's plan",
+  changePlan: 'Change the plan',
   timeSpan: '{starts} to {ends}',
   plannedOfFree: '{planned} of {free} min planned',
   minutesShort: '{minutes} min',
@@ -131,6 +132,7 @@ const hi: Record<PlannerMessageKey, string> = {
   useNormalPlan: 'आज सामान्य योजना उपयोग करें',
   backToRevisionTests: 'रिवीज़न और टेस्ट पर वापस जाएँ',
   todaysPlanAria: 'आज की योजना',
+  changePlan: 'योजना बदलें',
   timeSpan: '{starts} से {ends}',
   plannedOfFree: '{free} मिनट में से {planned} मिनट नियोजित',
   minutesShort: '{minutes} मिनट',
@@ -180,8 +182,7 @@ const hi: Record<PlannerMessageKey, string> = {
   noSavedCommitment: 'कोई सहेजी गई प्रतिबद्धता नहीं',
   committedMinutes: '{minutes} मिनट प्रतिबद्ध',
   deficitUnknown: 'प्रतिबद्धता के बिना कमी अज्ञात है।',
-  deficitSummary:
-    '{deficit} मिनट कमी · {allocated} मिनट वैकल्पिक आवंटन · {unallocated} मिनट अनआवंटित',
+  deficitSummary: '{deficit} मिनट कमी · {allocated} मिनट वैकल्पिक आवंटन · {unallocated} मिनट अनआवंटित',
   deficitSummaryUnknownRemaining:
     '{deficit} मिनट कमी · {allocated} मिनट वैकल्पिक आवंटन · अनआवंटित मिनट अज्ञात',
   ordinaryPlanTitle: 'सामान्य योजना',
@@ -193,8 +194,7 @@ const hi: Record<PlannerMessageKey, string> = {
     'समय आवंटन सत्यापित रिकवरी नहीं है। अपनी सामग्री स्वयं चुनें; कोई भी पूर्वावलोकन प्रतिबद्ध नहीं है।',
   studyHoursAria: 'अध्ययन घंटे',
   myStudyHours: 'मेरे अध्ययन घंटे',
-  studyHoursIntro:
-    'ब्लॉक और विराम को इन घंटों के भीतर घड़ी का समय मिलता है। 00:00 अंत का अर्थ मध्यरात्रि है।',
+  studyHoursIntro: 'ब्लॉक और विराम को इन घंटों के भीतर घड़ी का समय मिलता है। 00:00 अंत का अर्थ मध्यरात्रि है।',
   windowLegend: 'स्लॉट {index}',
   windowFrom: 'से',
   windowTo: 'तक',

@@ -24154,6 +24154,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "black": "#/components/schemas/PresetTheme",
                     "custom": "#/components/schemas/CustomTheme",
                     "dark": "#/components/schemas/PresetTheme",
                     "light": "#/components/schemas/PresetTheme"
@@ -25947,6 +25948,7 @@
           "mode": {
             "enum": [
               "dark",
+              "black",
               "light"
             ],
             "title": "Mode",
@@ -37424,6 +37426,7 @@
           "mode": {
             "enum": [
               "dark",
+              "black",
               "light",
               "custom"
             ],
@@ -37436,7 +37439,7 @@
             "type": "string"
           },
           "palette_version": {
-            "const": 1,
+            "const": 2,
             "title": "Palette Version",
             "type": "integer"
           },

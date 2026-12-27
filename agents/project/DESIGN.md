@@ -3,22 +3,33 @@
 > Design contract for implementation. Strategy and rationale: `docs/04-UX-STRATEGY.md`. Values below are a starting point; verify WCAG AA contrast when implementing WU-P01-002 and adjust.
 
 ## Visual Theme & Atmosphere
-"Study dojo": calm, focused, quietly motivating. Dark-first (long reading sessions), with a warm paper-like light mode. Gamification is subtle and adult: progress rings, XP, a small companion. No cartoonish confetti. Density: comfortable, reading-friendly. Known references: Obsidian (calm notes), Linear (clarity), Anki (function over form) — taken as mood only, nothing copied.
+Three looks, chosen by the owner on 27 December 2026 (specs/premium-looks.feature). There are no others; the first two palettes of the app are gone.
+
+- **Graphite** (`mode: dark`): soft dark grey, near-white primary button, amber accent. The app opens in it.
+- **Graphite, black** (`mode: black`): the same, on a completely black page.
+- **Kaanch** (`mode: light`): the academy by day behind milk-glass panels, deep green accent. Light only.
+
+Quiet and premium: few lines, a calm side panel that carries the window buttons, one filled button per screen. The owner's pictures (UPSC emblem, academy photos) are motivation, never decoration over text: large on Today, a faint emblem in the corner of most screens, none while reading, practising PYQs, in the study browser or in distraction-free mode. They are read from the owner's PC and never committed; every look is complete without them. Gamification is subtle and adult: progress bars, XP, a small companion. No cartoonish confetti. Density: comfortable, reading-friendly.
 
 ## Color Palette & Roles
-| Role | Dark | Light | Use |
-|---|---|---|---|
-| `bg` | `#0F1220` | `#FAF7F2` | App background |
-| `surface` | `#171B2E` | `#FFFFFF` | Cards, panels |
-| `surface-2` | `#1F2440` | `#F1ECE3` | Raised/hover |
-| `text` | `#E8EAF2` | `#1B1E2B` | Primary text |
-| `text-muted` | `#9AA1BD` | `#5B6178` | Secondary text |
-| `accent` (saffron) | `#F4A340` | `#C97A12` | Primary action, XP |
-| `accent-fg` (text on accent) | `#0F1220` | `#1B1E2B` | Button text; light-theme white failed AA (3.35:1), dark text measured 4.5:1+ in tokens.test.ts |
-| `info` (indigo) | `#6C7CFF` | `#4553D6` | Links, focus ring |
-| `success` / Green tag | `#3FB68B` | `#1F8A64` | Pass, confident ✓ |
-| `warning` / Amber tag | `#E5B13A` | `#A87A0E` | 50-50, caution ◐ |
-| `danger` / Red tag | `#E5645B` | `#C23A31` | Fail, guess ✕ |
+The values live in `design/tokens.ts`, `assets/main.css` and the sidecar's `brain/ui_theme.py`; tests keep the three equal and measure 4.5:1 for every text and status colour on every surface.
+
+| Role | Graphite | Graphite, black | Kaanch | Use |
+|---|---|---|---|---|
+| `bg` | `#1D1E21` | `#000000` | `#DFE8EF` | App background |
+| `surface` | `#27292D` | `#141517` | `#F8FBFC` | Cards, panels |
+| `surface-2` | `#303338` | `#1E2023` | `#D3DEE6` | Raised, hover, fields |
+| `text` | `#ECEEF0` | `#ECEEF0` | `#10232E` | Primary text |
+| `text-muted` | `#A9AEB5` | `#9A9FA6` | `#3D5361` | Secondary text |
+| `accent` | `#F0A544` | `#F0A544` | `#1A6447` | Progress, XP, marks |
+| `accent-fg` (text on accent) | `#17181A` | `#17181A` | `#FFFFFF` | Text on an accent fill |
+| `info` | `#8AB9FF` | `#8AB9FF` | `#1D5591` | Links, focus ring |
+| `success` / Green tag | `#6CC79A` | `#6CC79A` | `#17613F` | Pass, confident ✓ |
+| `warning` / Amber tag | `#E8C25A` | `#E8C25A` | `#6F4A08` | 50-50, caution ◐ |
+| `danger` / Red tag | `#FF9C94` | `#FF9C94` | `#A3262C` | Fail, guess ✕ |
+| `line` | `#3C3F45` | `#2C2E32` | `#B9C8D2` | Dividers, card edges |
+
+`main.css` adds four that follow from these and are not part of a saved theme: `primary` (the filled button), `side` (side panel), `control` (secondary buttons) and `paper` (the page colour of "Dark pages").
 Unknowns: final brand name/logo (none yet). Confidence tags always pair color with an icon.
 
 ## Typography Rules
@@ -28,7 +39,7 @@ Unknowns: final brand name/logo (none yet). Confidence tags always pair color wi
 
 ## Component Styling
 - Base: shadcn/ui + Tailwind, tokens above as CSS variables.
-- Buttons: one primary (accent fill) per screen; secondary = outline; destructive = danger outline.
+- Buttons: one primary (`primary` fill) per screen; secondary = `control` fill; destructive = danger outline.
 - Cards: `surface`, 12px radius, 1px subtle border, no heavy shadows in dark mode.
 - Progress: rings for daily/weekly, bars for syllabus nodes; label always shows `% verified`.
 - Quiz option: large hit area, keyboard 1–4, confidence tag row (G/A/R) beneath.
@@ -42,7 +53,7 @@ Unknowns: final brand name/logo (none yet). Confidence tags always pair color wi
 - Gate screen: full-window, no navigation (focus).
 
 ## Responsive Behavior
-- Desktop only. Minimum window 1100×700. Sidebar collapses under 1200px. Split-view needs ≥ 1300px (else tabbed).
+- Desktop only. The window has no system title bar: `look/window-buttons.tsx` draws close, minimise and full size, and the top edge drags the window. Minimum window 1100×700. Sidebar collapses under 1200px. Split-view needs ≥ 1300px (else tabbed).
 - Touch targets ≥ 40px (for touchscreen laptops).
 
 ## Do's and Don'ts
@@ -55,6 +66,6 @@ Unknowns: final brand name/logo (none yet). Confidence tags always pair color wi
 - Don't render AI output as HTML without sanitizing.
 
 ## Agent Prompt Guide
-- "Use tokens from `agents/project/DESIGN.md`; dark theme default; shadcn components; no new colors."
+- "Use tokens from `agents/project/DESIGN.md`; Graphite is the default look; check all three looks; shadcn components; no new colors."
 - "Every new screen: empty/loading/error states and keyboard access."
 - "Any number shown as progress must state what it measures (e.g., '62% verified')."

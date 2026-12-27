@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getProgress } from '../api/client'
 import { useGate } from '../gate/gate-host'
 import { Button } from '../components/ui/button'
+import { tokens } from '../design/tokens'
 import { contrastRatio } from '../lib/contrast'
 import { useLocale } from '../i18n/locale-context'
 import { MODS_MESSAGES, type ModsMessageKey } from '../i18n/screens/mods'
@@ -13,6 +14,7 @@ import {
   coreColors,
   colors,
   HEX,
+  modeKeys,
   type Mode,
   type Font,
   type Scale,
@@ -37,11 +39,11 @@ const labelKeys: Record<Color, ModsMessageKey> = {
   line: 'colorLine'
 }
 const coreDefaults: Record<CoreColor, string> = {
-  bg: '#0F1220',
-  surface: '#171B2E',
-  surface2: '#1F2440',
-  fg: '#E8EAF2',
-  accent: '#F4A340'
+  bg: tokens.dark.bg,
+  surface: tokens.dark.surface,
+  surface2: tokens.dark.surface2,
+  fg: tokens.dark.text,
+  accent: tokens.dark.accent
 }
 const fontFamily: Record<Font, string> = {
   inter: 'Inter Variable, sans-serif',
@@ -154,7 +156,7 @@ export function ThemeSummary({ theme }: { theme: Theme | null }): React.JSX.Elem
     <div className="space-y-2 text-sm">
       <p>
         {msg('themeSummary', {
-          mode: theme.mode,
+          mode: msg(modeKeys[theme.mode]),
           font: theme.font,
           scale: theme.text_scale
         })}
@@ -266,9 +268,11 @@ export function ThemeDesign({
             disabled={busy}
           >
             <option value="legacy">{msg('modeLegacy')}</option>
-            <option value="dark">{msg('modeDark')}</option>
-            <option value="light">{msg('modeLight')}</option>
-            <option value="custom">{msg('modeCustom')}</option>
+            {(Object.keys(modeKeys) as Mode[]).map((value) => (
+              <option key={value} value={value}>
+                {msg(modeKeys[value])}
+              </option>
+            ))}
           </select>
         </label>
         {mode !== 'legacy' && (

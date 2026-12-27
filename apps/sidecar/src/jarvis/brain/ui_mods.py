@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from jarvis.brain.action_broker import PairingAuthority
-from jarvis.brain.ui_theme import PresetTheme, Theme, ThemeInput, resolve_theme
+from jarvis.brain.ui_theme import PresetTheme, Theme, ThemeInput, resolve_theme, upgraded
 from jarvis.db.migrate import transaction
 
 KEY = "ui_mod_profile_v1"
@@ -133,6 +133,32 @@ class Stored(Closed):
     profile: Profile
     revision: Revision
     previous: Profile | None
+
+    @model_validator(mode="before")
+    @classmethod
+    def first_looks(cls, value):
+        """Version 1 looks are read as today's. Reading never writes; the next change saves them."""
+        if not isinstance(value, dict):
+            return value
+
+        def old(profile) -> bool:
+            theme = profile.get("theme") if isinstance(profile, dict) else None
+            return isinstance(theme, dict) and theme.get("palette_version") == 1
+
+        def new(profile: dict, keep_own: bool) -> dict:
+            try:
+                return {**profile, "theme": upgraded(profile["theme"], keep_own=keep_own)}
+            except KeyError:
+                raise ValueError("Incomplete stored look.") from None
+
+        profile, previous = value.get("profile"), value.get("previous")
+        if old(previous):
+            previous = new(previous, True)
+        if old(profile):
+            if profile["theme"].get("mode") == "custom":
+                previous = new(profile, True)
+            profile = new(profile, False)
+        return {**value, "profile": profile, "previous": previous}
 
     @field_validator("profile", "previous", mode="before")
     @classmethod

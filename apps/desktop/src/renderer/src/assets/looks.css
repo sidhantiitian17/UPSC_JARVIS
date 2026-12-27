@@ -1,0 +1,383 @@
+/* What each look draws besides its colours (specs/premium-looks.feature). Colours are in main.css.
+   --look-emblem, --look-kaanch and --look-graphite are the owner's own pictures, set only when they exist. */
+
+/* ---------- the window ---------- */
+.window-buttons {
+  position: fixed;
+  z-index: 90;
+  top: 6px;
+  left: 14px;
+  display: flex;
+  -webkit-app-region: no-drag;
+}
+.window-buttons button {
+  display: grid;
+  width: 20px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+}
+.window-buttons span {
+  display: grid;
+  width: 12px;
+  height: 12px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--app-muted) 55%, transparent);
+  color: transparent;
+}
+.window-buttons:is(:hover, :focus-within) span {
+  background: var(--app-muted);
+  color: var(--app-bg);
+}
+.window-buttons button:is(:hover, :focus-visible)[data-button='close'] span {
+  background: var(--app-danger);
+}
+.window-row {
+  height: 36px;
+  flex: none;
+  -webkit-app-region: drag;
+}
+.shell-panel-toggle {
+  left: 4px;
+  -webkit-app-region: no-drag;
+}
+.window-row[data-buttons-here='true'] + .shell-panel-toggle {
+  left: 80px;
+}
+.shell-title {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  margin-inline: -12px;
+  padding-left: 84px;
+  background: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.study-gate-overlay,
+.study-confirm-overlay,
+.full-page-bar :is(button, a) {
+  -webkit-app-region: no-drag;
+}
+.full-page-bar {
+  padding-left: 88px;
+  -webkit-app-region: drag;
+}
+@media (width < 1200px) {
+  .window-buttons {
+    left: 2px;
+  }
+  .shell-title {
+    margin-inline: -0.25rem;
+    padding: 0;
+  }
+  .window-row[data-buttons-here='true'] + .shell-panel-toggle {
+    left: 66px;
+  }
+}
+
+/* ---------- behind the page ---------- */
+.look-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.shell {
+  isolation: isolate;
+}
+.shell-main,
+.shell-nav-rail {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--app-muted) 45%, transparent) transparent;
+}
+@media (width < 1200px) {
+  .shell-free {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+.look-photo {
+  display: none;
+}
+.look-emblem {
+  position: absolute;
+  display: none;
+  aspect-ratio: 2120 / 2776;
+  background: var(--app-emblem);
+  mask: var(--look-emblem) center / contain no-repeat;
+}
+:root[data-pictures~='emblem'] .look-emblem {
+  display: block;
+}
+/* Working screens: small and faint, in the corner that is usually empty. */
+.look-emblem {
+  right: 40px;
+  bottom: 32px;
+  height: 190px;
+  opacity: 0.1;
+}
+[data-on='today'] .look-emblem {
+  right: auto;
+  bottom: auto;
+  top: 50%;
+  left: calc(50% + 7.5rem);
+  height: min(520px, 70vh);
+  opacity: 0.085;
+  transform: translate(-50%, -50%);
+}
+
+/* ---------- Today ---------- */
+.today {
+  container-type: inline-size;
+}
+.today-first {
+  display: grid;
+  max-width: 72rem;
+  align-items: start;
+  gap: 1.5rem 2.5rem;
+  h2 {
+    font-size: 1rem;
+  }
+}
+.today-next,
+.today-beside,
+.today-more {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.today-more {
+  max-width: 48rem;
+  margin-top: 1.5rem;
+}
+.today-print {
+  display: none;
+  height: 180px;
+  border-radius: var(--radius-card);
+  background: var(--look-graphite) 50% 72% / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+}
+/* Graphite keeps the first screen flat, so the emblem shows through; only the next step is a card. */
+:root:not([data-look='kaanch']) .today-first :is(.today-plan, .today-beside > .rounded-card) {
+  border-color: transparent;
+  padding-inline: 0;
+  background: none;
+}
+:root:not([data-look='kaanch']) .today-beside > .rounded-card {
+  padding-block: 0;
+}
+@container (width >= 52rem) {
+  .today-first {
+    grid-template: auto 1fr / minmax(0, 1fr) 18rem;
+  }
+  .today-head {
+    grid-column: 1;
+  }
+  .today-beside {
+    grid-area: 1 / 2 / span 2 / auto;
+  }
+}
+:root:not([data-look='kaanch'])[data-pictures~='graphite'] .today-print {
+  display: block;
+}
+:root[data-look='black'] .today-print {
+  filter: brightness(0.9);
+}
+
+/* ---------- reading ---------- */
+/* Dark pages: white paper becomes the look's dark paper, not pure black. */
+.dark-page {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+[data-invert='true'] {
+  background: var(--app-paper);
+}
+
+/* ---------- Kaanch: a clear morning over the academy, panels of milk glass ---------- */
+:root[data-look='kaanch'] {
+  .shell-nav-rail {
+    height: calc(100% - 20px);
+    margin: 10px 0 10px 10px;
+    border: 0;
+    border-radius: 18px;
+    backdrop-filter: blur(28px) saturate(1.4);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.55),
+      0 10px 30px rgb(12 34 54 / 0.18);
+  }
+  .shell-title {
+    height: 30px;
+    background: none;
+  }
+  .window-buttons {
+    top: 14px;
+    left: 24px;
+  }
+  .window-row[data-buttons-here='true'] + .shell-panel-toggle {
+    top: 12px;
+    left: 92px;
+  }
+
+  [data-on='today'] {
+    background: linear-gradient(
+      #34639a,
+      #4073ab calc(150px + var(--sky, 0px)),
+      #a9c8df calc(420px + var(--sky, 0px)),
+      #dfe8ef calc(620px + var(--sky, 0px))
+    );
+  }
+  &[data-pictures~='kaanch'] [data-on='today'] {
+    background: linear-gradient(
+      #34639a,
+      #4073ab calc(150px + var(--sky, 0px)),
+      #7fa3a0 calc(420px + var(--sky, 0px)),
+      #2c4a2c calc(600px + var(--sky, 0px))
+    );
+
+    .look-photo {
+      display: block;
+      position: absolute;
+      top: calc(110px + var(--sky, 0px));
+      left: 0;
+      width: max(100%, 1400px);
+      .shell:has(.shell-nav-rail) & {
+        left: 60px;
+      }
+      aspect-ratio: 1365 / 475;
+      background: var(--look-kaanch) 0 0 / 100% 100%;
+      mask: linear-gradient(transparent, #000 34%, #000 80%, transparent);
+    }
+  }
+  [data-on='today'] .look-emblem {
+    display: none; /* it stands in the header instead, so a notice above never covers it */
+  }
+
+  /* The first steps of a new profile stand above the header: the sky grows with them. */
+  .shell:has(.screen-slot:not(:empty) + .today) {
+    --sky: 270px;
+  }
+  .shell:has([data-on='today']) {
+    .today-head {
+      position: relative;
+      color: #ffffff;
+      p {
+        max-width: 15rem;
+        color: #ffffff;
+      }
+    }
+    :is(.today-next, .today-beside) > :not(.rounded-card) {
+      border-radius: 18px;
+      background: var(--app-surface);
+    }
+    /* Everything below the first screen stands on its own sheet, never on the photo. */
+    .today-more {
+      max-width: 72rem;
+      margin: 1.5rem 0 0;
+      padding: 1.5rem;
+      border-radius: 18px;
+      background: var(--app-bg);
+      > * {
+        width: 100%;
+        max-width: 48rem;
+      }
+    }
+    .screen-slot > *,
+    .shell-main > :not(section, .screen-slot) {
+      border-radius: 18px;
+      background: var(--app-bg);
+    }
+    .shell-panel-toggle:not(:hover) {
+      color: #ffffff;
+    }
+  }
+  &[data-pictures~='emblem'] .today-head::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    aspect-ratio: 2120 / 2776;
+    height: 228px;
+    background: #ffffff;
+    mask: var(--look-emblem) center / contain no-repeat;
+    filter: drop-shadow(0 2px 14px rgb(20 50 92 / 0.5));
+    transform: translateX(-50%);
+  }
+  .shell-nav-link[aria-current='page'] {
+    background: rgb(23 92 65 / 0.16);
+  }
+  &[data-pictures~='emblem'] .today-head,
+  &[data-pictures~='kaanch'] .today-head {
+    min-height: clamp(250px, 47vh, 420px);
+  }
+  .rounded-card {
+    border-radius: 18px;
+  }
+}
+@container (width >= 52rem) {
+  :root[data-look='kaanch'] {
+    .today-first {
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    .today-head,
+    .today-next > *,
+    .today-next > :first-child {
+      grid-column: 1 / -1;
+    }
+    .today-next > :last-child:not(:first-child) {
+      grid-column: auto;
+    }
+    .today-next,
+    .today-beside {
+      display: contents;
+    }
+  }
+}
+
+@media (width < 1200px) {
+  :root[data-look='kaanch'] {
+    .window-buttons {
+      left: 12px;
+    }
+    .window-row[data-buttons-here='true'] + .shell-panel-toggle {
+      left: 80px;
+    }
+    /* A blurred panel would hold the menu's hover names inside itself and cut them off. */
+    .shell-nav-rail {
+      backdrop-filter: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-look='kaanch'] .shell-nav-rail {
+    background: #eef3f7;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .look-backdrop {
+    display: none;
+  }
+  .window-buttons span {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+}
+
+/* The gate and the interview room fill the window: the buttons keep to the free strip above them. */
+:root:root:has(.study-gate-overlay, .interview-room) .window-buttons {
+  top: 6px;
+  left: 14px;
+}
+:root:has(.interview-room) .window-buttons span {
+  background: rgb(255 246 228 / 0.6);
+}

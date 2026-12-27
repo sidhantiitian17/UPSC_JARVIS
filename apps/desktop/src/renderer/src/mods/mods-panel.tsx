@@ -41,7 +41,7 @@ const defaults: Profile = {
   locale: 'en'
 }
 const commands =
-  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150|175|200)|locale (?:en|hi)|reset|undo)$/
+  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|black|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150|175|200)|locale (?:en|hi)|reset|undo)$/
 
 function validProfile(value: Profile): boolean {
   return (
