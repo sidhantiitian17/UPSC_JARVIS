@@ -101,9 +101,11 @@ export const SILENT_VOICE_RULE =
   "question; the board may occasionally use the candidate's name " +
   "mid-interview. No other greeting, welcome or panel introduction at " +
   "any point. Speaker identity is conveyed ONLY via " +
-  "set_current_speaker (call it immediately before speaking each " +
-  "question); never state it aloud. The voice itself is the only cue " +
-  "to who is speaking.";
+  "set_current_speaker (call it immediately before speaking); never " +
+  "state it aloud. Its question must be the exact full text about to " +
+  "be spoken, including any greeting/welcome: opening welcome and " +
+  "first question together in one set_current_speaker call, never " +
+  "the question alone.";
 export const SILENT_VOICE_SUMMARY =
   "Silent voice rule: switch voice silently and ask directly (seedha " +
   "sawal); never announce member number/name/voice/role or tool use. " +
@@ -111,7 +113,9 @@ export const SILENT_VOICE_SUMMARY =
   "start using daf.name if present (once only) and the board may " +
   "occasionally use the candidate's name mid-interview; no other " +
   "greeting, welcome or panel introduction. Speaker identity ONLY " +
-  "via set_current_speaker, never aloud.";
+  "via set_current_speaker, never aloud; its question = the exact " +
+  "full spoken text, including any greeting/welcome (welcome + " +
+  "first question in one call), never the question alone.";
 
 // Canonical agent rules for DAF/coverage/level. The app should include these
 // verbatim in setup.rules whenever it sends daf/syllabus_coverage/
