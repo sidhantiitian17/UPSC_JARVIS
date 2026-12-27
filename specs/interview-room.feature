@@ -69,3 +69,8 @@ Feature: Interview panel room
   Scenario: Deleting from the server
     When the owner presses delete, or saves with "also delete there" ticked
     Then the server is asked to delete everything about this interview, and the screen says whether it did
+  Scenario: Authored scoring opt-in text follows the locale
+    Given the interview room's catalogue is checked by the desktop EN and HI parity suite
+    When the owner reads a retrieved result in Hindi
+    Then the optional scoring checkbox refers to Settings in Hindi and is not checked automatically
+    And the retrieved question and answer are unchanged, and nothing is saved automatically
