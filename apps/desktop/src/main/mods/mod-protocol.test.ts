@@ -33,6 +33,8 @@ describe('mod protocol', () => {
     expect(csp).toBe(modCsp(`jarvis-mod://focus-band/${DIGEST}`))
     expect(csp).toContain("default-src 'none'")
     expect(csp).toContain("connect-src 'none'")
+    // This Chromium has no CSP directive for WebRTC and logs an error; mod-runtime.js removes it.
+    expect(csp).not.toContain('webrtc')
     expect(csp).toContain('sandbox allow-scripts')
     expect(csp).not.toContain('allow-same-origin')
     expect(csp).not.toMatch(/https?:|script-src[^;]*(unsafe|data:|\*)/)

@@ -14,6 +14,7 @@ Feature: Hide the side panel, and lists that open whole
     Given the owner hid the side panel
     When the app is closed and opened again
     Then the side panel is still hidden
+    And the same holds when the app is ended by force a second later, also while a timer keeps saving
 
   Scenario: A running timer stays in sight
     Given a focus or break timer is running

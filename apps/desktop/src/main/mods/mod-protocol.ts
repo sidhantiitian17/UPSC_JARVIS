@@ -35,7 +35,6 @@ export function modCsp(base: string): string {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    "webrtc 'block'",
     'sandbox allow-scripts'
   ].join('; ')
 }

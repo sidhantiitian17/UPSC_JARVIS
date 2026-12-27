@@ -21,6 +21,7 @@ const hide = (): HTMLElement => screen.getByRole('button', { name: 'Hide side pa
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('side panel button (specs/side-panel.feature)', () => {
@@ -48,6 +49,16 @@ describe('side panel button (specs/side-panel.feature)', () => {
     second.unmount()
     show()
     expect(screen.getByRole('navigation')).toBeInTheDocument()
+  })
+
+  it('asks for each choice to be written to disk at once, and goes on when that fails', async () => {
+    const now = vi.fn().mockRejectedValue(new Error('no'))
+    vi.stubGlobal('jarvis', { ext: { 'keep-choices': { now } } })
+    show()
+    await userEvent.click(hide())
+    await userEvent.click(screen.getByRole('button', { name: 'Show side panel' }))
+    expect(now).toHaveBeenCalledTimes(2)
+    expect(hide()).toBeInTheDocument()
   })
 
   it('still works where nothing can be stored', async () => {
