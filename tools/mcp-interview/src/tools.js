@@ -267,9 +267,17 @@ export function setCurrentSpeaker(store, args, ctx) {
 async function setCurrentSpeakerInner(store, args, _ctx) {
   const sessionId = requireId({ session_id: resolveIdArg(args) }, "session_id");
   // Contract: member is a board id, or null while the candidate answers.
-  // Legacy aliases kept: member_id, and "none" for the clear call.
-  let memberId = "member" in args ? args.member : args.member_id;
-  if (memberId === "none") memberId = null;
+  // Legacy aliases kept: member_id, and "none" for the clear call. Both
+  // spellings may be sent but must agree (same rule as interview_id /
+  // session_id): silently preferring one could clear the panel while
+  // the agent believes a member is speaking, or vice versa.
+  const normalizeMember = (v) => (v === "none" ? null : v);
+  if ("member" in args && "member_id" in args &&
+      normalizeMember(args.member) !== normalizeMember(args.member_id)) {
+    throw new ToolError("INVALID_ARGUMENT",
+      "member does not match member_id; send member only (null while the candidate answers).");
+  }
+  let memberId = normalizeMember("member" in args ? args.member : args.member_id);
   if (memberId !== null &&
       (typeof memberId !== "string" || memberId.trim() === "" || memberId.length > LIMITS.member_id)) {
     throw new ToolError("INVALID_ARGUMENT", "member must be a board member id, or null while the candidate answers");
