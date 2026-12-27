@@ -360,7 +360,7 @@ def test_drop_folder_with_a_non_utf8_name_is_listed_not_a_crash(tmp_path):
     drop_dir.mkdir(parents=True)
     try:
         os.mkdir(os.path.join(os.fsencode(drop_dir), b"bad\xffname"))
-    except OSError:
+    except (OSError, UnicodeDecodeError):  # Windows names are Unicode: Python refuses the bytes.
         pytest.skip("non-UTF-8 folder names unavailable")
     view = packages.ModStore(tmp_path).view()
     draft = next(d for d in view.drafts if d.source == "drop")
