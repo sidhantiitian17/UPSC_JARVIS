@@ -1,6 +1,8 @@
 # UPSC JARVIS — User Guide (Hinglish)
 
-> Ye guide **sirf wahi cheezein** batati hai jo default branch (`claude/gallant-volta-orla5n` @ `1861981`) par **code mein sach mein maujood hain**. Jo features abhi open PR ya branch par hain, unhe saaf alag se mark kiya gaya hai.
+> **Historical verification scope (27 December 2026):** Is guide ki mool code verification `1861981` snapshot ke liye thi. Neeche ke individual sections alag-alag commits par update hue ho sakte hain; isliye poore guide ko current default branch par end-to-end verified na samjhein. Install, AI permissions, privacy/consent, release status aur platform behaviour ko use karne se pehle exact current commit ke code aur tests se dobara check karein. Private data, real credentials aur owner ke PC par koi test is note se certify nahi hota.
+>
+> Ye guide source app ke setup aur features ka Hinglish reference hai; historical/open-PR notes ke status badal sakte hain.
 
 ---
 
