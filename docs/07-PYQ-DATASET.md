@@ -212,10 +212,27 @@ array retains extracted text even when its language or layout could not be
 resolved. Check the printed ID, shared passage/figures, stem and option order
 against the actual page. Empty and unresolved pages are reported separately.
 
-For a scanned copy, add `--ocr` after installing local Tesseract with **both**
-`eng` and `hin` data. The tool refuses partial language installs and keeps
-uncertain mixed-script regions for review. OCR can miss or misread words,
-especially figures and equations; its output does not verify a question.
+For a scanned copy, add `--ocr` to use **already installed** English and
+Hindi Tesseract data, or `--ocr-english` for an explicit English-only pass.
+If the selected data is missing, the command stops rather than substituting
+another language. In English-only mode every Hindi slot stays unprocessed.
+
+Both OCR modes write a separate `ocr-preview.json` (schema 2) for **manual
+comparison only**. Neither the Review Queue importer nor the companion export
+takes this file; the native text-layer `review.json` (schema 1) is unchanged.
+Compare each OCR draft with the exact local PDF before using it. A draft
+requires a printed number, four nonempty choices in A–D order, and the next
+consecutive printed number as a closing anchor. Source regions identify
+page/column; the closing anchor is listed separately. A crop can continue
+into the next column or page only without a gap and within two pages. An
+unread, timed-out, unsupported-language or nonconsecutive region breaks the
+draft; the last question can remain unresolved without a following anchor.
+An OCR slot without an anchor is **unprocessed**, not proven missing. The
+report separates failed candidates, unprocessed slots, and region-level
+OCR errors. OCR uses one process at a time, a per-region timeout and a
+booklet OCR budget; it does not install software or download language data.
+It can misread words, especially figures and equations, and never verifies
+a question.
 
 Every language has the same fixed expected roster for that paper (GS-I 100,
 CSAT 80); the two language views are not twice as many questions. A draft
@@ -226,6 +243,9 @@ copy should the owner use the existing in-app review process. Do not commit,
 upload or share the private review output or PDFs without permission.
 
 ### Stage missing drafts in the app's existing Repair queue
+
+Use the next command only with the native schema-1 review file from this
+workflow. Do not rename or edit a schema-2 OCR preview to import it.
 
 Use owner-controlled local folders, not cloud-synced, network-shared, or Git
 folders. On Windows the privacy of the files depends on your existing folder

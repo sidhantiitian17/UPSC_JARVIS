@@ -15,6 +15,14 @@ Feature: Prepare a private Prelims booklet review from authorized local PDF byte
     And raw source regions, page, and column are retained alongside literal draft option text
     And mixed-script or uncertain regions are kept for manual review, not mashed into another language
 
+  Scenario: Keep scan-derived drafts separate from the native report handoff
+    Given a synthetic image-only booklet with a pinned digest and local OCR
+    When the owner chooses English-only OCR
+    Then an adjacent source region can continue a fragment without inventing its choices
+    And a draft ends only at the next consecutive printed question anchor
+    And an unread or unsupported region breaks continuity and missing coverage stays unprocessed
+    And no Hindi slot is claimed processed and the private OCR preview cannot stage a queue row
+
   Scenario: Keep an honest denominator and require human review
     Given a paper with numbered slots, incomplete and duplicate candidates, and absent questions
     When the owner opens the private review JSON

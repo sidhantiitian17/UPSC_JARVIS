@@ -19,12 +19,13 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from urllib.parse import urlsplit
 
 import pdfplumber
 from PIL import Image, ImageOps
 
-from pyq.extract import OCR_BORDER, OCR_DPI, OCR_SCALE, _is_two_column, find_tesseract
+from pyq.extract import OCR_BORDER, OCR_DPI, OCR_SCALE, ExtractError, _is_two_column, find_tesseract
 from pyq.manifest import SourceRecord, load_manifest
 from pyq.models import EXPECTED_COUNTS
 from pyq.ocr_layout import find_gutter, is_english_page, tsv_to_text
@@ -34,6 +35,9 @@ _BYTE_LIMIT = 64 * 1024 * 1024
 _PAGE_LIMIT = 160
 _TEXT_LIMIT = 2_000_000
 _PAGE_PIXELS = 24_000_000
+_OCR_DEADLINE_SECONDS = 300
+_OCR_REGION_SECONDS = 25
+_OCR_TSV_LIMIT = 4_000_000
 _YEAR_RANGE = range(2016, 2027)
 _QUESTION = re.compile(r"^(?:[Qq]\.?\s*)?([0-9०-९]{1,3})[.)।]\s+(\S.*)$")
 _OPTION = re.compile(r"^\(\s*([a-dA-Dकखगघ])\s*\)\s*(.*)$")
@@ -42,7 +46,16 @@ _OPTION_LETTER = str.maketrans("कखगघ", "abcd")
 _FOOTER = re.compile(r"^(?:\(?\d+-[A-D]\)?|Page \d+(?: of \d+)?)$", re.IGNORECASE)
 _CONTEXT = re.compile(r"^(?:Passage\b|Directions?\b|Read the following\b|गद्यांश|निर्देश)", re.IGNORECASE)
 _NUMBERED_LIST = re.compile(r"\b(?:following (?:statements|pairs|items))\b|निम्नलिखित", re.IGNORECASE)
-Region = tuple[int, int, str]
+
+
+@dataclass(frozen=True)
+class _Unread:
+    """An OCR region with no usable text, never a negative coverage finding."""
+
+    reason: str
+
+
+Region = tuple[int, int, str | _Unread]
 
 
 class LocalBookletError(ValueError):
@@ -106,83 +119,141 @@ def _read_pdf(pdf: Path, record: SourceRecord) -> bytes:
     return data
 
 
-def _ocr_parts(page, exe: str) -> list[str]:
-    """Read whole pages or gutter-cut columns separately, without dropping a language."""
-    w, h = (round(coord * OCR_DPI / 72 * OCR_SCALE) + 2 * OCR_BORDER for coord in (page.width, page.height))
-    if w <= 0 or h <= 0 or w * h > _PAGE_PIXELS:
-        raise LocalBookletError("A page exceeds the local OCR pixel limit.")
-    image = page.to_image(resolution=OCR_DPI).original
-    cut = find_gutter(image)
-    parts = (
-        [image]
-        if cut is None
-        else [
-            image.crop((0, 0, cut, image.height)),
-            image.crop((cut, 0, image.width, image.height)),
-        ]
-    )
-    texts = []
+def _confirm_gutter(image: Image.Image) -> int | None:
+    """Cut within a clean ink-free strip, not at the coarse gutter's edge.
+
+    A faint question mark or a margin number can look empty in an averaged
+    projection. Count dark ink in the central strip before cutting; a noisy
+    or crossed seam is left unprocessed rather than clipping text.
+    """
+    lo, hi = int(image.width * 0.35), int(image.width * 0.65)
+    strip = image.crop((lo, 0, hi, image.height)).convert("L")
+    ink = strip.point([255 if value < 180 else 0 for value in range(256)])
+    projection, _ = ink.getprojection()
+    best = (0, 0)
+    start = 0
+    for end, value in enumerate((*projection, 255)):
+        if value:
+            if end - start > best[1] - best[0]:
+                best = (start, end)
+            start = end + 1
+    if best[1] - best[0] < max(3, round(image.width * 0.015)):
+        return None
+    return lo + (best[0] + best[1]) // 2
+
+
+def _ocr_parts(page, exe: str, language: str, deadline: float) -> list[str | _Unread]:
+    """OCR gutter-cut regions in reading order, preserving failures as barriers."""
+    if monotonic() >= deadline:
+        return [_Unread("ocr_budget_exhausted")]
+    try:
+        w, h = (round(coord * OCR_DPI / 72 * OCR_SCALE) + 2 * OCR_BORDER for coord in (page.width, page.height))
+    except (TypeError, ValueError, OverflowError):
+        return [_Unread("ocr_page_geometry")]
+    if w <= 2 * OCR_BORDER or h <= 2 * OCR_BORDER or w * h > _PAGE_PIXELS:
+        return [_Unread("ocr_page_geometry")]
+    try:
+        image = page.to_image(resolution=OCR_DPI).original
+        proposed = find_gutter(image)
+        cut = _confirm_gutter(image) if proposed is not None else None
+        if proposed is not None and cut is None:
+            return [_Unread("ocr_gutter_ambiguous")]
+        parts = (
+            [image]
+            if cut is None
+            else [
+                image.crop((0, 0, cut, image.height)),
+                image.crop((cut, 0, image.width, image.height)),
+            ]
+        )
+    except (OSError, RuntimeError, ValueError):
+        return [_Unread("ocr_render_failed")]
+
+    texts: list[str | _Unread] = []
     with TemporaryDirectory(prefix="pyq-ocr-") as tmp:
         png = Path(tmp) / "region.png"
         for part in parts:
-            upscaled = part.resize(
-                (round(part.width * OCR_SCALE), round(part.height * OCR_SCALE)), Image.Resampling.LANCZOS
-            )
-            ImageOps.expand(upscaled, border=OCR_BORDER, fill="white").save(png)
+            if monotonic() >= deadline:
+                texts.append(_Unread("ocr_budget_exhausted"))
+                continue
+            size = (round(part.width * OCR_SCALE), round(part.height * OCR_SCALE))
+            if min(size) <= 0 or (size[0] + 2 * OCR_BORDER) * (size[1] + 2 * OCR_BORDER) > _PAGE_PIXELS:
+                texts.append(_Unread("ocr_page_geometry"))
+                continue
             try:
+                upscaled = part.resize(size, Image.Resampling.LANCZOS)
+                ImageOps.expand(upscaled, border=OCR_BORDER, fill="white").save(png)
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    texts.append(_Unread("ocr_budget_exhausted"))
+                    continue
                 proc = subprocess.run(
-                    [exe, str(png), "stdout", "-l", "eng+hin", "--psm", "6", "tsv"],
+                    [
+                        exe, str(png), "stdout", "-l", language, "--psm", "6",
+                        "--dpi", str(round(OCR_DPI * OCR_SCALE)), "tsv",
+                    ],
                     capture_output=True,
-                    timeout=45,
+                    timeout=min(_OCR_REGION_SECONDS, remaining),
                     encoding="utf-8",
                     env={**os.environ, "OMP_THREAD_LIMIT": "1"},
                     check=False,
                 )
-            except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
-                raise LocalBookletError("Local OCR could not complete; no draft was written.") from exc
-            if proc.returncode:
-                raise LocalBookletError("Local OCR failed; check the installed English and Hindi data.")
-            texts.append(tsv_to_text(proc.stdout))
+                if proc.returncode or len(proc.stdout) > _OCR_TSV_LIMIT:
+                    texts.append(_Unread("ocr_region_failed"))
+                    continue
+                value = tsv_to_text(proc.stdout)
+                texts.append(value if value.strip() else _Unread("ocr_no_text"))
+            except subprocess.TimeoutExpired:
+                texts.append(_Unread("ocr_timeout"))
+            except (KeyError, OSError, UnicodeError, ValueError):
+                texts.append(_Unread("ocr_region_failed"))
     return texts
 
 
-def _extract_regions(data: bytes, *, ocr: bool) -> list[Region]:
-    exe = find_tesseract() if ocr else None
+def _extract_regions(data: bytes, *, ocr: bool, ocr_language: str = "eng+hin") -> list[Region]:
+    try:
+        exe = find_tesseract() if ocr else None
+    except ExtractError as exc:
+        raise LocalBookletError("Local OCR needs an existing Tesseract installation.") from exc
     if exe is not None:
-        # Tesseract may return success with one requested language missing. Refuse
-        # rather than silently substituting English OCR on all Hindi pages.
+        # Tesseract may return success with one requested language missing.
         try:
             languages = subprocess.run(
                 [exe, "--list-langs"], capture_output=True, check=True, text=True, timeout=15
             ).stdout.splitlines()
         except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
             raise LocalBookletError("Could not inspect the local OCR languages.") from exc
-        if not {"eng", "hin"} <= {name.strip() for name in languages}:
-            raise LocalBookletError("Local OCR needs the installed English and Hindi data.")
+        if not set(ocr_language.split("+")) <= {name.strip() for name in languages}:
+            required = "English" if ocr_language == "eng" else "English and Hindi"
+            raise LocalBookletError(f"Local OCR needs the installed {required} data.")
     regions: list[Region] = []
     total = 0
+    deadline = monotonic() + _OCR_DEADLINE_SECONDS
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         if not 1 <= len(pdf.pages) <= _PAGE_LIMIT:
             raise LocalBookletError("PDF page count is outside the local preparation limit.")
         for number, page in enumerate(pdf.pages, 1):
-            if exe is not None:
-                parts = _ocr_parts(page, exe)
-            else:
-                x0, top, x1, bottom = page.bbox
-                mid = (x0 + x1) / 2
-                if _is_two_column(page.extract_words(), mid):
-                    parts = [
-                        page.crop((x0, top, mid, bottom)).extract_text() or "",
-                        page.crop((mid, top, x1, bottom)).extract_text() or "",
-                    ]
+            try:
+                if exe is not None:
+                    parts = _ocr_parts(page, exe, ocr_language, deadline)
                 else:
-                    parts = [page.extract_text() or ""]
-            for column, value in enumerate(parts, 1):
-                total += len(value)
-                if total > _TEXT_LIMIT:
-                    raise LocalBookletError("PDF extraction exceeds the local text limit.")
-                regions.append((number, column, value))
-            page.close()
+                    x0, top, x1, bottom = page.bbox
+                    mid = (x0 + x1) / 2
+                    if _is_two_column(page.extract_words(), mid):
+                        parts = [
+                            page.crop((x0, top, mid, bottom)).extract_text() or "",
+                            page.crop((mid, top, x1, bottom)).extract_text() or "",
+                        ]
+                    else:
+                        parts = [page.extract_text() or ""]
+                for column, value in enumerate(parts, 1):
+                    if isinstance(value, str):
+                        total += len(value)
+                        if total > _TEXT_LIMIT:
+                            raise LocalBookletError("PDF extraction exceeds the local text limit.")
+                    regions.append((number, column, value))
+            finally:
+                page.close()
     return regions
 
 
@@ -207,6 +278,7 @@ class _Candidate:
     flags: list[str] = field(default_factory=list)
     closed_tail: bool = False
     next_statement: int | None = None
+    closing_anchor: dict | None = None
 
     def cite(self, page: int, column: int) -> None:
         loc = {"page": page, "column": column}
@@ -226,18 +298,36 @@ def _cut_candidates(
     regions: list[tuple[int, int, str, str]],
     language: str,
     expected: int,
+    *,
+    strict_ocr: bool = False,
 ) -> dict[int, list[_Candidate]]:
     candidates: dict[int, list[_Candidate]] = defaultdict(list)
     current: _Candidate | None = None
     last_printed: int | None = None
 
-    def finish() -> None:
+    previous_region: tuple[int, int] | None = None
+
+    def finish(anchor: tuple[int, int, int] | None = None) -> None:
         nonlocal current
         if current is not None:
+            if strict_ocr:
+                if anchor is not None and anchor[0] == current.number + 1 and anchor[0] <= expected:
+                    number, page, column = anchor
+                    current.closing_anchor = {"number": number, "page": page, "column": column}
+                else:
+                    current.flags.append("ocr_boundary_unproven")
             candidates[current.number].append(current)
             current = None
 
     for page, column, text, detected in regions:
+        first_content = True
+        if strict_ocr and current is not None:
+            next_column = previous_region == (page, column - 1) and column == 2
+            next_page = previous_region is not None and previous_region[0] + 1 == page and column == 1
+            within_window = page - current.source[0]["page"] <= 1
+            if not ((next_column or next_page) and within_window) or detected != language:
+                finish()
+        previous_region = (page, column)
         if detected != language:
             # A known other-language column is not a continuation. An unknown
             # visible region can hide a boundary, so fail any open candidate.
@@ -259,6 +349,7 @@ def _cut_candidates(
                 # not concatenate it onto the previous question's option (d).
                 finish()
                 continue
+            first_in_region, first_content = first_content, False
             match = _QUESTION.fullmatch(line)
             if match:
                 number = int(match[1])
@@ -274,7 +365,7 @@ def _cut_candidates(
                 ambiguous = pending_list and is_unprefixed and 1 <= number <= 8
                 if ambiguous:
                     current.flags.append("ambiguous_numbered_statement")
-                finish()
+                finish((number, page, column))
                 if not 1 <= number <= expected:
                     last_printed = None
                     continue
@@ -299,6 +390,10 @@ def _cut_candidates(
                         label, value = option.groups()
                         current.option_parts.append((label.casefold().translate(_OPTION_LETTER), [value]))
                 current.cite(page, column)
+            elif strict_ocr and len(current.option_parts) >= 4 and (first_in_region or current.closed_tail):
+                # Unanchored text beyond the apparent tail might be a heading
+                # or unread question, not a continuation of complete option D.
+                finish()
             elif not current.closed_tail:
                 if current.option_parts:
                     current.option_parts[-1][1].append(line)
@@ -311,12 +406,12 @@ def _cut_candidates(
     return candidates
 
 
-def _slot(number: int, candidates: list[_Candidate]) -> dict:
+def _slot(number: int, candidates: list[_Candidate], *, strict_ocr: bool = False) -> dict:
     sources = [loc for candidate in candidates for loc in candidate.source]
     unique_sources = list({(loc["page"], loc["column"]): loc for loc in sources}.values())
     problems: list[str] = []
     if not candidates:
-        status = "missing"
+        status = "unprocessed" if strict_ocr else "missing"
         problems = ["no_printed_question_anchor"]
     elif len(candidates) > 1:
         status = "failed"
@@ -338,6 +433,8 @@ def _slot(number: int, candidates: list[_Candidate]) -> dict:
         result["options"] = {
             letter: " ".join(" ".join(parts).split()) for letter, parts in candidate.option_parts
         }
+        if strict_ocr:
+            result["closing_anchor"] = candidate.closing_anchor
     return result
 
 
@@ -359,7 +456,7 @@ def _check_output(output: Path) -> None:
         raise LocalBookletError("Choose a private review directory outside any git checkout.")
 
 
-def _write_review(output: Path, result: dict) -> None:
+def _write_review(output: Path, result: dict, *, filename: str = "review.json") -> None:
     # Create a new directory atomically: never clobber an earlier review even
     # if another preparation starts during PDF/OCR processing.
     _check_output(output)
@@ -373,7 +470,7 @@ def _write_review(output: Path, result: dict) -> None:
         with os.fdopen(os.open(draft, flags, 0o600), "w", encoding="utf-8", newline="\n") as stream:
             json.dump(result, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
-        os.replace(draft, output / "review.json")
+        os.replace(draft, output / filename)
     except OSError as exc:
         with suppress(OSError):
             draft.unlink(missing_ok=True)
@@ -389,12 +486,15 @@ def prepare_local_booklet(
     paper: str,
     authorized: bool,
     ocr: bool = False,
+    ocr_language: str = "eng+hin",
 ) -> dict:
     """Write a private deterministic review; no app database or network use."""
     if authorized is not True:
         raise LocalBookletError("Explicitly authorize processing your local copy first.")
     if type(year) is not int or year not in _YEAR_RANGE or ("prelims", paper) not in EXPECTED_COUNTS:
         raise LocalBookletError("Select a catalogued 2016–2026 Prelims GS-I or CSAT slot.")
+    if ocr_language not in {"eng", "eng+hin"} or (not ocr and ocr_language != "eng+hin"):
+        raise LocalBookletError("Select a supported local OCR language mode.")
     record = _load_booklet_pin(year, paper)
     if not _valid_pin(record, year, paper):
         raise LocalBookletError("The selected official source pin is invalid for this paper.")
@@ -403,7 +503,35 @@ def prepare_local_booklet(
     _check_output(output)
     data = _read_pdf(pdf, record)
     try:
-        regions = [(page, col, raw, _language(raw)) for page, col, raw in _extract_regions(data, ocr=ocr)]
+        extracted = (
+            _extract_regions(data, ocr=True, ocr_language=ocr_language)
+            if ocr
+            else _extract_regions(data, ocr=False)
+        )
+        regions = []
+        region_reports = []
+        for page, col, value in extracted:
+            raw = "" if isinstance(value, _Unread) else value
+            lang = _language(raw)
+            reason = None
+            if ocr:
+                if isinstance(value, _Unread):
+                    reason = value.reason
+                elif not raw.strip():
+                    reason = "ocr_no_text"
+                elif lang == "unresolved":
+                    reason = "ocr_language_unresolved"
+                elif lang == "hi" and ocr_language == "eng":
+                    reason = "ocr_language_not_requested"
+                if reason is not None:
+                    lang = "unresolved"
+            regions.append((page, col, raw, lang))
+            region = {"page": page, "column": col, "language": lang, "text": raw}
+            if ocr:
+                region["ocr_status"] = "unprocessed" if reason else "processed"
+                if reason:
+                    region["reason"] = reason
+            region_reports.append(region)
     except LocalBookletError:
         raise
     except Exception as exc:
@@ -411,29 +539,37 @@ def prepare_local_booklet(
     expected = EXPECTED_COUNTS[("prelims", paper)]
     languages = {}
     for language in ("en", "hi"):
-        candidates = _cut_candidates(regions, language, expected)
-        slots = [_slot(n, candidates.get(n, [])) for n in range(1, expected + 1)]
+        language_disabled = ocr and ocr_language == "eng" and language == "hi"
+        candidates = {} if language_disabled else _cut_candidates(regions, language, expected, strict_ocr=ocr)
+        slots = [_slot(n, candidates.get(n, []), strict_ocr=ocr) for n in range(1, expected + 1)]
+        if language_disabled:
+            for slot in slots:
+                slot["reasons"] = ["ocr_language_not_requested"]
         counts = Counter(slot["status"] for slot in slots)
+        absent = "unprocessed" if ocr else "missing"
         languages[language] = {
             "coverage": {
                 "expected": expected,
                 "draft": counts["draft"],
                 "failed": counts["failed"],
-                "missing": counts["missing"],
+                absent: counts[absent],
                 "verified": 0,
             },
             "slots": slots,
         }
+    method = "pdf_text_layer"
+    if ocr:
+        method = "local_ocr_eng" if ocr_language == "eng" else "local_ocr_eng_hin"
     result = {
-        "schema_version": 1,
-        "status": "private_draft_review_only",
+        "schema_version": 2 if ocr else 1,
+        "status": "private_ocr_preview_only" if ocr else "private_draft_review_only",
         "source": {
             "year": year,
             "paper": paper,
             "url": record.url,
             "sha256": record.sha256,
             "size": len(data),
-            "method": "local_ocr_eng_hin" if ocr else "pdf_text_layer",
+            "method": method,
         },
         "diagnostics": {
             "regions": len(regions),
@@ -442,10 +578,19 @@ def prepare_local_booklet(
             ),
             "blank": sum(not raw.strip() for _page, _col, raw, _lang in regions),
         },
-        "regions": [
-            {"page": page, "column": col, "language": lang, "text": raw} for page, col, raw, lang in regions
-        ],
+        "regions": region_reports,
         "languages": languages,
     }
-    _write_review(output, result)
+    if ocr:
+        reasons = Counter(region["reason"] for region in region_reports if "reason" in region)
+        unread = sum(reasons.values())
+        result["diagnostics"] = {
+            "regions": len(region_reports),
+            "ocr_processed": len(region_reports) - unread,
+            "ocr_unprocessed": unread,
+            "reasons": dict(sorted(reasons.items())),
+        }
+        _write_review(output, result, filename="ocr-preview.json")
+    else:
+        _write_review(output, result)
     return result

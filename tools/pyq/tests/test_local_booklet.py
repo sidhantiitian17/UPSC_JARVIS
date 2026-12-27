@@ -7,6 +7,7 @@ import json
 
 import pytest
 from conftest import write_pdf, write_two_column_pdf
+
 from pyq import local_booklet as local
 from pyq.manifest import SourceRecord
 from pyq.ocr_layout import is_english_page
@@ -286,3 +287,170 @@ def test_rejects_implicit_windows_network_booklet_input(tmp_path):
             paper="gs-paper-1",
             authorized=True,
         )
+
+def _ocr_lines(monkeypatch, pages):
+    """Stub only raster OCR, leaving source pin, coverage, parser and export real."""
+    monkeypatch.setattr(local, "find_tesseract", lambda: "synthetic-ocr")
+    monkeypatch.setattr(
+        local.subprocess, "run",
+        lambda args, **kw: local.subprocess.CompletedProcess(args, 0, "langs:\neng\nhin\n"),
+    )
+    visit = iter(pages)
+    monkeypatch.setattr(local, "_ocr_parts", lambda *args, **kwargs: next(visit))
+
+
+def test_english_ocr_preview_cites_two_columns_and_requires_printed_next_boundary(tmp_path, monkeypatch):
+    pdf = write_pdf(tmp_path / "synthetic.pdf", [[""], [""]])
+    source = pin(monkeypatch, pdf)
+    _ocr_lines(monkeypatch, [
+        ["1. Which fictional sample is correct?\n(a) Copper\n(b) Silver",
+         "(c) Tin\n(d) Zinc\n\n2. What belongs to the next example?\n(a) One"],
+        ["(b) Two\n(c) Three\n(d) Four\n\n3. Which item is last?\n(a) Front\n(b) Back\n(c) Top\n(d) Bottom"],
+    ])
+    out = tmp_path / "private-review"
+    report = prepare(pdf, out, ocr=True, ocr_language="eng")
+    assert report["schema_version"] == 2
+    assert report["status"] == "private_ocr_preview_only"
+    assert report["source"]["method"] == "local_ocr_eng"
+    assert report["source"]["sha256"] == source.sha256
+    assert not (out / "review.json").exists()
+    assert json.loads((out / "ocr-preview.json").read_text(encoding="utf-8")) == report
+    english = report["languages"]["en"]
+    first, second, third, fourth = english["slots"][:4]
+    assert first["source"] == [{"page": 1, "column": 1}, {"page": 1, "column": 2}]
+    assert second["source"] == [{"page": 1, "column": 2}, {"page": 2, "column": 1}]
+    assert first["options"]["d"] == "Zinc" and second["options"]["d"] == "Four"
+    assert third["status"] == "failed" and "ocr_boundary_unproven" in third["reasons"]
+    assert fourth["status"] == "unprocessed"
+    assert english["coverage"] == {"expected": 100, "draft": 2, "failed": 1, "unprocessed": 97, "verified": 0}
+    assert report["languages"]["hi"]["coverage"]["unprocessed"] == 100
+    assert report["languages"]["hi"]["slots"][0]["reasons"] == ["ocr_language_not_requested"]
+
+
+@pytest.mark.parametrize("gap", ["", "~~~~~^\\___", "यह एक काल्पनिक दस्तावेज़ का हिस्सा है"])
+def test_ocr_never_stitches_a_fragment_across_an_unread_region(tmp_path, monkeypatch, gap):
+    pdf = write_pdf(tmp_path / "synthetic.pdf", [[""], [""]])
+    pin(monkeypatch, pdf)
+    _ocr_lines(monkeypatch, [
+        ["1. Which fictional item is correct?\n(a) One", gap],
+        [(
+            "(b) Two\n(c) Three\n(d) Four\n\n2. Another question?\n(a) One\n(b) Two\n(c) Three\n(d) Four"
+            "\n\n3. Final marker?"
+        )],
+    ])
+    report = prepare(pdf, tmp_path / "preview", ocr=True, ocr_language="eng")
+    first, second = report["languages"]["en"]["slots"][:2]
+    assert first["status"] == "failed"
+    assert first["options"] == {}
+    assert first["source"] == [{"page": 1, "column": 1}]
+    assert second["status"] == "draft"
+    assert report["regions"][1]["ocr_status"] == "unprocessed"
+
+
+def test_boundaries_and_option_labels_are_not_inferred(tmp_path, monkeypatch):
+    pdf = write_pdf(tmp_path / "synthetic.pdf", [[""]])
+    pin(monkeypatch, pdf)
+    _ocr_lines(monkeypatch, [[(
+        "1. First example?\n(a) A\n(b) B\n(c) C\n(d) D\n\n"
+        "3. Third example?\n(a) A\n(c) C\n(b) B\n(d) D\n\n"
+        "4. Fourth example?\n(a) A\n(b) B\n(c) C\n(d) D\n\n"
+        "4. Duplicate?\n(a) A\n(b) B\n(c) C\n(d) D\n\n"
+        "5. Fifth example?\n(a) A\n(b) B\n(c) C\n(d)\n\n6. Sixth example?"
+    )]])
+    report = prepare(pdf, tmp_path / "preview", ocr=True, ocr_language="eng")
+    first, second, third, fourth, fifth = report["languages"]["en"]["slots"][:5]
+    assert first["reasons"] == ["ocr_boundary_unproven"]
+    assert second["status"] == "unprocessed"
+    assert "option_order_or_count" in third["reasons"]
+    assert fourth["reasons"] == ["duplicate_printed_number"]
+    assert "empty_option" in fifth["reasons"]
+
+
+def test_ocr_timeout_marks_only_the_region_and_does_not_log_command(tmp_path, monkeypatch):
+    from PIL import Image
+
+    class RasterPage:
+        width = 320
+        height = 200
+
+        def to_image(self, *, resolution):
+            assert resolution == local.OCR_DPI
+            return type("RenderedPage", (), {"original": Image.new("RGB", (400, 250), "white")})()
+
+    monkeypatch.setattr(local, "find_gutter", lambda image: 200)
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise local.subprocess.TimeoutExpired(args, 1)
+        return local.subprocess.CompletedProcess(args, 0, "test TSV")
+
+    monkeypatch.setattr(local.subprocess, "run", run)
+    monkeypatch.setattr(local, "tsv_to_text", lambda tsv: "A fictional continuation")
+    parts = local._ocr_parts(RasterPage(), "synthetic-ocr", "eng", local.monotonic() + 60)
+    assert len(calls) == 2 and all(args[4] == "eng" for args in calls)
+    assert parts[0].reason == "ocr_timeout"
+    assert parts[1] == "A fictional continuation"
+
+
+
+def test_real_ocr_uses_gutter_order_on_invented_image_only_booklet(tmp_path, monkeypatch):
+    from pyq.extract import ExtractError
+
+    try:
+        exe = local.find_tesseract()
+        langs = local.subprocess.run(
+            [exe, "--list-langs"], capture_output=True, check=True, encoding="utf-8", timeout=15,
+        ).stdout.splitlines()
+    except (ExtractError, OSError, local.subprocess.SubprocessError):
+        pytest.skip("existing local Tesseract unavailable")
+    if "eng" not in {lang.strip() for lang in langs}:
+        pytest.skip("existing local Tesseract English data unavailable")
+
+    # High-contrast invented type does not require bundled font files or
+    # repairing OCR punctuation heuristically. Rasterize before the tool sees it.
+    from reportlab.pdfgen import canvas
+
+    vector = tmp_path / "invented-vector.pdf"
+    c = canvas.Canvas(str(vector), pagesize=(612, 585))
+    c.setFont("Courier-Bold", 14)
+    for x, start in [(36, 1), (340, 3)]:
+        y = 490
+        for line in block(start, stem="Which sample is a metal?") + [
+            "", *block(start + 1, stem="Which metal is lighter?"),
+        ]:
+            c.drawString(x, y, line)
+            y -= 23
+    c.save()
+    pdf = tmp_path / "invented-image-only.pdf"
+    with local.pdfplumber.open(vector) as doc:
+        bitmap = doc.pages[0].to_image(resolution=300).original.convert("RGB")
+        bitmap.save(pdf, resolution=300)
+    with local.pdfplumber.open(pdf) as doc:
+        assert not doc.pages[0].extract_text()
+    pin(monkeypatch, pdf)
+
+    report = prepare(pdf, tmp_path / "ocr-review", ocr=True, ocr_language="eng")
+    one, two, three, four = report["languages"]["en"]["slots"][:4]
+    assert [one["status"], two["status"], three["status"], four["status"]] == [
+        "draft", "draft", "draft", "failed",
+    ]
+    assert one["source"] == [{"page": 1, "column": 1}]
+    assert three["source"] == [{"page": 1, "column": 2}]
+    assert two["closing_anchor"] == {"number": 3, "page": 1, "column": 2}
+    assert one["options"]["d"].casefold() == "zinc"
+    assert report["diagnostics"] == {
+        "regions": 2, "ocr_processed": 2, "ocr_unprocessed": 0, "reasons": {},
+    }
+
+
+def test_gutter_never_cuts_through_one_dark_pixel_in_a_tall_page():
+    from PIL import Image
+
+    raster = Image.new("L", (400, 1200), "white")
+    raster.putpixel((200, 600), 0)
+    seam = local._confirm_gutter(raster)
+    assert seam is not None
+    assert seam != 200
+    assert raster.crop((seam, 0, seam + 1, raster.height)).getextrema() == (255, 255)

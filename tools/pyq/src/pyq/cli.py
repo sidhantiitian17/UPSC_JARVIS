@@ -70,15 +70,21 @@ def cmd_review(a) -> int:
 
 def cmd_review_local_booklet(a) -> int:
     report = prepare_local_booklet(
-        a.pdf, a.review_dir, year=a.year, paper=a.paper, authorized=a.authorized_local_copy, ocr=a.ocr,
+        a.pdf, a.review_dir, year=a.year, paper=a.paper, authorized=a.authorized_local_copy,
+        ocr=a.ocr or a.ocr_english, ocr_language="eng" if a.ocr_english else "eng+hin",
     )
     print("Private local review prepared. Nothing was imported, scored, or verified.")
+    ocr_preview = report["schema_version"] == 2
+    absent = "unprocessed" if ocr_preview else "missing"
     for language, paper in report["languages"].items():
         c = paper["coverage"]
-        print(f"{language}: {c['draft']} draft, {c['failed']} failed, {c['missing']} missing, "
+        print(f"{language}: {c['draft']} draft, {c['failed']} failed, {c[absent]} {absent}, "
               f"{c['verified']} verified ({c['expected']} expected)")
     d = report["diagnostics"]
-    print(f"Regions: {d['nonblank_unresolved']} unresolved, {d['blank']} blank. See review.json.")
+    if ocr_preview:
+        print(f"Regions: {d['ocr_unprocessed']} unprocessed. See ocr-preview.json for manual comparison only.")
+    else:
+        print(f"Regions: {d['nonblank_unresolved']} unresolved, {d['blank']} blank. See review.json.")
     return 0
 
 
@@ -171,7 +177,11 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--paper", choices=["gs-paper-1", "csat"], required=True)
     sp.add_argument("--review-dir", type=Path, required=True, help="New private directory outside any git checkout")
     sp.add_argument("--authorized-local-copy", action="store_true", help="Confirm local processing is authorized")
-    sp.add_argument("--ocr", action="store_true", help="OCR locally with installed English and Hindi Tesseract data")
+    ocr_mode = sp.add_mutually_exclusive_group()
+    ocr_mode.add_argument("--ocr", action="store_true", help="Preview locally with installed English and Hindi OCR")
+    ocr_mode.add_argument(
+        "--ocr-english", action="store_true", help="Preview English only with installed English OCR",
+    )
     sp.set_defaults(fn=cmd_review_local_booklet)
     sp = sub.add_parser("verify")
     sp.add_argument("ids", nargs="+")
