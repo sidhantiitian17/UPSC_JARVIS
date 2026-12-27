@@ -74,10 +74,10 @@ export function OwnPlansCard(): React.JSX.Element {
       try {
         setPlans((await api<Plans>('POST', `/agent/plans/${plan.id}/check`)).plans)
       } catch (e) {
-        await load() // an earlier pass is gone as well
+        await load() // an earlier test counts no more, and the plan is off
         throw e
       }
-      return `${plan.program} passed the safety check. You can choose it now.`
+      return `The lock test is done. ${plan.program} stays off until you switch it on.`
     })
 
   return (
@@ -110,26 +110,47 @@ export function OwnPlansCard(): React.JSX.Element {
   )
 }
 
-/** Only for a program that works as an agent of its own. Nothing is sent to it before this has passed. */
-function SafetyCheck({
+/** Only for a program that works as an agent of its own. It is off until the owner switches it on here. */
+function LockTest({
   plan,
   busy,
-  run
+  run,
+  turn
 }: {
   plan: Plan
   busy: boolean
   run: () => void
+  turn: (on: boolean) => void
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
       <p>
         {plan.checked
-          ? `Safety check passed. It is needed again after ${plan.program} updates.`
-          : `${plan.program} has its own tools for files and commands. This app locks them, so that it can use only this app’s actions. The check asks ${plan.program} to read and write files made for this check, inside and outside its empty folder, and to run a command. It passes only if every try is blocked. It uses a little of your plan and sends no study data.`}
+          ? `Lock test done: ${plan.program} tried its own tools, and each try was blocked. The test is needed again after ${plan.program} updates.`
+          : `${plan.program} has its own tools for files and commands. This app locks them, so that it should use only this app’s actions. The lock test asks ${plan.program} to read and write files made for the test, inside and outside its empty folder, and to run a command. It uses a little of your plan and sends no study data.`}
       </p>
       <Button className="self-start" disabled={busy} onClick={run}>
-        {plan.checked ? 'Run the safety check again' : 'Run the safety check'}
+        {plan.checked ? 'Run the lock test again' : 'Run the lock test'}
       </Button>
+      {plan.checked && (
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={plan.on}
+            disabled={busy}
+            onChange={(event) => turn(event.target.checked)}
+          />
+          <span className="flex flex-col gap-1">
+            <span className="font-medium">Use {plan.program} in this app</span>
+            <span>
+              This app cannot see every file {plan.program} reads. It works in an empty folder, but
+              it runs with your rights on this PC. If it opens a file without reporting it, this app
+              does not notice, and what it read may go to {plan.company}.
+            </span>
+          </span>
+        </label>
+      )}
     </div>
   )
 }
@@ -221,7 +242,14 @@ function PlanRow({
           <p className="break-all text-muted">{plan.path}</p>
           {plan.problem && <p>{plan.problem}</p>}
           {plan.agent ? (
-            plan.login === 'plan' && <SafetyCheck plan={plan} busy={busy} run={runCheck} />
+            plan.login === 'plan' && (
+              <LockTest
+                plan={plan}
+                busy={busy}
+                run={runCheck}
+                turn={(on) => change('PUT', `${plan.id}/on`, { on })}
+              />
+            )
           ) : (
             <form
               className="flex flex-wrap items-end gap-2"

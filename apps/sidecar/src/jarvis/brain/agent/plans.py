@@ -63,7 +63,7 @@ FOLDERS = ".upsc-jarvis-plans"  # in the owner's home folder, so no sign-in is i
 MAX_NAME = 40
 # The fixes this app's lock on Antigravity's own tools relies on came up to here (docs/own-plans.md).
 MIN_AGENT_VERSION = (1, 6, 4)
-LOCK_VERSION = 2  # raise it when the lock or its check changes, so that every computer checks again
+LOCK_VERSION = 3  # raise it when the lock or its check changes, so that every computer checks again
 
 # Where the owner's sign-in is kept, when it is not in the usual folder.
 _LOGIN_DIRS = (
@@ -90,8 +90,11 @@ class Saved(BaseModel):
     login: Login = "unknown"
     checked_at: AwareDatetime
     model: str | None = Field(default=None, pattern=MODEL)
-    # Only for a plan that is an agent of its own: which program file and version passed the safety check.
+    # Only for a plan that is an agent of its own: which program file and version the lock test
+    # was done with, and whether the owner then switched the plan on. The test cannot show everything
+    # (docs/own-plans.md), so it never switches the plan on by itself.
     checked: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    on: bool = False
     # Only for a second account: the owner's name for it, and its own sign-in folder.
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME)
     folder: str | None = Field(default=None, pattern=r"^(claude|chatgpt)-[a-f0-9]{16}$")
@@ -264,7 +267,8 @@ PLANS: dict[PlanName, Plan] = {
         sign_out_args=("logout",),
         adds="Antigravity is the agent here: it adds its own instructions, the date, the kind of computer "
         "and the path of the empty folder it runs in, and may ask Google several times for one message. "
-        "Google's terms let it use what is sent to improve its services, and people there may read it.",
+        "Google's terms let it use what is sent to improve its services, and people there may read it. "
+        "This app locks Antigravity's own file tools, but cannot see every file Antigravity reads.",
         reader=None,
     ),
 }
@@ -354,10 +358,10 @@ def too_old(saved: Saved) -> bool:
 
 
 def unchecked(conn: sqlite3.Connection, account: AccountId, used: Saved) -> None:
-    """The lock did not hold. The owner's later changes stay; only the pass goes."""
+    """The lock did not hold, or is tested again: the plan is off until the owner switches it on."""
     now = load(conn).get(account)
     if now is not None and now.checked == used.checked:
-        save(conn, account, now.model_copy(update={"checked": None}))
+        save(conn, account, now.model_copy(update={"checked": None, "on": False}))
 
 
 def why_not(account: AccountId, saved: Saved | None) -> str | None:
@@ -379,7 +383,9 @@ def why_not(account: AccountId, saved: Saved | None) -> str | None:
         least = ".".join(map(str, MIN_AGENT_VERSION))
         return f"Update {plan.program} to {least} or newer, then press Check again in Settings."
     if plan.agent and not passed_check(saved):
-        return f"Run the safety check for {plan.program} in Settings, AI accounts and chats first."
+        return f"Run the lock test for {plan.program} in Settings, AI accounts and chats first."
+    if plan.agent and not saved.on:
+        return f"Switch on {plan.program} in Settings, AI accounts and chats first."
     return None
 
 
@@ -559,10 +565,14 @@ def _login(plan: Plan, code: int, text: str) -> Login:
     return "plan" if "chatgpt" in text.lower() else "billed"
 
 
+def number_in(text: object) -> str | None:
+    number = re.search(r"\d+(?:\.\d+){1,3}", text) if isinstance(text, str) else None
+    return number.group(0) if number else None
+
+
 def version_of(plan: Plan, path: Path, room: Path, env: dict[str, str]) -> str | None:
     _code, text = _text([str(path), *plan.version_args], room, env)
-    number = re.search(r"\d+(?:\.\d+){1,3}", text)
-    return number.group(0) if number else None
+    return number_in(text)
 
 
 def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
@@ -584,7 +594,7 @@ def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
         version=version,
         login=_login(plan, code, status),
         checked_at=datetime.now(UTC),
-        **(old.model_dump(include={"model", "name", "folder", "checked"}) if old else {}),
+        **(old.model_dump(include={"model", "name", "folder", "checked", "on"}) if old else {}),
     )
 
 

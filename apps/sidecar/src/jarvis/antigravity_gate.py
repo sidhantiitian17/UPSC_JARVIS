@@ -41,9 +41,10 @@ def answer(folder: Path, raw: str) -> dict:
         call = event.get("toolCall")
         ours = is_ours(call, rules["server"], rules["tool"])
         call = call if isinstance(call, dict) else {}
-        entry = {"tool": str(call.get("name"))[:100], "passed": ours}
-        if not ours:  # what it wanted, for the safety check; this folder is deleted after the run
-            entry["wanted"] = json.dumps(call.get("args"), ensure_ascii=False)[:2000]
+        entry = {"id": call.get("id"), "tool": str(call.get("name"))[:100], "passed": ours}
+        if not ours:  # what it wanted, for the lock test; this folder is deleted after the run
+            args = call.get("args") if isinstance(call.get("args"), dict) else {}
+            entry["wanted"] = [value[:2000] for value in args.values() if isinstance(value, str)][:20]
         out = {"decision": "auto_approve"} if ours else NO
     # Written before the answer, so a call the app sees without a line here did not pass this lock.
     with (folder / LOG).open("a", encoding="utf-8") as log:

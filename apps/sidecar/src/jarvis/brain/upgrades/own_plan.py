@@ -224,7 +224,7 @@ def _ask(
             plans.unchecked(state.conn, route.engine, own)
     if kind == "updated":
         raise RunError(
-            f"{plan.program} was updated, so it needs a new safety check in Settings first. "
+            f"{plan.program} is not the version that was tested, so it needs a new lock test in Settings. "
             "Nothing was changed."
         )
     if kind == "unsafe":

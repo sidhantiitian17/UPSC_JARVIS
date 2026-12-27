@@ -27,6 +27,10 @@ class PlanModelIn(In):
     model: str | None = Field(pattern=plans.MODEL, description="null is the plan's usual model")
 
 
+class PlanOnIn(In):
+    on: bool
+
+
 class SecondAccountIn(In):
     name: str = Field(min_length=1, max_length=200, description="The owner's own name for it")
 
@@ -45,8 +49,9 @@ class OwnPlanOut(BaseModel):
     model: str | None
     problem: str | None = Field(description="Why it cannot answer yet")
     can_add_second: bool
-    agent: bool = Field(description="true when it works as an agent of its own and needs a safety check")
-    checked: bool = Field(description="The program now at that place passed the safety check")
+    agent: bool = Field(description="true when it works as an agent of its own and needs a lock test")
+    checked: bool = Field(description="The lock test was done with the program now at that place")
+    on: bool = Field(description="The owner switched it on after the lock test")
     install_page: str
     sign_in_command: str
     sign_out_command: str
@@ -148,15 +153,16 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/{account}/check", response_model=OwnPlansOut)
     def check_own_plan(account: AccountId) -> OwnPlansOut:
-        """The owner's tap: one request of the plan, with no study data, that must find its tools blocked."""
+        """The owner's tap: one request of the plan, with no study data, that must find its tools blocked.
+        It shows that the lock works for what was tried, and leaves the plan off."""
         may_start()
         if not plan_of(account).agent:
-            raise HTTPException(409, "This plan needs no safety check.")
+            raise HTTPException(409, "This plan needs no lock test.")
         with alone():
             saved = chosen(account)
             if saved.login != "plan" or plans.too_old(saved):
                 raise plans.PlanError(plans.why_not(account, saved) or "")
-            with state.lock:  # an earlier pass counts no more while this one is open
+            with state.lock:  # an earlier test counts no more while this one is open
                 plans.unchecked(state.conn, account, saved)
             passed = antigravity.check(saved, stopped=lambda: blocked() is not None)
             with state.lock:
@@ -164,6 +170,19 @@ def build_router(state: AppState) -> APIRouter:
                 if now is None or now.path != saved.path:
                     raise plans.PlanError("The program was changed during the check. Run it again.")
                 plans.save(state.conn, account, now.model_copy(update={"checked": passed}))
+        return listed()
+
+    @router.put("/{account}/on", response_model=OwnPlansOut)
+    def switch_own_plan(account: AccountId, body: PlanOnIn) -> OwnPlansOut:
+        """The owner's own switch, beside the text about what this app cannot see."""
+        allowed()
+        if not plan_of(account).agent:
+            raise HTTPException(409, "This plan needs no switch.")
+        with state.lock:
+            saved = chosen(account)
+            if body.on and not plans.passed_check(saved):
+                raise HTTPException(409, f"Run the lock test for {plan_of(account).program} first.")
+            plans.save(state.conn, account, saved.model_copy(update={"on": body.on}))
         return listed()
 
     @router.post("/{account}/sign-in", response_model=OwnPlanSignInOut)
@@ -226,6 +245,7 @@ def _out(account: AccountId, every: dict[AccountId, Saved]) -> OwnPlanOut:
         and f"{account}-2" not in every,
         agent=plan.agent,
         checked=saved is not None and plan.agent and plans.passed_check(saved),
+        on=saved is not None and plan.agent and saved.on and plans.passed_check(saved),
         install_page=plan.install_page,
         sign_in_command=plans.command(plan, plan.sign_in_args, saved),
         sign_out_command=plans.command(plan, plan.sign_out_args, saved),

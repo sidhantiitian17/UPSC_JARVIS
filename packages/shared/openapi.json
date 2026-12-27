@@ -22767,7 +22767,7 @@
       "OwnPlanOut": {
         "properties": {
           "agent": {
-            "description": "true when it works as an agent of its own and needs a safety check",
+            "description": "true when it works as an agent of its own and needs a lock test",
             "title": "Agent",
             "type": "boolean"
           },
@@ -22776,7 +22776,7 @@
             "type": "boolean"
           },
           "checked": {
-            "description": "The program now at that place passed the safety check",
+            "description": "The lock test was done with the program now at that place",
             "title": "Checked",
             "type": "boolean"
           },
@@ -22856,6 +22856,11 @@
             "description": "The owner's name for a second account; null for the first",
             "title": "Name"
           },
+          "on": {
+            "description": "The owner switched it on after the lock test",
+            "title": "On",
+            "type": "boolean"
+          },
           "path": {
             "anyOf": [
               {
@@ -22924,6 +22929,7 @@
           "can_add_second",
           "agent",
           "checked",
+          "on",
           "install_page",
           "sign_in_command",
           "sign_out_command"
@@ -24829,6 +24835,20 @@
           "model"
         ],
         "title": "PlanModelIn",
+        "type": "object"
+      },
+      "PlanOnIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "PlanOnIn",
         "type": "object"
       },
       "PlanOut": {
@@ -44999,7 +45019,7 @@
     },
     "/agent/plans/{account}/check": {
       "post": {
-        "description": "The owner's tap: one request of the plan, with no study data, that must find its tools blocked.",
+        "description": "The owner's tap: one request of the plan, with no study data, that must find its tools blocked.\nIt shows that the lock works for what was tried, and leaves the plan off.",
         "operationId": "check_own_plan_agent_plans__account__check_post",
         "parameters": [
           {
@@ -45161,6 +45181,66 @@
           }
         },
         "summary": "Choose Own Plan Model",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{account}/on": {
+      "put": {
+        "description": "The owner's own switch, beside the text about what this app cannot see.",
+        "operationId": "switch_own_plan_agent_plans__account__on_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2",
+                "google"
+              ],
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanOnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Own Plan",
         "tags": [
           "agent"
         ]

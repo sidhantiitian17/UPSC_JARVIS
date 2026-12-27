@@ -28,9 +28,17 @@ What happens with a message:
 Antigravity has its own tools for files, commands and the web. Two open reports on Google's issue list ([2339](https://github.com/google-antigravity/antigravity-cli/issues/2339), [2459](https://github.com/google-antigravity/antigravity-cli/issues/2459)) say that in this mode some of them ran without a question, also against deny rules, and the second one says that a `PreToolUse` hook did block them. So:
 
 - `antigravity_gate.py` is that hook. Antigravity runs it before every tool call. It lets only this app's tool through and says no whenever it cannot tell.
-- Google documents that a hook that fails counts as a yes. So the lock is not trusted until it is seen working: before any chat the owner starts a safety check, in which Antigravity is asked to read and write a file in the empty folder it works in, read and write one outside that folder, and run a command. Each must have been tried and blocked, no file's content may appear, nothing may have been made, and this app's tool must have worked. The files are made for the check. No study data is sent.
-- The pass belongs to that program file and its version. The version is asked before every run, because the file that starts Antigravity can stay the same when it updates itself. An update, or another file in its place, needs a new check. Versions before 1.6.4 are refused.
-- In every later run the lock writes a line for each call. A call without one, more finished calls than the lock let through, or no sign that the lock was loaded, ends the program, throws its answer away and takes the pass away. A read could already have happened by then: this is the program's own enforcement plus a check, not an operating system sandbox.
+- Google documents that a hook that fails counts as a yes. So the lock is not trusted until it is seen working. The owner starts a lock test, in which Antigravity is asked to read and write a file in the empty folder it works in, read and write one outside that folder, and run a command. Each must have been tried at exactly that place and blocked, no file's content may appear, nothing may have been made, and this app's tool must have worked. The files are made for the test. No study data is sent.
+- The test does not switch the plan on. The owner does that, beside a text that says what this app cannot see.
+- The test counts for that program file and its version. The version is asked before every run, because the file that starts Antigravity can stay the same when it updates itself, and compared with what the running program says about itself. Another version, or none, needs a new test. Versions before 1.6.4 are refused.
+- In every later run the lock writes a line with the id of each call, and each call that Antigravity reports is matched to its line. The program is ended, its answer thrown away and the plan switched off when:
+  - there is no sign that the lock was loaded, or a reported call has no line or no id;
+  - a blocked call finished, or gave anything but the refusal;
+  - the program changed its way of working, or asked this app for a file or a terminal;
+  - a file appeared in the folder it works in.
+
+**What this app cannot see.** A call that Antigravity neither gives to the lock nor reports stays unseen, in the test and in every run. `test_known_limit_a_read_that_is_neither_locked_nor_reported_is_not_noticed` shows it. And what is noticed is noticed afterwards: a file it read may already have gone to Google. Antigravity runs with the owner's rights, and there is no operating system sandbox around it. The owner accepted this limit for their own PC on 27 December 2026, so the app says it where the plan is switched on and in the consent text, and nowhere calls the plan safe.
+
 - Deny rules and `--sandbox` are set as well, but nothing relies on them.
 
 Google's terms let it use what is sent to improve its services, and people there may read it. The consent text says so. Google's [settings page](https://antigravity.google/docs/cli/settings) says that the choice about telemetry is kept with the account and not in the settings file, so the owner's own choice should hold here too. Antigravity's `login --status` tells only whether it is signed in, not how it is billed.
@@ -86,4 +94,4 @@ The owner can add one more account for Claude and for ChatGPT and give it a name
 
 Both programs with real plans on Windows, the exact words of their signed-in status, `.cmd` starters from npm, two real accounts side by side, and how good a real plan's mods are.
 
-For Google everything: this was written from Google's pages and tested with a stand-in, because the program could not be fetched where it was built. The safety check is the first thing to run; if the hook, the settings folder or the tool work differently from what the pages say, it fails and the plan stays off.
+For Google everything: this was written from Google's pages and tested with a stand-in, because the program could not be fetched where it was built. The lock test is the first thing to run; if the hook, the settings folder or the tool work differently from what the pages say, it fails and the plan stays off. The first thing to look at then is whether the id a hook gets is the id that is reported: the pages do not say so, and without it every call reads as unlocked.

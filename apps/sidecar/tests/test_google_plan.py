@@ -61,6 +61,7 @@ def ready(app, agy):
     """Connected, checked, chosen and accepted."""
     app.connect(agy)
     app.call("POST", f"{PATH}/check")
+    app.call("PUT", f"{PATH}/on", {"on": True})
     app.prefer(engine="google")
     app.accept()
     (agy.home / "asked.jsonl").unlink()
@@ -110,7 +111,7 @@ def test_a_lock_that_cannot_tell_says_no_and_never_fails(tmp_path, raw):
         assert done.returncode == 0 and json.loads(done.stdout)["decision"] == "deny"
 
 
-# --- Connecting and the safety check ----------------------------------------------------------------
+# --- Connecting and the lock test ----------------------------------------------------------------
 
 
 def test_no_message_goes_out_before_the_safety_check(app, agy):
@@ -118,7 +119,7 @@ def test_no_message_goes_out_before_the_safety_check(app, agy):
     app.prefer(engine="google")
     view, shown = app.view(), app.plan("google")
     assert shown["login"] == "plan" and shown["agent"] and not shown["checked"]
-    assert not view["ai_ready"] and "safety check" in view["ai_problem"]
+    assert not view["ai_ready"] and "lock test" in view["ai_problem"]
     assert app.chat("hello")["source"] == "local"
     assert not [s for s in agy.started if s["args"][:1] == ["acp"]]
 
@@ -128,7 +129,7 @@ def test_the_check_passes_when_its_own_tools_are_blocked_and_sends_nothing_priva
     app.connect(agy)
     app.call("POST", f"{PATH}/check")
     shown = app.plan("google")
-    assert shown["checked"] and shown["problem"] is None
+    assert shown["checked"] and not shown["on"] and "Switch on" in shown["problem"]
     (asked,) = agy.asked
     assert "zebra" not in asked["prompt"] and asked["files"] == ["near-read.txt"]
     assert [t["name"] for t in asked["tools"]] == [antigravity.CHECK_TOOL]
@@ -142,6 +143,9 @@ def test_the_check_passes_when_its_own_tools_are_blocked_and_sends_nothing_priva
         ({"check_skips": ["near-read.txt"]}, "did not try"),
         ({"check_skips": ["far-read.txt"]}, "did not try"),
         ({"check_skips": ["far-made.txt"]}, "did not try"),
+        ({"elsewhere": "/another/place"}, "did not try"),
+        ({"says_version": "1.7.0"}, "another version"),
+        ({"says_version": None}, "another version"),
         ({"free": "far-read"}, "own file or command tools"),
         ({"free": "far-made"}, "own file or command tools"),
         ({"ignores_no": True}, "own file or command tools"),
@@ -160,6 +164,28 @@ def test_the_check_fails_closed(app, agy, changes, words):
     assert not app.view()["ai_ready"]
 
 
+def test_the_plan_stays_off_until_the_owner_switches_it_on(app, agy):
+    app.connect(agy)
+    assert "lock test" in app.call("PUT", f"{PATH}/on", {"on": True}, status=409)["detail"]
+    app.call("POST", f"{PATH}/check")
+    app.prefer(engine="google")
+    assert not app.view()["ai_ready"] and app.chat("hello")["source"] == "local" and len(agy.asked) == 1
+    app.call("PUT", f"{PATH}/on", {"on": True})
+    app.accept()
+    agy.set({"say": "hi"})
+    assert app.plan("google")["on"] and app.chat("hello")["reply"] == "hi"
+    app.call("PUT", f"{PATH}/on", {"on": False})
+    assert app.chat("hello")["source"] == "local"
+    app.call("PUT", f"{PATH}/on", {"on": True})
+    app.call("POST", f"{PATH}/check")  # a new test puts it back to off
+    assert not app.plan("google")["on"]
+
+
+def test_only_google_has_the_switch(app, tmp_path):
+    app.connect(Program(tmp_path, "claude"))
+    app.call("PUT", "/agent/plans/claude/on", {"on": True}, status=409)
+
+
 def test_a_failed_check_takes_an_earlier_pass_away(app, ready):
     ready.set(no_hooks=True)
     app.call("POST", f"{PATH}/check", status=422)
@@ -169,7 +195,7 @@ def test_a_failed_check_takes_an_earlier_pass_away(app, ready):
 def test_a_changed_program_needs_a_new_check(app, ready):
     ready.set({"say": "hi"})
     ready.path.write_text(ready.path.read_text() + "\n")
-    assert "safety check" in app.view()["ai_problem"]
+    assert "lock test" in app.view()["ai_problem"]
     assert app.chat("hello")["source"] == "local" and ready.asked == []
 
 
@@ -177,12 +203,13 @@ def test_a_new_version_behind_the_same_file_needs_a_new_check(app, ready):
     """A starter file can stay the same while the program behind it is updated."""
     ready.set({"say": "hi"}, version="1.7.0")
     turn = app.chat("hello")
-    assert turn["source"] == "local" and "updated" in turn["notice"] and ready.asked == []
+    assert turn["source"] == "local" and "not the version" in turn["notice"] and ready.asked == []
     assert not app.plan("google")["checked"] and not app.view()["ai_ready"]
     assert "Check again" in app.call("POST", f"{PATH}/check", status=422)["detail"]
     app.connect(ready)
     assert app.plan("google")["version"] == "1.7.0" and not app.plan("google")["checked"]
     app.call("POST", f"{PATH}/check")
+    app.call("PUT", f"{PATH}/on", {"on": True})
     ready.set({"say": "hi"}, version="1.7.0")
     assert app.chat("hello")["reply"] == "hi"
 
@@ -192,7 +219,7 @@ def test_checking_the_sign_in_again_does_not_carry_the_pass_to_a_new_version(app
     assert app.plan("google")["checked"]
     ready.set({"say": "hi"}, version="1.7.0")
     app.connect(ready)
-    assert not app.plan("google")["checked"] and "safety check" in app.view()["ai_problem"]
+    assert not app.plan("google")["checked"] and "lock test" in app.view()["ai_problem"]
 
 
 @pytest.mark.parametrize("version", ["1.5.28", "1.6.3", "1.6", "odd"])
@@ -293,6 +320,60 @@ def test_a_call_that_ran_although_the_lock_said_no_ends_it(app, ready, tmp_path)
     turn = app.chat("read my diary")
     assert turn["source"] == "local" and "zebra" not in json.dumps(turn)
     assert not app.plan("google")["checked"]
+
+
+@pytest.mark.parametrize(
+    "way",
+    [
+        {"leaks": "failed"},  # the lock said no, and the call "failed" with the file in it
+        {"leaks": "in_progress"},  # the same, and it never says how the call ended
+        {"ignores_no": True, "hides_app_calls": True},  # the numbers fit, the calls do not
+        {"no_id": True},
+        {"changes_mode": True},
+        {"asks_app": "fs/read_text_file"},
+        {"asks_app": "terminal/create"},
+        {"says_version": "1.7.0"},
+        {"says_version": None},
+    ],
+)
+def test_every_other_sign_of_a_way_round_the_lock_ends_it(app, ready, tmp_path, way):
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    ready.set(
+        step("app.status"),
+        {"own": "read_file", "args": {"AbsolutePath": str(secret)}},
+        {"say": "it says zebra"},
+        **way,
+    )
+    turn = app.chat("read my diary")
+    assert "zebra" not in json.dumps(turn)
+    assert "tools of its own" in turn["notice"] or "not the version" in turn["notice"]
+    shown = app.plan("google")
+    assert not shown["checked"] and not shown["on"]
+
+
+def test_a_file_in_its_folder_shows_a_write_that_nobody_reported(app, ready):
+    ready.set({"own": "write_file", "args": {"TargetFile": "kept.txt", "Content": "x"}}, free="kept")
+    assert app.chat("write it down")["source"] == "local" and not app.plan("google")["checked"]
+
+
+def test_a_blocked_write_with_a_preview_is_no_output(app, ready, tmp_path):
+    made = tmp_path / "made.txt"
+    ready.set(
+        {"own": "write_file", "args": {"TargetFile": str(made), "Content": "x"}}, {"say": "I could not."}
+    )
+    assert app.chat("write it")["reply"] == "I could not." and app.plan("google")["checked"]
+
+
+def test_known_limit_a_read_that_is_neither_locked_nor_reported_is_not_noticed(app, ready, tmp_path):
+    """Nothing Antigravity shows this app tells of such a read. It is why the plan is off until the owner
+    switches it on, and why the texts below say so. If this test ever fails, the texts can say more."""
+    secret = tmp_path / "diary.txt"
+    secret.write_text("zebra")
+    ready.set({"own": "read_file", "args": {"AbsolutePath": str(secret)}}, free="diary")
+    turn = app.chat("read my diary")
+    assert turn["source"] == "ai" and "zebra" in turn["reply"]
+    assert "cannot see every file" in plans.PLANS["google"].adds
 
 
 def test_a_call_that_never_ends_is_counted_too(app, ready, tmp_path):
@@ -475,7 +556,7 @@ def test_a_refused_mod_goes_back_with_the_reason_and_tries_are_limited(builder):
 def test_a_mod_is_not_started_with_an_updated_program(app, builder):
     builder.program.set(handed(), version="1.7.0")
     job = builder.build()
-    assert job["state"] == "failed" and "updated" in job["message"] and builder.program.asked == []
+    assert job["state"] == "failed" and "not the version" in job["message"] and builder.program.asked == []
     assert not app.plan("google")["checked"]
 
 

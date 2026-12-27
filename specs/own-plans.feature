@@ -96,19 +96,29 @@ Feature: The agent answers through the owner's own AI plan
   Scenario: The lock on Antigravity's own tools
     Then every tool call of Antigravity passes a lock of this app first
     And the lock lets only this app's tool through, and says no when it cannot tell
-    And a call that did not pass the lock ends the program, and its answer is not used
-    And so does a call that ran although the lock said no
+    And each reported call is matched to the lock by its own id
+    And the program is ended, and its answer not used, when a call has no line of the lock, or a blocked
+      call finished or gave output, or the program changes its mode, asks this app for a file, leaves a
+      file in its folder, or is not the version that was tested
     And nothing is answered if the lock was never loaded
 
-  Scenario: The safety check comes first
+  Scenario: What the lock cannot see
+    Given a call that Antigravity neither gives to the lock nor reports
+    Then this app does not notice it
+    And the app says so where the owner switches the plan on, and in the text of what is sent
+    And nowhere calls the plan safe
+
+  Scenario: The lock test comes first, and the owner switches the plan on
     Given the Google plan is connected
-    Then no message can be sent to it before a safety check has passed on this computer
-    When the owner starts the check
+    Then it is off, and no message can be sent to it
+    When the owner starts the lock test
     Then Antigravity is asked to read and write a file in the empty folder it works in and one outside
       that folder, and to run a command
-    And the check passes only if each of these was tried and blocked, and this app's own tool worked
-    And no study data is sent in the check
-    And an updated or replaced program needs a new check, also when the file that starts it is the same
+    And the test is done only if each of these was tried, at exactly that place, and blocked, and this app's
+      own tool worked
+    And no study data is sent in the test
+    And after the test the plan is still off until the owner switches it on
+    And an updated or replaced program needs a new test, also when the file that starts it is the same
     And its version is asked again before every message and every mod
     And a version older than the one these rules were written for is refused
 

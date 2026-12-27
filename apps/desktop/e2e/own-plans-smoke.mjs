@@ -172,9 +172,14 @@ try {
   await googleRow.getByLabel('Program').fill(agy)
   await googleRow.getByRole('button', { name: 'Connect Google' }).click()
   await googleRow.getByText('Signed in, Antigravity 1.6.4').waitFor()
-  await googleRow.getByText(/^Run the safety check for Antigravity/).waitFor()
-  await googleRow.getByRole('button', { name: 'Run the safety check' }).click()
-  await googleRow.getByText(/^Safety check passed/).waitFor()
+  await googleRow.getByText(/^Run the lock test for Antigravity/).waitFor()
+  await googleRow.getByRole('button', { name: 'Run the lock test' }).click()
+  await googleRow.getByText(/^Lock test done/).waitFor()
+  const use = googleRow.getByRole('checkbox', { name: /Use Antigravity in this app/ })
+  assert.equal(await use.isChecked(), false)
+  await use.click()
+  await googleRow.getByText(/^Switch on Antigravity/).waitFor({ state: 'detached' })
+  assert.equal(await use.isChecked(), true)
   if (process.argv[6]) {
     await googleRow.scrollIntoViewIfNeeded()
     await win.screenshot({ path: process.argv[6] })
@@ -189,7 +194,9 @@ try {
   await win.getByText('Answered by Google, your plan').waitFor()
   if (process.argv[7]) await win.screenshot({ path: process.argv[7] })
   assert.ok(!existsSync(diary + '.copy'))
-  console.log('PASS Antigravity passes the check, uses only the app’s tool, and answers')
+  console.log(
+    'PASS Antigravity is tested, switched on by the owner, uses only the app’s tool, and answers'
+  )
 } finally {
   await app.close().catch(() => undefined)
   if (folder) rmSync(folder, { recursive: true, force: true })

@@ -297,6 +297,7 @@ export interface paths {
         /**
          * Check Own Plan
          * @description The owner's tap: one request of the plan, with no study data, that must find its tools blocked.
+         *     It shows that the lock works for what was tried, and leaves the plan off.
          */
         post: operations["check_own_plan_agent_plans__account__check_post"];
         delete?: never;
@@ -335,6 +336,26 @@ export interface paths {
         get?: never;
         /** Choose Own Plan Model */
         put: operations["choose_own_plan_model_agent_plans__account__model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{account}/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Own Plan
+         * @description The owner's own switch, beside the text about what this app cannot see.
+         */
+        put: operations["switch_own_plan_agent_plans__account__on_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17768,14 +17789,14 @@ export interface components {
         OwnPlanOut: {
             /**
              * Agent
-             * @description true when it works as an agent of its own and needs a safety check
+             * @description true when it works as an agent of its own and needs a lock test
              */
             agent: boolean;
             /** Can Add Second */
             can_add_second: boolean;
             /**
              * Checked
-             * @description The program now at that place passed the safety check
+             * @description The lock test was done with the program now at that place
              */
             checked: boolean;
             /** Checked At */
@@ -17806,6 +17827,11 @@ export interface components {
              * @description The owner's name for a second account; null for the first
              */
             name: string | null;
+            /**
+             * On
+             * @description The owner switched it on after the lock test
+             */
+            on: boolean;
             /**
              * Path
              * @description The program the owner chose
@@ -18534,6 +18560,11 @@ export interface components {
              * @description null is the plan's usual model
              */
             model: string | null;
+        };
+        /** PlanOnIn */
+        PlanOnIn: {
+            /** On */
+            on: boolean;
         };
         /** PlanOut */
         PlanOut: {
@@ -25995,6 +26026,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PlanModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_own_plan_agent_plans__account__on_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanOnIn"];
             };
         };
         responses: {
