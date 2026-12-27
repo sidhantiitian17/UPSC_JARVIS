@@ -74,6 +74,10 @@ beforeEach(() => {
       allow_router_mods: false
     },
     builder: 'OpenCode',
+    native_models: [
+      { id: 'opencode/deepseek-v4.1-flash-free', title: 'DeepSeek V4.1 Flash' },
+      { id: 'opencode/hy4-flash-free', title: 'Hy4.1 Flash' }
+    ],
     engine_problem: null,
     destination: 'your AI router at router.example.test (m1)',
     source_problem: null,
@@ -261,4 +265,31 @@ it('builds with the owner’s own plan and says nothing of OpenCode', async () =
       body: { digest: PLAN, confirmed: true }
     })
   ])
+})
+
+it('lets OpenCode’s own free model write the mod and goes back to the router', async () => {
+  await show([])
+  const user = userEvent.setup()
+  const choice = screen.getByLabelText('AI that builds it')
+  expect(choice).toHaveValue('router')
+  expect(screen.queryByText(/no paid model takes over/)).not.toBeInTheDocument()
+  const free = 'opencode/deepseek-v4.1-flash-free' as const
+  view = {
+    ...view,
+    config: { ...view.config, native_model: free, developer_mode: true },
+    destination: 'OpenCode’s own free model DeepSeek V4.1 Flash (opencode.ai)'
+  }
+  await user.selectOptions(choice, 'DeepSeek V4.1 Flash (free, no key)')
+  expect(taps()[0]).toMatchObject({
+    path: '/upgrades/config',
+    body: { engine: 'router', native_model: free }
+  })
+  expect(choice).toHaveValue(free)
+  expect(screen.getByText(/no paid model takes over/)).toBeInTheDocument()
+  expect(screen.getByText(/It needs OpenCode 2 and no account/)).toBeInTheDocument()
+  // Neither the router's own switch nor a source change belongs to this choice.
+  expect(screen.queryByText(/Allow my explicitly configured router/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: /change to the app’s source/ })).toBeNull()
+  await user.selectOptions(choice, 'My AI router (free models)')
+  expect(taps()[1].body).toMatchObject({ engine: 'router', native_model: null })
 })
