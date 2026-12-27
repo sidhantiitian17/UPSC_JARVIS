@@ -159,7 +159,10 @@ try {
     await win
       .getByRole('checkbox', { name: 'Offline switch', exact: true, checked: true })
       .waitFor()
-    await win.getByText('Offline.', { exact: true }).waitFor()
+    // The banner re-checks on focus and otherwise only every 15s, longer
+    // than the default 12s wait; nudge it and allow one full poll cycle.
+    await win.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await win.getByText('Offline.', { exact: true }).waitFor({ timeout: 20_000 })
     const net = await api(win, 'GET', '/study-ai')
     assert.equal(net.status, 200)
     assert.equal(net.body.offline, true)
