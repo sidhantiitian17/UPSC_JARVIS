@@ -24,8 +24,11 @@ afterEach(() => {
 
 it('stands behind every screen, and is only a quiet light for one question or without distractions', () => {
   expect(backdrop('/today')).toHaveAttribute('data-on', 'today')
-  for (const path of ['/syllabus', '/study', '/browser', '/pyq', '/agent', '/settings'])
+  for (const path of ['/syllabus', '/study', '/browser', '/pyq', '/settings'])
     expect(backdrop(path)).toHaveAttribute('data-on', 'work')
+  // The Agent chat has the whole picture behind it, even in distraction-free mode.
+  expect(backdrop('/agent')).toHaveAttribute('data-on', 'chat')
+  expect(backdrop('/agent', true)).toHaveAttribute('data-on', 'chat')
   expect(backdrop('/pyq/question/4')).toHaveAttribute('data-on', 'quiet')
   expect(backdrop('/today', true)).toHaveAttribute('data-on', 'quiet')
 })

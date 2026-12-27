@@ -58,7 +58,7 @@
     top: 50%;
     left: calc(50% + var(--rail, 0px) / 2);
     height: min(30rem, 62vh);
-    opacity: var(--mark, 0.1);
+    opacity: var(--mark, 0.07);
     transform: translate(-50%, -50%);
   }
 }
@@ -77,30 +77,52 @@
     display: block;
   }
 }
+/* Small muted words stand straight on the photo, so the veil and the muted colour are set
+   together: even over the brightest part of the picture they stay at 4.5 to 1 or better. */
+:root:not([data-look='kaanch']) .shell:has([data-on='chat']) .chat-page {
+  --app-muted: #d3d8df;
+}
+:root[data-look='black'] .shell:has([data-on='chat']) .chat-page {
+  --app-muted: #bcc2ca;
+}
 :root[data-pictures~='graphite']:not([data-look='kaanch']) [data-on='chat'] {
   --photo: var(--look-graphite);
-  --veil: linear-gradient(rgb(29 30 33 / 0.5), rgb(29 30 33 / 0.62));
+  --veil: linear-gradient(rgb(29 30 33 / 0.72), rgb(29 30 33 / 0.8));
 }
 :root[data-pictures~='graphite'][data-look='black'] [data-on='chat'] {
-  --veil: linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.74));
+  --veil: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.82));
 }
 :root[data-look='kaanch'] {
   .shell:has([data-on='chat']) .chat-page {
-    --app-muted: #213845;
+    --app-muted: #18303f;
   }
   &[data-pictures~='kaanch'] [data-on='chat'] {
     --photo: var(--look-kaanch);
     --photo-at: 27% 50%;
-    --veil: linear-gradient(rgb(232 241 248 / 0.6), rgb(232 241 248 / 0.72));
+    --veil: linear-gradient(rgb(232 241 248 / 0.68), rgb(232 241 248 / 0.78));
   }
   .shell:has([data-on='chat']) .shell-main > :not(.look-sheet, .look-band) {
     border-radius: 18px;
     background: var(--app-bg);
   }
 }
+/* In Kaanch the band rules in looks.css would keep the photo a masked strip with flat sky
+   above and flat ground below. On this screen it is the whole page instead, with the main
+   building (the left third of the picture) behind the chat, not behind the list. */
+:root[data-look='kaanch'][data-pictures~='kaanch'] .look-backdrop[data-on='chat'] .look-photo {
+  inset: 0;
+  left: 0 !important;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
+  background: var(--look-kaanch) 27% 50% / cover no-repeat;
+  mask: none;
+}
 .chat-page {
   --glass: color-mix(in srgb, var(--app-surface) 82%, transparent);
   --glass-2: color-mix(in srgb, var(--app-surface-2) 80%, transparent);
+  /* Edges that must be seen against the photo, not only against the flat page. */
+  --chat-edge: color-mix(in srgb, var(--app-fg) 30%, var(--app-line));
 }
 
 /* ---------- small controls ---------- */
@@ -484,8 +506,10 @@
     display: flex;
     align-items: flex-start;
     gap: 0.25rem;
-    border: 1px solid var(--app-line);
+    border: 1px solid var(--chat-edge);
     border-radius: 12px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
     padding: 0.25rem 0.375rem 0.25rem 0.75rem;
     font-size: 0.875rem;
   }
@@ -710,8 +734,10 @@
   margin-block: 0.75rem;
   button {
     min-height: 36px;
-    border: 1px solid var(--app-line);
+    border: 1px solid var(--chat-edge);
     border-radius: 12px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
     padding-inline: 0.875rem;
     color: var(--app-fg);
     font-size: 0.875rem;

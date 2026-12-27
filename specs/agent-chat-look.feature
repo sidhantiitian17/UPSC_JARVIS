@@ -42,3 +42,19 @@ Feature: The Agent chat is a calm place to talk
   Scenario: Every look and both languages
     Then text is readable in Graphite, black Graphite and Kaanch, also without the owner's pictures
     And every word of the app's own on this screen is in English and Hindi
+
+  Scenario: The picture is the whole page
+    Given the owner's academy photo is added
+    Then in Graphite, black Graphite and Kaanch the photo covers the whole Agent screen
+    And no flat band of sky or ground is left above or below it in Kaanch
+    And the main building stands behind the chat, not behind the list of saved chats
+
+  Scenario: Small words stay readable on the photo
+    Then the status line, day headings, Working and Answered by lines are at least 4.5 to 1
+      against the brightest part of the photo in every look
+    And the edges of the starter buttons and step rows can be seen on the photo
+
+  Scenario: Full screen and zoom
+    Given the Agent chat is open
+    Then the full screen button fills the screen and Esc brings the window back
+    And the photo, message box and Send stay usable at 75, 125, 150 and 200 percent zoom
