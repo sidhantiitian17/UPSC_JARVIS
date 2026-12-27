@@ -1,14 +1,14 @@
 # UPSC JARVIS MCP interview — FAKE-DATA trial Worker (prepared 2026-12-26).
-# Deploy only after owner/project-lead approval + Cloudflare login; see
+# Deploy only after Sidhant/Prashast approval + Cloudflare login; see
 # deploy/README.md. Free plan only: no paid bindings, no custom domain.
 # Secrets NEVER go in this file — use `wrangler secret put` (names in
 # .dev.vars.example).
 
-name = "upsc-jarvis-mcp-interview"
+name = "upsc-jarvis-mcp-trial"
 main = "deploy/worker.js"
 compatibility_date = "2026-12-26"
 workers_dev = true
-# Endpoint after deploy: https://upsc-jarvis-mcp-interview.<account-subdomain>.workers.dev
+# Endpoint after deploy: https://upsc-jarvis-mcp-trial.<account-subdomain>.workers.dev
 # (<account-subdomain> is chosen once per Cloudflare account; placeholder
 # until the account exists.)
 
@@ -29,3 +29,8 @@ new_sqlite_classes = ["InterviewTrialDO"]
 
 [observability]
 enabled = true
+
+# Hourly sweep of expired setups (belt-and-braces; the DO alarm alone
+# already guarantees it). See scheduled() in deploy/worker.js.
+[triggers]
+crons = ["0 * * * *"]

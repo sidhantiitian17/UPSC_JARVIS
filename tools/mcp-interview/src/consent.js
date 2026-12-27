@@ -31,3 +31,21 @@ export function validateConsentBody(body) {
 export const consentCurrent = (record) =>
   Boolean(record && !record.withdrawn_at &&
           record.version === CONSENT_VERSION);
+
+// Field groups actually present in a setup body (post-validation shape).
+export function presentFieldGroups(setup) {
+  const present = [];
+  if (setup?.daf) present.push("daf");
+  if (setup?.profile?.length) present.push("profile");
+  if (setup?.syllabus_coverage) present.push("syllabus_coverage");
+  if (setup?.preparation_level) present.push("preparation_level");
+  if (setup?.topics?.length) present.push("topics");
+  return present;
+}
+
+// Groups present in the setup but outside the consent record's scope.
+// Empty = covered. A record without scope_of_fields covers nothing.
+export function consentMissingGroups(record, setup) {
+  const granted = new Set(record?.scope_of_fields ?? []);
+  return presentFieldGroups(setup).filter((g) => !granted.has(g));
+}

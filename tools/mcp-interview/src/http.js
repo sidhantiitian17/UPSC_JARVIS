@@ -40,7 +40,7 @@ import {
 import { normalizeSetupForContract } from "./daf-alignment.js";
 import { APP_VERSION } from "./version.js";
 import { authenticateOAuth, oauthConfigured, protectedResourceMetadata, SCOPES } from "./oauth.js";
-import { validateConsentBody, consentCurrent, CONSENT_VERSION } from "./consent.js";
+import { validateConsentBody, consentCurrent, consentMissingGroups, CONSENT_VERSION } from "./consent.js";
 
 export const MAX_BODY_BYTES = 256 * 1024;
 
@@ -130,25 +130,52 @@ async function authContext(request, env, requiredScope) {
   };
 }
 const authorized = async (request, env) => (await authContext(request, env)).ok;
-const authFail = (auth) => json({ error: auth.error ?? "unauthorized" }, auth.status ?? 401);
+// RFC 9728: 401 (and scope 403) point MCP clients at the protected-
+// resource metadata so they can discover the authorization server.
+// Shared with deploy/worker.js guard responses.
+export function wwwAuthenticate(request, env, auth = {}) {
+  if (!oauthConfigured(env)) return null;
+  const meta = new URL("/.well-known/oauth-protected-resource",
+    request.url).toString();
+  let value = `Bearer resource_metadata="${meta}"`;
+  if ((auth.status ?? 401) === 403) value += ', error="insufficient_scope"';
+  return value;
+}
+export function authFail(request, env, auth) {
+  const status = auth.status ?? 401;
+  const res = json({ error: auth.error ?? "unauthorized" }, status);
+  const challenge = (status === 401 || status === 403)
+    ? wwwAuthenticate(request, env, auth) : null;
+  if (!challenge) return res;
+  const headers = new Headers(res.headers);
+  headers.set("www-authenticate", challenge);
+  return new Response(res.body, { status, headers });
+}
 
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
-function originAllowed(request, env) {
+// Loopback origins are a local-dev convenience. Production turns them
+// off explicitly (MCP_LOOPBACK_ORIGINS=off) and OAUTH_PRODUCTION=1
+// implies off, so a public deploy never trusts a localhost page.
+export const loopbackOriginsAllowed = (env) =>
+  env?.MCP_LOOPBACK_ORIGINS !== "off" && env?.OAUTH_PRODUCTION !== "1";
+export function originAllowed(request, env) {
   const origin = request.headers.get("origin");
   if (!origin) return true; // non-browser client
-  if (LOOPBACK_ORIGIN.test(origin)) return true;
+  if (loopbackOriginsAllowed(env) && LOOPBACK_ORIGIN.test(origin)) return true;
   const extra = (env?.MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return extra.includes(origin);
 }
 
 // CORS: exact-origin allowlist, echoed origin (never *), real preflight.
 // Origin is defence-in-depth, never authentication.
-function corsHeaders(request, env) {
+export function corsHeaders(request, env) {
   const origin = request.headers.get("origin");
   if (!origin || !originAllowed(request, env)) return {};
-  return { "access-control-allow-origin": origin, "vary": "Origin" };
+  return { "access-control-allow-origin": origin, "vary": "Origin",
+    // Browser MCP clients must be able to read the auth challenge.
+    "access-control-expose-headers": "WWW-Authenticate" };
 }
-function withCors(request, env, response) {
+export function withCors(request, env, response) {
   const headers = new Headers(response.headers);
   for (const [k, v] of Object.entries(corsHeaders(request, env))) headers.set(k, v);
   return new Response(response.body, { status: response.status, headers });
@@ -174,6 +201,7 @@ export function createFetchHandler(store) {
         "cache-control": "no-store",
         "access-control-allow-methods": "GET, PUT, POST, DELETE, OPTIONS",
         "access-control-allow-headers": "Authorization, Content-Type, MCP-Protocol-Version",
+        "access-control-expose-headers": "WWW-Authenticate",
         "access-control-max-age": "600",
       } });
     }
@@ -192,7 +220,7 @@ export function createFetchHandler(store) {
     if (url.pathname === "/mcp") {
       if (request.method !== "POST") return json({ error: "POST only" }, 405);
       const auth = await authContext(request, env);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const proto = request.headers.get("mcp-protocol-version");
       if (proto && !SUPPORTED_PROTOCOL_VERSIONS.includes(proto)) {
         return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Unsupported MCP-Protocol-Version" } }, 400);
@@ -246,7 +274,7 @@ export function createFetchHandler(store) {
       const scope = url.pathname === "/app/consent" ? SCOPES.consent
         : url.pathname.startsWith("/app/data") ? SCOPES.delete : SCOPES.setup;
       const auth = await authContext(request, env, scope);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
 
       if (url.pathname === "/app/consent") {
         if (!store.getConsent) return json({ error: "not found" }, 404);
@@ -319,6 +347,12 @@ export function createFetchHandler(store) {
           const record = await store.getConsent(auth.owner_id);
           if (!consentCurrent(record)) {
             return json({ error: "CONSENT_REQUIRED" }, 403);
+          }
+          const missing = consentMissingGroups(record, setup);
+          if (missing.length) {
+            return json(
+              { error: `CONSENT_SCOPE: consent does not cover ${missing.join(", ")}` },
+              403);
           }
         }
         const existing = await store.getSession(id);
@@ -425,7 +459,7 @@ export function createFetchHandler(store) {
 
     if (url.pathname === "/state" && request.method === "GET") {
       const auth = await authContext(request, env);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
       const ownerSession = await store.getSession(sessionId);
@@ -443,7 +477,7 @@ export function createFetchHandler(store) {
 
     if (url.pathname === "/session" && request.method === "DELETE") {
       const auth = await authContext(request, env);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
       const ownerSession = await store.getSession(sessionId);

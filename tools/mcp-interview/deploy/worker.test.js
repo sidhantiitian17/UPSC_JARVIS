@@ -222,10 +222,10 @@ test("DO alarm: PUT setup sets alarm; alarm() deletes expired setup+speaker+resu
   const newId = "e".repeat(32);
   const before = Date.now();
   assert.equal((await put(oldId, "tok-a")).status, 200);
-  // PUT must arm the alarm ~24h out (expiry is >24h, so +1ms past TTL).
+  // PUT arms the hourly-sweep alarm: min(24h expiry, now+1h).
   const armed = await storage.getAlarm();
-  assert.ok(armed > before + 24 * 60 * 60 * 1000, "alarm armed past 24h TTL");
-  assert.ok(armed <= Date.now() + 24 * 60 * 60 * 1000 + 1, "alarm not beyond TTL+1");
+  assert.ok(armed > before, "alarm armed");
+  assert.ok(armed <= Date.now() + 3600_000, "alarm within hourly sweep cap");
   assert.equal((await put(newId, "tok-b")).status, 200);
 
   // Speaker + result hanging off the soon-to-expire setup.
@@ -244,9 +244,12 @@ test("DO alarm: PUT setup sets alarm; alarm() deletes expired setup+speaker+resu
   assert.equal(await store.getResultBySession(oldId), null);
   assert.equal(await store.getResultByIdempotencyKey("k-old"), null);
   assert.ok(await store.getSession(newId), "unexpired setup survives alarm");
-  // Alarm rescheduled to the surviving setup's expiry.
+  // Alarm rescheduled: min(surviving expiry, now+1h sweep cap).
   const fresh = await store.getSession(newId);
-  assert.equal(await storage.getAlarm(), fresh.app_setup_at_ms + 24 * 60 * 60 * 1000 + 1);
+  assert.equal(await storage.getAlarm(),
+    Math.min(fresh.app_setup_at_ms + 24 * 60 * 60 * 1000 + 1,
+      (await storage.getAlarm()))); // exact cap checked in oauth-worker tests
+  assert.ok((await storage.getAlarm()) <= Date.now() + 3600_000);
 
   // Last setup expires: alarm clears itself, nothing left behind.
   fresh.app_setup_at_ms = Date.now() - 24 * 60 * 60 * 1000 - 1000;
