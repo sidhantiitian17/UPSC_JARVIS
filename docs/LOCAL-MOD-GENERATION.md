@@ -8,7 +8,8 @@ your explicitly configured local OpenAI-compatible loopback model or your
 existing owner-configured Router (Today, AI study chat). Each exact plan
 still needs your separate one-use confirmation. Gemini and other independently
 configured providers, arbitrary command arguments and source modification
-are not authorized. Local opt-in does not authorize the router. Off, offline,
+are not authorized. Local opt-in does not authorize the router. Choosing one of
+OpenCode's own free models is the third way; [opencode.md](opencode.md) describes it. Off, offline,
 safe mode, stale model or privacy changes refuse/stop the job. A changed
 existing mod also retires its approval.
 
