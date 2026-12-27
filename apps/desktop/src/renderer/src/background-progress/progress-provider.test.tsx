@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { BackgroundProgressStrip } from '../components/background-progress-strip'
 import { BackgroundProgressProvider, requestBackgroundRefresh } from './progress-context'
 
@@ -65,6 +66,61 @@ describe('BackgroundProgressProvider central poller', () => {
       requestBackgroundRefresh()
     })
     await waitFor(() => expect(screen.getByText('Completed')).toBeInTheDocument())
+  })
+
+  it('keeps the sidecar poll and exact cancel payload independent of locale', async () => {
+    const requests: MockRequest[] = []
+    mockSidecar((req) => {
+      requests.push(req)
+      if (req.path === '/upgrades')
+        return {
+          status: 200,
+          body: {
+            jobs: [
+              {
+                id: 'job-1',
+                requirement: 'Raw requirement',
+                state: 'running',
+                steps: 16,
+                max_steps: 80,
+                message: 'Raw status',
+                created_at: new Date().toISOString()
+              }
+            ]
+          }
+        }
+      if (req.path === '/upgrades/job-1/cancel') return { status: 200, body: {} }
+      if (req.path === '/library/documents' || req.path.startsWith('/telegram/material'))
+        return { status: 200, body: [] }
+      return { status: 404, body: {} }
+    })
+    const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <BackgroundProgressProvider>
+          <BackgroundProgressStrip />
+        </BackgroundProgressProvider>
+      </LocaleProvider>
+    )
+    const view = render(show('en'))
+    await screen.findByText('Step 16 · Raw status')
+    await act(async () => {})
+    const before = requests.slice()
+    view.rerender(show('hi'))
+    expect(screen.getByText('चरण 16 · Raw status')).toBeInTheDocument()
+    await act(async () => {})
+    expect(requests).toEqual(before)
+    view.rerender(show('en'))
+    expect(screen.getByText('Step 16 · Raw status')).toBeInTheDocument()
+    await act(async () => {})
+    expect(requests).toEqual(before)
+    view.rerender(show('hi'))
+    fireEvent.click(screen.getByRole('button', { name: 'Raw requirement रद्द करें' }))
+    expect(await screen.findByText('रद्द हुआ')).toBeInTheDocument()
+    expect(requests).toEqual([
+      ...before,
+      { method: 'POST', path: '/upgrades/job-1/cancel', body: { confirmed: true } }
+    ])
+    expect(screen.getByRole('status')).toHaveTextContent('Raw requirement: रद्द हुआ')
   })
 
   it('completes queued Telegram downloads when saved and keeps dismissed failed items hidden', async () => {

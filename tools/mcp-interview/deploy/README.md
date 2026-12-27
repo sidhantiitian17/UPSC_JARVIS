@@ -5,9 +5,11 @@ Status: **deployed** (2026-12-27). owner approved deploy 21:47 IST
 his free Cloudflare account, and the fake-DAF trial is live at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` (health verified `fake_data_only`;
 unauthenticated requests get 401; authenticated initialize/tools-list
-verified). Local suite: **97/97 tests**, local version **0.2.2**
+verified). Local suite: **98/98 tests**, local version **0.2.3**
 prepared but **not yet deployed** (live trial stays **0.2.1** until
-review; rebuild the bundle before deploying). 0.2.2 adds the Durable
+review; rebuild the bundle before deploying). 0.2.3 adds the greeting
+full-text rule (set_current_speaker question = exact full spoken text
+incl. greeting/welcome). 0.2.2 adds the Durable
 Object alarm: setup PUT arms `setAlarm` for the earliest 24h expiry,
 `alarm()` deletes expired setup/speaker/result and re-arms. Tolerant
 DAF alignment adapter is the default, approved by owner on
@@ -55,7 +57,7 @@ redeploys/rollback; the original blockers are recorded in
 ## Commands (from prototype dir, after login)
 
 ```sh
-npm test                                   # 97/97 prototype + deploy tests, all local
+npm test                                   # 98/98 prototype + deploy tests, all local
 npx wrangler@latest --version              # wrangler is not installed; npx fetches it
 npx wrangler login                         # browser OAuth — human approves (skip if API token)
 npx wrangler whoami                        # confirm correct account before deploying

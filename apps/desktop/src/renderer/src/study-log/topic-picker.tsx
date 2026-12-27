@@ -1,7 +1,10 @@
 import { useEffect, useId, useState } from 'react'
 import { getSyllabusTree, setSessionTags, type SyllabusNode } from '../api/client'
 import { Button } from '../components/ui/button'
-import { problem, type LogEntry } from './session-api'
+import { useLocale } from '../i18n/locale-context'
+import { STUDY_LOG_MESSAGES, type StudyLogMessageKey } from '../i18n/screens/study-log'
+import { screenText } from '../i18n/screens/types'
+import { problemDetail, type LogEntry } from './session-api'
 
 const MAX_TOPICS = 10
 const MAX_SHOWN = 40
@@ -26,12 +29,15 @@ export function TopicPicker({
   onSaved: () => void
   onClose: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: StudyLogMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(STUDY_LOG_MESSAGES, locale, key, vars)
   const search = useId()
   const [all, setAll] = useState<Topic[] | null>(null)
   const [chosen, setChosen] = useState<string[]>(() => session.topics.map((t) => t.id))
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ detail?: string } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -44,7 +50,7 @@ export function TopicPicker({
         const extra = session.topics.filter((t) => !known.has(t.id))
         setAll([...extra.map((t) => ({ ...t, under: '' })), ...found])
       })
-      .catch((e) => alive && setError(problem(e)))
+      .catch((e) => alive && setError({ detail: problemDetail(e) }))
     return () => {
       alive = false
     }
@@ -71,21 +77,19 @@ export function TopicPicker({
       await setSessionTags(session.id, chosen)
       onSaved()
     } catch (e) {
-      setError(problem(e))
+      setError({ detail: problemDetail(e) })
       setBusy(false)
     }
   }
 
   return (
     <section
-      aria-label={`Topics of ${session.document_title}`}
+      aria-label={copy('topicPicker', { title: session.document_title })}
       className="flex max-w-2xl flex-col gap-2 rounded-lg border border-line p-3 text-sm"
     >
-      <p className="text-muted">
-        Coverage and other progress from this session move to the topics you choose.
-      </p>
+      <p className="text-muted">{copy('topicCoverageHint')}</p>
       <label htmlFor={search} className="font-semibold">
-        Find a topic
+        {copy('topicFind')}
       </label>
       <input
         id={search}
@@ -95,9 +99,9 @@ export function TopicPicker({
         onChange={(e) => setQuery(e.target.value)}
         className="min-h-10 rounded-lg border border-line bg-app-bg px-3"
       />
-      {!all && !error && <p role="status">Loading topics…</p>}
+      {!all && !error && <p role="status">{copy('topicLoading')}</p>}
       {all && words.length > 0 && others.length === 0 && (
-        <p role="status">No other topic matches.</p>
+        <p role="status">{copy('topicNoMatch')}</p>
       )}
       <ul className="max-h-64 overflow-auto">
         {shown.map((t) => (
@@ -122,12 +126,12 @@ export function TopicPicker({
         ))}
       </ul>
       {others.length > MAX_SHOWN && (
-        <p className="text-muted">Showing {MAX_SHOWN} topics. Type more to narrow them down.</p>
+        <p className="text-muted">{copy('topicShowing', { count: MAX_SHOWN })}</p>
       )}
-      {chosen.length >= MAX_TOPICS && <p>A session can have at most {MAX_TOPICS} topics.</p>}
+      {chosen.length >= MAX_TOPICS && <p>{copy('topicCap', { count: MAX_TOPICS })}</p>}
       {error && (
         <p role="alert" className="text-danger">
-          {error}
+          {error.detail ?? copy('problemFallback')}
         </p>
       )}
       <div className="flex gap-2">
@@ -136,10 +140,10 @@ export function TopicPicker({
           disabled={busy || !all || chosen.length === 0}
           onClick={() => void save()}
         >
-          Save topics
+          {copy('topicSave')}
         </Button>
         <Button disabled={busy} onClick={onClose}>
-          Cancel
+          {copy('topicCancel')}
         </Button>
       </div>
     </section>

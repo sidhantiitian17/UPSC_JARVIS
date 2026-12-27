@@ -11,7 +11,8 @@ import { useModHost } from '../mods/mod-host-context'
 type Schemas = components['schemas']
 type View = Schemas['UpgradesView']
 type Job = Schemas['JobView']
-type Config = Required<Schemas['Config']> & {
+type Config = Required<Omit<Schemas['Config'], 'native_model'>> & {
+  native_model?: Schemas['Config']['native_model']
   allow_local_mods?: boolean
   allow_router_mods?: boolean
 }
@@ -293,8 +294,11 @@ export default function AppUpgrades(): React.JSX.Element | null {
   const config = view.config as Config
   const locked = busy || running
   const withPlan = view.builder !== 'OpenCode'
+  const native = view.native_models.find((model) => model.id === config.native_model)
   const choice =
-    target === 'source' && (!config.developer_mode || view.source_problem !== null) ? 'new' : target
+    target === 'source' && (native || !config.developer_mode || view.source_problem !== null)
+      ? 'new'
+      : target
 
   return (
     <Card className="flex max-w-3xl flex-col gap-4">
@@ -320,23 +324,43 @@ export default function AppUpgrades(): React.JSX.Element | null {
         AI that builds it
         <select
           className={field}
-          value={config.engine}
+          value={native?.id ?? config.engine}
           disabled={locked}
-          onChange={(e) =>
-            void act('PUT', '/upgrades/config', { ...config, engine: e.target.value })
-          }
+          onChange={(e) => {
+            const free = view.native_models.find((model) => model.id === e.target.value)
+            void act('PUT', '/upgrades/config', {
+              ...config,
+              native_model: free?.id ?? null,
+              engine: free ? config.engine : e.target.value
+            })
+          }}
         >
           {[...ENGINES, ...ownPlans(agent)].map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>
           ))}
+          <optgroup label="OpenCode’s own free models">
+            {view.native_models.map(({ id, title }) => (
+              <option key={id} value={id}>
+                {title} (free, no key)
+              </option>
+            ))}
+          </optgroup>
         </select>
       </label>
       <p className="text-sm text-muted">
         {view.engine_problem ?? (view.destination ? `Selected model: ${view.destination}.` : null)}
       </p>
-      {!withPlan && (
+      {native && (
+        <p className="text-sm">
+          Your bot or you write the request, and OpenCode’s model writes the mod. It needs OpenCode
+          2 and no account. The request goes to OpenCode and the AI company that runs the model, so
+          keep private details out of it. When OpenCode’s free limit is used up, it stops; no paid
+          model takes over.
+        </p>
+      )}
+      {!withPlan && !native && (
         <>
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -423,7 +447,7 @@ export default function AppUpgrades(): React.JSX.Element | null {
                 A change to {mod.manifest?.name ?? mod.id}
               </option>
             ))}
-            {config.developer_mode && view.source_problem === null && (
+            {!native && config.developer_mode && view.source_problem === null && (
               <option value="source">A change to the app’s source</option>
             )}
           </select>
@@ -454,7 +478,7 @@ export default function AppUpgrades(): React.JSX.Element | null {
       <p className="text-xs text-muted">
         {withPlan
           ? 'The company’s program runs as a normal program under your account, with its own tools off. It only returns text; this app writes and checks the files of the mod.'
-          : 'OpenCode runs as a normal program under your account. The app supplies a temporary mod room, file-only tool policy and only the selected router key when needed. There is no operating-system sandbox around it and its own network use is not filtered.'}
+          : 'OpenCode runs as a normal program under your account. The app supplies a temporary mod room, file-only tool policy and, only for your own router, its key. There is no operating-system sandbox around it and its own network use is not filtered.'}
       </p>
     </Card>
   )

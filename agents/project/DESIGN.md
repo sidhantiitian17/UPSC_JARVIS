@@ -9,7 +9,7 @@ Three looks, chosen by the owner on 27 December 2026 (specs/premium-looks.featur
 - **Graphite, black** (`mode: black`): the same, on a completely black page.
 - **Kaanch** (`mode: light`): the academy by day behind milk-glass panels, deep green accent. Light only.
 
-Quiet and premium: few lines, a calm side panel that carries the window buttons, one filled button per screen. The owner's pictures (UPSC emblem, academy photos) are motivation, never decoration over text: large on Today, a faint emblem in the corner of most screens, none while reading, practising PYQs, in the study browser or in distraction-free mode. They are read from the owner's PC and never committed; every look is complete without them. Gamification is subtle and adult: progress bars, XP, a small companion. No cartoonish confetti. Density: comfortable, reading-friendly.
+Quiet and premium: few lines, a calm side panel that carries the window buttons, one filled button per screen. The owner's pictures (UPSC emblem, academy photos) are motivation, never decoration over text: large on Today, a band at the top of every other screen that scrolls away with the page, none with a book or web page open, on a single question or in distraction-free mode. In Kaanch the page below the band stands on one sheet of milk glass. They are read from the owner's PC and never committed; every look is complete without them. Gamification is subtle and adult: progress bars, XP, a small companion. No cartoonish confetti. Density: comfortable, reading-friendly.
 
 ## Color Palette & Roles
 The values live in `design/tokens.ts`, `assets/main.css` and the sidecar's `brain/ui_theme.py`; tests keep the three equal and measure 4.5:1 for every text and status colour on every surface.

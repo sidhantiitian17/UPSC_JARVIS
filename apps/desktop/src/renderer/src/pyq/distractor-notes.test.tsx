@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { DistractorNotes } from './distractor-notes'
 afterEach(() => {
   Reflect.deleteProperty(window, 'jarvis')
@@ -115,4 +116,59 @@ it('browses and searches saved owner notes', async () => {
   })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
   expect(await screen.findByText(/No saved distractor notes match/)).toBeVisible()
+})
+
+it('retains private reason and unverified draft EN-HI-EN with no implicit saving or model call', async () => {
+  const snapshot = {
+    revision: 'a'.repeat(64),
+    version: 1,
+    options: [{ choice: 'a', text: 'Original option', note: '' }]
+  }
+  const draft = {
+    revision: snapshot.revision,
+    verified: false,
+    saved: false,
+    label:
+      'Unverified AI draft — not saved. Check it against your book, then write your own reason.',
+    model: 'fixture',
+    notice: null,
+    options: [{ choice: 'a', text: 'Original option', draft: 'Raw AI draft.' }]
+  }
+  const api = vi.fn(async (req: { path: string }) => ({
+    status: 200,
+    body: req.path.endsWith('/draft') ? draft : snapshot
+  }))
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <DistractorNotes attemptId="synthetic" />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  fireEvent.click(screen.getByRole('button', { name: 'Open private distractor notes' }))
+  fireEvent.change(await screen.findByLabelText('A. Original option'), {
+    target: { value: 'My exact reason.' }
+  })
+  rerender(view('hi'))
+  expect(screen.getByLabelText('A. Original option')).toHaveValue('My exact reason.')
+  expect(screen.getByRole('button', { name: 'मेरे कारण सहेजें' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'असत्यापित AI प्रारूप लें' }))
+  expect(await screen.findByText(/Raw AI draft/)).toBeVisible()
+  expect(screen.getByLabelText('A. Original option')).toHaveValue('My exact reason.')
+  rerender(view('en'))
+  expect(api).toHaveBeenCalledTimes(2)
+  fireEvent.click(screen.getByLabelText('These are my own reasons'))
+  fireEvent.click(screen.getByRole('button', { name: 'Save my reasons' }))
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'PUT',
+    path: '/pyq/practice/synthetic/distractors',
+    body: {
+      version: 1,
+      revision: snapshot.revision,
+      notes: { a: 'My exact reason.' },
+      confirmed: true
+    }
+  })
+  expect(await screen.findByText('Private reasons saved.')).toBeVisible()
 })

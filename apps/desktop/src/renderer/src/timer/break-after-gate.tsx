@@ -1,3 +1,4 @@
+import { useGlobalTimerText } from '../i18n/screens/global-timer'
 import { useEffect, useRef } from 'react'
 import { Button } from '../components/ui/button'
 import { useTimer } from './timer-context'
@@ -11,6 +12,7 @@ export function BreakAfterGate({
   /** the gate closed to reread a page, so no break */
   restudy: boolean
 }): React.JSX.Element | null {
+  const copy = useGlobalTimerText()
   const { state, startBreak, stop } = useTimer()
   const seen = useRef(gateRevision)
   useEffect(() => {
@@ -22,9 +24,9 @@ export function BreakAfterGate({
   if (state.status === 'idle' || state.kind !== 'break') return null
   const over = state.status === 'expired'
   return (
-    <section aria-label="Break" className="mb-4 flex items-center gap-3 text-sm">
-      <p>{over ? 'Break is over.' : 'Break time. Stand up, stretch, drink some water.'}</p>
-      <Button onClick={stop}>{over ? 'Done' : 'Skip break'}</Button>
+    <section aria-label={copy('break')} className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <p>{copy(over ? 'breakOver' : 'breakTime')}</p>
+      <Button onClick={stop}>{copy(over ? 'done' : 'skipBreak')}</Button>
     </section>
   )
 }

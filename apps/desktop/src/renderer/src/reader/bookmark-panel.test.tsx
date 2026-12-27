@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookmarkPanel } from './bookmark-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const CHUNKS = [
   {
@@ -229,7 +230,7 @@ describe('BookmarkPanel', () => {
     expect(screen.queryByRole('button', { name: /set start bookmark/i })).not.toBeInTheDocument()
   })
 
-  it('ends the session and shows tags, the gate hint and a Source Budget warning', async () => {
+  it('ends the session and shows tags, the gate hint and a reading-history advisory', async () => {
     const done = session({
       status: 'gate',
       end: point(12, 5, 1),
@@ -254,6 +255,57 @@ describe('BookmarkPanel', () => {
     expect(within(result).getByText('Constitution and Polity')).toBeInTheDocument()
     expect(within(result).getByText(/4 sources/i)).toBeInTheDocument()
     expect(within(result).getByText(/recall gate/i)).toBeInTheDocument()
+  })
+
+  it('localizes the actual end bookmark and reading-history receipt without extra calls', async () => {
+    const onEnded = vi.fn()
+    const done = session({
+      status: 'gate',
+      end: point(12, 5, 1),
+      tags: [{ id: 'gs2.polity', title: 'Constitution and Polity' }],
+      source_budget: [{ node_id: 'gs2.polity', title: 'Constitution and Polity', sources: 4 }]
+    })
+    const api = setup({
+      ...chunksRoute,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': { status: 200, body: done }
+    })
+    const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <BookmarkPanel documentId={7} page={5} onEnded={onEnded} />
+      </LocaleProvider>
+    )
+    const { rerender } = render(view('en'))
+    await screen.findByRole('button', { name: 'Set end bookmark at paragraph 2' })
+    const beforeSwitch = api.mock.calls.length
+    rerender(view('hi'))
+    expect(screen.getByRole('complementary', { name: 'बुकमार्क' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'पृष्ठ 5 के अनुच्छेद' })).toBeVisible()
+    expect(screen.getByText(CHUNKS[1].text)).toBeVisible()
+    expect(api).toHaveBeenCalledTimes(beforeSwitch)
+    fireEvent.click(screen.getByRole('button', { name: 'अनुच्छेद 2 पर अंत बुकमार्क लगाएँ' }))
+    const receipt = await screen.findByRole('region', { name: 'सत्र सहेजा गया' })
+    expect(within(receipt).getByText(/पठन इतिहास:.*Constitution and Polity.*4 स्रोत/)).toBeVisible()
+    expect(within(receipt).getByText('Constitution and Polity')).toBeVisible()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/sessions/3/end',
+      body: { end_chunk_id: 12 }
+    })
+    expect(onEnded).toHaveBeenCalledTimes(1)
+    expect(onEnded).toHaveBeenCalledWith(done)
+    rerender(view('en'))
+    expect(screen.getByRole('region', { name: 'Session saved' })).toHaveTextContent(
+      /Reading history:.*Constitution and Polity.*4 sources/
+    )
+    // Ending the session mounts the existing late-night notice, which checks the local guard.
+    // Neither locale change may repeat that lookup or add an extra session write.
+    expect(
+      api.mock.calls.slice(beforeSwitch).map(([request]) => [request.method, request.path])
+    ).toEqual([
+      ['POST', '/sessions/3/end'],
+      ['GET', '/guard/status']
+    ])
   })
 
   it('lets the owner tag manually when automatic tagging found nothing', async () => {

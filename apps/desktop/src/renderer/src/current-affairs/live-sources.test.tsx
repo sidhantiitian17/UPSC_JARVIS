@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
+import { LocaleProvider } from '../i18n/locale-context'
 import type { CurrentAffairsRegistry } from '../api/current-affairs'
 import { BillSuggestions } from './bill-observation'
 import { LiveSources } from './live-sources'
@@ -220,4 +221,47 @@ it('labels a yearly headline-only official source', () => {
     />
   )
   expect(screen.getByText(/headline, date and official link only · yearly/)).toBeVisible()
+})
+
+it('preserves live source consent across English, Hindi and back without extra calls', async () => {
+  const onChecked = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <Host start={[feed, manual]} onChecked={onChecked} />
+    </LocaleProvider>
+  )
+  vi.mocked(api).mockResolvedValueOnce(registry({ ...feed, live: { ...off, enabled: true } }))
+  const rendered = render(view('en'))
+  fireEvent.click(screen.getByRole('button', { name: /Turn on Fictional Bureau/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /I read the publisher/ }))
+  rendered.rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'लाइव स्रोत' })).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: /Fictional Bureau/ })).toBeChecked()
+  expect(screen.getByText(feed.licence_note)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'प्रकाशक की शर्तें खोलें' })).toHaveAttribute(
+    'href',
+    feed.copyright_url
+  )
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'चालू करें' }))
+  expect(await screen.findByRole('button', { name: 'Fictional Bureau बंद करें' })).toBeVisible()
+  expect(
+    await screen.findByText(
+      'Fictional Bureau चालू है। एक बार रीफ़्रेश करने के लिए अभी जाँचें चुनें।'
+    )
+  ).toBeVisible()
+  expect(api).toHaveBeenCalledExactlyOnceWith(
+    'PUT',
+    '/current-affairs/sources/fictional-feed/live',
+    {
+      enabled: true,
+      terms_read: true
+    }
+  )
+  rendered.rerender(view('en'))
+  expect(screen.getByRole('region', { name: 'Live sources' })).toBeVisible()
+  expect(
+    screen.getByText('Fictional Bureau is on. Choose Check now for a single refresh.')
+  ).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
 })

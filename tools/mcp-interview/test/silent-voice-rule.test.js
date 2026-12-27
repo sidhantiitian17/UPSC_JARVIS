@@ -143,3 +143,40 @@ test("silent-voice rule is summarised in tool descriptions + initialize instruct
   assert.match(init.result.instructions, /seedha sawal/i);
   assert.match(init.result.instructions, /ONLY via set_current_speaker/i);
 });
+
+test("greeting full-text: question = exact full spoken text incl. welcome", async () => {
+  // Panel-lips bug (2026-12-27 call): the Chairperson spoke the welcome
+  // aloud but set_current_speaker carried only the question, so the app
+  // had no greeting text to animate/display. The server rule must require
+  // the FULL spoken text - greeting/welcome included - in `question`.
+  const store = new InMemoryStore();
+  const fetchHandler = createFetchHandler(store);
+  const setup = fakeSetup(["Ask one question at a time."]);
+  const put = await fetchHandler(new Request("http://local/app/setup", {
+    method: "PUT", headers: { "content-type": "application/json" },
+    body: JSON.stringify(setup),
+  }), {});
+  assert.equal(put.status, 200);
+  const got = await handleMcpMessage(store, call("get_interview_setup", { interview_id: ID }, 5));
+  const rule = got.result.structuredContent.rules[0];
+  assert.ok(rule.length <= 1000, `rules[0] fits cap (${rule.length})`);
+  assert.match(rule, /question[^.]*exact full text[^.]*spoken/i);
+  assert.match(rule, /including[^.]*greeting\/welcome/i);
+  assert.match(rule, /welcome[^.]*first question[^.]*one set_current_speaker call/i);
+  assert.match(rule, /never[^.]*question alone/i);
+
+  const speaker = TOOL_DEFINITIONS.find((t) => t.name === "set_current_speaker");
+  assert.match(speaker.description, /exact full text[^.]*spoken/i);
+  assert.match(speaker.description, /including[^.]*greeting\/welcome/i);
+  assert.match(speaker.inputSchema.properties.question.description,
+    /exact full text[^.]*spoken[^.]*including[^.]*greeting\/welcome/i);
+
+  // Summary surfaces (seen before/at setup fetch) carry it too.
+  const setupTool = TOOL_DEFINITIONS.find((t) => t.name === "get_interview_setup");
+  assert.match(setupTool.description, /question[^.]*exact full spoken text[^.]*greeting\/welcome/i);
+  const init = await handleMcpMessage(new InMemoryStore(), {
+    jsonrpc: "2.0", id: 6, method: "initialize",
+    params: { protocolVersion: "2025-06-18" },
+  });
+  assert.match(init.result.instructions, /question[^.]*exact full spoken text[^.]*greeting\/welcome/i);
+});

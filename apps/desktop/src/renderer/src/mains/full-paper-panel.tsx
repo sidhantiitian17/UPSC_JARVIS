@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  MAINS_FULL_PAPER_MESSAGES,
+  type MainsFullPaperMessageKey
+} from '../i18n/screens/mains-full-paper'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -101,6 +107,17 @@ function checked(value: Paper): Paper {
 }
 
 export function FullPaperPanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsFullPaperMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_FULL_PAPER_MESSAGES, locale, key, vars)
+  const finishLabel = (kind: Summary['finish_kind']): string =>
+    kind === 'timed'
+      ? m('paperFinishTimed')
+      : kind === 'expired'
+        ? m('paperFinishExpired')
+        : kind === 'recovered'
+          ? m('paperFinishRecovered')
+          : ''
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [paper, setPaper] = useState<Paper | null>(null)
@@ -116,7 +133,10 @@ export function FullPaperPanel(): React.JSX.Element {
   const [received, setReceived] = useState(0)
   const [now, setNow] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: MainsFullPaperMessageKey } | { text: string } | null>(
+    null
+  )
+  const errorText = error === null ? '' : 'text' in error ? error.text : m(error.key)
   const lock = useRef(false)
   const generation = useRef(0)
   useEffect(
@@ -180,7 +200,7 @@ export function FullPaperPanel(): React.JSX.Element {
     const id = ++generation.current
     const alive = (): boolean => id === generation.current
     setBusy(true)
-    setError('')
+    setError(null)
     setApproval(null)
     try {
       await work(alive)
@@ -188,11 +208,7 @@ export function FullPaperPanel(): React.JSX.Element {
       if (alive()) {
         const detail =
           failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-        setError(
-          typeof detail === 'string'
-            ? detail
-            : 'Could not verify the full paper. Reload saved state before retrying; unsaved editor text is unchanged.'
-        )
+        setError(typeof detail === 'string' ? { text: detail } : { key: 'paperError' })
       }
     } finally {
       lock.current = false
@@ -357,12 +373,9 @@ export function FullPaperPanel(): React.JSX.Element {
     })
   }
   return (
-    <Card role="region" aria-label="Full-length GS paper practice" className="space-y-3">
-      <h2 className="text-xl font-semibold">Full-length GS paper practice</h2>
-      <p className="text-sm text-muted">
-        Your own exact 20 bank questions · 250 marks · one continuous 180-minute clock. Separate
-        private paper artifact, not an official paper, score or automatic evaluation.
-      </p>
+    <Card role="region" aria-label={m('paperHeading')} className="space-y-3">
+      <h2 className="text-xl font-semibold">{m('paperHeading')}</h2>
+      <p className="text-sm text-muted">{m('paperIntro')}</p>
       {!open ? (
         <Button
           type="button"
@@ -371,31 +384,28 @@ export function FullPaperPanel(): React.JSX.Element {
             load()
           }}
         >
-          Open full-paper practice
+          {m('paperOpen')}
         </Button>
       ) : (
         <>
-          {busy && <p role="status">Reading or saving the local paper…</p>}
-          {error && (
+          {busy && <p role="status">{m('paperBusy')}</p>}
+          {errorText && (
             <p role="alert" className="text-sm">
-              {error}
+              {errorText}
             </p>
           )}
           {!loaded && !busy && (
             <Button type="button" onClick={load}>
-              Reload full-paper practice
+              {m('paperReload')}
             </Button>
           )}
           {loaded && !paper && (
             <section className="space-y-2">
-              <h3 className="font-medium">Choose your own full paper</h3>
-              <p className="text-sm">
-                {ten}/10 ten-mark questions · {fifteen}/10 fifteen-mark questions selected. The
-                order selected is the paper order.
-              </p>
+              <h3 className="font-medium">{m('paperChoose')}</h3>
+              <p className="text-sm">{m('paperCounts', { ten, fifteen })}</p>
               {!bank.length && (
                 <Button type="button" disabled={busy} onClick={() => loadBank()}>
-                  Load saved bank questions
+                  {m('paperLoadBank')}
                 </Button>
               )}
               {bank.length > 0 && (
@@ -420,7 +430,11 @@ export function FullPaperPanel(): React.JSX.Element {
                           }}
                         />
                         <span className="min-w-0 [overflow-wrap:anywhere]">
-                          {q.prompt} · {q.marks} marks · {q.topic}
+                          {m('paperBankQuestion', {
+                            prompt: q.prompt,
+                            marks: q.marks,
+                            topic: q.topic
+                          })}
                         </span>
                       </label>
                     )
@@ -429,26 +443,23 @@ export function FullPaperPanel(): React.JSX.Element {
               )}
               {cursor !== null && (
                 <Button type="button" disabled={busy} onClick={() => loadBank(cursor)}>
-                  Load more saved bank questions
+                  {m('paperLoadMore')}
                 </Button>
               )}
               {picked.length > 0 && (
                 <details>
-                  <summary className="text-sm">Selected questions in paper order</summary>
+                  <summary className="text-sm">{m('paperPicked')}</summary>
                   <ol className="list-decimal pl-6 text-sm [overflow-wrap:anywhere]">
                     {picked.map((q) => (
                       <li key={q.id}>
-                        {q.prompt} ({q.marks} marks)
+                        {m('paperPickedQuestion', { prompt: q.prompt, marks: q.marks })}
                       </li>
                     ))}
                   </ol>
                 </details>
               )}
               {bank.length > 0 && (ten < 10 || fifteen < 10) && (
-                <p className="text-xs text-muted">
-                  If your bank lacks ten distinct questions of each mark format, add
-                  owner-authorized questions in the question bank. No questions will be fabricated.
-                </p>
+                <p className="text-xs text-muted">{m('paperLacks')}</p>
               )}
               <label className="flex gap-2 text-sm">
                 <input
@@ -457,8 +468,7 @@ export function FullPaperPanel(): React.JSX.Element {
                   disabled={busy || ten !== 10 || fifteen !== 10}
                   onChange={(event) => setApproval(event.target.checked ? 'start' : null)}
                 />
-                Start the continuous 180-minute paper clock now. Restart cannot recreate a timed
-                clock.
+                {m('paperStartConsent')}
               </label>
               <Button
                 type="button"
@@ -466,11 +476,11 @@ export function FullPaperPanel(): React.JSX.Element {
                 disabled={busy || approval !== 'start' || ten !== 10 || fifteen !== 10}
                 onClick={begin}
               >
-                Start full paper
+                {m('paperStart')}
               </Button>
               {history.filter((item) => item.status === 'finished').length > 0 && (
                 <section>
-                  <h3 className="font-medium">Saved full-paper history</h3>
+                  <h3 className="font-medium">{m('paperHistory')}</h3>
                   {history
                     .filter((item) => item.status === 'finished')
                     .map((item) => (
@@ -489,7 +499,10 @@ export function FullPaperPanel(): React.JSX.Element {
                           })
                         }
                       >
-                        Open paper {new Date(item.started_ms).toLocaleString()} ({item.finish_kind})
+                        {m('paperHistoryOpen', {
+                          date: new Date(item.started_ms).toLocaleString(),
+                          kind: finishLabel(item.finish_kind)
+                        })}
                       </Button>
                     ))}
                 </section>
@@ -500,44 +513,31 @@ export function FullPaperPanel(): React.JSX.Element {
             <section className="space-y-3">
               <p className="font-medium">
                 {paper.status === 'finished'
-                  ? `Finished paper · preserved ${paper.finish_kind} artifact`
+                  ? m('paperFinished', { kind: finishLabel(paper.finish_kind) })
                   : paper.status === 'recovered'
-                    ? 'Recovered paper · no timed countdown can be reconstructed'
+                    ? m('paperRecovered')
                     : paper.status === 'expired'
-                      ? 'Paper time ended · retained drafts only'
-                      : 'Full paper · one continuous clock'}
+                      ? m('paperExpired')
+                      : m('paperTimed')}
               </p>
               {paper.status === 'timed' && countdown !== null && (
                 <p
                   role="timer"
-                  aria-label="Full paper time remaining"
+                  aria-label={m('paperTimer')}
                   className="text-xl font-semibold tabular-nums"
                 >
                   {formatClock(countdown)}
                 </p>
               )}
               {paper.status === 'timed' && countdown === 0 && (
-                <p role="status">
-                  Displayed time ended. Server clock is authoritative; refresh to review status.
-                  Unsaved text is not included in retained drafts.
-                </p>
+                <p role="status">{m('paperClockEnded')}</p>
               )}
-              {paper.blocked_reason && (
-                <p role="alert">
-                  A frozen bank question changed or was deleted. Saved paper drafts remain, but
-                  writing and finishing are blocked. Discard only if you choose to delete the paper.
-                </p>
-              )}
-              <p className="text-xs text-muted">
-                Countdown is a local display estimate of the server clock. A forward device-clock
-                adjustment can end the paper early; a rollback cannot restore lost time. No
-                per-question timers or automatic submission. Save each answer before switching
-                questions.
-              </p>
+              {paper.blocked_reason && <p role="alert">{m('paperBlocked')}</p>}
+              <p className="text-xs text-muted">{m('paperClockNote')}</p>
               <div
                 role="group"
                 className="paper-question-navigator grid min-w-0 gap-1"
-                aria-label="Paper question navigator"
+                aria-label={m('paperNavigator')}
               >
                 {paper.slots.map((item) => (
                   <Button
@@ -548,7 +548,11 @@ export function FullPaperPanel(): React.JSX.Element {
                     variant={item.slot_index === slotIndex ? 'primary' : 'secondary'}
                     disabled={busy || dirty || !!detached}
                     onClick={() => select(item.slot_index)}
-                    aria-label={`Question ${item.slot_index + 1}, ${item.marks} marks${item.skipped ? ', revisit' : ''}${item.answer.trim() ? ', draft saved' : ''}`}
+                    aria-label={
+                      m('paperNavQuestion', { number: item.slot_index + 1, marks: item.marks }) +
+                      (item.skipped ? m('paperNavRevisit') : '') +
+                      (item.answer.trim() ? m('paperNavSaved') : '')
+                    }
                   >
                     {item.slot_index + 1}
                     {item.skipped ? ' *' : ''}
@@ -556,18 +560,22 @@ export function FullPaperPanel(): React.JSX.Element {
                 ))}
               </div>
               <p className="text-sm [overflow-wrap:anywhere]">
-                Question {slotIndex + 1} · {slot.marks} marks · {slot.topic}
-                {slot.skipped ? ' · Marked for revisit' : ''}
+                {m('paperQuestion', {
+                  number: slotIndex + 1,
+                  marks: slot.marks,
+                  topic: slot.topic
+                })}
+                {slot.skipped ? m('paperRevisit') : ''}
               </p>
               <p className="whitespace-pre-wrap break-words font-medium">{slot.prompt}</p>
               <p className="text-xs text-muted [overflow-wrap:anywhere]">
-                {slot.provenance}
+                {m(slot.provenance === 'manual-authored' ? 'paperAuthored' : 'paperSupplied')}
                 {slot.attribution ? ` · ${slot.attribution}` : ''}
               </p>
               <label className="block text-sm">
-                Paper answer draft
+                {m('paperDraft')}
                 <textarea
-                  aria-label="Paper answer draft"
+                  aria-label={m('paperDraft')}
                   className="mt-1 w-full rounded border border-line bg-app-bg p-2"
                   rows={8}
                   maxLength={16000}
@@ -591,16 +599,12 @@ export function FullPaperPanel(): React.JSX.Element {
               {detached && (
                 <section
                   className="rounded border border-line p-2 space-y-2"
-                  aria-label="Recovered unsaved text from older paper revision"
+                  aria-label={m('paperRecoveredAria')}
                 >
-                  <p className="text-sm">
-                    The saved paper changed. This unsaved text is kept separately for you to copy,
-                    but cannot overwrite a newer saved draft. Discard it explicitly before editing
-                    or finishing.
-                  </p>
+                  <p className="text-sm">{m('paperOlderNote')}</p>
                   <textarea
                     className="w-full rounded border border-line p-2 text-sm"
-                    aria-label="Older unsaved paper text"
+                    aria-label={m('paperOlderDraft')}
                     readOnly
                     value={detached.text}
                   />
@@ -612,19 +616,12 @@ export function FullPaperPanel(): React.JSX.Element {
                       setDetached(null)
                     }}
                   >
-                    Discard older unsaved text
+                    {m('paperDiscardOlder')}
                   </Button>
                 </section>
               )}
-              <p className="text-xs text-muted">
-                Unsaved editor text is kept only in this app session across navigation. It is not in
-                backups and is lost on app close, privacy changes or explicit discard.
-              </p>
-              <p className="text-xs text-muted">
-                {dirty
-                  ? 'Unsaved editor text. Save before switching, or explicitly discard local changes.'
-                  : 'Saved answer state.'}
-              </p>
+              <p className="text-xs text-muted">{m('paperSessionNote')}</p>
+              <p className="text-xs text-muted">{dirty ? m('paperUnsaved') : m('paperSaved')}</p>
               {editable && (
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -632,10 +629,10 @@ export function FullPaperPanel(): React.JSX.Element {
                     disabled={!dirty && !slot.skipped}
                     onClick={() => save(false)}
                   >
-                    Save answer draft
+                    {m('paperSave')}
                   </Button>
                   <Button type="button" onClick={() => save(true)}>
-                    Save and mark for revisit
+                    {m('paperSaveRevisit')}
                   </Button>
                 </div>
               )}
@@ -653,10 +650,10 @@ export function FullPaperPanel(): React.JSX.Element {
                         setApproval(null)
                       }}
                     >
-                      Confirm discard unsaved editor text
+                      {m('paperConfirmDiscard')}
                     </Button>
                     <Button type="button" onClick={() => setDiscardEdit(false)}>
-                      Keep editing
+                      {m('paperKeepEditing')}
                     </Button>
                   </div>
                 ) : (
@@ -666,11 +663,11 @@ export function FullPaperPanel(): React.JSX.Element {
                     disabled={busy}
                     onClick={() => setDiscardEdit(true)}
                   >
-                    Discard unsaved editor changes
+                    {m('paperDiscardChanges')}
                   </Button>
                 ))}
               <Button type="button" disabled={busy} onClick={refresh}>
-                Refresh saved paper and clock
+                {m('paperRefresh')}
               </Button>
               <div className="space-y-2 border-t border-line pt-3">
                 {paper.status !== 'finished' && !paper.blocked_reason && (
@@ -682,8 +679,7 @@ export function FullPaperPanel(): React.JSX.Element {
                         disabled={busy || dirty || !!detached}
                         onChange={(event) => setApproval(event.target.checked ? 'finish' : null)}
                       />
-                      Finish this paper using only its retained saved answers, including blank or
-                      skipped slots. No score will be calculated.
+                      {m('paperFinishConsent')}
                     </label>
                     <Button
                       type="button"
@@ -691,7 +687,7 @@ export function FullPaperPanel(): React.JSX.Element {
                       disabled={busy || dirty || !!detached || approval !== 'finish'}
                       onClick={finish}
                     >
-                      Finish full paper
+                      {m('paperFinish')}
                     </Button>
                   </>
                 )}
@@ -705,7 +701,7 @@ export function FullPaperPanel(): React.JSX.Element {
                       setApproval(null)
                     }}
                   >
-                    New paper selection
+                    {m('paperNew')}
                   </Button>
                 )}
                 <label className="flex gap-2 text-sm">
@@ -715,8 +711,7 @@ export function FullPaperPanel(): React.JSX.Element {
                     disabled={busy || dirty || !!detached}
                     onChange={(event) => setApproval(event.target.checked ? 'delete' : null)}
                   />
-                  Delete this private paper artifact and its retained draft answers. Bank questions
-                  stay.
+                  {m('paperDeleteConsent')}
                 </label>
                 <Button
                   type="button"
@@ -724,7 +719,7 @@ export function FullPaperPanel(): React.JSX.Element {
                   disabled={busy || dirty || !!detached || approval !== 'delete'}
                   onClick={remove}
                 >
-                  Delete full paper
+                  {m('paperDelete')}
                 </Button>
               </div>
             </section>

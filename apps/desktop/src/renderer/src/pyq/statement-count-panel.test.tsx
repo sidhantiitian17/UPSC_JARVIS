@@ -6,6 +6,7 @@ import {
   type StatementRound,
   type StatementReceipt
 } from '../api/client'
+import { LocaleProvider } from '../i18n/locale-context'
 import { StatementCountPanel } from './statement-count-panel'
 
 const gate = vi.hoisted(() => ({
@@ -146,4 +147,32 @@ it('drops a pending reveal when its selected round is refreshed or unmounted', a
   view.unmount()
   await act(async () => afterClose.resolve(receipt))
   expect(vi.mocked(getStatementRound).mock.calls.length).toBe(count)
+})
+
+it('localizes a statement round in place without changing its selected count or exact source', async () => {
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <StatementCountPanel onBack={back} />
+    </LocaleProvider>
+  )
+  const rendered = render(view('en'))
+  await screen.findByRole('list', { name: 'Statements' })
+  fireEvent.click(screen.getByRole('radio', { name: /^2$/ }))
+  rendered.rerender(view('hi'))
+  expect(screen.getByRole('radio', { name: '2' })).toBeChecked()
+  expect(screen.getByText(round.statements[0])).toBeVisible()
+  expect(getStatementRound).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'गिनती जाँचें' }))
+  expect(await screen.findByRole('list', { name: 'कथनों की जाँच' })).toBeVisible()
+  expect(checkStatementRound).toHaveBeenCalledExactlyOnceWith({
+    pyq_id: 'fiction',
+    fingerprint: round.fingerprint,
+    chosen_count: 2,
+    marks: [null, null, null],
+    variant: 0
+  })
+  expect(screen.getByText(/Fictional archive has 17 units\./)).toBeVisible()
+  rendered.rerender(view('en'))
+  expect(screen.getByRole('list', { name: 'Statement verdicts' })).toBeVisible()
+  expect(getStatementRound).toHaveBeenCalledTimes(2)
 })

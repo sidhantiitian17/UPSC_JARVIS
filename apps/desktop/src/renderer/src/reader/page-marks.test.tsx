@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PdfEngine } from './pdf-engine'
 import { ReaderView } from './reader-view'
+import { LocaleProvider } from '../i18n/locale-context'
 import { paragraphNotesChanged } from './use-page-marks'
 
 vi.mock('./pdfjs-engine', () => ({ pdfjsEngine: { open: vi.fn() } }))
@@ -289,4 +290,107 @@ describe('PYQs of a range', () => {
     expect(screen.queryByText(/^Not enough data/)).not.toBeInTheDocument()
     expect(calls('POST', '/pyqs')).toHaveLength(1)
   })
+})
+
+function readerIn(locale: 'en' | 'hi'): React.JSX.Element {
+  return (
+    <LocaleProvider locale={locale}>
+      <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+    </LocaleProvider>
+  )
+}
+
+it('keeps a real selected occurrence and owner note across language switches', async () => {
+  serve()
+  const view = render(readerIn('en'))
+  await screen.findByRole('group', { name: 'Page strip' })
+  await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(1))
+  await selectText(1, 4, 17)
+  await user.type(await screen.findByLabelText('Note (optional)'), 'मेरी note')
+  const beforeSwitch = api.mock.calls.length
+  view.rerender(readerIn('hi'))
+  expect(screen.getByRole('region', { name: 'हाइलाइट' })).toBeVisible()
+  expect(screen.getByLabelText('नोट (वैकल्पिक)')).toHaveValue('मेरी note')
+  expect(screen.getByText('“river council”')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+  await user.click(screen.getByRole('button', { name: 'हाइलाइट करें' }))
+  expect(await screen.findByTestId('highlight-rect')).toHaveStyle({ left: '4px', width: '40px' })
+  expect(calls('POST', '/highlights')).toHaveLength(1)
+  expect(calls('POST', '/highlights')[0].body).toEqual({
+    book_sha256: createHash('sha256').update(BYTES).digest('hex'),
+    page: 4,
+    quote: 'river council',
+    occurrence: 1,
+    note: 'मेरी note'
+  })
+  await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(2))
+  const savedCalls = api.mock.calls.length
+  view.rerender(readerIn('en'))
+  expect(screen.getByRole('region', { name: 'Highlights' })).toHaveTextContent('मेरी note')
+  expect(api).toHaveBeenCalledTimes(savedCalls)
+})
+
+it('localizes an in-flight range and its checked result without checking again', async () => {
+  serve()
+  const view = render(readerIn('en'))
+  await screen.findByRole('group', { name: 'Page strip' })
+  await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(1))
+  let finish!: (value: Record<string, unknown>) => void
+  delayedRange = new Promise((resolve) => {
+    finish = resolve
+  })
+  const last = screen.getByRole('spinbutton', { name: 'Last page of the range' })
+  await user.clear(last)
+  await user.type(last, '6')
+  await user.click(screen.getByRole('button', { name: 'Check linked PYQs' }))
+  expect(screen.getByText('Checking linked PYQs…')).toBeVisible()
+  const beforeSwitch = api.mock.calls.length
+  view.rerender(readerIn('hi'))
+  expect(screen.getByRole('region', { name: 'इस पृष्ठ-सीमा के PYQ' })).toBeVisible()
+  expect(screen.getByRole('spinbutton', { name: 'सीमा का आखिरी पृष्ठ' })).toHaveValue(6)
+  expect(screen.getByText('जुड़े PYQ जाँच रहे हैं…')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+  await act(async () =>
+    finish({
+      ...pyqs,
+      end_page: 6,
+      status: 'linked',
+      questions: 3,
+      topics: [{ title: 'Indian Polity', questions: 3 }],
+      unverified_mappings: 2,
+      ambiguous_mappings: 1,
+      truncated: true
+    })
+  )
+  expect(screen.getByText(/कम से कम 3.*Indian Polity \(3\).*2.*1/)).toBeVisible()
+  view.rerender(readerIn('en'))
+  expect(
+    screen.getByText(/At least 3 PYQs link here: Indian Polity \(3\)\. 2 mapping/)
+  ).toBeVisible()
+  expect(calls('POST', '/pyqs')).toHaveLength(1)
+  expect(calls('POST', '/pyqs')[0].body).toEqual({
+    start_page: 4,
+    end_page: 6,
+    confirmed: true,
+    book_sha256: createHash('sha256').update(BYTES).digest('hex')
+  })
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+})
+
+it('retains and relocalizes a refused malformed range without another request', async () => {
+  serve()
+  pyqs = { ...pyqs, status: 'linked', questions: 2, topics: null }
+  const view = render(readerIn('en'))
+  await screen.findByRole('group', { name: 'Page strip' })
+  await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(1))
+  await user.click(screen.getByRole('button', { name: 'Check linked PYQs' }))
+  expect(await screen.findByText(/Linked PYQs could not be checked/)).toBeVisible()
+  const beforeSwitch = api.mock.calls.length
+  view.rerender(readerIn('hi'))
+  expect(screen.getByText(/जुड़े PYQ की जाँच नहीं हुई/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
+  view.rerender(readerIn('en'))
+  expect(screen.getByText(/Linked PYQs could not be checked/)).toBeVisible()
+  expect(calls('POST', '/pyqs')).toHaveLength(1)
+  expect(api).toHaveBeenCalledTimes(beforeSwitch)
 })

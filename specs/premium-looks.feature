@@ -35,12 +35,21 @@ Feature: Three looks for the whole app
   # Emblem and photos
   Scenario: The pictures come from the owner's PC
     Given the folder "look" in the app's own data folder holds the emblem and the photos
-    Then Today shows them behind the content, and most other screens only a faint emblem
-    And while reading, in PYQ practice, in the study browser and in distraction-free mode there are none
+    Then Today shows them behind the content
+    And every other screen opens with a band of the photo and the emblem, which scrolls away with the page
+    And with a book or a web page open, on a single question and in distraction-free mode there are none
+
+  Scenario: Adding the pictures
+    Given a picture is missing
+    Then "Look of the app" in Settings says which one
+    When the owner clicks "Add logo and photos" and picks the files
+    Then they are copied on this PC and show at once, without a restart
+    And a file that could not be used is named
+    And a picture put into the folder by hand shows when the window comes to the front again
 
   Scenario: Without the pictures
     Given the folder is missing, or a file is too large or not a picture
-    Then every look is complete without them and nothing is reported as broken
+    Then every look is complete without them: its own light lies behind every screen, never one flat colour
 
   # The window
   Scenario: Mac-style window buttons

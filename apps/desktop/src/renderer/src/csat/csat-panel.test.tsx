@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { CsatPanel } from './csat-panel'
 import {
   answerCsat,
@@ -131,4 +132,44 @@ it('exposes reasoning/DI topics and displays local session practice history', as
   expect(within(hist).getByText(/4\/5 correct.*80%/i)).toBeInTheDocument()
   expect(within(hist).getByText(/by topic:.*80%/i)).toBeInTheDocument()
   expect(within(hist).getAllByText(/80%/i)).toHaveLength(2)
+})
+
+it('localizes a timed CSAT set in place while retaining the raw choice and timer', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(performance, 'now').mockReturnValue(1000)
+  vi.mocked(getCsatHistory).mockResolvedValue(emptyHistory)
+  vi.mocked(getCurrentCsat).mockResolvedValue(null)
+  vi.mocked(startCsat).mockResolvedValue(session)
+  vi.mocked(answerCsat).mockResolvedValue({
+    session_id: session.session_id,
+    position: 1,
+    choice: 'b',
+    correct_choice: 'b',
+    outcome: 'correct',
+    worked_steps: ['Unchanged synthetic working.']
+  })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <CsatPanel onBack={() => undefined} />
+    </LocaleProvider>
+  )
+  const rendered = render(view('en'))
+  await act(async () => undefined)
+  fireEvent.change(screen.getByLabelText('Practice time limit'), { target: { value: '60' } })
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Start CSAT practice' }))
+  )
+  fireEvent.click(screen.getByRole('radio', { name: 'B' }))
+  rendered.rerender(view('hi'))
+  expect(screen.getByRole('radio', { name: 'B' })).toBeChecked()
+  expect(screen.getByText('Original exercise')).toBeVisible()
+  expect(screen.getByRole('timer', { name: 'शेष अभ्यास समय' })).toHaveTextContent('5:00')
+  expect(startCsat).toHaveBeenCalledTimes(1)
+  expect(getCurrentCsat).toHaveBeenCalledTimes(1)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'मेरा उत्तर जाँचें' })))
+  expect(answerCsat).toHaveBeenCalledExactlyOnceWith(session.session_id, 1, 'b')
+  expect(screen.getByText('Unchanged synthetic working.')).toBeVisible()
+  expect(screen.getByText(/आपका दर्ज विकल्प: B/)).toBeVisible()
+  rendered.rerender(view('en'))
+  expect(screen.getByText(/Your recorded choice: B/)).toBeVisible()
 })

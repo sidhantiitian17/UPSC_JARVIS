@@ -11,6 +11,7 @@ import {
   startPyqPractice,
   verifyPyq,
   type PyqPaper,
+  type PyqImportResult,
   type PyqDrill,
   type PyqPractice,
   type PyqQuestion
@@ -41,18 +42,23 @@ import { SourcePanel } from '../pyq/source-panel'
 import { TagPanel } from '../pyq/tag-panel'
 import { ThreePassPanel } from '../pyq/three-pass-panel'
 import { TrapLab } from '../pyq/trap-lab'
-import { SCREEN_META } from '../screens'
+import {
+  usePyqWorkspaceText,
+  type PyqWorkspaceKey,
+  type PyqWorkspaceText
+} from '../i18n/screens/pyq-workspace'
 
 function WorkspaceGroup({
   label,
   tools
 }: {
-  label: string
-  tools: { label: string; open: () => void }[]
+  label: PyqWorkspaceKey
+  tools: { label: PyqWorkspaceKey; open: () => void }[]
 }): React.JSX.Element {
+  const text = usePyqWorkspaceText()
   return (
     <fieldset className="min-w-0 rounded-lg border border-line px-2 pb-2">
-      <legend className="mx-1 px-1 text-sm font-semibold text-fg">{label}</legend>
+      <legend className="mx-1 px-1 text-sm font-semibold text-fg">{text(label)}</legend>
       <div className="grid gap-0.5">
         {tools.map(({ label, open }) => (
           <Button
@@ -61,7 +67,7 @@ function WorkspaceGroup({
             className="w-full justify-start px-2 py-2 text-left leading-snug hover:bg-surface-2"
             onClick={open}
           >
-            {label}
+            {text(label)}
           </Button>
         ))}
       </div>
@@ -69,21 +75,31 @@ function WorkspaceGroup({
   )
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  parsed: 'Parsed',
-  failed: 'Failed',
-  reviewed: 'Reviewed',
-  verified: 'Verified'
+const STATUS_KEYS = ['parsed', 'failed', 'reviewed', 'verified'] as const
+function statusLabel(status: string, text: PyqWorkspaceText): string {
+  const key = STATUS_KEYS.find((key) => key === status)
+  return key ? text(key) : status
 }
-const paperLabel = (p: { phase: string; year: number; paper: string }): string =>
-  `${p.phase.charAt(0).toUpperCase()}${p.phase.slice(1)} ${p.year} ${p.paper}`
+const paperLabel = (
+  p: { phase: string; year: number; paper: string },
+  text: PyqWorkspaceText
+): string =>
+  text('paperLabel', {
+    phase:
+      p.phase === 'prelims' || p.phase === 'mains'
+        ? text(p.phase)
+        : `${p.phase.charAt(0).toUpperCase()}${p.phase.slice(1)}`,
+    year: p.year,
+    paper: p.paper
+  })
 
-function serverMessage(e: unknown, fallback: string): string {
+type WorkspaceError = { key: PyqWorkspaceKey } | { detail: string }
+function serverMessage(e: unknown, fallback: PyqWorkspaceKey): WorkspaceError | null {
   if (e instanceof ApiError) {
     const d = (e.body as { detail?: unknown } | null)?.detail
-    if (typeof d === 'string') return d
+    if (typeof d === 'string') return d ? { detail: d } : null
   }
-  return fallback
+  return { key: fallback }
 }
 
 function Editor({
@@ -95,6 +111,7 @@ function Editor({
   onBack: () => void
   onChanged: (q: PyqQuestion) => void
 }): React.JSX.Element {
+  const text = usePyqWorkspaceText()
   const [stem, setStem] = useState(q.stem)
   const [options, setOptions] = useState<string[]>(
     q.options.length === 4 ? q.options : ['', '', '', '']
@@ -106,8 +123,8 @@ function Editor({
     setAnswer('')
     setAnswerEdited(false)
   }
-  const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<WorkspaceError | null>(null)
+  const [note, setNote] = useState<'saved' | 'markedVerified' | null>(null)
 
   const save = async (): Promise<PyqQuestion | null> => {
     try {
@@ -116,10 +133,10 @@ function Editor({
       setAnswerEdited(false)
       onChanged(saved)
       setError(null)
-      setNote('Saved.')
+      setNote('saved')
       return saved
     } catch (e) {
-      setError(serverMessage(e, 'Could not save. Is the local service running?'))
+      setError(serverMessage(e, 'saveFailed'))
       return null
     }
   }
@@ -127,43 +144,47 @@ function Editor({
     if (!(await save())) return
     try {
       onChanged(await verifyPyq(q.id))
-      setNote('Marked verified.')
+      setNote('markedVerified')
     } catch (e) {
       setNote(null)
-      setError(serverMessage(e, 'Could not verify.'))
+      setError(serverMessage(e, 'verifyFailed'))
     }
   }
 
   return (
     <section className="flex flex-col gap-4">
       <header className="flex items-center gap-3">
-        <Button onClick={onBack}>Back to questions</Button>
+        <Button onClick={onBack}>{text('backQuestions')}</Button>
         <h2 className="text-xl font-semibold">
-          {paperLabel(q)} · Q{q.number} · {STATUS_LABEL[q.status] ?? q.status}
+          {text('editorHeading', {
+            paper: paperLabel(q, text),
+            number: q.number,
+            status: statusLabel(q.status, text)
+          })}
         </h2>
       </header>
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </div>
       )}
       {note && (
         <p role="status" className="text-sm text-muted">
-          {note}
+          {text(note)}
         </p>
       )}
       {q.raw_text && (
         <div>
-          <p className="text-sm font-semibold">Raw text from the PDF (read-only)</p>
+          <p className="text-sm font-semibold">{text('rawText')}</p>
           <pre className="whitespace-pre-wrap rounded-lg border border-line p-2 text-sm text-muted">
             {q.raw_text}
           </pre>
         </div>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        Question text
+        {text('questionText')}
         <textarea
-          aria-label="Question text"
+          aria-label={text('questionText')}
           value={stem}
           onChange={(e) => {
             setStem(e.target.value)
@@ -175,9 +196,9 @@ function Editor({
       </label>
       {options.map((o, i) => (
         <label key={i} className="flex flex-col gap-1 text-sm">
-          Option {String.fromCharCode(97 + i)}
+          {text('option', { letter: String.fromCharCode(97 + i) })}
           <input
-            aria-label={`Option ${String.fromCharCode(97 + i)}`}
+            aria-label={text('option', { letter: String.fromCharCode(97 + i) })}
             value={o}
             onChange={(e) => {
               setOptions(options.map((x, j) => (j === i ? e.target.value : x)))
@@ -188,9 +209,9 @@ function Editor({
         </label>
       ))}
       <label className="flex flex-col gap-1 text-sm">
-        Answer
+        {text('answer')}
         <select
-          aria-label="Answer"
+          aria-label={text('answer')}
           value={answer}
           onChange={(e) => {
             setAnswer(e.target.value)
@@ -198,7 +219,7 @@ function Editor({
           }}
           className="min-h-10 w-40 rounded-lg border border-line bg-app-bg px-3"
         >
-          <option value="">Unknown</option>
+          <option value="">{text('unknown')}</option>
           {['a', 'b', 'c', 'd'].map((l) => (
             <option key={l} value={l}>
               {l}
@@ -207,12 +228,14 @@ function Editor({
         </select>
       </label>
       <p className="text-xs text-muted">
-        An answer is stored only from the official key or from you. No AI ever fills it.
-        {q.answer_source !== 'none' && ` Current source: ${q.answer_source}.`}
-        {q.answer_source === 'none' && ' Unscored until an answer is reviewed.'}
-        {q.suggested_answer && ' Imported suggestions are unverified.'}
+        {text('answerNote')}
+        {q.answer_source !== 'none' && ` ${text('answerSource', { source: q.answer_source })}`}
+        {q.answer_source === 'none' && ` ${text('answerUnscored')}`}
+        {q.suggested_answer && ` ${text('answerSuggestion')}`}
       </p>
-      <p className="text-xs text-muted">Source: {q.source_url ?? 'unknown'}</p>
+      <p className="text-xs text-muted">
+        {text('source', { source: q.source_url ?? text('sourceUnknown') })}
+      </p>
       <TagPanel q={q} />
       {q.status === 'verified' &&
         q.stem === stem.trim() &&
@@ -226,9 +249,9 @@ function Editor({
         )}
       <div className="flex gap-2">
         <Button variant="primary" onClick={() => void save()}>
-          Save
+          {text('save')}
         </Button>
-        <Button onClick={() => void verify()}>Mark verified</Button>
+        <Button onClick={() => void verify()}>{text('markVerified')}</Button>
       </div>
     </section>
   )
@@ -243,10 +266,10 @@ export function PyqScreen({
   originalRevision?: string
   onBackFromOriginal?: () => void
 } = {}): React.JSX.Element {
-  const m = SCREEN_META.pyq
+  const text = usePyqWorkspaceText()
   const [papers, setPapers] = useState<PyqPaper[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<WorkspaceError | null>(null)
+  const [notice, setNotice] = useState<PyqImportResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<PyqPaper | null>(null)
   const [status, setStatus] = useState('')
@@ -262,7 +285,7 @@ export function PyqScreen({
   const [explorerOpen, setExplorerOpen] = useState(false)
   const [candidatesOpen, setCandidatesOpen] = useState(false)
   const [openingOriginal, setOpeningOriginal] = useState(Boolean(originalQuestionId))
-  const [originalError, setOriginalError] = useState<string | null>(null)
+  const [originalError, setOriginalError] = useState<WorkspaceError | null>(null)
   const [practice, setPractice] = useState<PyqPractice | null>(null)
   const [drill, setDrill] = useState<PyqDrill | null>(null)
   const [trapsOpen, setTrapsOpen] = useState(false)
@@ -284,7 +307,7 @@ export function PyqScreen({
     let alive = true
     getPyqQuestion(originalQuestionId, originalRevision)
       .then((q) => alive && setEditing(q))
-      .catch((e) => alive && setOriginalError(serverMessage(e, 'Could not open the original PYQ.')))
+      .catch((e) => alive && setOriginalError(serverMessage(e, 'openFailed')))
       .finally(() => alive && setOpeningOriginal(false))
     return () => {
       alive = false
@@ -296,9 +319,7 @@ export function PyqScreen({
     let alive = true
     getPyqPapers()
       .then((p) => alive && setPapers(p))
-      .catch(
-        () => alive && setError('Could not load the PYQ corpus. Is the local service running?')
-      )
+      .catch(() => alive && setError({ key: 'corpusFailed' }))
     return () => {
       alive = false
     }
@@ -309,7 +330,7 @@ export function PyqScreen({
     let alive = true
     getPyqQuestions(open.phase, open.year, open.paper, status || undefined)
       .then((qs) => alive && setQuestions(qs))
-      .catch(() => alive && setError('Could not load the questions.'))
+      .catch(() => alive && setError({ key: 'questionsFailed' }))
     return () => {
       alive = false
     }
@@ -320,15 +341,10 @@ export function PyqScreen({
     setError(null)
     try {
       const r = await importPyq()
-      setNotice(
-        `Imported ${r.questions} questions from ${r.files} files (${r.kept_owner_edits} of yours kept as they were).` +
-          (r.edition_conflicts
-            ? ` ${r.edition_conflicts} source edition conflicts need review; old records were kept.`
-            : '')
-      )
+      setNotice(r)
       setReloads((n) => n + 1)
     } catch (e) {
-      setError(serverMessage(e, 'Import failed.'))
+      setError(serverMessage(e, 'importFailed'))
     } finally {
       setBusy(false)
     }
@@ -340,7 +356,7 @@ export function PyqScreen({
     try {
       setPractice(await startPyqPractice(id))
     } catch (e) {
-      setError(serverMessage(e, 'Could not start practice. Is the local service running?'))
+      setError(serverMessage(e, 'practiceFailed'))
     } finally {
       setStarting(false)
     }
@@ -352,7 +368,7 @@ export function PyqScreen({
     try {
       setDrill(await startPyqDrill(id))
     } catch (e) {
-      setError(serverMessage(e, 'Could not open your drill. Is the local service running?'))
+      setError(serverMessage(e, 'drillFailed'))
     } finally {
       setStarting(false)
     }
@@ -429,14 +445,14 @@ export function PyqScreen({
       />
     )
 
-  if (openingOriginal) return <p role="status">Opening original PYQ…</p>
+  if (openingOriginal) return <p role="status">{text('opening')}</p>
   if (originalError) {
     return (
       <Card className="max-w-xl">
         <p role="alert" className="mb-3 text-danger">
-          {originalError}
+          {'detail' in originalError ? originalError.detail : text(originalError.key)}
         </p>
-        <Button onClick={onBackFromOriginal}>Back to PYQ Lab</Button>
+        <Button onClick={onBackFromOriginal}>{text('backPyq')}</Button>
       </Card>
     )
   }
@@ -463,71 +479,77 @@ export function PyqScreen({
       <header className="@container grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-            <p className="mt-1 text-muted">{m.description}</p>
+            <h1 className="text-3xl font-semibold tracking-tight">{text('heading')}</h1>
+            <p className="mt-1 text-muted">{text('description')}</p>
           </div>
           {papers && papers.length > 0 && !open && (
             <Button onClick={() => void runImport()} disabled={busy}>
-              Import dataset
+              {text('importDataset')}
             </Button>
           )}
         </div>
         <div className="grid gap-2 @min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
           <WorkspaceGroup
-            label="Explore"
+            label="explore"
             tools={[
-              { label: 'Explore past questions', open: () => setExplorerOpen(true) },
-              { label: 'Retrospective candidate themes', open: () => setCandidatesOpen(true) },
-              { label: 'Original booklet checker', open: () => setBookletsOpen(true) },
-              { label: 'Repair queue', open: () => setRepairOpen(true) },
-              { label: 'Official answer key', open: () => setKeysOpen(true) }
+              { label: 'explorePast', open: () => setExplorerOpen(true) },
+              { label: 'themes', open: () => setCandidatesOpen(true) },
+              { label: 'booklet', open: () => setBookletsOpen(true) },
+              { label: 'repair', open: () => setRepairOpen(true) },
+              { label: 'key', open: () => setKeysOpen(true) }
             ]}
           />
           <WorkspaceGroup
-            label="Practice"
+            label="practiceGroup"
             tools={[
-              { label: 'Practice lab & original papers', open: () => setLabOpen(true) },
-              { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
-              { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
-              { label: 'Full Prelims mock', open: () => setFullExamOpen(true) },
-              { label: 'Statement count trainer', open: () => setStatementOpen(true) },
-              { label: 'CSAT numeracy, reasoning & reading', open: () => setCsatOpen(true) }
+              { label: 'practiceLab', open: () => setLabOpen(true) },
+              { label: 'privateMock', open: () => setPrivateMockOpen(true) },
+              { label: 'sectional', open: () => setSectionalOpen(true) },
+              { label: 'fullMock', open: () => setFullExamOpen(true) },
+              { label: 'statement', open: () => setStatementOpen(true) },
+              { label: 'csat', open: () => setCsatOpen(true) }
             ]}
           />
           <WorkspaceGroup
-            label="Analysis"
+            label="analysis"
             tools={[
-              { label: 'Trap Lab', open: () => setTrapsOpen(true) },
-              { label: 'Bouncer set', open: () => setBouncersOpen(true) },
-              { label: 'Attempt strategy', open: () => setStrategyOpen(true) },
-              { label: 'Practice Insights', open: () => setInsightsOpen(true) }
+              { label: 'trap', open: () => setTrapsOpen(true) },
+              { label: 'bouncer', open: () => setBouncersOpen(true) },
+              { label: 'strategy', open: () => setStrategyOpen(true) },
+              { label: 'insights', open: () => setInsightsOpen(true) }
             ]}
           />
         </div>
       </header>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setNotebook({})}>Private PYQ notebook</Button>
-        <Button onClick={() => setDistractorNotesOpen(true)}>My distractor notes</Button>
+        <Button onClick={() => setNotebook({})}>{text('notebook')}</Button>
+        <Button onClick={() => setDistractorNotesOpen(true)}>{text('distractor')}</Button>
       </div>
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </div>
       )}
       {notice && (
         <p role="status" className="rounded-lg border border-line p-3 text-sm">
-          {notice}
+          {text('imported', {
+            questions: notice.questions,
+            files: notice.files,
+            kept: notice.kept_owner_edits
+          })}
+          {!!notice.edition_conflicts &&
+            ` ${text('editionConflict', { n: notice.edition_conflicts })}`}
         </p>
       )}
 
       {papers && papers.length === 0 && (
         <EmptyState
-          title={m.emptyTitle}
-          body={m.emptyBody}
+          title={text('emptyTitle')}
+          body={text('emptyBody')}
           action={
             <Button variant="primary" onClick={() => void runImport()} disabled={busy}>
-              {m.primaryAction}
+              {text('importPyqs')}
             </Button>
           }
         />
@@ -539,18 +561,25 @@ export function PyqScreen({
             {papers.map((p) => (
               <li
                 key={`${p.phase}-${p.year}-${p.paper}`}
-                aria-label={paperLabel(p)}
+                aria-label={paperLabel(p, text)}
                 className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-0"
               >
                 <div>
-                  <span className="font-semibold">{paperLabel(p)}</span>
+                  <span className="font-semibold">{paperLabel(p, text)}</span>
                   <span className="ml-3 text-sm text-muted">
-                    {p.parsed} parsed · {p.failed} failed · {p.reviewed} reviewed · {p.verified}{' '}
-                    verified
+                    {text('paperCounts', {
+                      parsed: p.parsed,
+                      failed: p.failed,
+                      reviewed: p.reviewed,
+                      verified: p.verified
+                    })}
                   </span>
                 </div>
-                <Button aria-label={`Review ${paperLabel(p)}`} onClick={() => setOpen(p)}>
-                  Review
+                <Button
+                  aria-label={text('reviewPaper', { paper: paperLabel(p, text) })}
+                  onClick={() => setOpen(p)}
+                >
+                  {text('review')}
                 </Button>
               </li>
             ))}
@@ -563,20 +592,20 @@ export function PyqScreen({
       {open && (
         <Card className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
-            <Button onClick={() => setOpen(null)}>Back to papers</Button>
-            <h2 className="text-xl font-semibold">{paperLabel(open)}</h2>
+            <Button onClick={() => setOpen(null)}>{text('backPapers')}</Button>
+            <h2 className="text-xl font-semibold">{paperLabel(open, text)}</h2>
             <label className="ml-auto flex items-center gap-2 text-sm">
-              Status
+              {text('status')}
               <select
-                aria-label="Status"
+                aria-label={text('status')}
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
               >
-                <option value="">All</option>
-                {Object.entries(STATUS_LABEL).map(([v, l]) => (
+                <option value="">{text('all')}</option>
+                {STATUS_KEYS.map((v) => (
                   <option key={v} value={v}>
-                    {l}
+                    {text(v)}
                   </option>
                 ))}
               </select>
@@ -589,13 +618,13 @@ export function PyqScreen({
                 className="flex items-center justify-between gap-4 border-b border-line py-2 last:border-0"
               >
                 <div className="min-w-0">
-                  <span className="font-semibold">Q{q.number}</span>
-                  <span className="ml-2 rounded border border-line px-1.5 text-xs">
-                    {STATUS_LABEL[q.status] ?? q.status}
+                  <span className="font-semibold">
+                    {text('questionNumber', { number: q.number })}
                   </span>
-                  <p className="truncate text-sm text-muted">
-                    {q.stem || '(text not parsed: open to fix it)'}
-                  </p>
+                  <span className="ml-2 rounded border border-line px-1.5 text-xs">
+                    {statusLabel(q.status, text)}
+                  </span>
+                  <p className="truncate text-sm text-muted">{q.stem || text('notParsed')}</p>
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">
                   {q.phase === 'prelims' &&
@@ -605,39 +634,42 @@ export function PyqScreen({
                     q.options.every((option) => option.trim()) && (
                       <>
                         <Button
-                          aria-label={`Practise question ${q.number}`}
+                          aria-label={text('practiseQuestion', { number: q.number })}
                           disabled={starting}
                           onClick={() => void start(q.id)}
                         >
-                          Practise
+                          {text('practise')}
                         </Button>
                         {q.paper === 'gs-paper-1' && (
                           <Button
-                            aria-label={`9-minute drill question ${q.number}`}
+                            aria-label={text('drillQuestion', { number: q.number })}
                             disabled={starting}
                             onClick={() => void startDrill(q.id)}
                           >
-                            9-minute drill
+                            {text('drill')}
                           </Button>
                         )}
                       </>
                     )}
                   {q.phase === 'prelims' && q.paper === 'gs-paper-1' && (
                     <Button
-                      aria-label={`Three-pass plan question ${q.number}`}
+                      aria-label={text('threePassQuestion', { number: q.number })}
                       onClick={() => setThreePass({ questionId: q.id })}
                     >
-                      Three-pass plan
+                      {text('threePass')}
                     </Button>
                   )}
                   <Button
-                    aria-label={`Bookmark question ${q.number}`}
+                    aria-label={text('bookmarkQuestion', { number: q.number })}
                     onClick={() => setNotebook({ questionId: q.id })}
                   >
-                    Bookmark
+                    {text('bookmark')}
                   </Button>
-                  <Button aria-label={`Open question ${q.number}`} onClick={() => setEditing(q)}>
-                    Open
+                  <Button
+                    aria-label={text('openQuestion', { number: q.number })}
+                    onClick={() => setEditing(q)}
+                  >
+                    {text('open')}
                   </Button>
                 </div>
               </li>

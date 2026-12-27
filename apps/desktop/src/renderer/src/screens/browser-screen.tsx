@@ -1,4 +1,5 @@
 import { useBrowserCopy } from '../i18n/screens/browser-lecture'
+import { cn } from '../lib/utils'
 import { ShortsToggle } from '../shorts-toggle'
 import { YouTubeHome } from '../lecture/youtube-home'
 import type { FocusBrowserApi, PlayerSource, PlayerResult } from '@jarvis/shared'
@@ -223,7 +224,10 @@ function StudyWeb(): React.JSX.Element {
         className={
           full.active
             ? FULL_PANE
-            : 'grid h-[calc(100vh-280px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2'
+            : cn(
+                'grid h-[calc(100vh-280px-var(--band,0px))] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2',
+                active && 'look-quiet'
+              )
         }
       >
         {full.active && t('fullLoading')}
@@ -348,7 +352,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
           className={
             full.active
               ? FULL_PANE
-              : 'grid h-[calc(100vh-320px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
+              : 'look-quiet grid h-[calc(100vh-320px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
           }
         >
           {full.active ? t('fullLoading') : lecture ? t('chooseLecture') : t('chooseSong')}

@@ -1,3 +1,4 @@
+import { useInsightsText } from '../i18n/screens/insights'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -11,6 +12,7 @@ type Snapshot = {
 }
 
 export function DelayedRetrieval(): React.JSX.Element {
+  const t = useInsightsText()
   const [data, setData] = useState<Snapshot | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -32,36 +34,35 @@ export function DelayedRetrieval(): React.JSX.Element {
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Delayed retrieval evidence</h2>
-          <p className="text-sm text-muted">
-            Observed first-response correctness, separate from scheduling ratings.
-          </p>
+          <h2 className="text-xl font-semibold">{t('delayedTitle')}</h2>
+          <p className="text-sm text-muted">{t('delayedHint')}</p>
         </div>
         <Button disabled={busy} onClick={() => void load()}>
-          {data ? 'Refresh delayed retrieval' : 'Load delayed retrieval'}
+          {data ? t('delayedRefresh') : t('delayedLoad')}
         </Button>
       </div>
-      {busy && <p role="status">Reading local review evidence…</p>}
-      {error && <p role="alert">Could not read delayed retrieval evidence. Try again.</p>}
+      {busy && <p role="status">{t('delayedLoading')}</p>}
+      {error && <p role="alert">{t('delayedError')}</p>}
       {data && (
         <div className="space-y-2" aria-live="polite">
           <p className="text-sm">
-            {data.observed_first_responses} observed first responses with completed ratings ·{' '}
-            {data.unmeasured_interval} without a measured prior interval
+            {t('delayedSummary', {
+              observed: data.observed_first_responses,
+              unmeasured: data.unmeasured_interval
+            })}
           </p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {data.cohorts.map((cohort) => (
               <li key={cohort.min_delay_days} className="rounded-lg border border-line p-3">
                 <p className="text-sm font-semibold">
-                  At least {cohort.min_delay_days} {cohort.min_delay_days === 1 ? 'day' : 'days'}{' '}
-                  since prior logged practice
+                  {t(cohort.min_delay_days === 1 ? 'delayedOne' : 'delayedMany', {
+                    days: cohort.min_delay_days
+                  })}
                 </p>
                 <p className="text-lg font-semibold">
-                  {cohort.correct} of {cohort.total} objectively correct
+                  {t('delayedCorrect', { correct: cohort.correct, total: cohort.total })}
                 </p>
-                {cohort.total === 0 && (
-                  <p className="text-xs text-muted">No qualifying observations yet.</p>
-                )}
+                {cohort.total === 0 && <p className="text-xs text-muted">{t('delayedNo')}</p>}
               </li>
             ))}
           </ul>

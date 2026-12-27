@@ -1,3 +1,4 @@
+import { usePracticeText, type PracticeKey } from '../i18n/screens/insights-practice'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   getWeeklyTest,
@@ -16,15 +17,14 @@ import { useTimer } from '../timer/timer-context'
  * pool is stated honestly instead of being padded with filler.
  */
 export function WeeklyTest(): React.JSX.Element {
+  const t = usePracticeText()
   const activeTimer = useTimer().state.status !== 'idle'
   const { annotationsLocked } = useGate()
   if (activeTimer || annotationsLocked) {
     return (
-      <section aria-label="Weekly consolidation test" className="mt-4 border-t border-line pt-4">
-        <h3 className="font-semibold">Weekly consolidation test</h3>
-        <p className="mt-1 text-sm text-muted">
-          Available when your timer and recall gate are clear.
-        </p>
+      <section aria-label={t('testTitle')} className="mt-4 border-t border-line pt-4">
+        <h3 className="font-semibold">{t('testTitle')}</h3>
+        <p className="mt-1 text-sm text-muted">{t('timerBlocked')}</p>
       </section>
     )
   }
@@ -32,10 +32,11 @@ export function WeeklyTest(): React.JSX.Element {
 }
 
 function WeeklyTestPanel(): React.JSX.Element {
+  const t = usePracticeText()
   const [test, setTest] = useState<WeeklyTestData | null>(null)
   const [answers, setAnswers] = useState<Record<number, number>>({})
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PracticeKey | null>(null)
   const group = useId()
   const pending = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -62,7 +63,7 @@ function WeeklyTestPanel(): React.JSX.Element {
         Object.fromEntries(opened.draft_answers.map((a) => [a.question_id, a.chosen_index]))
       )
     } catch {
-      setError('Could not open this week’s test.')
+      setError('testOpenError')
     } finally {
       pending.current = false
       setBusy(false)
@@ -84,7 +85,7 @@ function WeeklyTestPanel(): React.JSX.Element {
         )
       )
     } catch {
-      setError('Could not submit this week’s test. Your answers were not stored.')
+      setError('testSubmitError')
     } finally {
       pending.current = false
       setBusy(false)
@@ -93,50 +94,53 @@ function WeeklyTestPanel(): React.JSX.Element {
 
   const submitted = test?.status === 'submitted'
   return (
-    <section aria-label="Weekly consolidation test" className="mt-4 border-t border-line pt-4">
+    <section aria-label={t('testTitle')} className="mt-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-lg">
           <h3 ref={headingRef} tabIndex={-1} className="font-semibold">
-            Weekly consolidation test
+            {t('testTitle')}
           </h3>
-          <p className="mt-1 text-sm text-muted">
-            One test per week, up to 30 mixed questions from your due cards and other recorded,
-            source-checked questions. Practice score only — no scheduling ratings, study credit or
-            XP. Answers are saved as a draft on this device until you submit.
-          </p>
+          <p className="mt-1 text-sm text-muted">{t('testHint')}</p>
         </div>
         {!test && (
           <Button disabled={busy} onClick={open}>
-            {busy ? 'Opening…' : 'Open this week’s test'}
+            {busy ? t('testOpening') : t('testOpen')}
           </Button>
         )}
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
+          {t(error)}
         </p>
       )}
       {test && (
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted">
-            {test.week_key} · week of {test.week_start} · {test.pools.due} due ·{' '}
-            {test.pools.verified} source-checked
+            {t('testPools', {
+              week: test.week_key,
+              date: test.week_start,
+              due: test.pools.due,
+              verified: test.pools.verified
+            })}
           </p>
           <p className="text-sm font-medium">{test.message}</p>
           {submitted && test.result && (
             <p ref={resultRef} tabIndex={-1} role="status" className="font-medium">
-              {test.result.correct} of {test.result.total} correct in this week’s practice test.{' '}
-              {test.result.answered} answered · {test.result.skipped} skipped
-              {test.result.excluded > 0 &&
-                ` · ${test.result.excluded} excluded because the recorded question changed`}
+              {t('testResult', {
+                correct: test.result.correct,
+                total: test.result.total,
+                answered: test.result.answered,
+                skipped: test.result.skipped
+              })}
+              {test.result.excluded > 0 && t('testResultExcluded', { count: test.result.excluded })}
               .
             </p>
           )}
           {test.items.map((item) => (
             <fieldset key={item.question_id} className="border-l-2 border-accent bg-surface-2 p-4">
               <legend className="px-1 text-sm text-muted">
-                Question {item.position + 1} of {test.total} ·{' '}
-                {item.pool === 'due' ? 'due card' : 'source-checked question'} —{' '}
+                {t('testQuestion', { position: item.position + 1, total: test.total })} ·{' '}
+                {item.pool === 'due' ? t('testDue') : t('testSource')} —{' '}
                 <span className="text-base font-semibold text-text">{item.stem}</span>
               </legend>
               <div className="my-2 space-y-2">
@@ -159,9 +163,7 @@ function WeeklyTestPanel(): React.JSX.Element {
                             question_id: Number(questionId),
                             chosen_index: chosen
                           }))
-                        ).catch(() =>
-                          setError('Draft answers could not be saved on this device.')
-                        )
+                        ).catch(() => setError('testDraftError'))
                       }}
                     />
                     {option}
@@ -169,24 +171,19 @@ function WeeklyTestPanel(): React.JSX.Element {
                 ))}
               </div>
               {submitted && item.excluded && (
-                <p className="text-sm text-muted">
-                  Excluded from the score: the recorded question changed after this test was
-                  created.
-                </p>
+                <p className="text-sm text-muted">{t('testExcluded')}</p>
               )}
               {submitted && !item.excluded && item.answer_index != null && (
                 <div className="space-y-1 border-t border-line pt-2 text-sm">
                   <p className="font-semibold">
                     {item.correct
-                      ? 'Correct.'
+                      ? t('correct')
                       : item.chosen_index === null
-                        ? 'Skipped.'
-                        : 'Incorrect.'}{' '}
-                    Recorded answer: {item.options[item.answer_index]}
+                        ? t('skipped')
+                        : t('incorrect')}{' '}
+                    {t('recordedAnswer', { answer: item.options[item.answer_index] })}
                   </p>
-                  {item.explanation && (
-                    <p>Saved explanation (unreviewed): {item.explanation}</p>
-                  )}
+                  {item.explanation && <p>{t('testExplanation', { text: item.explanation })}</p>}
                   {item.source_quote && (
                     <blockquote className="text-muted">{item.source_quote}</blockquote>
                   )}
@@ -196,14 +193,10 @@ function WeeklyTestPanel(): React.JSX.Element {
           ))}
           {!submitted && test.total > 0 && (
             <Button disabled={busy} onClick={submit}>
-              {busy ? 'Submitting…' : 'Submit weekly test'}
+              {busy ? t('testSubmitting') : t('testSubmit')}
             </Button>
           )}
-          {!submitted && test.total === 0 && (
-            <p className="text-sm text-muted">
-              Study and review a little first — next week’s test will use what is recorded by then.
-            </p>
-          )}
+          {!submitted && test.total === 0 && <p className="text-sm text-muted">{t('testEmpty')}</p>}
         </div>
       )}
     </section>

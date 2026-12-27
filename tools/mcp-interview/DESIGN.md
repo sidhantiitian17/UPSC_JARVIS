@@ -4,8 +4,11 @@ Status (2026-12-27): **fake-DAF trial deployed** at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` on owner's free Cloudflare account
 (subdomain `<account-subdomain>.workers.dev`); health verified
 `fake_data_only`, unauthenticated requests get 401. Local suite:
-**97/97 tests**, local version **0.2.2** (`src/version.js`; prepared,
-**not yet deployed** - live trial stays 0.2.1 until review; 0.2.2 =
+**98/98 tests**, local version **0.2.3** (`src/version.js`; prepared,
+**not yet deployed** - live trial stays 0.2.1 until review; 0.2.3 =
+greeting full-text rule (set_current_speaker question = exact full
+spoken text incl. greeting/welcome, in rules[0]/summary/tool
+description); 0.2.2 =
 Durable Object alarm for 24h expiry deletion without a request;
 0.2.1 = Claude #130 fixes: integer score + non-empty transcript question at save,
 same-owner old-setup deletion + swept 24h expiry, trial guard

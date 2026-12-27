@@ -101,6 +101,16 @@
     padding-inline: 0;
   }
 }
+/* Every page has the look's own light behind it, never one flat colour. */
+.look-backdrop {
+  background:
+    radial-gradient(
+      70rem 24rem at 88% -9rem,
+      color-mix(in srgb, var(--app-accent) 13%, transparent),
+      transparent
+    ),
+    linear-gradient(color-mix(in srgb, var(--app-surface) 70%, var(--app-bg)), var(--app-bg) 24rem);
+}
 .look-photo {
   display: none;
 }
@@ -114,18 +124,90 @@
 :root[data-pictures~='emblem'] .look-emblem {
   display: block;
 }
-/* Working screens: small and faint, in the corner that is usually empty. */
-.look-emblem {
-  right: 40px;
-  bottom: 32px;
-  height: 190px;
-  opacity: 0.1;
+.look-band {
+  display: none;
+}
+.look-sheet {
+  display: contents;
+}
+
+/* Working screens open with a band of the picture: the academy, and the emblem in the middle. The page
+   follows below it and scrolls over it. Without pictures there is no band to leave empty. */
+:root[data-pictures] .shell:has([data-on='work']):not(:has(.look-quiet)) {
+  --band: clamp(6rem, 19vh, 12rem);
+
+  .look-band {
+    display: block;
+    height: var(--band);
+  }
+}
+.shell:has(.shell-nav-rail) {
+  --rail: 15rem;
+
+  @media (width < 1200px) {
+    --rail: 4rem;
+  }
+}
+/* A soft shade, so the emblem is clear on a bright wall too. */
+:root[data-pictures~='emblem'] [data-on='work']::after {
+  content: '';
+  position: absolute;
+  top: calc(36px - var(--band, 0px) * 0.35);
+  left: calc(50% + var(--rail, 0px) / 2);
+  width: calc(var(--band, 0px) * 2.4);
+  height: calc(var(--band, 0px) * 1.6);
+  background: radial-gradient(closest-side, var(--shade, rgb(0 0 0 / 0.6)) 30%, transparent);
+  transform: translateX(-50%);
+}
+[data-on='work'] .look-emblem {
+  z-index: 1;
+  top: 30px;
+  left: calc(50% + var(--rail, 0px) / 2);
+  height: calc(var(--band, 0px) - 4px);
+  filter: drop-shadow(0 1px 10px rgb(0 0 0 / 0.7));
+  opacity: 0.85;
+  transform: translateX(-50%);
+}
+.shell:has(.look-quiet) .look-backdrop::after {
+  display: none;
+}
+/* Text stands right on the page in the dark looks, so the picture moves up and away with it. In Kaanch the
+   sheet passes over the picture instead. */
+.shell {
+  timeline-scope: --page;
+}
+.shell-main {
+  scroll-timeline: --page;
+}
+:root:not([data-look='kaanch']) [data-on='work'] :is(.look-photo, .look-emblem),
+:root:not([data-look='kaanch']) [data-on='work']::after {
+  animation: look-away linear both;
+  animation-timeline: --page;
+  animation-range: 0 500px;
+}
+@keyframes look-away {
+  to {
+    translate: 0 -500px;
+  }
+}
+:is([data-on='quiet'], .shell:has(.look-quiet) .look-backdrop) :is(.look-photo, .look-emblem) {
+  display: none !important;
+}
+:root:not([data-look='kaanch'])[data-pictures~='graphite'] [data-on='work'] .look-photo {
+  position: absolute;
+  display: block;
+  inset: 0 0 auto var(--rail, 0px);
+  height: calc(var(--band, 0px) + 96px);
+  background: var(--look-graphite) 50% 58% / cover no-repeat;
+  /* Gone before the first row of the page, which is read straight off the background. */
+  mask: linear-gradient(#000 40%, transparent calc(100% - 64px));
+  opacity: 0.95;
 }
 [data-on='today'] .look-emblem {
   right: auto;
   bottom: auto;
   top: 50%;
-  left: calc(50% + 7.5rem);
+  left: calc(50% + var(--rail, 0px) / 2);
   height: min(520px, 70vh);
   opacity: 0.085;
   transform: translate(-50%, -50%);
@@ -225,7 +307,7 @@
     left: 92px;
   }
 
-  [data-on='today'] {
+  .look-backdrop {
     background: linear-gradient(
       #34639a,
       #4073ab calc(150px + var(--sky, 0px)),
@@ -233,7 +315,7 @@
       #dfe8ef calc(620px + var(--sky, 0px))
     );
   }
-  &[data-pictures~='kaanch'] [data-on='today'] {
+  &[data-pictures~='kaanch'] .look-backdrop {
     background: linear-gradient(
       #34639a,
       #4073ab calc(150px + var(--sky, 0px)),
@@ -253,6 +335,60 @@
       aspect-ratio: 1365 / 475;
       background: var(--look-kaanch) 0 0 / 100% 100%;
       mask: linear-gradient(transparent, #000 34%, #000 80%, transparent);
+    }
+    &[data-on='work'] {
+      --shade: rgb(18 48 84 / 0.72);
+      background: linear-gradient(
+        #34639a,
+        #4073ab 110px,
+        #3c5f49 calc(var(--band, 0px) + 60px),
+        #2c4a2c calc(var(--band, 0px) + 160px)
+      );
+    }
+    /* In the band the main building stands on the page's upper edge. */
+    &[data-on='work'] .look-photo {
+      top: calc(36px + var(--band, 0px) - (100vw - var(--rail, 0px)) * 0.237);
+      left: var(--rail, 0px) !important;
+      width: calc(100% - var(--rail, 0px));
+    }
+  }
+  &[data-pictures~='kaanch'] .look-sheet {
+    --sheet: 0.93;
+  }
+  /* While something is read the sky is pale and still. */
+  [data-on='quiet'],
+  .shell:has(.look-quiet) .look-backdrop {
+    background: linear-gradient(#c3d8ea, #dfe8ef 26rem) !important;
+  }
+  [data-on='work'] .look-emblem {
+    background: #ffffff;
+    filter: drop-shadow(0 2px 14px rgb(20 50 92 / 0.5));
+    opacity: 1;
+  }
+  .shell:has([data-on='work']):not(:has(.look-quiet)) {
+    --sky: calc(var(--band, 0px) - 250px);
+
+    .look-sheet {
+      position: relative;
+      display: block;
+      width: fit-content;
+      min-width: min(100%, 52rem);
+      max-width: 100%;
+      padding: 1.5rem;
+      border-radius: 20px;
+      background: rgb(232 241 248 / var(--sheet, 0.8));
+      box-shadow:
+        inset 0 0 0 1px rgb(255 255 255 / 0.6),
+        0 12px 36px rgb(12 34 54 / 0.2);
+    }
+  }
+  .shell:has(:is([data-on='today'], [data-on='work'])):not(:has(.look-quiet)) {
+    .shell-main > :not(.look-sheet, .look-band) {
+      border-radius: 18px;
+      background: var(--app-bg);
+    }
+    .shell-panel-toggle:not(:hover) {
+      color: #ffffff;
     }
   }
   [data-on='today'] .look-emblem {
@@ -288,13 +424,9 @@
         max-width: 48rem;
       }
     }
-    .screen-slot > *,
-    .shell-main > :not(section, .screen-slot) {
+    .screen-slot > * {
       border-radius: 18px;
       background: var(--app-bg);
-    }
-    .shell-panel-toggle:not(:hover) {
-      color: #ffffff;
     }
   }
   &[data-pictures~='emblem'] .today-head::after {
