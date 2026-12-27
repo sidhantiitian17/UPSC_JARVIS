@@ -169,6 +169,15 @@ def test_an_unsafe_address_is_refused(app, address):
     assert app.put("/interview/room/settings", json=body).status_code == 422
 
 
+@pytest.mark.parametrize("ending", ["/mcp", "/mcp/", ""])
+def test_the_agents_own_address_leads_to_the_app_requests_too(app, server, ending):
+    # The server's page and the phone show the address with /mcp, so that is the one people paste.
+    agree(app, address=ADDRESS + ending)
+    assert app.get("/interview/room").json()["settings"]["address"] == ADDRESS
+    prepare(app)
+    assert server.setup is not None
+
+
 # --- what is sent ---
 
 
@@ -602,8 +611,43 @@ def test_the_agents_judgement_is_kept_and_a_trial_does_not_count(app, server, tr
         assert status["last"] == kept and basis["mocks_taken"] == 1 and basis["mock_score_pct"] == 55
 
 
+GAP = {
+    "subject": "Polity",
+    "topic": "Panchayati Raj",
+    "severity": "high",
+    "next_step": "Read the 73rd Amendment again",
+}
+
+
 @pytest.mark.parametrize(
-    "bad", [{"assessed_preparation_level": "genius"}, {"coverage_gaps": ["x"] * 21}, {"rank": 1}]
+    ("gap", "shown"),
+    [
+        (GAP, "Polity: Panchayati Raj (high). Next: Read the 73rd Amendment again"),
+        ({"subject": "Polity", "topic": "Panchayati Raj"}, "Polity: Panchayati Raj"),
+        ({**GAP, "topic": None, "severity": None, "next_step": None}, "Polity"),
+        (
+            {**GAP, "topic": "t" * 200, "next_step": "n" * 300},
+            f"Polity: {'t' * 200} (high). Next: {'n' * 300}",
+        ),
+    ],
+)
+def test_a_gap_in_parts_is_shown_as_one_line(app, server, gap, shown):
+    agree(app)
+    server.result = result(prepare(app), assessment={**ASSESSED, "coverage_gaps": ["Plain", gap]})
+    assert app.get("/interview/room/result").json()["assessment"]["coverage_gaps"] == ["Plain", shown]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"assessed_preparation_level": "genius"},
+        {"coverage_gaps": ["x"] * 21},
+        {"coverage_gaps": [{"subject": "Polity", "marks": "4"}]},
+        {"coverage_gaps": [{"subject": 4}]},
+        {"coverage_gaps": [{"next_step": "Read"}]},
+        {"coverage_gaps": [{}]},
+        {"rank": 1},
+    ],
 )
 def test_a_judgement_that_does_not_fit_is_refused(app, server, bad):
     agree(app)
