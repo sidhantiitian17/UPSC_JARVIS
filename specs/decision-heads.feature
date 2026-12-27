@@ -51,3 +51,9 @@ Feature: Decision heads with measured model selection
     And Insights explains why AI decisions are off
     And a legacy request with ai set to true still makes no model call
     And checking decisions does not save, grade or tag anything
+
+  Scenario: Grounded rule matches whole words only
+    Given an answer and a source quote checked by the rules fallback
+    Then a literal match needs the answer's whole words in order in the quote, ignoring case, spacing and punctuation
+    And a substring inside a longer word or number is no literal match
+    And with nothing word-like to compare the result is unsure
