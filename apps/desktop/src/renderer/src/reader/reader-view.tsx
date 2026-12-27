@@ -576,7 +576,7 @@ export function ReaderView({
           >
             <canvas
               ref={canvasRef}
-              style={invert ? { filter: 'invert(1) hue-rotate(180deg)' } : undefined}
+              className={invert ? 'dark-page' : undefined}
               aria-label={`Page ${page}`}
             />
             <div ref={textRef} className="textLayer absolute left-0 top-0" />

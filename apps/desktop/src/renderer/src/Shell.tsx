@@ -1,6 +1,6 @@
 import { MiniPlayer } from './mini-player'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Maximize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { APP_NAME, SCREENS, type ScreenId } from '@jarvis/shared'
 import { SidecarStatus } from './components/sidecar-status'
@@ -22,6 +22,7 @@ import { ModSlot } from './mods/mod-frame'
 import { AgentProvider } from './agent/agent-context'
 import { AgentWakeCard } from './agent/agent-wake-card'
 import { useLocale } from './i18n/locale-context'
+import { LookBackdrop } from './look/look-backdrop'
 import { NAV_MESSAGES } from './i18n/catalogue'
 
 /** At desktop minimum width the existing text label becomes a compact flyout.
@@ -62,7 +63,7 @@ function NavigationLink({ id }: { id: ScreenId }): React.JSX.Element {
       className={({ isActive }) =>
         cn(
           'shell-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm',
-          isActive ? 'bg-surface-2 font-semibold text-fg' : 'text-muted hover:text-fg'
+          isActive ? 'bg-control font-semibold text-fg' : 'text-muted hover:text-fg'
         )
       }
     >
@@ -82,93 +83,108 @@ export function Shell(): React.JSX.Element {
   const PanelIcon = panel.hidden ? PanelLeftOpen : PanelLeftClose
   const gate = useGate()
   const { state: timer } = useTimer()
+  // Today begins with the next step, also when the screen before it was scrolled down.
+  const onToday = useLocation().pathname === '/today'
+  useEffect(() => {
+    if (onToday && main.current) main.current.scrollTop = 0
+  }, [onToday])
   const focusing = timer.status === 'running' && timer.kind === 'focus'
   return (
     <AgentProvider>
-    <div className="flex h-full">
-      <a
-        href="#main-content"
-        lang={locale}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface-2 focus:px-4 focus:py-3 focus:text-fg"
-        onClick={(event) => {
-          // HashRouter owns the URL hash. Move focus, not the application route.
-          event.preventDefault()
-          main.current?.focus()
-        }}
-      >
-        {t('skipContent')}
-      </a>
-      {free.active ? (
-        <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 bg-surface">
-          <TimerChip />
-          <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
-        </div>
-      ) : panel.hidden ? null : (
-        <aside
-          id="side-panel"
-          className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4"
-        >
-          <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
-            {APP_NAME}
-          </div>
-          <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
-            {SCREENS.map((id) => (
-              <NavigationLink key={id} id={id} />
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-2">
-            <Button variant="ghost" aria-label="Distraction-free mode" onClick={free.enter}>
-              <Maximize2 className="shrink-0" aria-hidden size={18} />
-              <span className="max-[1200px]:hidden">Distraction-free</span>
-            </Button>
-            <TimerChip />
-          </div>
-        </aside>
-      )}
-      <div className="relative flex min-w-0 flex-1 flex-col">
-      {!free.active && (
-        // One button in one place, so it keeps the focus. It sits in the empty left margin of the screen.
-        <button
-          type="button"
+      <div className="shell relative flex h-full">
+        <LookBackdrop focused={free.active} />
+        <a
+          href="#main-content"
           lang={locale}
-          aria-label={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
-          title={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
-          aria-expanded={!panel.hidden}
-          aria-controls={panel.hidden ? undefined : 'side-panel'}
-          onClick={panel.toggle}
-          className="shell-panel-toggle absolute top-1 left-[2px] z-10 grid size-[28px] place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface-2 focus:px-4 focus:py-3 focus:text-fg"
+          onClick={(event) => {
+            // HashRouter owns the URL hash. Move focus, not the application route.
+            event.preventDefault()
+            main.current?.focus()
+          }}
         >
-          <PanelIcon aria-hidden size={18} />
-        </button>
-      )}
-      {/* relative: hidden text for screen readers must scroll with the page, not stretch the window */}
-      <main
-        id="main-content"
-        ref={main}
-        tabIndex={-1}
-        className="shell-main relative min-h-0 min-w-0 flex-1 overflow-auto p-8"
-      >
-        <SidecarStatus />
-        <MiniPlayer />
-        <OfflineBanner />
-        <BackgroundProgressStrip compact={focusing} />
-        <ProactiveBriefBanner />
-        <AgentWakeCard />
-        <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />
-        <BreakReminders gateOpen={gate.annotationsLocked} />
-        {focusing && <LateNightNotice />}
-        <ModSlot slot="band" />
-        <Outlet />
-      </main>
-      {panel.hidden && !free.active && (
-        // Its own row under the screen, so it never covers a button. Gone while no timer runs.
-        <div className="shell-timer-row flex justify-end px-4 pb-4 empty:hidden">
-          <TimerChip />
+          {t('skipContent')}
+        </a>
+        {free.active ? (
+          <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 bg-surface">
+            <TimerChip />
+            <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
+          </div>
+        ) : panel.hidden ? null : (
+          <aside
+            id="side-panel"
+            className="shell-nav-rail relative flex w-60 shrink-0 flex-col gap-4 border-r border-line bg-side p-3 pt-0"
+          >
+            <div className="window-row shell-title">
+              <span className="max-[1200px]:hidden">{APP_NAME}</span>
+            </div>
+            <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
+              {SCREENS.map((id) => (
+                <NavigationLink key={id} id={id} />
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-2">
+              <Button
+                variant="ghost"
+                aria-label="Distraction-free mode"
+                className="shell-free justify-start px-3 font-normal"
+                onClick={free.enter}
+              >
+                <Maximize2 className="shrink-0" aria-hidden size={18} />
+                <span className="max-[1200px]:hidden">Distraction-free</span>
+              </Button>
+              <TimerChip />
+            </div>
+          </aside>
+        )}
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <div className="window-row" data-buttons-here={panel.hidden || free.active} />
+          {!free.active && (
+            // One button in one place, so it keeps the focus. It sits in the empty left margin of the screen.
+            <button
+              type="button"
+              lang={locale}
+              aria-label={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
+              title={t(panel.hidden ? 'showSidePanel' : 'hideSidePanel')}
+              aria-expanded={!panel.hidden}
+              aria-controls={panel.hidden ? undefined : 'side-panel'}
+              onClick={panel.toggle}
+              className="shell-panel-toggle absolute top-1 z-10 grid size-[28px] place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+            >
+              <PanelIcon aria-hidden size={18} />
+            </button>
+          )}
+          {/* relative: hidden text for screen readers must scroll with the page, not stretch the window */}
+          <main
+            id="main-content"
+            ref={main}
+            tabIndex={-1}
+            className="shell-main relative min-h-0 min-w-0 flex-1 overflow-auto p-8 pt-1"
+          >
+            <SidecarStatus />
+            <MiniPlayer />
+            <OfflineBanner />
+            <BackgroundProgressStrip compact={focusing} />
+            <ProactiveBriefBanner />
+            <AgentWakeCard />
+            <BreakAfterGate
+              gateRevision={gate.gateRevision}
+              restudy={gate.readerRequest !== null}
+            />
+            <BreakReminders gateOpen={gate.annotationsLocked} />
+            {focusing && <LateNightNotice />}
+            <ModSlot slot="band" />
+            <Outlet />
+          </main>
+          {panel.hidden && !free.active && (
+            // Its own row under the screen, so it never covers a button. Gone while no timer runs.
+            <div className="shell-timer-row flex justify-end px-4 pb-4 empty:hidden">
+              <TimerChip />
+            </div>
+          )}
         </div>
-      )}
+        <ModSlot slot="side" />
       </div>
-      <ModSlot slot="side" />
-    </div>
     </AgentProvider>
   )
 }

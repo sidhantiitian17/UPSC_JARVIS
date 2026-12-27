@@ -140,7 +140,7 @@ export function InterviewRoom({
       role="dialog"
       aria-modal="true"
       aria-label="Interview room"
-      className="fixed inset-0 z-50 overflow-hidden bg-[#24120a] text-[#fff6e4]"
+      className="interview-room fixed inset-0 z-50 overflow-hidden bg-[#24120a] text-[#fff6e4]"
     >
       <canvas
         key={look} // a canvas that has held 3D can hold nothing else
@@ -154,7 +154,7 @@ export function InterviewRoom({
           {failed ? 'The room cannot be drawn on this PC.' : 'Preparing the room…'}
         </p>
       )}
-      <div className="absolute inset-x-4 top-4 flex items-start justify-between gap-3">
+      <div className="absolute inset-x-4 top-10 flex items-start justify-between gap-3">
         <div className="flex flex-col items-start gap-2">
           <p role="status" className="rounded-full bg-black/70 px-4 py-2 font-semibold">
             {state}

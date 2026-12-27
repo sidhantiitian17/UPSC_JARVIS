@@ -24,7 +24,7 @@ class ThemeBase(BaseModel):
 
 
 class PresetTheme(ThemeBase):
-    mode: Literal["dark", "light"]
+    mode: Literal["dark", "black", "light"]
 
 
 class CustomTheme(ThemeBase):
@@ -37,20 +37,50 @@ class CustomTheme(ThemeBase):
 
 
 ThemeInput = Annotated[PresetTheme | CustomTheme, Field(discriminator="mode")]
+# The owner's three looks: Graphite, Graphite in complete black, and Kaanch. main.css and design/tokens.ts
+# hold the same values.
 PRESETS = {
     "dark": {
-        "bg": "#10151D",
-        "surface": "#18212D",
-        "surface2": "#202B3A",
-        "fg": "#F0F4FA",
-        "accent": "#A6D2FF",
+        "bg": "#1D1E21",
+        "surface": "#27292D",
+        "surface2": "#303338",
+        "fg": "#ECEEF0",
+        "muted": "#A9AEB5",
+        "accent": "#F0A544",
+        "accent_fg": "#17181A",
+        "info": "#8AB9FF",
+        "success": "#6CC79A",
+        "warning": "#E8C25A",
+        "danger": "#FF9C94",
+        "line": "#3C3F45",
+    },
+    "black": {
+        "bg": "#000000",
+        "surface": "#141517",
+        "surface2": "#1E2023",
+        "fg": "#ECEEF0",
+        "muted": "#9A9FA6",
+        "accent": "#F0A544",
+        "accent_fg": "#17181A",
+        "info": "#8AB9FF",
+        "success": "#6CC79A",
+        "warning": "#E8C25A",
+        "danger": "#FF9C94",
+        "line": "#2C2E32",
     },
     "light": {
-        "bg": "#FFFFFF",
-        "surface": "#F5F7FA",
-        "surface2": "#E8EDF3",
-        "fg": "#172435",
-        "accent": "#174B8D",
+        "bg": "#DFE8EF",
+        "surface": "#F8FBFC",
+        "surface2": "#D3DEE6",
+        "fg": "#10232E",
+        "muted": "#3D5361",
+        "accent": "#1A6447",
+        "accent_fg": "#FFFFFF",
+        "info": "#1D5591",
+        "success": "#17613F",
+        "warning": "#6F4A08",
+        "danger": "#A3262C",
+        "line": "#B9C8D2",
     },
 }
 SURFACES = ("bg", "surface", "surface2")
@@ -83,12 +113,8 @@ def contrast(a: str, b: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-def _resolved(raw: PresetTheme | CustomTheme) -> dict:
-    palette = (
-        {key: getattr(raw, key).upper() for key in (*SURFACES, "fg", "accent")}
-        if isinstance(raw, CustomTheme)
-        else PRESETS[raw.mode].copy()
-    )
+def _custom(raw: CustomTheme) -> dict:
+    palette = {key: getattr(raw, key).upper() for key in (*SURFACES, "fg", "accent")}
 
     def readable(color: str, minimum: float = 4.5) -> bool:
         return all(contrast(color, palette[surface]) >= minimum for surface in SURFACES)
@@ -102,18 +128,22 @@ def _resolved(raw: PresetTheme | CustomTheme) -> dict:
     palette["accent_fg"] = max(("#000000", "#FFFFFF"), key=lambda color: contrast(color, palette["accent"]))
     if contrast(palette["accent_fg"], palette["accent"]) < 4.5:
         raise ValueError("Accent needs a readable text foreground.")
+    return palette
+
+
+def _resolved(raw: PresetTheme | CustomTheme) -> dict:
     return {
-        **palette,
+        **(_custom(raw) if isinstance(raw, CustomTheme) else PRESETS[raw.mode]),
         "mode": raw.mode,
         "font": raw.font,
         "text_scale": raw.text_scale,
-        "palette_version": 1,
+        "palette_version": 2,
     }
 
 
 class Theme(ThemeBase):
-    palette_version: Literal[1]
-    mode: Literal["dark", "light", "custom"]
+    palette_version: Literal[2]
+    mode: Literal["dark", "black", "light", "custom"]
     bg: CanonicalHex
     surface: CanonicalHex
     surface2: CanonicalHex
@@ -151,3 +181,14 @@ class Theme(ThemeBase):
 
 def resolve_theme(raw: PresetTheme | CustomTheme) -> Theme:
     return Theme.model_validate(_resolved(raw))
+
+
+def upgraded(saved: dict, *, keep_own: bool) -> dict:
+    """A look saved by version 1. Its two palettes are gone, so it becomes Graphite, the app's own look.
+
+    `keep_own` keeps the owner's own colours, for the step that "undo" goes back to."""
+    base = {"font": saved["font"], "text_scale": saved["text_scale"]}
+    if keep_own and saved["mode"] == "custom":
+        own = {key: saved[key] for key in (*SURFACES, "fg", "accent")}
+        return _resolved(CustomTheme.model_validate({**base, "mode": "custom", **own}))
+    return _resolved(PresetTheme.model_validate({**base, "mode": "dark"}))

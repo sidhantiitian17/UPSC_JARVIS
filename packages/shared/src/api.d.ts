@@ -18893,7 +18893,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            mode: "dark" | "light";
+            mode: "black" | "dark" | "light";
             /**
              * Text Scale
              * @enum {integer}
@@ -22901,14 +22901,14 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "dark" | "light" | "custom";
+            mode: "dark" | "black" | "light" | "custom";
             /** Muted */
             muted: string;
             /**
              * Palette Version
              * @constant
              */
-            palette_version: 1;
+            palette_version: 2;
             /** Success */
             success: string;
             /** Surface */
