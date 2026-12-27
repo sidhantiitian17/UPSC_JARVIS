@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { useGate } from '../gate/gate-host'
+import { useTimer } from '../timer/timer-context'
 import { useDistractionFree } from '../timer/distraction-free'
 
 /** The page's place in full screen. It stays the same element, so the open page is never reloaded. */
@@ -7,6 +9,7 @@ export const FULL_PANE =
 
 export type FullPage = {
   active: boolean
+  canEnter: boolean
   enter: (event: MouseEvent<HTMLButtonElement>) => void
   leave: () => void
 }
@@ -17,21 +20,51 @@ export type FullPage = {
  */
 export function useFullPage(
   open: boolean,
-  onEscape?: (listener: () => void) => () => void
+  onEscape?: (listener: () => void) => () => void,
+  onFullscreenToggle?: (listener: () => void) => () => void
 ): FullPage {
   const { active, enter: start, leave } = useDistractionFree()
-  const button = useRef<HTMLButtonElement>(null)
+  const { annotationsLocked } = useGate()
+  const { state } = useTimer()
+  const blocked = annotationsLocked || state.status === 'expired'
+  const allowed = open && !blocked
+  const button = useRef<HTMLElement>(null)
   const enter = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
+      if (!allowed) return
       button.current = event.currentTarget
       start()
     },
-    [start]
+    [allowed, start]
   )
   useEffect(() => leave, [leave]) // leaving the screen leaves full screen too
+  // A recall/privacy lock or expired timer must remove the full pane before paint.
+  useLayoutEffect(() => {
+    if (active && !allowed) leave()
+  }, [active, allowed, leave])
+  const toggle = useCallback(() => {
+    if (!allowed) return
+    if (active) {
+      leave()
+      return
+    }
+    button.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    start()
+  }, [active, allowed, leave, start])
   useEffect(() => {
-    if (active && !open) leave()
-  }, [active, open, leave])
+    if (!open) return
+    const key = (event: KeyboardEvent): void => {
+      if (event.key !== 'F11') return
+      event.preventDefault()
+      if (!event.repeat) toggle()
+    }
+    window.addEventListener('keydown', key, true)
+    const stop = onFullscreenToggle?.(toggle)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      stop?.()
+    }
+  }, [open, onFullscreenToggle, toggle])
   useEffect(() => {
     if (!active) return
     const stop = onEscape?.(leave)
@@ -42,8 +75,8 @@ export function useFullPage(
     return () => {
       stop?.()
       menu.forEach((part) => part.removeAttribute('inert'))
-      back?.focus()
+      if (back?.isConnected && !back.closest('[inert], [hidden]')) back.focus()
     }
   }, [active, leave, onEscape])
-  return { active: active && open, enter, leave }
+  return { active: active && allowed, canEnter: allowed, enter, leave }
 }

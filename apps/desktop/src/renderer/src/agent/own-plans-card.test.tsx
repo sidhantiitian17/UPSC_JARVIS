@@ -26,6 +26,9 @@ const plan = (more: Partial<Plan> = {}): Plan => ({
   sign_out_command: 'claude auth logout',
   name: null,
   can_add_second: false,
+  agent: false,
+  checked: false,
+  on: false,
   ...more
 })
 const EXE = 'C:\\Users\\me\\.local\\bin\\claude.exe'
@@ -135,4 +138,47 @@ it('adds a second account under the owner’s name and says it is not a way roun
   await userEvent.click(within(second).getByRole('button', { name: 'Sign out and remove' }))
   await waitFor(() => expect(second).not.toBeInTheDocument())
   expect(last()).toMatchObject({ method: 'DELETE', path: '/agent/plans/claude-2' })
+})
+
+it('asks for the lock test of a program that is an agent, and leaves it off until the owner switches it on', async () => {
+  const google = (more: Partial<Plan> = {}): Plan =>
+    on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true, ...more })
+  plans = [google({ problem: 'Run the lock test for Antigravity in Settings first.' })]
+  next = [google({ checked: true })]
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google' })
+  expect(within(here).queryByLabelText('Model')).toBeNull()
+  expect(within(here).queryByRole('checkbox')).toBeNull()
+  expect(api).toHaveBeenCalledTimes(1)
+  await userEvent.click(within(here).getByRole('button', { name: 'Run the lock test' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('stays off until you switch it on')
+  expect(within(here).getByRole('button', { name: 'Run the lock test again' })).toBeEnabled()
+  const use = within(here).getByRole('checkbox', { name: /Use Antigravity in this app/ })
+  expect(use).not.toBeChecked()
+  expect(within(here).getByText(/cannot see every file Antigravity reads/)).toBeInTheDocument()
+  expect(here).not.toHaveTextContent(/safe|passed/i)
+  next = [google({ checked: true, on: true })]
+  await userEvent.click(use)
+  await waitFor(() => expect(use).toBeChecked())
+  expect(last()).toMatchObject({
+    method: 'PUT',
+    path: '/agent/plans/google/on',
+    body: { on: true }
+  })
+})
+
+it('shows why a lock test failed and that the plan is off again', async () => {
+  const google = on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true })
+  plans = [{ ...google, checked: true, on: true }]
+  api.mockImplementationOnce(async () => ({ status: 200, body: { available: true, plans } }))
+  api.mockImplementationOnce(async () => {
+    plans = [google]
+    return { status: 422, body: { detail: 'Antigravity used its own file or command tools.' } }
+  })
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google' })
+  await userEvent.click(within(here).getByRole('button', { name: 'Run the lock test again' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('own file or command tools')
+  expect(within(here).getByRole('button', { name: 'Run the lock test' })).toBeEnabled()
+  expect(within(here).queryByRole('checkbox')).toBeNull()
 })
