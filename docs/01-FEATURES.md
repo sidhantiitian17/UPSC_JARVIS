@@ -2,6 +2,8 @@
 
 > Ye catalogue aapki list + blueprint + naye ideas ko ek jagah laata hai. Har feature ka phase aur difficulty hai, taaki aap decide kar sako kya pehle banana hai.
 
+> **Historical snapshot — not a live status dashboard (27 December 2026):** The 112/29/21/4 counts and each `Status (1861981)` cell below document the code audit at commit `1861981` on 25 December 2026. They are **not** an assertion of the current default branch or current PR states. Later features, merges and changed ownership require a fresh code/CI audit before any per-feature status or current total can be claimed. The original 166 rows and their audit labels are retained intentionally; do not use this snapshot as a release-readiness checklist.
+
 **Legend**
 - **Origin:** `U` = aapne maanga · `B` = original blueprint mein tha · `N` = naya idea (maine add kiya)
 - **Phase:** `P1`…`P10` = `agents/roadmap/PHASE_*.md`
