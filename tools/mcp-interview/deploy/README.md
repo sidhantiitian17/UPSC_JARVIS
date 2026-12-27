@@ -5,11 +5,11 @@ Status: **deployed** (2026-12-27). owner approved deploy 21:47 IST
 his free Cloudflare account, and the fake-DAF trial is live at
 `https://<worker-name>.<account-subdomain>.workers.dev/mcp` (health verified `fake_data_only`;
 unauthenticated requests get 401; authenticated initialize/tools-list
-verified). Local suite: **95/95 tests**, local version **0.2.1**
-prepared but **not yet deployed** (the `deploy/BUNDLE-0.2.0.md`
-bundle is superseded by 0.2.1's Claude #130 fixes - rebuild the
-bundle before deploying; live `/health` has no `version` field =
-pre-0.2.0 build). Tolerant
+verified). Local suite: **97/97 tests**, local version **0.2.2**
+prepared but **not yet deployed** (live trial stays **0.2.1** until
+review; rebuild the bundle before deploying). 0.2.2 adds the Durable
+Object alarm: setup PUT arms `setAlarm` for the earliest 24h expiry,
+`alarm()` deletes expired setup/speaker/result and re-arms. Tolerant
 DAF alignment adapter is the default, approved by owner on
 2026-12-27; DAF text caps 200; advanced mock>=50 gate OFF by default
 (Claude, 2026-12-27, app parity), board-ready mock>=60 gate kept;
@@ -55,7 +55,7 @@ redeploys/rollback; the original blockers are recorded in
 ## Commands (from prototype dir, after login)
 
 ```sh
-npm test                                   # 95/95 prototype + deploy tests, all local
+npm test                                   # 97/97 prototype + deploy tests, all local
 npx wrangler@latest --version              # wrangler is not installed; npx fetches it
 npx wrangler login                         # browser OAuth — human approves (skip if API token)
 npx wrangler whoami                        # confirm correct account before deploying

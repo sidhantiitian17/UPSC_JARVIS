@@ -39,7 +39,10 @@
 // never from this file or wrangler.toml.
 
 import { createFetchHandler } from "../src/http.js";
-import { APP_MAX_BYTES } from "../src/app-contract.js";
+import { serialized } from "../src/tools.js";
+import {
+  APP_MAX_BYTES, APP_TTL_MS, isExpiredAppSession,
+} from "../src/app-contract.js";
 
 // Store interface (src/store.js) backed by Durable Object storage.
 // Values must be structured-cloneable plain objects — sessions, speaker
@@ -51,9 +54,50 @@ export class DurableStore {
   async getSession(id) {
     return (await this.storage.get(`session:${id}`)) ?? null;
   }
+  // Arm the single DO alarm for the earliest app-setup expiry across
+  // all owners (one alarm per DO; setAlarm overwrites, so always
+  // recompute the minimum — a later owner's PUT must never push an
+  // earlier owner's deletion out). Expiry is strictly >24h
+  // (isExpiredAppSession), so the alarm is 1ms past the TTL; a missing/
+  // corrupt timestamp counts as already expired and arms for now.
+  // `candidate` is a session about to be stored: it replaces any stored
+  // session with the same id in the computation.
+  async scheduleExpiryAlarm(nowMs = Date.now(), candidate = null) {
+    const sessions = (await this.listSessions())
+      .filter((x) => x.session_id !== candidate?.session_id);
+    if (candidate) sessions.push(candidate);
+    const expiries = sessions.filter((x) => x.app_setup).map((x) =>
+      typeof x.app_setup_at_ms === "number" && Number.isFinite(x.app_setup_at_ms)
+        ? x.app_setup_at_ms + APP_TTL_MS + 1
+        : nowMs);
+    if (!expiries.length) {
+      await this.storage.deleteAlarm();
+      return null;
+    }
+    const at = Math.min(...expiries);
+    await this.storage.setAlarm(at);
+    return at;
+  }
   async putSession(session) {
+    // Arm BEFORE storing an app setup (fail closed): if setAlarm
+    // throws, nothing new is saved and the PUT fails, so a setup can
+    // never exist without an alarm that deletes it after 24h. Runs
+    // inside http.js's serialized() lock on the PUT path.
+    if (session.app_setup) {
+      await this.scheduleExpiryAlarm(Date.now(), session);
+    }
     await this.storage.put(`session:${session.session_id}`, session);
     return session;
+  }
+  // Delete every expired app setup (deleteSession also removes its
+  // speaker state and results), then re-arm for the next expiry.
+  async purgeExpiredAppSessions(nowMs = Date.now()) {
+    for (const session of await this.listSessions()) {
+      if (isExpiredAppSession(session, nowMs)) {
+        await this.deleteSession(session.session_id);
+      }
+    }
+    return this.scheduleExpiryAlarm(nowMs);
   }
   async listSessions() {
     const map = await this.storage.list({ prefix: "session:" });
@@ -242,7 +286,22 @@ export async function trialGuard(request, env) {
 export class InterviewTrialDO {
   constructor(state, env) {
     this.env = env;
-    this.handler = createFetchHandler(new DurableStore(state.storage));
+    this.store = new DurableStore(state.storage);
+    this.handler = createFetchHandler(this.store);
+    // Heal a setup stored before alarms existed: arm on first
+    // instantiation after deploy. Best-effort here only — the PUT path
+    // stays strict (putSession throws if setAlarm fails).
+    state.blockConcurrencyWhile?.(
+      () => this.store.scheduleExpiryAlarm().catch(() => {}));
+  }
+  // Durable Object alarm: the 24h expiry must not depend on a request
+  // arriving (Claude, 2026-12-27) — with no request, daf.name would sit
+  // on the server past 24h. Serialized with PUT/tool mutations so the
+  // purge + re-arm cannot interleave with a concurrent setup PUT and
+  // disarm its alarm. Throwing lets Cloudflare retry the alarm; the
+  // purge is idempotent.
+  async alarm() {
+    await serialized(() => this.store.purgeExpiredAppSessions());
   }
   async fetch(request) {
     try {
