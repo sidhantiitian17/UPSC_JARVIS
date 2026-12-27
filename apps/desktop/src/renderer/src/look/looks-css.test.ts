@@ -2,7 +2,8 @@ import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(resolve(__dirname, '../assets/looks.css'), 'utf-8')
+// Windows checks files out with CRLF.
+const css = readFileSync(resolve(__dirname, '../assets/looks.css'), 'utf-8').replace(/\r\n/g, '\n')
 
 describe('Kaanch rules a jsdom render cannot show', () => {
   it('drops the menu blur in narrow windows, so the hover names are not clipped', () => {
