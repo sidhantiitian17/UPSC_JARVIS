@@ -41,5 +41,17 @@ export function validateReport(report, status) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(validateReport(readFileSync(process.argv[2], 'utf8'), Number(process.argv[3])))
+  const report = readFileSync(process.argv[2], 'utf8')
+  try {
+    console.log(validateReport(report, Number(process.argv[3])))
+  } catch (error) {
+    // Surface the native outcome lines as CI annotations so a failure is
+    // diagnosable without downloading the job log. Assertions unchanged.
+    for (const line of report.split(/\r?\n/)) {
+      if (/^(PASS|PARTIAL|FAIL|NOT RUN) {2}/.test(line)) {
+        console.log('::error::' + line.replaceAll('%', '%25').replaceAll('\r', '%0D'))
+      }
+    }
+    throw error
+  }
 }

@@ -29,6 +29,7 @@ const screenRoutes = [
 ]
 const outcomes = []
 let app
+let win
 
 const open = async () => {
   app = await electron.launch({
@@ -146,7 +147,7 @@ function tinyPdf() {
 }
 
 try {
-  let win = await open()
+  win = await open()
   await nav(win, 'en').waitFor()
   await go(win, 'en', 'settings')
   const offline = win.getByRole('checkbox', { name: 'Offline switch', exact: true })
@@ -369,7 +370,20 @@ try {
     await heading(win, 'Today').waitFor()
   })
 } catch (e) {
-  outcomes.push({ name: 'locale setup / restart', state: 'FAIL', detail: String(e) })
+  const diag = await win
+    ?.evaluate(() => {
+      const names = [...document.querySelectorAll('button, h1, h2, h3, [role="alert"]')]
+        .map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim())
+        .filter(Boolean)
+        .slice(0, 40)
+      return `hash=${location.hash} visible=[${names.join(' | ')}]`
+    })
+    .catch(() => 'diagnostics unavailable')
+  outcomes.push({
+    name: 'locale setup / restart',
+    state: 'FAIL',
+    detail: `${String(e)}; ${diag}`.replaceAll('\n', ' ')
+  })
 } finally {
   try {
     if (app) await app.close()
