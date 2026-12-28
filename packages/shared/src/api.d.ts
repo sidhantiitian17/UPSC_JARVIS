@@ -4890,6 +4890,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/topper-training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List All */
+        get: operations["list_all_mains_topper_training_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_mains_topper_training_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Question For Topic
+         * @description A topper booklet question for this topic, from the index's question search.
+         */
+        post: operations["question_for_topic_mains_topper_training_question_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_mains_topper_training__training_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_mains_topper_training__training_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}/analyse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyse */
+        post: operations["analyse_mains_topper_training__training_id__analyse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Answer */
+        put: operations["save_answer_mains_topper_training__training_id__answer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Scan */
+        post: operations["upload_scan_mains_topper_training__training_id__scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}/scan/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Scan */
+        post: operations["accept_scan_mains_topper_training__training_id__scan_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-training/{training_id}/scan/{page}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan File */
+        get: operations["scan_file_mains_topper_training__training_id__scan__page__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/value-bank": {
         parameters: {
             query?: never;
@@ -9934,6 +10075,28 @@ export interface components {
             /** Node Id */
             node_id: string;
         };
+        /** AnalysisReport */
+        AnalysisReport: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "topper-text" | "marks-and-directive";
+            /** Basis Note */
+            basis_note: string;
+            corpus?: components["schemas"]["CorpusPerspective"];
+            /** Dots */
+            dots: components["schemas"]["ReviewDot"][];
+            /** Guidance */
+            guidance: components["schemas"]["GuidanceStep"][];
+            /** Lacks */
+            lacks: components["schemas"]["Lack"][];
+            mine: components["schemas"]["AnswerMetrics"];
+            score: components["schemas"]["TrainingPracticeScore"];
+            topper?: components["schemas"]["AnswerMetrics"] | null;
+            /** Topper Label */
+            topper_label?: string | null;
+        };
         /** AnnotationCreate */
         AnnotationCreate: {
             /** Confirmed */
@@ -10307,6 +10470,34 @@ export interface components {
         AnswerMethods: {
             /** Methods */
             methods: components["schemas"]["AnswerMethod"][];
+        };
+        /** AnswerMetrics */
+        AnswerMetrics: {
+            /** Average Sentence Words */
+            average_sentence_words: number;
+            conclusion: components["schemas"]["ConclusionMetrics"];
+            diagram: components["schemas"]["DiagramMetrics"];
+            directive: components["schemas"]["DirectiveMetrics"];
+            facts: components["schemas"]["FactMetrics"];
+            intro: components["schemas"]["IntroMetrics"];
+            /** Long Sentences */
+            long_sentences: number;
+            /** Marks */
+            marks: number;
+            /** Sentences */
+            sentences: number;
+            structure: components["schemas"]["StructureMetrics"];
+            /** Target Words */
+            target_words: number;
+            /**
+             * Word Band
+             * @enum {string}
+             */
+            word_band: "under" | "within" | "over";
+            /** Word Count */
+            word_count: number;
+            /** Words Per Mark */
+            words_per_mark: number;
         };
         /** AnswerOcrPreview */
         AnswerOcrPreview: {
@@ -11958,6 +12149,20 @@ export interface components {
             history_days: number;
             plan: components["schemas"]["LongRangeRequest"];
         };
+        /** ConclusionMetrics */
+        ConclusionMetrics: {
+            /** Quote */
+            quote: string;
+            /** Share Percent */
+            share_percent: number;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "way-forward" | "judgement" | "summary" | "data" | "general";
+            /** Words */
+            words: number;
+        };
         /** Config */
         Config: {
             /**
@@ -12288,6 +12493,46 @@ export interface components {
             source_declaration: "own" | "authorized_private";
             /** Title */
             title: string;
+        };
+        /**
+         * CorpusPerspective
+         * @description Coverage counted from the collected copies' manifest (2026-12-28).
+         *
+         *     Metadata only: the copies are scanned handwritten coaching test-series
+         *     booklets, so no intro/structure/directive pattern is claimed from them.
+         *     Those patterns are counted only from answer text given to the engine.
+         */
+        CorpusPerspective: {
+            /** By Paper */
+            by_paper: {
+                [key: string]: number;
+            };
+            /** By Year */
+            by_year: {
+                [key: string]: number;
+            };
+            /** Copies */
+            copies: number;
+            /** Focus */
+            focus?: string | null;
+            /** Focus Copies */
+            focus_copies?: number | null;
+            /** Gaps */
+            gaps: string[];
+            /** Median Booklet Pages */
+            median_booklet_pages: {
+                [key: string]: number;
+            };
+            /** Note */
+            note: string;
+            /** Optional Subjects */
+            optional_subjects: {
+                [key: string]: number;
+            };
+            /** Toppers */
+            toppers: number;
+            /** Years */
+            years: string;
         };
         /** CoverNode */
         CoverNode: {
@@ -13033,6 +13278,15 @@ export interface components {
             /** To Node */
             to_node: string;
         };
+        /** DiagramMetrics */
+        DiagramMetrics: {
+            /** Kinds */
+            kinds: string[];
+            /** Mentioned */
+            mentioned: boolean;
+            /** Quote */
+            quote?: string | null;
+        };
         /** DiagramNode */
         DiagramNode: {
             /** Id */
@@ -13114,6 +13368,17 @@ export interface components {
             note: "Structural paragraph/word differences only. Not a score, grade, or proof of topper status.";
             /** Paragraphs */
             paragraphs: components["schemas"]["ParagraphDiff"][];
+        };
+        /** DirectiveMetrics */
+        DirectiveMetrics: {
+            /** Met */
+            met: string[];
+            /** Missing */
+            missing: string[];
+            /** Missing Question Terms */
+            missing_question_terms: string[];
+            /** Names */
+            names: string[];
         };
         /** Discarded */
         Discarded: {
@@ -14338,6 +14603,15 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** FactMetrics */
+        FactMetrics: {
+            /** Claims */
+            claims: number;
+            /** Examples */
+            examples: string[];
+            /** Per 100 Words */
+            per_100_words: number;
+        };
         /** Feed */
         Feed: {
             /**
@@ -15029,6 +15303,13 @@ export interface components {
             rest_day: components["schemas"]["RestDayOut"];
             sleep: components["schemas"]["SleepOut"];
         };
+        /** GuidanceStep */
+        GuidanceStep: {
+            /** Change */
+            change: string;
+            /** Step */
+            step: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -15664,6 +15945,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** IntroMetrics */
+        IntroMetrics: {
+            /** Quote */
+            quote: string;
+            /** Sentences */
+            sentences: number;
+            /** Share Percent */
+            share_percent: number;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "definition" | "data-led" | "quote-led" | "context" | "direct" | "general";
+            /** Template */
+            template: string[];
+            /** Words */
+            words: number;
+        };
         /** JobView */
         JobView: {
             /** Checks */
@@ -15814,6 +16113,17 @@ export interface components {
         LabVersionOut: {
             /** Version */
             version: number;
+        };
+        /** Lack */
+        Lack: {
+            /** Basis */
+            basis: string;
+            /** Kind */
+            kind: string;
+            /** Mine */
+            mine: string;
+            /** Text */
+            text: string;
         };
         /** LapsedChoice */
         LapsedChoice: {
@@ -17638,6 +17948,27 @@ export interface components {
              * @constant
              */
             status: "machine-suggestion";
+            /** Text */
+            text: string;
+        };
+        /**
+         * OcrWord
+         * @description One word: its exact place in the page text and its box (left, top, width, height) in pixels.
+         */
+        OcrWord: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Confidence */
+            confidence: number;
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
             /** Text */
             text: string;
         };
@@ -20440,6 +20771,41 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /** ReviewDot */
+        ReviewDot: {
+            /** Box */
+            box?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Char End */
+            char_end?: number | null;
+            /** Char Start */
+            char_start?: number | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Page */
+            page?: number | null;
+            /** Page Height */
+            page_height?: number | null;
+            /** Page Width */
+            page_width?: number | null;
+            /**
+             * Placed
+             * @default false
+             */
+            placed: boolean;
+            /** Quote */
+            quote?: string | null;
+            /** Review */
+            review: string;
+            /** Title */
+            title: string;
+        };
         /**
          * ReviewImpact
          * @description Saved records tied to the current syllabus version; any review change asks for them again.
@@ -21310,6 +21676,50 @@ export interface components {
             /** Question Id */
             question_id: number;
         };
+        /** ScanFileOut */
+        ScanFileOut: {
+            /** Content Base64 */
+            content_base64: string;
+            /** Kind */
+            kind: string;
+            /** Media Type */
+            media_type: string;
+            /** Revision */
+            revision: string;
+        };
+        /** ScanOut */
+        ScanOut: {
+            /** Limitations */
+            limitations: string;
+            /**
+             * Ocr Status
+             * @enum {string}
+             */
+            ocr_status: "read" | "unavailable" | "none";
+            /** Pages */
+            pages: components["schemas"]["ScanPageOut"][];
+            /** Revision */
+            revision: string;
+            /** Training Id */
+            training_id: number;
+        };
+        /** ScanPageOut */
+        ScanPageOut: {
+            /** Confidence */
+            confidence: number | null;
+            /** Height */
+            height: number;
+            /** Kind */
+            kind: string;
+            /** Ocr Text */
+            ocr_text: string;
+            /** Page */
+            page: number;
+            /** Width */
+            width: number;
+            /** Words */
+            words: components["schemas"]["OcrWord"][];
+        };
         /** Scenario */
         Scenario: {
             /** Completion Day */
@@ -21356,6 +21766,19 @@ export interface components {
              * Format: date-time
              */
             planned_start: string;
+        };
+        /** ScoreComponent */
+        ScoreComponent: {
+            /** Counted */
+            counted: boolean;
+            /** Earned */
+            earned: number;
+            /** How */
+            how: string;
+            /** Kind */
+            kind: string;
+            /** Possible */
+            possible: number;
         };
         /** Scorecard */
         Scorecard: {
@@ -22335,6 +22758,21 @@ export interface components {
             page: number;
             /** Seconds */
             seconds: number;
+        };
+        /** StructureMetrics */
+        StructureMetrics: {
+            /** Average Point Words */
+            average_point_words: number | null;
+            /** Body Paragraphs */
+            body_paragraphs: number;
+            /** Headings */
+            headings: number;
+            /** Longest Paragraph Words */
+            longest_paragraph_words: number;
+            /** Paragraphs */
+            paragraphs: number;
+            /** Points */
+            points: number;
         };
         /**
          * Structured
@@ -23785,6 +24223,133 @@ export interface components {
         TrackerOut: {
             /** Items */
             items: components["schemas"]["TrackedHeadline"][];
+        };
+        /** TrainingAcceptIn */
+        TrainingAcceptIn: {
+            /** Expected Scan Revision */
+            expected_scan_revision: string;
+            /** Expected Training Updated At */
+            expected_training_updated_at: string;
+        };
+        /** TrainingAnswerIn */
+        TrainingAnswerIn: {
+            /** Answer */
+            answer: string;
+        };
+        /** TrainingIn */
+        TrainingIn: {
+            /** Marks */
+            marks: number;
+            /** Question */
+            question: string;
+            /** Topic */
+            topic: string;
+            /** Topper Copy Id */
+            topper_copy_id?: number | null;
+            /** Topper Copy Key */
+            topper_copy_key?: string | null;
+            /** Topper Label */
+            topper_label?: string | null;
+            /** Topper Page */
+            topper_page?: number | null;
+            /** Topper Text */
+            topper_text?: string | null;
+            /**
+             * User Name
+             * @default You
+             */
+            user_name: string;
+        };
+        /** TrainingList */
+        TrainingList: {
+            /** Items */
+            items: components["schemas"]["TrainingOut"][];
+        };
+        /** TrainingOut */
+        TrainingOut: {
+            analysis: components["schemas"]["AnalysisReport"] | null;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Marks */
+            marks: number;
+            /** Question */
+            question: string;
+            scan: components["schemas"]["ScanOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "analysed";
+            /** Target Words */
+            target_words: number;
+            /** Topic */
+            topic: string;
+            /** Topper Copy Key */
+            topper_copy_key: string | null;
+            /** Topper Label */
+            topper_label: string | null;
+            /** Topper Page */
+            topper_page: number | null;
+            /** Topper Text */
+            topper_text: string | null;
+            /** Updated At */
+            updated_at: string;
+            /** User Answer */
+            user_answer: string;
+            /** User Name */
+            user_name: string;
+        };
+        /** TrainingPracticeScore */
+        TrainingPracticeScore: {
+            /** Components */
+            components: components["schemas"]["ScoreComponent"][];
+            /**
+             * Label
+             * @default Practice score counted from the answer's pattern. It is not UPSC marks.
+             * @constant
+             */
+            label: "Practice score counted from the answer's pattern. It is not UPSC marks.";
+            /** Marks */
+            marks: number;
+            /** Practice Score */
+            practice_score: number;
+        };
+        /** TrainingQuestion */
+        TrainingQuestion: {
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "same" | "similar";
+            /** Question */
+            question: string;
+            /** Topper Copy Key */
+            topper_copy_key: string;
+            /** Topper Label */
+            topper_label: string;
+            /** Topper Page */
+            topper_page: number | null;
+            /** Url */
+            url: string;
+        };
+        /** TrainingQuestions */
+        TrainingQuestions: {
+            /** Items */
+            items: components["schemas"]["TrainingQuestion"][];
+        };
+        /** TrainingScanIn */
+        TrainingScanIn: {
+            /** Content Base64 */
+            content_base64: string;
+            /** Title */
+            title: string;
+        };
+        /** TrainingTopicIn */
+        TrainingTopicIn: {
+            /** Topic */
+            topic: string;
         };
         /** TrapCue */
         TrapCue: {
@@ -36416,6 +36981,320 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_mains_topper_training_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingList"];
+                };
+            };
+        };
+    };
+    create_mains_topper_training_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_for_topic_mains_topper_training_question_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingTopicIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingQuestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_mains_topper_training__training_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mains_topper_training__training_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyse_mains_topper_training__training_id__analyse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_answer_mains_topper_training__training_id__answer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_scan_mains_topper_training__training_id__scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingScanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_scan_mains_topper_training__training_id__scan_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_file_mains_topper_training__training_id__scan__page__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanFileOut"];
                 };
             };
             /** @description Validation Error */
