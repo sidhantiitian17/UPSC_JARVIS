@@ -56,7 +56,7 @@ type AgentApi = {
   busy: boolean
   error: string | null
   refresh: () => Promise<void>
-  send: (message: string, carry?: boolean) => Promise<boolean>
+  send: (message: string, carry?: boolean, origin?: 'composer') => Promise<boolean>
   run: (action: string, args: Record<string, unknown>) => Promise<boolean>
   confirm: (card: AgentCard) => Promise<boolean>
   reject: (card: AgentCard) => Promise<boolean>
@@ -382,7 +382,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   }, [readChat])
 
   const send = useCallback(
-    async (message: string, carry?: boolean): Promise<boolean> => {
+    async (message: string, carry?: boolean, origin?: 'composer'): Promise<boolean> => {
       if (working.current) return false
       let id: string
       try {
@@ -393,6 +393,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       }
       if (working.current || shown.current !== id) return false
       const files = waiting.current
+      // A shortcut may have been clicked just before an attachment finished loading.
+      if (files.length && origin !== 'composer') return false
       const line = add({ from: 'owner', text: message, files })
       setChat((now) => now && { ...now, waiting_files: [] })
       const ok = await turn('/agent/chat', {
