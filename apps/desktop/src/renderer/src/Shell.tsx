@@ -10,7 +10,7 @@ import { useTimer } from './timer/timer-context'
 import { BreakAfterGate } from './timer/break-after-gate'
 import { BreakReminders } from './timer/break-reminders'
 import { LateNightNotice } from './timer/late-night-notice'
-import { useDistractionFree } from './timer/distraction-free'
+import { DistractionFreeContext, useDistractionFree } from './timer/distraction-free'
 import { useSidePanel } from './use-side-panel'
 import { useGate } from './gate/gate-host'
 import { Button } from './components/ui/button'
@@ -84,7 +84,10 @@ export function Shell(): React.JSX.Element {
   const gate = useGate()
   const { state: timer } = useTimer()
   // Today begins with the next step, also when the screen before it was scrolled down.
-  const onToday = useLocation().pathname === '/today'
+  const { pathname } = useLocation()
+  const onToday = pathname === '/today'
+  // The chat has its own way out of full screen, and nothing may lie over its Send button.
+  const inChat = pathname === '/agent'
   useEffect(() => {
     if (onToday && main.current) main.current.scrollTop = 0
   }, [onToday])
@@ -105,7 +108,7 @@ export function Shell(): React.JSX.Element {
         >
           {t('skipContent')}
         </a>
-        {free.active ? (
+        {free.active && inChat ? null : free.active ? (
           <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 bg-surface">
             <TimerChip />
             <Button lang={locale} onClick={free.leave}>
@@ -179,10 +182,12 @@ export function Shell(): React.JSX.Element {
             {focusing && <LateNightNotice />}
             <ModSlot slot="band" />
             <div className="look-sheet">
-              <Outlet />
+              <DistractionFreeContext.Provider value={free}>
+                <Outlet />
+              </DistractionFreeContext.Provider>
             </div>
           </main>
-          {panel.hidden && !free.active && (
+          {(free.active ? inChat : panel.hidden) && (
             // Its own row under the screen, so it never covers a button. Gone while no timer runs.
             <div className="shell-timer-row flex justify-end px-4 pb-4 empty:hidden">
               <TimerChip />

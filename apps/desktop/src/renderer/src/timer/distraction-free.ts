@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 const exitFullscreen = (): void => {
   if (document.fullscreenElement === document.documentElement)
     void document.exitFullscreen().catch(() => undefined)
 }
 
+export type DistractionFree = { active: boolean; enter: () => void; leave: () => void }
+
+/** For a screen that has its own button for it. Null outside the app's frame. */
+export const DistractionFreeContext = createContext<DistractionFree | null>(null)
+export const useFrame = (): DistractionFree | null => useContext(DistractionFreeContext)
+
 /** Full screen with the sidebar hidden. Escape always leaves. */
-export function useDistractionFree(): {
-  active: boolean
-  enter: () => void
-  leave: () => void
-} {
+export function useDistractionFree(): DistractionFree {
   const [active, setActive] = useState(false)
   // Full screen engages asynchronously; remember the latest wish so a request
   // that lands after leaving is undone instead of stranding the app full screen.
