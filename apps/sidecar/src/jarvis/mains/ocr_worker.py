@@ -232,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument("--read", type=Path)
         parser.add_argument("--languages", default="eng", choices=("eng", "hin", "eng+hin"))
         parser.add_argument("--single-block", action="store_true")
+        parser.add_argument("--page-count", action="store_true")
         args = parser.parse_args(argv)
         _limit(args.read is not None)
         if args.read is not None:
@@ -246,6 +247,12 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError
         pages = []
         with pdfium.PdfDocument(raw) as pdf:
+            if args.page_count:
+                count = len(pdf)
+                if count < 1:
+                    raise ValueError
+                sys.stdout.buffer.write(str(count).encode("ascii"))
+                return 0
             if selected_page is None:
                 if not 1 <= len(pdf) <= MAX_PAGES:
                     raise ValueError

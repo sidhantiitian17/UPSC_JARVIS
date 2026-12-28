@@ -21684,6 +21684,8 @@ export interface components {
             kind: string;
             /** Media Type */
             media_type: string;
+            /** Revision */
+            revision: string;
         };
         /** ScanOut */
         ScanOut: {
@@ -21696,6 +21698,8 @@ export interface components {
             ocr_status: "read" | "unavailable" | "none";
             /** Pages */
             pages: components["schemas"]["ScanPageOut"][];
+            /** Revision */
+            revision: string;
             /** Training Id */
             training_id: number;
         };
@@ -24219,6 +24223,13 @@ export interface components {
         TrackerOut: {
             /** Items */
             items: components["schemas"]["TrackedHeadline"][];
+        };
+        /** TrainingAcceptIn */
+        TrainingAcceptIn: {
+            /** Expected Scan Revision */
+            expected_scan_revision: string;
+            /** Expected Training Updated At */
+            expected_training_updated_at: string;
         };
         /** TrainingAnswerIn */
         TrainingAnswerIn: {
@@ -37239,7 +37250,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingAcceptIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
