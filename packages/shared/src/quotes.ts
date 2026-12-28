@@ -117,7 +117,10 @@ export function createQuoteBank(seed: QuoteEntry[] = []): QuoteBank {
     nextPopup(cursor = 0) {
       const eligible = eligibleForPopup()
       if (eligible.length === 0) return null
-      const safeIndex = Math.abs(Math.trunc(cursor)) % eligible.length
+      // A persisted cursor can come back non-finite; fall back to the start
+      // instead of indexing with NaN and returning undefined.
+      const step = Number.isFinite(cursor) ? Math.trunc(cursor) : 0
+      const safeIndex = ((step % eligible.length) + eligible.length) % eligible.length
       return eligible[safeIndex]
     }
   }
