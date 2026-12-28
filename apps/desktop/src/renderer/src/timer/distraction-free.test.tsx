@@ -60,3 +60,27 @@ describe('distraction-free mode', () => {
     vi.restoreAllMocks()
   })
 })
+
+it('does not exit another screen on an inactive unmount or after a refused request', async () => {
+  const exit = vi.fn(async () => undefined)
+  const video = document.createElement('video')
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: video })
+  Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit })
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn().mockRejectedValue(new Error('denied'))
+  })
+  try {
+    renderHook(() => useDistractionFree()).unmount()
+    expect(exit).not.toHaveBeenCalled()
+    const hook = renderHook(() => useDistractionFree())
+    await act(async () => hook.result.current.enter())
+    act(() => hook.result.current.leave())
+    hook.unmount()
+    expect(exit).not.toHaveBeenCalled()
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenElement')
+    Reflect.deleteProperty(document, 'exitFullscreen')
+    Reflect.deleteProperty(document.documentElement, 'requestFullscreen')
+  }
+})
