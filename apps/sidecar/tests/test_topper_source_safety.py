@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -29,8 +30,16 @@ def page(text, missing=()):
 def dot(quote,start=0):
     return ta.ReviewDot(id="test",kind="facts",title="Facts",review="Fixture",
         quote=quote,char_start=start,char_end=start+len(quote))
+
+@contextmanager
 def client(root):
-    return TestClient(create_app("x"*32,data_dir=root,provider_builder=lambda *_:{}),headers=H)
+    app = create_app("x" * 32, data_dir=root, provider_builder=lambda *_: {})
+    # TestClient shuts down the ASGI app, but the fixture owns the SQLite file.
+    # Release it before Windows removes the temporary directory or the next client reopens it.
+    with closing(app.state.jarvis.conn), TestClient(app, headers=H) as session:
+        yield session
+
+
 def create(c):
     r=c.post(BASE,json={"topic":"orchard", "question":"Discuss invented orchard care.", "marks":15,
         "user_name":"Invented Learner","topper_label":"Invented Reference",
@@ -57,6 +66,14 @@ def install(root,folder_name="index-test"):
     return folder
 
 class SourceSafety(unittest.TestCase):
+    def test_fixture_releases_database_before_profile_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with client(Path(tmp)) as session:
+                conn = session.app.state.jarvis.conn
+                self.assertEqual(conn.execute("select 1").fetchone()[0], 1)
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, "closed"):
+                conn.execute("select 1")
+
     def test_dots_refuse_partial_absent_ambiguous_or_uncovered(self):
         prefix="The invented orchard contains many trees near the local fictional village. "
         expected=prefix+"Different ending."
