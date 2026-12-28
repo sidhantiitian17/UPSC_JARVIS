@@ -2,6 +2,10 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Recovery checkpoint · 22:15 UTC
+
+Default remains 8d466c3c. [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) is in [hosted CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52396799084) on head `76547079060778f6b540fdf4440a3e96526cd06a`, tree `ece1f3571bc13b44f1545640229a33ed6661a1d7`. It includes #163, #166, #171, #173, #175, #176 with regression repairs. Only the sidecar supervisor and login cleanup from #167 are included. Keep its raw credential retention change out. Local tests passed for 104 interview checks, 36 desktop lifecycle checks, 29 library renderer checks and 136 Python cases, plus two repeated restore tests. Regenerating OpenAPI and TypeScript produced no changes. No SQL changed. Check all three jobs and the exact test merge tree before merging. #157 is being reconciled separately. #184 remains held. The previous inventory below is historical.
+
 ## Latest verified state · 18:31 UTC
 
 The fetched default branch `claude/gallant-volta-orla5n` is at [8d466c3c6049460da76203b967c4870b6ddcc9e1](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/8d466c3c6049460da76203b967c4870b6ddcc9e1). All ten original PR heads and the combined Topper correction are ancestors. Relative to #179 there are 29 additional commits and 58 changed files. Earlier checkpoints below are historical. Each fetched merge result had the same tree as its green hosted integration check. No separate push workflow was listed for the three default merge SHAs at verification time.
