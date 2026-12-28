@@ -85,3 +85,22 @@ test("set_current_speaker rejects conflicting member and member_id", async () =>
     { session_id, member: null, member_id: "none" });
   assert.equal(cleared.ok, true);
 });
+
+for (const field of ["updated_at", "computed_at"]) {
+  test(`${field} rejects out-of-range UTC offset parts`, () => {
+    const setup = (zone) => {
+      const timestamp = "2024-02-29T23:59:59.123" + zone;
+      return setupWith(field === "updated_at" ? {
+        syllabus_coverage: { subjects: [], overall_coverage_pct: 0, updated_at: timestamp },
+      } : {
+        preparation_level: { level: "foundation", basis: { coverage_pct: 0 }, computed_at: timestamp },
+      });
+    };
+    for (const zone of ["Z", "+00:00", "-03:30", "+05:45", "+23:59"]) {
+      assert.ok(validateSetup(setup(zone)), zone);
+    }
+    for (const zone of ["+99:99", "+05:99", "-24:00", "+00:60", "-07:60"]) {
+      assert.throws(() => validateSetup(setup(zone)), new RegExp(field), zone);
+    }
+  });
+}

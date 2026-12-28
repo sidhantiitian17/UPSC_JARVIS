@@ -264,7 +264,7 @@ function dateField(v, where) {
   return v;
 }
 const TIMESTAMP_RE =
-  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/;
 function timestampField(v, where) {
   const match = typeof v === "string" && v.length <= 40 && TIMESTAMP_RE.exec(v);
   const timeOk = match && (match[4] === undefined ||
