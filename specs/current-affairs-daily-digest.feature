@@ -141,3 +141,7 @@ Feature: A daily news digest worth 35 minutes
     When I delete current affairs in the privacy panel
     Then AI results, daily quizzes and pasted snapshots are removed too
     And AI results are left out of study backups
+
+  Scenario: Ambiguous numeric punctuation keeps stories separate
+    Then normalize only complete decimal numbers and valid Indian or western grouping
+    And do not collapse malformed groups, lists or dotted dates into a different quantity

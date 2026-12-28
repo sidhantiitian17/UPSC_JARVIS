@@ -695,3 +695,12 @@ def test_report_digest_invalidates_open_quiz(app):
     assert app.client.post("/platform/reports", headers=H, json=body).is_success
     assert app.call("GET", f"/daily/quiz?day={DAY}") is None
     assert all(s["url"] != url for s in app.daily()["stories"])
+
+
+@pytest.mark.parametrize("first,second", [
+    ("1,2", "12"), ("1,23", "123"), ("12,3456", "123456"), ("1,2,3", "123"),
+    ("1,23,45", "12345"), ("24.12.2026", "24122026"), ("1,,000", "1000"),
+])
+def test_ambiguous_numeric_groups_stay_separate(first, second):
+    title = "Centre approves {} crore railway station redevelopment programme"
+    assert len(merge([head(title.format(first)), head(title.format(second), 1)])) == 2
