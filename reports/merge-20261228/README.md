@@ -2,6 +2,22 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Latest verified state · 18:31 UTC
+
+The fetched default branch `claude/gallant-volta-orla5n` is at [8d466c3c6049460da76203b967c4870b6ddcc9e1](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/8d466c3c6049460da76203b967c4870b6ddcc9e1). All ten original PR heads and the combined Topper correction are ancestors. Relative to #179 there are 29 additional commits and 58 changed files. Earlier checkpoints below are historical. Each fetched merge result had the same tree as its green hosted integration check. No separate push workflow was listed for the three default merge SHAs at verification time.
+
+| Integration | Source PRs | Default merge | Passing hosted checks |
+| --- | --- | --- | --- |
+| #181 | #145 via #147, #164, #165, #170, #172, #174, #177 | 9c00aa827e1620abbd21cea9aa99a6ad1e1ba8c2 | [All three jobs](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52337790963) and [Windows recovery](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52337791146) |
+| #182 | #162 | 1a1047173a5c1169b7b45a5eb8b5af5814dd08be | [All three jobs](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52338390081) |
+| #183 | #180 with d77c0784, lint and fixture cleanup | 8d466c3c6049460da76203b967c4870b6ddcc9e1 | [All three jobs](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52351322394) |
+
+The final tree is `2a7f1afddc09311d6d5d6217824f82e26a61e8b6`. Windows verification, Ubuntu verification and Ubuntu Electron smoke passed after the fixture correction. The app's native Windows Topper PDF flow and real OCR quality remain unverified. #180 shows merged through the combined correction. #162 remains an open draft against its historical base, with its complete head already in default. Do not replay it.
+
+At the final scan 30 PRs remained open. Eight non-drafts are held for the reasons in [initial-prs.tsv](initial-prs.tsv) — #157, #163, #166, #167, #171, #173, #175, #176. The remaining 22 are drafts including #162 and #184. No owner status, signed build, installer, release or deployment was created.
+
+[#184](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/184) is retargeted to 8d466c3c. [CI passed 3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52351362876) and the prospective tree matches the green tree. It remains an abstaining source preview without real authenticated evidence, independently labelled history or verified real-world backtest. Keep it on hold. NCERT 64eb6ce5 also remains review-only. Do not treat English crop benchmarks as integrated OCR. Recheck live PR state, branch tips and CI before any subsequent action.
+
 ## Starting point
 
 The actual default branch was `claude/gallant-volta-orla5n` at `9a14add94ee0ff4b8602d7c5292bbd18eaebafeb` (#179). Of 274 initial remote branches, 191 were already ancestors and 83 were outside that history. [Initial PRs](initial-prs.tsv) lists the exact heads and hosted runs of all 38 open PRs, including 21 drafts. [Other histories](unmerged-branches.tsv) covers all 83 non-ancestor heads, including those PRs. Ahead and behind counts use initial default. Path counts cover each source change since its merge base. The two difference columns count these paths that differ from initial default and from #181, respectively. Several old integrations have multiple merge bases. Counts are diagnostic and do not establish unique functionality or completion.
