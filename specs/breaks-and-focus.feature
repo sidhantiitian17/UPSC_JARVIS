@@ -40,3 +40,8 @@ Feature: Breaks, distraction-free mode, reminders and a timer that survives rest
     When an inactive timer unmounts or a timer with a refused request leaves
     Then the other screen stays in fullscreen
     And a late timer request is undone only if the timer owns the current fullscreen
+
+  Scenario: Browser full page can take over an existing window session
+    When I explicitly enter the browser full page while the window body is full screen
+    Then leaving that page exits the same window session
+    But an inactive page or a replacement video session stays untouched
