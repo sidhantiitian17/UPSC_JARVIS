@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { TopperTraining } from './topper-training'
+vi.mock('../reader/pdfjs-engine', () => ({ pdfjsEngine: {} }))
 
 const metrics = (words: number): Record<string, unknown> => ({
   word_count: words,
@@ -121,6 +122,9 @@ const report = {
 
 it('trains from a topic question to a counted side-by-side report with scan dots and zoom', async () => {
   const calls: { method: string; path: string; body?: unknown }[] = []
+  let lastScan: { revision: string; [key: string]: unknown }
+  let acceptedAnswer = ''
+  let hasReport = false
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
     calls.push(req)
     if (req.path.endsWith('/question'))
@@ -141,68 +145,76 @@ it('trains from a topic question to a counted side-by-side report with scan dots
       }
     if (req.method === 'POST' && req.path === '/mains/topper-training')
       return { status: 201, body: training }
-    if (req.path.endsWith('/scan'))
-      return {
-        status: 201,
-        body: {
-          training_id: 7,
-          ocr_status: 'read',
-          limitations: 'Local OCR machine reading.',
-          pages: [
-            {
-              page: 1,
-              kind: 'png',
-              width: 1000,
-              height: 1400,
-              ocr_text: 'Federalism is important.',
-              confidence: 88,
-              words: [
-                { text: 'Federalism', start: 0, end: 10, confidence: 90, box: [10, 20, 40, 12] }
-              ]
-            }
-          ]
-        }
+    if (req.path.endsWith('/scan')) {
+      hasReport = false
+      lastScan = {
+        training_id: 7,
+        revision: 'a'.repeat(64),
+        ocr_status: 'read',
+        limitations: 'Local OCR machine reading.',
+        pages: [
+          {
+            page: 1,
+            kind: 'png',
+            width: 1000,
+            height: 1400,
+            ocr_text: 'Federalism is important.',
+            confidence: 88,
+            words: [
+              { text: 'Federalism', start: 0, end: 10, confidence: 90, box: [10, 20, 40, 12] }
+            ]
+          }
+        ]
       }
-    if (req.path.endsWith('/scan/accept'))
+      return { status: 201, body: lastScan }
+    }
+    if (req.path.endsWith('/scan/accept')) {
+      expect(req.body).toEqual({
+        expected_scan_revision: lastScan.revision,
+        expected_training_updated_at: training.updated_at
+      })
+      hasReport = false
+      acceptedAnswer = 'Federalism is important.'
       return {
         status: 200,
         body: {
           ...training,
-          user_answer: 'Federalism is important.',
-          scan: {
-            training_id: 7,
-            ocr_status: 'read',
-            limitations: 'Local OCR machine reading.',
-            pages: [
-              {
-                page: 1,
-                kind: 'png',
-                width: 1000,
-                height: 1400,
-                ocr_text: 'Federalism is important.',
-                confidence: 88,
-                words: [
-                  { text: 'Federalism', start: 0, end: 10, confidence: 90, box: [10, 20, 40, 12] }
-                ]
-              }
-            ]
-          }
+          user_answer: acceptedAnswer,
+          scan: lastScan,
+          status: hasReport ? 'analysed' : 'draft',
+          analysis: hasReport ? report : null
+        }
+      }
+    }
+    if (req.method === 'GET' && req.path === '/mains/topper-training/7')
+      return {
+        status: 200,
+        body: {
+          ...training,
+          user_answer: acceptedAnswer,
+          scan: lastScan,
+          status: hasReport ? 'analysed' : 'draft',
+          analysis: hasReport ? report : null
         }
       }
     if (req.path.endsWith('/scan/1/file'))
       return {
         status: 200,
-        body: { kind: 'png', media_type: 'image/png', content_base64: 'iVBORw==' }
+        body: {
+          revision: lastScan.revision,
+          kind: 'png',
+          media_type: 'image/png',
+          content_base64: 'iVBORw=='
+        }
       }
-    if (req.path.endsWith('/analyse')) return { status: 200, body: report }
+    if (req.path.endsWith('/analyse')) {
+      hasReport = true
+      return { status: 200, body: report }
+    }
     if (req.method === 'GET') return { status: 200, body: { items: [] } }
     return { status: 200, body: training }
   })
   ;(window as unknown as { jarvis: unknown }).jarvis = { api }
-  Object.assign(URL, {
-    createObjectURL: vi.fn(() => 'blob:scan'),
-    revokeObjectURL: vi.fn()
-  })
   const user = userEvent.setup()
   render(<TopperTraining />)
   await user.click(screen.getByRole('button', { name: /Open topper training/ }))
@@ -231,6 +243,7 @@ it('trains from a topic question to a counted side-by-side report with scan dots
   expect(screen.getByRole('heading', { name: /Test User/ })).toBeTruthy()
   expect(screen.getByRole('heading', { name: /Fake Topper/ })).toBeTruthy()
   // Dot on the scan, click shows its review; unplaced dot is listed, not pinned.
+  await loadImage()
   await user.click(await screen.findByRole('button', { name: /Review dot: Introduction/ }))
   expect(await screen.findByText(/Define the term first/)).toBeTruthy()
   expect(screen.getByRole('button', { name: /Diagram.*not on the scan/ })).toBeTruthy()
@@ -238,3 +251,12 @@ it('trains from a topic question to a counted side-by-side report with scan dots
   expect(screen.getByText(/125%/)).toBeTruthy()
   expect(calls.some((c) => c.path.endsWith('/analyse'))).toBe(true)
 })
+
+async function loadImage(): Promise<void> {
+  const image = await screen.findByRole('img', { name: 'My scanned answer' })
+  Object.defineProperties(image, {
+    naturalWidth: { value: 1000, configurable: true },
+    naturalHeight: { value: 1400, configurable: true }
+  })
+  fireEvent.load(image)
+}
