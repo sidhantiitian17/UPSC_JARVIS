@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const exitFullscreen = (): void => {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
@@ -11,15 +11,26 @@ export function useDistractionFree(): {
   leave: () => void
 } {
   const [active, setActive] = useState(false)
+  // Full screen engages asynchronously; remember the latest wish so a request
+  // that lands after leaving is undone instead of stranding the app full screen.
+  const wanted = useRef(false)
   const leave = useCallback(() => {
+    wanted.current = false
     setActive(false)
     exitFullscreen()
   }, [])
   const enter = useCallback(() => {
+    wanted.current = true
     setActive(true)
     // Hiding the sidebar works even where full screen is refused.
-    void document.documentElement.requestFullscreen?.()?.catch(() => undefined)
+    void document.documentElement
+      .requestFullscreen?.()
+      ?.then(() => {
+        if (!wanted.current) exitFullscreen()
+      })
+      .catch(() => undefined)
   }, [])
+  useEffect(() => leave, [leave])
 
   useEffect(() => {
     if (!active) return
