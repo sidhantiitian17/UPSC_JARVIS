@@ -1,6 +1,7 @@
 """Advisory decisions only: never verify facts, assign tags or change grading."""
 
 import re
+import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -23,7 +24,22 @@ class StudyDecision(BaseModel):
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"\w+", text.casefold())
+    return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
+
+
+def _literal_match(answer: str, quote: str) -> str:
+    """Whole words in order, ignoring case, spacing and punctuation.
+
+    A substring inside a longer word or number ("art" in "party", "21" in
+    "210") is not support; with nothing word-like to compare, abstain.
+    """
+    wanted, found = words(answer), words(quote)
+    if not wanted or not found:
+        return "unsure"
+    span = len(wanted)
+    if any(found[i : i + span] == wanted for i in range(len(found) - span + 1)):
+        return "literal match"
+    return "no literal match"
 
 
 class DecisionClient:
@@ -36,9 +52,7 @@ class DecisionClient:
         score = round(4 * len(overlap) / len(topic)) if topic else None
         relevance = StudyDecision(value=str(score) if score is not None else "unsure")
         traps = [word for word in prompt if word in {"always", "only", "never", "all", "none", "every"}]
-        grounding = "unsure"
-        if body.answer and body.quote:
-            grounding = "literal match" if body.answer in body.quote else "no literal match"
+        grounding = _literal_match(body.answer, body.quote)
         return {
             "syllabus_node": StudyDecision(value=body.topic if topic and overlap == topic else "unsure"),
             "grounded": StudyDecision(value=grounding),
