@@ -14,6 +14,13 @@ Feature: Read one study page inside Focus Browser
     Then no Shorts page remains open
     And YouTube Shorts links, home feeds and related videos are hidden but lectures remain visible
 
+  Scenario: Refuse a Short that hides behind a watch address
+    Given Shorts are off and no free break is running
+    When I open a YouTube video by /watch, or the page moves to one, and check its relevance
+    Then its length is read from the page, which is loaded once in full if it describes another video
+    And a video of three minutes or less, marked as a Short or of unknown length stays locked
+    And nothing about it is sent to the AI, and the app says why
+
   Scenario: Block ads without weakening isolation
     When a page requests an ad from DoubleClick
     Then Ghostery blocks it even if list refresh fails
@@ -49,8 +56,17 @@ Feature: Read one study page inside Focus Browser
   Scenario: Stop at the end of a lecture
     When a YouTube lecture ends
     Then autoplay cannot advance to the next video
+    And if the page still moves to another video, the player goes back to the chosen one, locked
+    And Next works for music only, which may go on to the next song
     And the home feed, sidebar and end suggestions remain hidden
     But Music may advance to another song
+
+  Scenario: Turning Shorts off reaches a study page that is already open
+    Given I approved a Short in the Study web page while Shorts were on
+    When I turn Shorts off
+    Then the page closes
+    And an approved long lecture stays open
+    And a free break is left alone
 
   Scenario: Read or watch in full screen
     Given a study page, a lecture or a song is open

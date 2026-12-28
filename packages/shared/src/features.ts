@@ -84,12 +84,16 @@ export type PlayerSource = 'youtube' | 'music'
 export type PlayerResult = { source: PlayerSource; videoId: string; title: string }
 export type PlayerState = PlayerResult & { playing: boolean; locked: boolean }
 
-/** Commands reject on invalid input or failure. No active player returns null. */
+/**
+ * Commands reject on invalid input or failure. No active player returns null, and so does opening a
+ * video that is a Short, or may be one, while the owner's Shorts setting is off.
+ */
 export type PlayerApi = {
   search(source: PlayerSource, query: string): Promise<PlayerResult[]>
   open(source: PlayerSource, videoId: string): Promise<PlayerState | null>
   play(): Promise<PlayerState | null>
   pause(): Promise<PlayerState | null>
+  /** Music only: a lecture stays on the chosen video, so this rejects. */
   next(): Promise<PlayerState | null>
   nowPlaying(): Promise<PlayerState | null>
 }

@@ -36,6 +36,7 @@ try {
       <style>body{background:#183153;color:white;padding:35px;font:18px sans-serif}</style>
       <div id="owner"><a href="/@study">Study fixture</a></div><h1>Fundamental Rights</h1>
       <ytd-transcript-segment-renderer>Article 14 protects equality before the law.</ytd-transcript-segment-renderer>
+      <script type="data">{"videoDetails":{"videoId":"${new URL(request.url).searchParams.get('v')}","title":"Fundamental Rights","lengthSeconds":"${request.url.includes('shorts') ? 40 : 2400}"}}</script>
       <video></video>`
               : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
             <h1>Chat fixture</h1><textarea placeholder="Paste prompt"></textarea>
@@ -112,6 +113,11 @@ try {
     ),
     true
   )
+  await click('Close page')
+  await win.getByLabel('Prompt').waitFor() // the desk of the page before is gone
+  await open('https://www.youtube.com/watch?v=shorts00001')
+  await click('Check relevance')
+  await win.getByText(/may be a Short/).waitFor()
   await click('Close page')
   await open('https://chatgpt.com/')
   await win.getByLabel('Prompt').fill('Explain Article 14')
