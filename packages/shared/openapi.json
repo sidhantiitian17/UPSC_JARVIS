@@ -663,6 +663,81 @@
         "title": "Allocation",
         "type": "object"
       },
+      "AnalysisReport": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "topper-text",
+              "marks-and-directive"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "basis_note": {
+            "title": "Basis Note",
+            "type": "string"
+          },
+          "dots": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDot"
+            },
+            "title": "Dots",
+            "type": "array"
+          },
+          "guidance": {
+            "items": {
+              "$ref": "#/components/schemas/GuidanceStep"
+            },
+            "title": "Guidance",
+            "type": "array"
+          },
+          "lacks": {
+            "items": {
+              "$ref": "#/components/schemas/Lack"
+            },
+            "title": "Lacks",
+            "type": "array"
+          },
+          "mine": {
+            "$ref": "#/components/schemas/AnswerMetrics"
+          },
+          "score": {
+            "$ref": "#/components/schemas/TrainingPracticeScore"
+          },
+          "topper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topper_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Label"
+          }
+        },
+        "required": [
+          "basis",
+          "basis_note",
+          "mine",
+          "score",
+          "lacks",
+          "guidance",
+          "dots"
+        ],
+        "title": "AnalysisReport",
+        "type": "object"
+      },
       "AnnotationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1743,6 +1818,83 @@
           "methods"
         ],
         "title": "AnswerMethods",
+        "type": "object"
+      },
+      "AnswerMetrics": {
+        "properties": {
+          "average_sentence_words": {
+            "title": "Average Sentence Words",
+            "type": "number"
+          },
+          "conclusion": {
+            "$ref": "#/components/schemas/ConclusionMetrics"
+          },
+          "diagram": {
+            "$ref": "#/components/schemas/DiagramMetrics"
+          },
+          "directive": {
+            "$ref": "#/components/schemas/DirectiveMetrics"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/FactMetrics"
+          },
+          "intro": {
+            "$ref": "#/components/schemas/IntroMetrics"
+          },
+          "long_sentences": {
+            "title": "Long Sentences",
+            "type": "integer"
+          },
+          "marks": {
+            "title": "Marks",
+            "type": "integer"
+          },
+          "sentences": {
+            "title": "Sentences",
+            "type": "integer"
+          },
+          "structure": {
+            "$ref": "#/components/schemas/StructureMetrics"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          },
+          "word_band": {
+            "enum": [
+              "under",
+              "within",
+              "over"
+            ],
+            "title": "Word Band",
+            "type": "string"
+          },
+          "word_count": {
+            "title": "Word Count",
+            "type": "integer"
+          },
+          "words_per_mark": {
+            "title": "Words Per Mark",
+            "type": "number"
+          }
+        },
+        "required": [
+          "word_count",
+          "marks",
+          "target_words",
+          "words_per_mark",
+          "word_band",
+          "sentences",
+          "average_sentence_words",
+          "long_sentences",
+          "intro",
+          "structure",
+          "facts",
+          "diagram",
+          "conclusion",
+          "directive"
+        ],
+        "title": "AnswerMetrics",
         "type": "object"
       },
       "AnswerOcrPreview": {
@@ -6367,6 +6519,41 @@
         "title": "CompletionRangeRequest",
         "type": "object"
       },
+      "ConclusionMetrics": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "share_percent": {
+            "title": "Share Percent",
+            "type": "integer"
+          },
+          "style": {
+            "enum": [
+              "way-forward",
+              "judgement",
+              "summary",
+              "data",
+              "general"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "words",
+          "share_percent",
+          "style",
+          "quote"
+        ],
+        "title": "ConclusionMetrics",
+        "type": "object"
+      },
       "Config": {
         "additionalProperties": false,
         "properties": {
@@ -9061,6 +9248,38 @@
         "title": "DiagramEdge",
         "type": "object"
       },
+      "DiagramMetrics": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "mentioned": {
+            "title": "Mentioned",
+            "type": "boolean"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "required": [
+          "mentioned",
+          "kinds"
+        ],
+        "title": "DiagramMetrics",
+        "type": "object"
+      },
       "DiagramNode": {
         "additionalProperties": false,
         "properties": {
@@ -9310,6 +9529,46 @@
           "counts"
         ],
         "title": "DiffOut",
+        "type": "object"
+      },
+      "DirectiveMetrics": {
+        "properties": {
+          "met": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Met",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "missing_question_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Question Terms",
+            "type": "array"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "names",
+          "met",
+          "missing",
+          "missing_question_terms"
+        ],
+        "title": "DirectiveMetrics",
         "type": "object"
       },
       "Discarded": {
@@ -12853,6 +13112,32 @@
         "title": "FactFlag",
         "type": "object"
       },
+      "FactMetrics": {
+        "properties": {
+          "claims": {
+            "title": "Claims",
+            "type": "integer"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "per_100_words": {
+            "title": "Per 100 Words",
+            "type": "number"
+          }
+        },
+        "required": [
+          "claims",
+          "per_100_words",
+          "examples"
+        ],
+        "title": "FactMetrics",
+        "type": "object"
+      },
       "Feed": {
         "properties": {
           "auto": {
@@ -14858,6 +15143,24 @@
         "title": "GuardOut",
         "type": "object"
       },
+      "GuidanceStep": {
+        "properties": {
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "change"
+        ],
+        "title": "GuidanceStep",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -16517,6 +16820,55 @@
         "title": "InterviewTopic",
         "type": "object"
       },
+      "IntroMetrics": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "sentences": {
+            "title": "Sentences",
+            "type": "integer"
+          },
+          "share_percent": {
+            "title": "Share Percent",
+            "type": "integer"
+          },
+          "style": {
+            "enum": [
+              "definition",
+              "data-led",
+              "quote-led",
+              "context",
+              "direct",
+              "general"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "template": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Template",
+            "type": "array"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "words",
+          "share_percent",
+          "sentences",
+          "style",
+          "template",
+          "quote"
+        ],
+        "title": "IntroMetrics",
+        "type": "object"
+      },
       "JobView": {
         "properties": {
           "checks": {
@@ -16965,6 +17317,34 @@
           "version"
         ],
         "title": "LabVersionOut",
+        "type": "object"
+      },
+      "Lack": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "mine",
+          "basis"
+        ],
+        "title": "Lack",
         "type": "object"
       },
       "LapsedChoice": {
@@ -22259,6 +22639,62 @@
           "text"
         ],
         "title": "OcrSuggestionOut",
+        "type": "object"
+      },
+      "OcrWord": {
+        "additionalProperties": false,
+        "description": "One word: its exact place in the page text and its box (left, top, width, height) in pixels.",
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "confidence": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end",
+          "confidence",
+          "box"
+        ],
+        "title": "OcrWord",
         "type": "object"
       },
       "Official": {
@@ -30014,6 +30450,132 @@
         "title": "ReviewCard",
         "type": "object"
       },
+      "ReviewDot": {
+        "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "char_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Char End"
+          },
+          "char_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Char Start"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "page_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Height"
+          },
+          "page_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Width"
+          },
+          "placed": {
+            "default": false,
+            "title": "Placed",
+            "type": "boolean"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "review": {
+            "title": "Review",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "review"
+        ],
+        "title": "ReviewDot",
+        "type": "object"
+      },
       "ReviewImpact": {
         "description": "Saved records tied to the current syllabus version; any review change asks for them again.",
         "properties": {
@@ -32294,6 +32856,118 @@
         "title": "SavedStudyCard",
         "type": "object"
       },
+      "ScanFileOut": {
+        "properties": {
+          "content_base64": {
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "media_type",
+          "content_base64"
+        ],
+        "title": "ScanFileOut",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "limitations": {
+            "title": "Limitations",
+            "type": "string"
+          },
+          "ocr_status": {
+            "enum": [
+              "read",
+              "unavailable",
+              "none"
+            ],
+            "title": "Ocr Status",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPageOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "training_id": {
+            "title": "Training Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "training_id",
+          "ocr_status",
+          "limitations",
+          "pages"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
+      "ScanPageOut": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "ocr_text": {
+            "title": "Ocr Text",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/OcrWord"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "kind",
+          "width",
+          "height",
+          "ocr_text",
+          "confidence",
+          "words"
+        ],
+        "title": "ScanPageOut",
+        "type": "object"
+      },
       "Scenario": {
         "properties": {
           "completion_day": {
@@ -32423,6 +33097,39 @@
           "chunk_id"
         ],
         "title": "ScheduleRequest",
+        "type": "object"
+      },
+      "ScoreComponent": {
+        "properties": {
+          "counted": {
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "earned": {
+            "title": "Earned",
+            "type": "number"
+          },
+          "how": {
+            "title": "How",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "possible": {
+            "title": "Possible",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "earned",
+          "possible",
+          "counted",
+          "how"
+        ],
+        "title": "ScoreComponent",
         "type": "object"
       },
       "Scorecard": {
@@ -35512,6 +36219,51 @@
           "marks"
         ],
         "title": "StripPage",
+        "type": "object"
+      },
+      "StructureMetrics": {
+        "properties": {
+          "average_point_words": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Point Words"
+          },
+          "body_paragraphs": {
+            "title": "Body Paragraphs",
+            "type": "integer"
+          },
+          "headings": {
+            "title": "Headings",
+            "type": "integer"
+          },
+          "longest_paragraph_words": {
+            "title": "Longest Paragraph Words",
+            "type": "integer"
+          },
+          "paragraphs": {
+            "title": "Paragraphs",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paragraphs",
+          "points",
+          "headings",
+          "body_paragraphs",
+          "longest_paragraph_words",
+          "average_point_words"
+        ],
+        "title": "StructureMetrics",
         "type": "object"
       },
       "Structured": {
@@ -39799,6 +40551,404 @@
           "items"
         ],
         "title": "TrackerOut",
+        "type": "object"
+      },
+      "TrainingAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "TrainingAnswerIn",
+        "type": "object"
+      },
+      "TrainingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "marks": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Marks",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "topper_copy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Copy Id"
+          },
+          "topper_copy_key": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Copy Key"
+          },
+          "topper_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Label"
+          },
+          "topper_page": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Page"
+          },
+          "topper_text": {
+            "anyOf": [
+              {
+                "maxLength": 16000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Text"
+          },
+          "user_name": {
+            "default": "You",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "question",
+          "marks"
+        ],
+        "title": "TrainingIn",
+        "type": "object"
+      },
+      "TrainingList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TrainingList",
+        "type": "object"
+      },
+      "TrainingOut": {
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "marks": {
+            "title": "Marks",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "analysed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "topper_copy_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Copy Key"
+          },
+          "topper_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Label"
+          },
+          "topper_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Page"
+          },
+          "topper_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Text"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_answer": {
+            "title": "User Answer",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "topic",
+          "question",
+          "marks",
+          "target_words",
+          "user_name",
+          "topper_label",
+          "topper_copy_key",
+          "topper_page",
+          "topper_text",
+          "user_answer",
+          "status",
+          "analysis",
+          "scan",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TrainingOut",
+        "type": "object"
+      },
+      "TrainingPracticeScore": {
+        "properties": {
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "label": {
+            "const": "Practice score counted from the answer's pattern. It is not UPSC marks.",
+            "default": "Practice score counted from the answer's pattern. It is not UPSC marks.",
+            "title": "Label",
+            "type": "string"
+          },
+          "marks": {
+            "title": "Marks",
+            "type": "integer"
+          },
+          "practice_score": {
+            "title": "Practice Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "practice_score",
+          "marks",
+          "components"
+        ],
+        "title": "TrainingPracticeScore",
+        "type": "object"
+      },
+      "TrainingQuestion": {
+        "properties": {
+          "match": {
+            "enum": [
+              "same",
+              "similar"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "topper_copy_key": {
+            "title": "Topper Copy Key",
+            "type": "string"
+          },
+          "topper_label": {
+            "title": "Topper Label",
+            "type": "string"
+          },
+          "topper_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topper Page"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "match",
+          "topper_label",
+          "topper_copy_key",
+          "topper_page",
+          "url"
+        ],
+        "title": "TrainingQuestion",
+        "type": "object"
+      },
+      "TrainingQuestions": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingQuestion"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TrainingQuestions",
+        "type": "object"
+      },
+      "TrainingScanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "content_base64": {
+            "maxLength": 11184812,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "content_base64"
+        ],
+        "title": "TrainingScanIn",
+        "type": "object"
+      },
+      "TrainingTopicIn": {
+        "additionalProperties": false,
+        "properties": {
+          "topic": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "title": "TrainingTopicIn",
         "type": "object"
       },
       "TrapCue": {
@@ -60844,6 +61994,438 @@
           }
         },
         "summary": "Topper Copy Reference Text",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training": {
+      "get": {
+        "operationId": "list_all_mains_topper_training_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List All",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "operationId": "create_mains_topper_training_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/question": {
+      "post": {
+        "description": "A topper booklet question for this topic, from the index's question search.",
+        "operationId": "question_for_topic_mains_topper_training_question_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingTopicIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingQuestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Question For Topic",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}": {
+      "delete": {
+        "operationId": "delete_mains_topper_training__training_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "mains"
+        ]
+      },
+      "get": {
+        "operationId": "get_one_mains_topper_training__training_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get One",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}/analyse": {
+      "post": {
+        "operationId": "analyse_mains_topper_training__training_id__analyse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyse",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}/answer": {
+      "put": {
+        "operationId": "save_answer_mains_topper_training__training_id__answer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Answer",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}/scan": {
+      "post": {
+        "operationId": "upload_scan_mains_topper_training__training_id__scan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Scan",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}/scan/accept": {
+      "post": {
+        "operationId": "accept_scan_mains_topper_training__training_id__scan_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Scan",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-training/{training_id}/scan/{page}/file": {
+      "get": {
+        "operationId": "scan_file_mains_topper_training__training_id__scan__page__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Training Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan File",
         "tags": [
           "mains"
         ]

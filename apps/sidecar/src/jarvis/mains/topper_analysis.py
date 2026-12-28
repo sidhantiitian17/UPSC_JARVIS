@@ -1,0 +1,1131 @@
+"""Topper answer analysis and training (specs/mains-topper-analysis.feature).
+
+Deterministic counting only: no AI, no model call. Every number is recomputed
+from the answer text given, reusing the word checks in ``answer_checks``.
+A metric that cannot be counted from the text is reported as absent, never
+filled in. The score is a practice score with its components shown; it is
+never a prediction of UPSC marks.
+
+Training rows and the owner's scanned answers (with OCR word boxes, offsets
+and confidences) live only in the local SQLite database.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+import sqlite3
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.mains import ocr
+from jarvis.mains.answer_checks import (
+    LONG_SENTENCE,
+    directive_needs,
+    directives,
+    fact_sentences,
+    missing_terms,
+    paragraphs,
+    sentences,
+    visual_kinds,
+)
+
+MAX_TEXT = 16_000
+MAX_BYTES = 8 * 1024 * 1024
+MAX_ENCODED = 4 * ((MAX_BYTES + 2) // 3)
+MAX_SCAN_PAGES = 3
+# Words a Mains answer is asked for, by marks (the question's own limit).
+TARGET_WORDS = {10: 150, 15: 250}
+_KINDS = {".pdf": "pdf", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}
+_MEDIA = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg"}
+
+
+class TrainingError(ValueError):
+    """Safe-to-show refusal (maps to 422)."""
+
+
+# ---------------------------------------------------------------- metrics
+
+
+class IntroMetrics(BaseModel):
+    words: int
+    share_percent: int
+    sentences: int
+    style: Literal["definition", "data-led", "quote-led", "context", "direct", "general"]
+    template: list[str]  # role of each introduction sentence, in order
+    quote: str
+
+
+class StructureMetrics(BaseModel):
+    paragraphs: int
+    points: int
+    headings: int
+    body_paragraphs: int
+    longest_paragraph_words: int
+    average_point_words: float | None
+
+
+class FactMetrics(BaseModel):
+    claims: int
+    per_100_words: float
+    examples: list[str]
+
+
+class DiagramMetrics(BaseModel):
+    mentioned: bool
+    kinds: list[str]
+    quote: str | None = None
+
+
+class ConclusionMetrics(BaseModel):
+    words: int
+    share_percent: int
+    style: Literal["way-forward", "judgement", "summary", "data", "general"]
+    quote: str
+
+
+class DirectiveMetrics(BaseModel):
+    names: list[str]
+    met: list[str]
+    missing: list[str]
+    missing_question_terms: list[str]
+
+
+class AnswerMetrics(BaseModel):
+    word_count: int
+    marks: int
+    target_words: int
+    words_per_mark: float
+    word_band: Literal["under", "within", "over"]
+    sentences: int
+    average_sentence_words: float
+    long_sentences: int
+    intro: IntroMetrics
+    structure: StructureMetrics
+    facts: FactMetrics
+    diagram: DiagramMetrics
+    conclusion: ConclusionMetrics
+    directive: DirectiveMetrics
+
+
+_DEFINITION = re.compile(r"\b(is|are|means|refers to|defined as|denotes)\b", re.I)
+_CONTEXT = re.compile(r"\b(century|ancient|medieval|since|history|historically|origin)\b", re.I)
+_WAY_FORWARD = re.compile(r"\bway forward\b|\b(should|must|needs? to)\b", re.I)
+_JUDGEMENT = re.compile(
+    r"\b(overall|on balance|therefore|thus|hence|in conclusion|to conclude|in sum|ultimately)\b",
+    re.I,
+)
+_SUMMARY = re.compile(r"\b(in short|to summarise|to summarize|in brief)\b", re.I)
+_POINT = re.compile(r"^\s*(?:[-•*▪]|\d{1,2}[.)]|\([a-z0-9]{1,2}\)|[a-z][.)])\s+\S")
+_HEADING = re.compile(r"^[A-Z][^.!?]{0,70}:?$")
+
+
+def target_words(marks: int) -> int:
+    return TARGET_WORDS.get(marks, round(marks * 15))
+
+
+def _role(sentence: str, question: str) -> str:
+    if sentence.lstrip()[:1] in "\"'“‘":
+        return "quote"
+    if fact_sentences([sentence]):
+        return "fact"
+    if _DEFINITION.search(sentence):
+        return "definition"
+    if _CONTEXT.search(sentence):
+        return "context"
+    terms = {w[:5] for w in re.findall(r"[^\W\d_]{4,}", question.casefold())}
+    if terms & {w[:5] for w in re.findall(r"[^\W\d_]{4,}", sentence.casefold())}:
+        return "link to question"
+    return "general"
+
+
+def _intro_style(first: str, template: list[str]) -> str:
+    if template and template[0] == "quote":
+        return "quote-led"
+    if template and template[0] == "definition":
+        return "definition"
+    if template and template[0] == "fact":
+        return "data-led"
+    if _CONTEXT.search(first):
+        return "context"
+    if "link to question" in template:
+        return "direct"
+    return "general"
+
+
+def analyse_answer(text: str, *, question: str, marks: int) -> AnswerMetrics:
+    """Count one answer's pattern. Pure: same text in, same numbers out."""
+    text = text.strip()
+    pieces = sentences(text) or ([text] if text else [])
+    blocks = paragraphs(text) or ([text] if text else [])
+    words = len(text.split())
+    target = target_words(marks)
+    band = (
+        "within"
+        if round(target * 0.8) <= words <= round(target * 1.1)
+        else ("under" if words < round(target * 0.8) else "over")
+    )
+    intro_text = blocks[0] if blocks else ""
+    intro_pieces = sentences(intro_text) or ([intro_text] if intro_text else [])
+    template = [_role(s, question) for s in intro_pieces]
+    closing_text = blocks[-1] if len(blocks) > 1 else ""
+    closing_pieces = sentences(closing_text) or ([closing_text] if closing_text else [])
+    if _WAY_FORWARD.search(closing_text) and _JUDGEMENT.search(closing_text):
+        conclusion_style = "way-forward"
+    elif _JUDGEMENT.search(closing_text):
+        conclusion_style = "judgement"
+    elif _WAY_FORWARD.search(closing_text):
+        conclusion_style = "way-forward"
+    elif _SUMMARY.search(closing_text):
+        conclusion_style = "summary"
+    elif fact_sentences(closing_pieces):
+        conclusion_style = "data"
+    else:
+        conclusion_style = "general"
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    points = [line for line in lines if _POINT.match(line)]
+    headings = [
+        line
+        for line in lines
+        if len(line.split()) <= 8
+        and _HEADING.match(line)
+        and not _POINT.match(line)
+        and (line.endswith(":") or line.istitle() or line.isupper())
+    ]
+    claims = fact_sentences(pieces)
+    kinds = visual_kinds(text)
+    diagram_quote = next((s for s in pieces if visual_kinds(s)), None) or next(
+        (line for line in lines if visual_kinds(line)), None
+    )
+    met, missing = directive_needs(question, text) if text else ([], [])
+    return AnswerMetrics(
+        word_count=words,
+        marks=marks,
+        target_words=target,
+        words_per_mark=round(words / marks, 1) if marks else 0.0,
+        word_band=band,
+        sentences=len(pieces),
+        average_sentence_words=round(words / len(pieces), 1) if pieces else 0.0,
+        long_sentences=sum(len(s.split()) > LONG_SENTENCE for s in pieces),
+        intro=IntroMetrics(
+            words=len(intro_text.split()),
+            share_percent=round(100 * len(intro_text.split()) / words) if words else 0,
+            sentences=len(intro_pieces),
+            style=_intro_style(intro_text, template),  # type: ignore[arg-type]
+            template=template,
+            quote=intro_pieces[0] if intro_pieces else "",
+        ),
+        structure=StructureMetrics(
+            paragraphs=len(blocks),
+            points=len(points),
+            headings=len(headings),
+            body_paragraphs=max(len(blocks) - 2, 0),
+            longest_paragraph_words=max((len(b.split()) for b in blocks), default=0),
+            average_point_words=(
+                round(sum(len(p.split()) for p in points) / len(points), 1) if points else None
+            ),
+        ),
+        facts=FactMetrics(
+            claims=len(claims),
+            per_100_words=round(100 * len(claims) / words, 1) if words else 0.0,
+            examples=claims[:3],
+        ),
+        diagram=DiagramMetrics(mentioned=bool(kinds), kinds=kinds, quote=diagram_quote),
+        conclusion=ConclusionMetrics(
+            words=len(closing_text.split()),
+            share_percent=round(100 * len(closing_text.split()) / words) if words else 0,
+            style=conclusion_style,  # type: ignore[arg-type]
+            quote=closing_pieces[-1] if closing_pieces else "",
+        ),
+        directive=DirectiveMetrics(
+            names=directives(question),
+            met=met,
+            missing=missing,
+            missing_question_terms=missing_terms(question, text) if text else [],
+        ),
+    )
+
+
+# ------------------------------------------------------------- comparison
+
+
+class ScoreComponent(BaseModel):
+    kind: str
+    earned: float
+    possible: float
+    counted: bool
+    how: str
+
+
+class TrainingPracticeScore(BaseModel):
+    practice_score: float
+    marks: int
+    label: Literal["Practice score counted from the answer's pattern. It is not UPSC marks."] = (
+        "Practice score counted from the answer's pattern. It is not UPSC marks."
+    )
+    components: list[ScoreComponent]
+
+
+class Lack(BaseModel):
+    kind: str
+    text: str
+    mine: str
+    basis: str
+
+
+class GuidanceStep(BaseModel):
+    step: str
+    change: str
+
+
+class ReviewDot(BaseModel):
+    id: str
+    kind: str
+    title: str
+    review: str
+    quote: str | None = None
+    char_start: int | None = None
+    char_end: int | None = None
+    placed: bool = False
+    page: int | None = None
+    box: tuple[int, int, int, int] | None = None
+    page_width: int | None = None
+    page_height: int | None = None
+
+
+class AnalysisReport(BaseModel):
+    basis: Literal["topper-text", "marks-and-directive"]
+    basis_note: str
+    topper_label: str | None = None
+    mine: AnswerMetrics
+    topper: AnswerMetrics | None = None
+    score: TrainingPracticeScore
+    lacks: list[Lack]
+    guidance: list[GuidanceStep]
+    dots: list[ReviewDot]
+
+
+def _ratio(mine: float, basis: float) -> float:
+    return 1.0 if basis <= 0 else min(mine / basis, 1.0)
+
+
+def compare_answers(
+    *,
+    question: str,
+    marks: int,
+    mine: str,
+    topper_text: str | None = None,
+    topper_label: str | None = None,
+) -> AnalysisReport:
+    """My counted pattern against the topper basis (or marks+directive alone)."""
+    my = analyse_answer(mine, question=question, marks=marks)
+    top = (
+        analyse_answer(topper_text, question=question, marks=marks)
+        if topper_text and topper_text.strip()
+        else None
+    )
+    components: list[ScoreComponent] = []
+
+    # Word count fit (15): full inside the 80-110% band, proportional outside.
+    if my.word_band == "within":
+        fit = 1.0
+    elif my.word_band == "under":
+        fit = my.word_count / round(my.target_words * 0.8) if my.target_words else 0.0
+    else:
+        fit = round(my.target_words * 1.1) / my.word_count if my.word_count else 0.0
+    components.append(
+        ScoreComponent(
+            kind="word-count",
+            earned=round(15 * max(min(fit, 1.0), 0.0), 2),
+            possible=15,
+            counted=True,
+            how=f"{my.word_count} words for {marks} marks; the band is "
+            f"{round(my.target_words * 0.8)}-{round(my.target_words * 1.1)} of {my.target_words}.",
+        )
+    )
+
+    # Directive response (25): needs met out of needs the directive calls for.
+    needs = len(my.directive.met) + len(my.directive.missing)
+    if needs:
+        components.append(
+            ScoreComponent(
+                kind="directive",
+                earned=round(25 * len(my.directive.met) / needs, 2),
+                possible=25,
+                counted=True,
+                how=f"“{' '.join(my.directive.names)}” calls for {needs} kinds of wording; "
+                f"{len(my.directive.met)} found in the answer.",
+            )
+        )
+    else:
+        components.append(
+            ScoreComponent(
+                kind="directive",
+                earned=0,
+                possible=25,
+                counted=False,
+                how="No directive word was recognised, so this part is not counted.",
+            )
+        )
+
+    # Structure (20): separate intro/conclusion, points or body paragraphs,
+    # measured against the topper's counted structure when there is one.
+    structure_parts = [
+        (my.structure.paragraphs >= 3, "introduction, body and conclusion stand apart"),
+        (
+            my.structure.points >= (top.structure.points if top and top.structure.points else 3)
+            or (not top and my.structure.body_paragraphs >= 2),
+            f"{my.structure.points} points"
+            + (f" against the topper's {top.structure.points}" if top else ""),
+        ),
+        (
+            my.intro.share_percent <= 25,
+            f"introduction is {my.intro.share_percent}% of the answer",
+        ),
+        (
+            my.conclusion.style in ("judgement", "way-forward"),
+            f"conclusion style counted as {my.conclusion.style}",
+        ),
+    ]
+    components.append(
+        ScoreComponent(
+            kind="structure",
+            earned=round(20 * sum(ok for ok, _ in structure_parts) / len(structure_parts), 2),
+            possible=20,
+            counted=True,
+            how="; ".join(text for _, text in structure_parts) + ".",
+        )
+    )
+
+    # Fact density (20): against the topper's density, else two claims is full.
+    if top:
+        fact_fit = _ratio(my.facts.per_100_words, top.facts.per_100_words)
+        fact_how = (
+            f"{my.facts.claims} fact sentences ({my.facts.per_100_words} per 100 words) "
+            f"against the topper's {top.facts.claims} ({top.facts.per_100_words} per 100 words)."
+        )
+    else:
+        fact_fit = min(my.facts.claims / 2, 1.0)
+        fact_how = f"{my.facts.claims} fact sentences found; two or more counts in full."
+    components.append(
+        ScoreComponent(kind="facts", earned=round(20 * fact_fit, 2), possible=20, counted=True, how=fact_how)
+    )
+
+    # Diagram (10): counted only when the basis has one or the answer does.
+    diagram_counted = bool((top and top.diagram.mentioned) or my.diagram.mentioned)
+    components.append(
+        ScoreComponent(
+            kind="diagram",
+            earned=10.0 if my.diagram.mentioned else 0.0,
+            possible=10,
+            counted=diagram_counted,
+            how=(
+                f"The topper's answer mentions {', '.join(top.diagram.kinds)}; "
+                f"yours mentions {', '.join(my.diagram.kinds) or 'none'}."
+                if top
+                else f"Your answer mentions {', '.join(my.diagram.kinds) or 'no diagram, map or table'}."
+            )
+            + ("" if diagram_counted else " Neither side has one, so this part is not counted."),
+        )
+    )
+
+    # Language (10): long sentences.
+    components.append(
+        ScoreComponent(
+            kind="language",
+            earned=round(10 * max(1 - my.long_sentences / max(my.sentences, 1), 0.0), 2),
+            possible=10,
+            counted=True,
+            how=f"{my.long_sentences} of {my.sentences} sentences run over {LONG_SENTENCE} words; "
+            f"the average sentence is {my.average_sentence_words} words.",
+        )
+    )
+
+    counted = [c for c in components if c.counted]
+    earned = sum(c.earned for c in counted)
+    possible = sum(c.possible for c in counted)
+    score = TrainingPracticeScore(
+        practice_score=round(marks * earned / possible, 1) if possible else 0.0,
+        marks=marks,
+        components=components,
+    )
+    lacks, guidance, dots = _review(question, mine, my, top)
+    return AnalysisReport(
+        basis="topper-text" if top else "marks-and-directive",
+        basis_note=(
+            f"Counted against {topper_label or 'the topper answer'} for the same question."
+            if top
+            else "No topper text was added, so this is counted against the marks and "
+            "the directive alone. Add the topper's answer text for the full comparison."
+        ),
+        topper_label=topper_label,
+        mine=my,
+        topper=top,
+        score=score,
+        lacks=lacks,
+        guidance=guidance,
+        dots=dots,
+    )
+
+
+def _anchor(text: str, quote: str | None) -> tuple[int, int] | None:
+    if not quote:
+        return None
+    start = text.find(quote)
+    return (start, start + len(quote)) if start >= 0 else None
+
+
+def _review(
+    question: str, mine: str, my: AnswerMetrics, top: AnswerMetrics | None
+) -> tuple[list[Lack], list[GuidanceStep], list[ReviewDot]]:
+    lacks: list[Lack] = []
+    guidance: list[GuidanceStep] = []
+    dots: list[ReviewDot] = []
+
+    def dot(kind: str, title: str, review: str, quote: str | None) -> None:
+        span = _anchor(mine, quote)
+        dots.append(
+            ReviewDot(
+                id=f"dot-{len(dots) + 1}",
+                kind=kind,
+                title=title,
+                review=review,
+                quote=quote if span else None,
+                char_start=span[0] if span else None,
+                char_end=span[1] if span else None,
+            )
+        )
+
+    # Introduction
+    if top:
+        intro_change = (
+            f"Write the introduction the topper's way: {' → '.join(top.intro.template) or top.intro.style}, "
+            f"about {top.intro.words} words ({top.intro.share_percent}%). "
+            f"Yours is {my.intro.words} words ({my.intro.share_percent}%), counted as {my.intro.style}."
+        )
+    else:
+        intro_change = (
+            f"Keep the introduction near {round(my.target_words * 0.12)} words: define the key term, "
+            f"add one fact, link to the question. Yours is {my.intro.words} words "
+            f"({my.intro.share_percent}%), counted as {my.intro.style}."
+        )
+    guidance.append(GuidanceStep(step="introduction", change=intro_change))
+    if my.intro.share_percent > 25 or (top and my.intro.words > top.intro.words * 1.5):
+        lacks.append(
+            Lack(
+                kind="introduction",
+                text="The introduction takes too much of the answer.",
+                mine=f"{my.intro.words} words, {my.intro.share_percent}%",
+                basis=f"{top.intro.words} words, {top.intro.share_percent}%" if top else "about 12%",
+            )
+        )
+    dot("introduction", "Introduction", intro_change, my.intro.quote)
+
+    # Structure
+    if top:
+        structure_change = (
+            f"Use the topper's structure: {top.structure.paragraphs} paragraphs, "
+            f"{top.structure.points} points, {top.structure.headings} headings. "
+            f"Yours has {my.structure.paragraphs} paragraphs, {my.structure.points} points, "
+            f"{my.structure.headings} headings."
+        )
+    else:
+        structure_change = (
+            f"Separate introduction, body and conclusion, and put the body in points. "
+            f"Yours has {my.structure.paragraphs} paragraphs and {my.structure.points} points."
+        )
+    guidance.append(GuidanceStep(step="structure", change=structure_change))
+    if top and my.structure.points < top.structure.points:
+        lacks.append(
+            Lack(
+                kind="structure",
+                text="Fewer points than the topper's answer.",
+                mine=f"{my.structure.points} points",
+                basis=f"{top.structure.points} points",
+            )
+        )
+    body_quote = next((p for p in paragraphs(mine)[1:-1] if p.strip()), None)
+    dot("structure", "Structure", structure_change, sentences(body_quote)[0] if body_quote else None)
+
+    # Directive
+    if my.directive.missing:
+        lacks.append(
+            Lack(
+                kind="directive",
+                text="The directive is not fully answered: " + " ".join(my.directive.missing),
+                mine=f"{len(my.directive.met)} of "
+                f"{len(my.directive.met) + len(my.directive.missing)} kinds of wording found",
+                basis=f"“{' '.join(my.directive.names)}”" if my.directive.names else "the question",
+            )
+        )
+        guidance.append(
+            GuidanceStep(
+                step="directive",
+                change="Answer the directive word directly: " + " ".join(my.directive.missing),
+            )
+        )
+        dot("directive", "Directive", " ".join(my.directive.missing), my.conclusion.quote or None)
+    if my.directive.missing_question_terms:
+        lacks.append(
+            Lack(
+                kind="directive-terms",
+                text="Words of the question the answer never uses: "
+                + ", ".join(my.directive.missing_question_terms),
+                mine="not used",
+                basis="in the question",
+            )
+        )
+
+    # Facts
+    if top:
+        facts_change = (
+            f"Carry points with facts at the topper's density: {top.facts.claims} fact sentences "
+            f"({top.facts.per_100_words} per 100 words). Yours has {my.facts.claims} "
+            f"({my.facts.per_100_words} per 100 words). Verify every figure yourself before use."
+        )
+    else:
+        facts_change = (
+            f"Add a figure, date, law or named report to carry a point. "
+            f"{my.facts.claims} fact sentences were found. Verify every figure yourself."
+        )
+    guidance.append(GuidanceStep(step="facts", change=facts_change))
+    if (top and my.facts.per_100_words < top.facts.per_100_words) or (not top and my.facts.claims == 0):
+        lacks.append(
+            Lack(
+                kind="facts",
+                text="Fact density is below the basis.",
+                mine=f"{my.facts.claims} fact sentences, {my.facts.per_100_words} per 100 words",
+                basis=(
+                    f"{top.facts.claims} fact sentences, {top.facts.per_100_words} per 100 words"
+                    if top
+                    else "at least one figure, date or law"
+                ),
+            )
+        )
+    dot("facts", "Facts", facts_change, my.facts.examples[0] if my.facts.examples else None)
+
+    # Diagram
+    if top and top.diagram.mentioned and not my.diagram.mentioned:
+        lacks.append(
+            Lack(
+                kind="diagram",
+                text=f"The topper's answer uses a {', '.join(top.diagram.kinds)}; yours has none.",
+                mine="none mentioned",
+                basis=", ".join(top.diagram.kinds),
+            )
+        )
+        guidance.append(
+            GuidanceStep(
+                step="diagram",
+                change=f"Draw the {top.diagram.kinds[0]} the topper used, in the body where the "
+                "point it carries is made, and label it in one line.",
+            )
+        )
+        dot(
+            "diagram",
+            "Diagram",
+            f"The topper's answer mentions a {', '.join(top.diagram.kinds)}. "
+            "Nothing in your answer mentions one, so there is no place to pin this on the scan.",
+            None,
+        )
+    elif my.diagram.mentioned:
+        dot(
+            "diagram",
+            "Diagram",
+            f"Your answer mentions a {', '.join(my.diagram.kinds)}. "
+            "Typed text cannot show whether it is drawn well; check the scan.",
+            my.diagram.quote,
+        )
+
+    # Conclusion
+    if top:
+        conclusion_change = (
+            f"Close the topper's way: a {top.conclusion.style} conclusion of about "
+            f"{top.conclusion.words} words. Yours is counted as {my.conclusion.style} "
+            f"({my.conclusion.words} words)."
+        )
+    else:
+        conclusion_change = (
+            "Close with a judgement and a way forward in the last paragraph. "
+            f"Yours is counted as {my.conclusion.style}."
+        )
+    guidance.append(GuidanceStep(step="conclusion", change=conclusion_change))
+    if my.conclusion.style not in ("judgement", "way-forward"):
+        lacks.append(
+            Lack(
+                kind="conclusion",
+                text="The conclusion does not close with a judgement or way forward.",
+                mine=my.conclusion.style,
+                basis=top.conclusion.style if top else "judgement or way-forward",
+            )
+        )
+    dot("conclusion", "Conclusion", conclusion_change, my.conclusion.quote or None)
+
+    # Word count
+    if my.word_band != "within":
+        lacks.append(
+            Lack(
+                kind="word-count",
+                text=f"The answer is {my.word_band} the word band for {my.marks} marks.",
+                mine=f"{my.word_count} words",
+                basis=f"{round(my.target_words * 0.8)}-{round(my.target_words * 1.1)} words",
+            )
+        )
+        guidance.append(
+            GuidanceStep(
+                step="word-count",
+                change=f"Write {my.target_words} words for {my.marks} marks "
+                f"({round(my.target_words * 0.8)}-{round(my.target_words * 1.1)} is the band). "
+                f"Yours is {my.word_count}.",
+            )
+        )
+        over_quote = None
+        if my.word_band == "over":
+            seen = 0
+            for piece in sentences(mine):
+                seen += len(piece.split())
+                if seen > round(my.target_words * 1.1):
+                    over_quote = piece
+                    break
+        dot(
+            "word-count",
+            "Word count",
+            f"{my.word_count} words for {my.marks} marks; the band is "
+            f"{round(my.target_words * 0.8)}-{round(my.target_words * 1.1)}.",
+            over_quote,
+        )
+
+    if my.long_sentences:
+        longest = max(sentences(mine), key=lambda s: len(s.split()), default=None)
+        dot(
+            "language",
+            "Long sentence",
+            f"{my.long_sentences} sentence(s) run over {LONG_SENTENCE} words. Split the longest.",
+            longest,
+        )
+    return lacks, guidance, dots
+
+
+def place_dots(dots: list[ReviewDot], pages: list[ocr.OcrPage]) -> list[ReviewDot]:
+    """Pin each dot to the OCR word box where its quote starts on the scan.
+
+    A quote that is not found in the scan text stays unplaced: a guessed
+    place on the owner's copy would be worse than no dot.
+    """
+    placed: list[ReviewDot] = []
+    for dot in dots:
+        found: ReviewDot | None = None
+        if dot.quote:
+            needle = re.sub(r"\s+", " ", dot.quote).strip()
+            for page in pages:
+                # Whitespace-normalised search, with a map back to original offsets
+                # so OCR word starts still line up.
+                chars: list[str] = []
+                origin: list[int] = []
+                for index, char in enumerate(page.text):
+                    if char.isspace():
+                        if chars and chars[-1] != " ":
+                            chars.append(" ")
+                            origin.append(index)
+                    else:
+                        chars.append(char)
+                        origin.append(index)
+                at_normalised = "".join(chars).find(needle[:60])
+                if at_normalised < 0:
+                    continue
+                at = origin[at_normalised]
+                word = next((w for w in page.words if w.start <= at < w.end), None) or next(
+                    (w for w in page.words if w.start >= at), None
+                )
+                if word is None:
+                    continue
+                found = dot.model_copy(
+                    update={
+                        "placed": True,
+                        "page": page.page,
+                        "box": word.box,
+                        "page_width": page.width or None,
+                        "page_height": page.height or None,
+                    }
+                )
+                break
+        placed.append(found or dot.model_copy(update={"placed": False}))
+    return placed
+
+
+# ------------------------------------------------------------ persistence
+
+
+class TrainingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    topic: str = Field(min_length=1, max_length=200)
+    question: str = Field(min_length=1, max_length=6000)
+    marks: int = Field(ge=1, le=100)
+    user_name: str = Field(default="You", min_length=1, max_length=80)
+    topper_label: str | None = Field(default=None, max_length=200)
+    topper_copy_key: str | None = Field(default=None, max_length=64)
+    topper_page: int | None = Field(default=None, ge=1, le=10_000)
+    topper_copy_id: int | None = Field(default=None, ge=1)  # a saved topper-diff copy
+    topper_text: str | None = Field(default=None, max_length=MAX_TEXT)
+
+
+class TrainingAnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    answer: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
+class TrainingScanIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=200)
+    content_base64: str = Field(min_length=1, max_length=MAX_ENCODED)
+
+
+class ScanPageOut(BaseModel):
+    page: int
+    kind: str
+    width: int
+    height: int
+    ocr_text: str
+    confidence: float | None
+    words: list[ocr.OcrWord]
+
+
+class ScanOut(BaseModel):
+    training_id: int
+    ocr_status: Literal["read", "unavailable", "none"]
+    limitations: str
+    pages: list[ScanPageOut]
+
+
+class TrainingOut(BaseModel):
+    id: int
+    topic: str
+    question: str
+    marks: int
+    target_words: int
+    user_name: str
+    topper_label: str | None
+    topper_copy_key: str | None
+    topper_page: int | None
+    topper_text: str | None
+    user_answer: str
+    status: Literal["draft", "analysed"]
+    analysis: AnalysisReport | None
+    scan: ScanOut | None
+    created_at: str
+    updated_at: str
+
+
+class TrainingList(BaseModel):
+    items: list[TrainingOut]
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _clean(text: str | None) -> str | None:
+    if text is None:
+        return None
+    cleaned = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not cleaned:
+        return None
+    if any((ord(ch) < 32 and ch not in "\t\n") or 127 <= ord(ch) <= 159 for ch in cleaned):
+        raise TrainingError("Text must be plain text without control characters.")
+    return cleaned[:MAX_TEXT]
+
+
+def _scan_out(conn: sqlite3.Connection, training_id: int) -> ScanOut | None:
+    rows = conn.execute(
+        "select * from topper_training_scan where training_id=? order by page", (training_id,)
+    ).fetchall()
+    if not rows:
+        return None
+    pages = [
+        ScanPageOut(
+            page=row["page"],
+            kind=row["kind"],
+            width=row["width"],
+            height=row["height"],
+            ocr_text=row["ocr_text"],
+            confidence=row["confidence"],
+            words=[ocr.OcrWord(**w) for w in json.loads(row["words_json"])],
+        )
+        for row in rows
+    ]
+    read = any(page.words for page in pages)
+    return ScanOut(
+        training_id=training_id,
+        ocr_status="read" if read else "unavailable",
+        limitations=(
+            "Local OCR machine reading; handwriting accuracy is unverified. "
+            "Correct the text before trusting the counts."
+            if read
+            else "The scan is kept, but local OCR could not read it on this computer, "
+            "so review dots cannot be placed on it."
+        ),
+        pages=pages,
+    )
+
+
+def _out(conn: sqlite3.Connection, row: sqlite3.Row) -> TrainingOut:
+    return TrainingOut(
+        id=row["id"],
+        topic=row["topic"],
+        question=row["question"],
+        marks=row["marks"],
+        target_words=target_words(row["marks"]),
+        user_name=row["user_name"],
+        topper_label=row["topper_label"],
+        topper_copy_key=row["topper_copy_key"],
+        topper_page=row["topper_page"],
+        topper_text=row["topper_text"],
+        user_answer=row["user_answer"],
+        status=row["status"],
+        analysis=(AnalysisReport.model_validate_json(row["analysis_json"]) if row["analysis_json"] else None),
+        scan=_scan_out(conn, row["id"]),
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
+def _row(conn: sqlite3.Connection, training_id: int) -> sqlite3.Row:
+    row = conn.execute("select * from topper_training where id=?", (training_id,)).fetchone()
+    if row is None:
+        raise KeyError(training_id)
+    return row
+
+
+def create_training(conn: sqlite3.Connection, body: TrainingIn) -> TrainingOut:
+    topper_text = _clean(body.topper_text)
+    label = (body.topper_label or "").strip() or None
+    if body.topper_copy_id is not None:
+        copy = conn.execute(
+            "select title, reference_text from topper_copy where id=?", (body.topper_copy_id,)
+        ).fetchone()
+        if copy is None:
+            raise KeyError(body.topper_copy_id)
+        if topper_text is None:
+            topper_text = copy["reference_text"]
+        label = label or copy["title"]
+    now = _now()
+    cur = conn.execute(
+        "insert into topper_training(topic,question,marks,user_name,topper_label,topper_copy_key,"
+        "topper_page,topper_text,user_answer,status,analysis_json,created_at,updated_at) "
+        "values (?,?,?,?,?,?,?,?,?,'draft',null,?,?)",
+        (
+            body.topic.strip(),
+            body.question.strip(),
+            body.marks,
+            body.user_name.strip() or "You",
+            label,
+            body.topper_copy_key,
+            body.topper_page,
+            topper_text,
+            "",
+            now,
+            now,
+        ),
+    )
+    return _out(conn, _row(conn, cur.lastrowid))
+
+
+def list_trainings(conn: sqlite3.Connection) -> TrainingList:
+    rows = conn.execute("select * from topper_training order by id desc limit 100").fetchall()
+    return TrainingList(items=[_out(conn, row) for row in rows])
+
+
+def get_training(conn: sqlite3.Connection, training_id: int) -> TrainingOut:
+    return _out(conn, _row(conn, training_id))
+
+
+def save_answer(conn: sqlite3.Connection, training_id: int, body: TrainingAnswerIn) -> TrainingOut:
+    _row(conn, training_id)
+    answer = _clean(body.answer)
+    if answer is None:
+        raise TrainingError("Write your answer first.")
+    conn.execute(
+        "update topper_training set user_answer=?, status='draft', analysis_json=null, "
+        "updated_at=? where id=?",
+        (answer, _now(), training_id),
+    )
+    return _out(conn, _row(conn, training_id))
+
+
+def analyse_training(conn: sqlite3.Connection, training_id: int) -> AnalysisReport:
+    row = _row(conn, training_id)
+    if not row["user_answer"].strip():
+        raise TrainingError("Write or accept your scanned answer before the analysis.")
+    report = compare_answers(
+        question=row["question"],
+        marks=row["marks"],
+        mine=row["user_answer"],
+        topper_text=row["topper_text"],
+        topper_label=row["topper_label"],
+    )
+    scan = _scan_out(conn, training_id)
+    if scan and scan.pages:
+        pages = [
+            ocr.OcrPage(
+                page=p.page,
+                text=p.ocr_text,
+                confidence=p.confidence,
+                width=p.width,
+                height=p.height,
+                words=p.words,
+            )
+            for p in scan.pages
+        ]
+        report = report.model_copy(update={"dots": place_dots(report.dots, pages)})
+    conn.execute(
+        "update topper_training set status='analysed', analysis_json=?, updated_at=? where id=?",
+        (report.model_dump_json(), _now(), training_id),
+    )
+    return report
+
+
+def _detect(title: str, raw: bytes) -> str:
+    suffix = title.lower().rsplit(".", 1)[-1] if "." in title else ""
+    kind = _KINDS.get("." + suffix)
+    magic = (
+        raw.startswith(b"%PDF-")
+        if kind == "pdf"
+        else raw.startswith(b"\x89PNG\r\n\x1a\n")
+        if kind == "png"
+        else raw.startswith(b"\xff\xd8\xff")
+        if kind == "jpeg"
+        else False
+    )
+    if kind is None or not magic:
+        raise TrainingError("Choose a PDF, PNG or JPEG scan whose contents match its name.")
+    return kind
+
+
+def _read_scan(raw: bytes, kind: str) -> list[ocr.OcrPage]:
+    """OCR each scan page with word boxes. Unavailable OCR keeps the scan, words empty."""
+    suffix = {"pdf": ".pdf", "png": ".png", "jpeg": ".jpg"}[kind]
+    pages: list[ocr.OcrPage] = []
+    with tempfile.TemporaryDirectory(prefix="jarvis-training-scan-") as directory:
+        path = Path(directory) / f"scan{suffix}"
+        path.write_bytes(raw)
+        for page_number in range(1, MAX_SCAN_PAGES + 1):
+            try:
+                with ocr.preview_lease():
+                    page = ocr.recognise(path, page=page_number, single_block=True, timeout=60)
+            except ocr.OcrUnavailable:
+                if page_number == 1:
+                    return []
+                break
+            except ValueError:
+                break  # past the last page of the PDF
+            pages.append(page)
+            if kind != "pdf":
+                break
+    return pages
+
+
+def prepare_scan(body: TrainingScanIn) -> tuple[bytes, str, list[ocr.OcrPage]]:
+    """Decode and OCR a scan. Slow, so callers run it outside the app lock."""
+    try:
+        raw = base64.b64decode(body.content_base64, validate=True)
+    except ValueError:
+        raise TrainingError("Invalid file bytes.") from None
+    if not 1 <= len(raw) <= MAX_BYTES:
+        raise TrainingError("Choose a scan of 8 MB or less.")
+    kind = _detect(body.title, raw)
+    return raw, kind, _read_scan(raw, kind)
+
+
+def store_scan(
+    conn: sqlite3.Connection,
+    training_id: int,
+    raw: bytes,
+    kind: str,
+    pages: list[ocr.OcrPage],
+) -> ScanOut:
+    _row(conn, training_id)
+    digest = hashlib.sha256(raw).hexdigest()
+    conn.execute("delete from topper_training_scan where training_id=?", (training_id,))
+    if pages:
+        for page in pages:
+            conn.execute(
+                "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
+                "width,height,ocr_text,words_json,confidence,created_at) "
+                "values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    training_id,
+                    page.page,
+                    kind,
+                    digest,
+                    len(raw),
+                    raw,
+                    page.width,
+                    page.height,
+                    page.text[:MAX_TEXT],
+                    json.dumps([w.model_dump() for w in page.words]),
+                    page.confidence,
+                    _now(),
+                ),
+            )
+    else:
+        conn.execute(
+            "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
+            "width,height,ocr_text,words_json,confidence,created_at) "
+            "values (?,1,?,?,?,?,0,0,'','[]',null,?)",
+            (training_id, kind, digest, len(raw), raw, _now()),
+        )
+    conn.execute("update topper_training set updated_at=? where id=?", (_now(), training_id))
+    scan = _scan_out(conn, training_id)
+    assert scan is not None
+    return scan
+
+
+def upload_scan(conn: sqlite3.Connection, training_id: int, body: TrainingScanIn) -> ScanOut:
+    raw, kind, pages = prepare_scan(body)
+    return store_scan(conn, training_id, raw, kind, pages)
+
+
+def accept_scan_text(conn: sqlite3.Connection, training_id: int) -> TrainingOut:
+    """The owner accepts the OCR reading as their answer text. Explicit, never automatic."""
+    _row(conn, training_id)
+    scan = _scan_out(conn, training_id)
+    text = _clean("\n\n".join(p.ocr_text for p in scan.pages if p.ocr_text.strip())) if scan else None
+    if text is None:
+        raise TrainingError("There is no OCR text to accept. Type your answer instead.")
+    conn.execute(
+        "update topper_training set user_answer=?, status='draft', analysis_json=null, "
+        "updated_at=? where id=?",
+        (text, _now(), training_id),
+    )
+    return _out(conn, _row(conn, training_id))
+
+
+class ScanFileOut(BaseModel):
+    kind: str
+    media_type: str
+    content_base64: str
+
+
+def scan_file(conn: sqlite3.Connection, training_id: int, page: int) -> ScanFileOut:
+    row = conn.execute(
+        "select kind, content from topper_training_scan where training_id=? and page=?",
+        (training_id, page),
+    ).fetchone()
+    if row is None:
+        raise KeyError((training_id, page))
+    return ScanFileOut(
+        kind=row["kind"],
+        media_type=_MEDIA[row["kind"]],
+        content_base64=base64.b64encode(bytes(row["content"])).decode(),
+    )
+
+
+def delete_training(conn: sqlite3.Connection, training_id: int) -> None:
+    if conn.execute("delete from topper_training where id=?", (training_id,)).rowcount == 0:
+        raise KeyError(training_id)
