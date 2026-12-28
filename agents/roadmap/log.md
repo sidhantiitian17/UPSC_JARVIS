@@ -342,3 +342,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-28 | WU-P05-730 ready-for-review | Windows fixture follow-up for specs/mains-topper-analysis.feature. The test client now closes the profile database before temporary directory cleanup and before reopening the saved attempt. Added a check that the old SQLite handle really closes. |
 | 2026-12-29 | WU-P09-500 ready-for-review | Interview setup timestamp regression (specs/interview-room.feature). Reject impossible UTC offset hours and minutes in both coverage and preparation fields. The two new tests failed before the fix, then 104/104 passed on synthetic records. |
 | 2026-12-29 | WU-P03-900 ready-for-review | Limit fullscreen cleanup to the timer’s own request after #166 |
+| 2026-12-29 | WU-P01-901 ready-for-review | Apply the tested sidecar shutdown and login cleanup from #167 without its secret retention changes |
