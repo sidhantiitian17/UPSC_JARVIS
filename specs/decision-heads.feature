@@ -57,3 +57,7 @@ Feature: Decision heads with measured model selection
     Then a literal match needs the answer's whole words in order in the quote, ignoring case, spacing and punctuation
     And a substring inside a longer word or number is no literal match
     And with nothing word-like to compare the result is unsure
+
+  Scenario: Preserve distinctions when comparing literal evidence
+    Then vowel marks remain part of their word and a negated quote cannot support its positive fragment
+    And an explicitly matching negative phrase can still match

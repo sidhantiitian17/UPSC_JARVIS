@@ -51,3 +51,23 @@ def test_grounded_no_literal_match(answer, quote):
 )
 def test_grounded_unsure_without_comparable_words(answer, quote):
     assert grounded(answer, quote) == "unsure"
+
+
+@pytest.mark.parametrize(
+    ("answer", "quote"),
+    [
+        ("कल", "काल"),
+        ("कला", "कली"),
+        ("supported", "This claim is not supported."),
+        ("legal", "It isn't legal."),
+        ("मान्य", "यह मान्य नहीं है।"),
+        ("21", "21.5 percent"),
+    ],
+)
+def test_distinct_or_negated_text_is_not_support(answer, quote):
+    assert grounded(answer, quote) != "literal match"
+
+
+def test_unicode_equivalents_and_explicit_negative_phrases_match():
+    assert grounded("café", "The cafe\u0301 opened.") == "literal match"
+    assert grounded("मान्य नहीं", "यह मान्य नहीं है।") == "literal match"

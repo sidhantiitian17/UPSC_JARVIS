@@ -27,17 +27,36 @@ def words(text: str) -> list[str]:
     return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
 
 
+_NEGATIONS = {"no", "not", "never", "without", "neither", "nor", "cannot", "नहीं", "नही", "न", "मत", "बिना"}
+
+
+def _literal_words(text: str) -> list[str]:
+    # Keep vowel signs with their base letters and decimal points inside numbers.
+    text = unicodedata.normalize("NFC", text.casefold()).replace("’", "'").replace("n't", " not")
+    chars = []
+    for i, ch in enumerate(text):
+        decimal = ch == "." and 0 < i < len(text) - 1 and text[i - 1].isdigit() and text[i + 1].isdigit()
+        if ch.isalnum() or ch == "_" or decimal or unicodedata.category(ch).startswith("M"):
+            chars.append(ch)
+        else:
+            chars.append(" ")
+    return [token for token in "".join(chars).split() if any(c.isalnum() for c in token)]
+
+
 def _literal_match(answer: str, quote: str) -> str:
     """Whole words in order, ignoring case, spacing and punctuation.
 
     A substring inside a longer word or number ("art" in "party", "21" in
     "210") is not support; with nothing word-like to compare, abstain.
     """
-    wanted, found = words(answer), words(quote)
+    wanted, found = _literal_words(answer), _literal_words(quote)
     if not wanted or not found:
         return "unsure"
     span = len(wanted)
     if any(found[i : i + span] == wanted for i in range(len(found) - span + 1)):
+        # A positive fragment in a denial is ambiguous. Do not infer scope from punctuation.
+        if [w for w in found if w in _NEGATIONS] != [w for w in wanted if w in _NEGATIONS]:
+            return "unsure"
         return "literal match"
     return "no literal match"
 
