@@ -1024,7 +1024,7 @@ def _complete_scan(pages: list[ocr.OcrPage] | list[ScanPageOut], count: int) -> 
         return False
     texts = [p.text if isinstance(p, ocr.OcrPage) else p.ocr_text for p in pages]
     return (
-        all(p.words and text.strip() for p, text in zip(pages, texts))
+        all(p.words and text.strip() for p, text in zip(pages, texts, strict=True))
         and len("\n\n".join(texts)) <= MAX_TEXT
     )
 

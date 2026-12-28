@@ -14,7 +14,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
-from jarvis.mains import ocr, topper_analysis as ta
+from jarvis.mains import ocr
+from jarvis.mains import topper_analysis as ta
 from jarvis.toppers import catalogue, questions
 
 H={"Authorization":"Bearer "+ "x"*32}
@@ -192,8 +193,9 @@ class SourceSafety(unittest.TestCase):
             self.assertEqual(c.post(target+"/scan/accept").status_code,422)
 
     def test_scan_requires_all_pdf_pages_and_complete_bounded_transcript(self):
-        import pypdfium2 as pdfium
         from io import BytesIO
+
+        import pypdfium2 as pdfium
 
         def pdf_bytes(count):
             pdf = pdfium.PdfDocument.new()
@@ -238,7 +240,9 @@ class SourceSafety(unittest.TestCase):
                 read.assert_not_called()
 
             def all_pages(*args, page: int, **kwargs):
-                return globals()["page"](TEXT if page == 1 else "Another full page.").model_copy(update={"page":page})
+                return globals()["page"](TEXT if page == 1 else "Another full page.").model_copy(
+                    update={"page": page}
+                )
 
             with patch.object(ocr,"recognise",side_effect=all_pages):
                 complete = c.post(target+"/scan",json=pdf_body(raw))
@@ -266,11 +270,18 @@ class SourceSafety(unittest.TestCase):
             self.assertIsNone(got["analysis"])
             self.assertEqual(got["status"],"draft")
             self.assertEqual(c.post(target+"/analyse").status_code,422)
-            self.assertEqual(c.put(target+"/answer",json={"answer":"Complete corrected typed draft."}).status_code,200)
+            self.assertEqual(
+                c.put(target + "/answer", json={"answer": "Complete corrected typed draft."}).status_code,
+                200,
+            )
             self.assertEqual(c.post(target+"/analyse").status_code,200)
 
             def blank_page(*args, page: int, **kwargs):
-                return all_pages(*args,page=page,**kwargs) if page == 1 else globals()["page"]("").model_copy(update={"page":2})
+                return (
+                    all_pages(*args, page=page, **kwargs)
+                    if page == 1
+                    else globals()["page"]("").model_copy(update={"page": 2})
+                )
             with patch.object(ocr,"recognise",side_effect=blank_page):
                 self.assertEqual(c.post(target+"/scan",json=pdf_body(raw)).json()["ocr_status"],"unavailable")
 
