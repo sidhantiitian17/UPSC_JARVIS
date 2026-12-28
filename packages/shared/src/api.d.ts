@@ -1815,6 +1815,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forecast/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["preview_forecast_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/foundations/gate/{session_id}": {
         parameters: {
             query?: never;
@@ -9796,6 +9813,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbstainedView */
+        AbstainedView: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "sourceGap" | "notEvaluated" | "noEligibleThemes" | "insufficientHistory";
+            /**
+             * Status
+             * @constant
+             */
+            status: "abstained";
+        };
         /** AcceptWeekPlan */
         AcceptWeekPlan: {
             /** Daily Minutes */
@@ -10876,6 +10906,20 @@ export interface components {
              */
             languages: "eng" | "hin" | "eng+hin";
         };
+        /** BacktestView */
+        BacktestView: {
+            /** Folds */
+            folds: components["schemas"]["FoldView"][];
+            /** K */
+            k: number;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedView"][];
+            /**
+             * Status
+             * @constant
+             */
+            status: "evaluated";
+        };
         /** BackupExportIn */
         BackupExportIn: {
             /** Output */
@@ -11619,6 +11663,16 @@ export interface components {
             /** Years */
             years: components["schemas"]["CandidateYear"][];
         };
+        /** CandidateView */
+        CandidateView: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "candidate";
+            /** Topics */
+            topics: components["schemas"]["TopicView"][];
+        };
         /** CandidateYear */
         CandidateYear: {
             /** Duplicate Locator Rows */
@@ -11903,6 +11957,24 @@ export interface components {
             text: string;
             /** Text Source */
             text_source?: ("ocr" | "owner") | null;
+        };
+        /** CitationView */
+        CitationView: {
+            /** Availableon */
+            availableOn: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pyq" | "ncert" | "standardBook" | "currentAffairs";
+            /** Locator */
+            locator: string;
+            /** Sourceversion */
+            sourceVersion: string;
+            /** Title */
+            title: string;
         };
         /** ClearIntention */
         ClearIntention: {
@@ -12534,6 +12606,13 @@ export interface components {
             /** Years */
             years: string;
         };
+        /** CountsView */
+        CountsView: {
+            /** Matched */
+            matched: number;
+            /** Returned */
+            returned: number;
+        };
         /** CoverNode */
         CoverNode: {
             /** Covered */
@@ -12609,6 +12688,23 @@ export interface components {
             nodes: components["schemas"]["CoverNode"][];
             /** Roster Sha256 */
             roster_sha256: string | null;
+        };
+        /** CoverageView */
+        CoverageView: {
+            /** Examined */
+            examined: number;
+            /** Expected */
+            expected: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pyq" | "ncert" | "standardBook" | "currentAffairs";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "audited" | "partial" | "unprocessed" | "unknown";
         };
         /** CriterionRange */
         CriterionRange: {
@@ -14808,6 +14904,16 @@ export interface components {
             top_distraction_apps: components["schemas"]["AppMinutes"][];
             totals: components["schemas"]["TotalsOut"];
         };
+        /** FoldView */
+        FoldView: {
+            forecast: components["schemas"]["CountsView"];
+            frequency: components["schemas"]["CountsView"];
+            recency: components["schemas"]["CountsView"];
+            /** Referencecount */
+            referenceCount: number;
+            /** Year */
+            year: number;
+        };
         /** Forecast */
         Forecast: {
             /** Assumed Exam Date */
@@ -14820,6 +14926,26 @@ export interface components {
             exam_date: string;
             /** Projected Verified Hours */
             projected_verified_hours: number;
+        };
+        /** ForecastPreviewOut */
+        ForecastPreviewOut: {
+            /** Backtest */
+            backtest: components["schemas"]["BacktestView"] | components["schemas"]["AbstainedView"];
+            /** Coverage */
+            coverage: components["schemas"]["CoverageView"][];
+            /** Cutoff */
+            cutoff: string;
+            /** Leads */
+            leads: components["schemas"]["CandidateView"] | components["schemas"]["AbstainedView"];
+            paper?: components["schemas"]["PaperView"];
+            scope: components["schemas"]["ScopeView"];
+            /**
+             * Sourcetrust
+             * @enum {string}
+             */
+            sourceTrust: "unavailable" | "synthetic_fixture" | "owner_reviewed_snapshot";
+            /** Targetyear */
+            targetYear: number;
         };
         /** ForgettingRiskSummary */
         ForgettingRiskSummary: {
@@ -18637,6 +18763,40 @@ export interface components {
              */
             status: "timed" | "expired" | "recovered" | "finished";
         };
+        /** PaperView */
+        PaperView: {
+            /**
+             * Blueprint
+             * @enum {string}
+             */
+            blueprint: "repositoryTemplate" | "fixture" | "unsupported";
+            /** Durationminutes */
+            durationMinutes?: number;
+            /**
+             * Groundingverified
+             * @constant
+             */
+            groundingVerified: false;
+            /** Paperid */
+            paperId: string;
+            /**
+             * Scoreable
+             * @constant
+             */
+            scoreable: false;
+            /** Sections */
+            sections: components["schemas"]["SectionView"][];
+            /** Subject */
+            subject?: string;
+            /** Totalattempts */
+            totalAttempts: number;
+            /** Totalmarks */
+            totalMarks: string;
+            /** Variety */
+            variety: {
+                [key: string]: "notChecked";
+            };
+        };
         /** ParagraphDiff */
         ParagraphDiff: {
             /** Mine */
@@ -21767,6 +21927,15 @@ export interface components {
              */
             planned_start: string;
         };
+        /** ScopeView */
+        ScopeView: {
+            /** Id */
+            id: string;
+            /** Selectionrequired */
+            selectionRequired: boolean;
+            /** Subject */
+            subject?: string;
+        };
         /** ScoreComponent */
         ScoreComponent: {
             /** Counted */
@@ -21840,6 +22009,29 @@ export interface components {
             name: string;
             /** Set */
             set: boolean;
+        };
+        /** SectionView */
+        SectionView: {
+            /** Attempt */
+            attempt: number;
+            /** Available */
+            available: number;
+            /** Id */
+            id: string;
+            /** Marksperquestion */
+            marksPerQuestion: string;
+            /** Maxattempt */
+            maxAttempt: number;
+            /** Present */
+            present: number;
+            /** Title */
+            title: string;
+            /** Wordlimit */
+            wordLimit?: number;
+            /** Wordmin */
+            wordMin?: number;
+            /** Wrongmarkfraction */
+            wrongMarkFraction: string;
         };
         /** SectionalAggregateOut */
         SectionalAggregateOut: {
@@ -22351,6 +22543,16 @@ export interface components {
              * @default true
              */
             penalty: boolean;
+        };
+        /** SkippedView */
+        SkippedView: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "sourceGap" | "notEvaluated" | "noEligibleThemes" | "insufficientHistory";
+            /** Year */
+            year: number;
         };
         /** SleepOut */
         SleepOut: {
@@ -24029,6 +24231,17 @@ export interface components {
             tagged_questions: number;
             /** Years */
             years: number[];
+        };
+        /** TopicView */
+        TopicView: {
+            /** Evidence */
+            evidence: components["schemas"]["CitationView"][];
+            /** Id */
+            id: string;
+            /** Signals */
+            signals: ("recurrence" | "recentShift" | "currentAffairsLink" | "staticLink")[];
+            /** Title */
+            title: string;
         };
         /** TopperAnnotationOut */
         TopperAnnotationOut: {
@@ -29943,6 +30156,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_forecast_preview_get: {
+        parameters: {
+            query: {
+                paper: "prelims_gs1" | "prelims_csat" | "mains_essay" | "mains_gs1" | "mains_gs2" | "mains_gs3" | "mains_gs4" | "mains_qualifying_english" | "mains_qualifying_language" | "mains_optional_i" | "mains_optional_ii";
+                target_year: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastPreviewOut"];
                 };
             };
             /** @description Validation Error */
