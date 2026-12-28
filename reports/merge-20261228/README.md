@@ -2,6 +2,14 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Two verified merges · 23:09 UTC
+
+The default branch now points to [a0db6e5e643cdb565629fb0a2c01d4827975a838](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/a0db6e5e643cdb565629fb0a2c01d4827975a838). Both fetched merge commits had the expected parents and the exact green candidate tree. All seven original PR heads are now in default. #167 remains open because the original recovery copy is excluded. #184 remains held.
+
+- [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) merged at `10610889b623039a72b9fe03dc7c6f3048ec2be0` with tree `6e2c7ea3c056c82e4625c9ed3b3eed01a72f988a`. This includes #163, #166, #171, #173, #175 and #176 plus the two safe components of #167. PR run 52399044852 and push run 52399038520 both passed all three jobs. GitGuardian also passed.
+- [#186](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/186) integrated #157 with player controls and guards against resending attachments or effects. The merged tree is `dffc34af1554d3df0050964dce5a911376b4b4f3`. PR run 52399056858, push run 52399048263 and GitGuardian all passed. GitHub retained the old stacked test ref after retargeting. Its base tree, a fresh local merge simulation against the live default, and the final fetched result reconciled exactly.
+- The follow-up default push run 52405234466 was superseded by [52405427890](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52405427890). Check the latter before proceeding. #187 has been retargeted to default. #188 remains stacked. Their latest corrected source heads and CI links are in the next section. Recheck both hosted events, the current default, actual review scope and exact prospective tree before any new write. No owner approvals or acceptance flags were created.
+
 ## Current recovery heads · 23:02 UTC
 
 The queue still starts from 8d466c3c. The Windows push job for e22049d3 rejected noncanonical short paths in three temporary NCERT fixtures. All three failures reproduced under an aliased temporary directory. Resolving only the three fixture roots with strict path resolution produced 12/12 passes, including the synthetic full-app test. Production path checks and existing assertions are unchanged. #187 and #188 now have fresh CI. #185 and #186 retain their original heads. The hosted PR and push runs must both be green before each default merge. No SQL or workflow changes.
