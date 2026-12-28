@@ -2,6 +2,27 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Confirmed integration · 23:48 UTC
+
+The fetched default `claude/gallant-volta-orla5n` is [4fefb2430d0601492d16b0482ca7e4c310eab807](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/4fefb2430d0601492d16b0482ca7e4c310eab807), tree `8e29b22a28c592f7c11893dbaa8b5c9c66e83603`. All seven repaired original PR heads, NCERT 64eb6ce5 and 1851cb27, and the prior corrected Topper stack are ancestors. The three new integrations add 44 commits and change 94 paths relative to 8d466c3c. No SQL or workflow changed. Regenerated contracts preserve the preceding 564 API paths and 1,053 schemas and add ten paths and 18 schemas. The first public handoff and earlier queue notes below are historical.
+
+| PR | Result | Hosted PR checks | Hosted source push checks |
+| --- | --- | --- | --- |
+| [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) | Merged `10610889b623039a72b9fe03dc7c6f3048ec2be0` | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399044852) | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399038520) |
+| [#186](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/186) | Merged `a0db6e5e643cdb565629fb0a2c01d4827975a838` | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399056858) | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399048263) |
+| [#187](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/187) | Merged `4fefb2430d0601492d16b0482ca7e4c310eab807` | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404208387) | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404197990) |
+| [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) | HOLD for independent review of d6704f07 | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404242180) | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404230523) |
+
+The hosted jobs covered Ubuntu verification, Windows verification and Ubuntu Electron smoke. GitGuardian passed on each candidate. The fetched merge results matched the exact green PR trees. #185's follow-up default push was superseded by #186. The [#186 default run](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52405427890) passed all three jobs.
+
+#187 integrates a local, tentative NCERT source preview. The private receipt preview is read-only. A separate lexical suggestion ledger saves metadata only on explicit confirmation. Synthetic tests cover source rejection, privacy clearing and backup exclusion. There is no claim of corpus completeness, semantic tagging, actual examiner provenance, real OCR, native Windows visual testing, or prediction accuracy.
+
+## Remaining review
+
+There are 24 open PRs, including 22 drafts. Keep original #167 out. It copies unreadable credentials, and the login and supervisor cleanup is already in #185. The independent audit of the original #167 flagged that risk. Its replacement [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) now targets default with head `d6704f07b65f8b473f2ce75791ab94fa39d47e81`, tree `2477e3b8784578eb21e09d8c367830fb8e4fdb5d`. Both hosted events passed and the local merge simulation matched. An independent reviewer still needs to check this new alternative. Copilot returned a quota message, not an approval. Review that unreadable writes and deletes report failure, leave the original intact, do not persist a second copy or leak file contents, and retain valid store behavior. Compare the four changed paths against 8f2a74b3, then refetch current default and exact checks before a head-pinned merge. Do not replay #162 or #180. #184 remains an abstaining forecast draft without the required real evidence, review and backtest. Never mark owner acceptance or publish a release from this handoff.
+
+The [#187 default run](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52411226539) is still in progress.
+
 ## Two verified merges · 23:09 UTC
 
 The default branch now points to [a0db6e5e643cdb565629fb0a2c01d4827975a838](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/a0db6e5e643cdb565629fb0a2c01d4827975a838). Both fetched merge commits had the expected parents and the exact green candidate tree. All seven original PR heads are now in default. #167 remains open because the original recovery copy is excluded. #184 remains held.
