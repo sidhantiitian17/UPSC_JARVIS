@@ -170,6 +170,26 @@ def test_hindi_text_is_split_and_not_judged_by_english_words():
     assert not [c for c in result.items if c.dimension == "directive" and "No usual wording" in c.text]
 
 
+def test_a_hindi_answer_to_an_english_question_is_not_faulted_for_english_words():
+    # WU-P05-724: Hindi-medium Mains answers meet the same code checks in Hindi.
+    text = (
+        "जल संरक्षण में स्थानीय परिषदों की भूमिका महत्वपूर्ण है।\n\n"
+        "परिषदों ने 40 प्रतिशत तालाबों की मरम्मत की और अनुच्छेद 21 का उल्लेख किया। "
+        "यहाँ एक आरेख भी दिया गया है।\n\n"
+        "अतः परिषदों को धन और प्रशिक्षित कर्मचारी मिलने चाहिए।"
+    )
+    result = check_answer(PROMPT, text, kind="answer", target_words=150)
+    assert missing_terms(PROMPT, text) == []
+    assert not [c for c in result.items if "never uses" in c.text]
+    conclusion = next(c for c in result.items if c.dimension == "conclusion")
+    assert conclusion.status == "ok" and conclusion.quote in text
+    facts = [c for c in result.items if c.dimension == "facts"]
+    assert facts and all(c.status == "info" for c in facts)
+    assert any("अनुच्छेद 21" in (c.quote or "") for c in facts)
+    diagram = next(c for c in result.items if c.dimension == "diagram")
+    assert "mentions a diagram" in diagram.text
+
+
 @pytest.mark.parametrize(
     "text", ["", "   \n ", "...", "a", "→", "| a | b |", "x" * 9000, "\n\n.\n\n", "- a\n- b"]
 )

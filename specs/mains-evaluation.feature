@@ -13,6 +13,12 @@ Feature: Feedback on a written Mains answer or essay
     And each check about existing text quotes that text
     And nothing is sent to an AI
 
+  Scenario: A Hindi-medium answer is checked in Hindi, not against English words
+    Given a submitted answer written in Hindi against an English question
+    When the owner opens it
+    Then no check faults it for not reusing the English words of the question
+    And a Hindi closing, a cited Article or figure, and a mentioned diagram are recognised as such
+
   Scenario: AI is off
     Given study AI is off, offline or has no usable model
     When the owner asks for AI feedback
