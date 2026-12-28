@@ -123,7 +123,7 @@ def test_dots_place_on_scan_word_boxes_by_quote():
         )
         pos += len(word) + 1
     page = ocr.OcrPage(page=1, text=MINE, confidence=90.0, width=1000, height=1400, words=words)
-    placed = ta.place_dots(report.dots, [page])
+    placed = ta.place_dots(report.dots, [page], answer=MINE)
     intro = next(d for d in placed if d.kind == "introduction")
     assert intro.placed is True and intro.page == 1 and intro.box is not None
     diagram = next(d for d in placed if d.kind == "diagram")
@@ -187,7 +187,9 @@ def test_scan_persists_with_ocr_word_boxes(tmp_path, monkeypatch):
         # The scan text becomes the answer only when the owner accepts it.
         got = c.get(f"{BASE}/{training['id']}", headers=AUTH).json()
         assert got["user_answer"] == ""
-        accepted = c.post(f"{BASE}/{training['id']}/scan/accept", headers=AUTH)
+        accepted = c.post(f"{BASE}/{training['id']}/scan/accept", headers=AUTH,
+                          json={"expected_scan_revision": scan["revision"],
+                                "expected_training_updated_at": got["updated_at"]})
         assert accepted.status_code == 200 and accepted.json()["user_answer"] == MINE
         report = c.post(f"{BASE}/{training['id']}/analyse", headers=AUTH).json()
         intro = next(d for d in report["dots"] if d["kind"] == "introduction")

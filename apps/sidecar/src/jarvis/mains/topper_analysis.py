@@ -24,6 +24,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jarvis.db.migrate import transaction
 from jarvis.mains import ocr
 from jarvis.mains.answer_checks import (
     LONG_SENTENCE,
@@ -571,7 +572,7 @@ def _anchor(text: str, quote: str | None) -> tuple[int, int] | None:
     if not quote:
         return None
     start = text.find(quote)
-    return (start, start + len(quote)) if start >= 0 else None
+    return (start, start + len(quote)) if start >= 0 and text.find(quote, start + 1) < 0 else None
 
 
 def _review(
@@ -805,51 +806,117 @@ def _review(
     return lacks, guidance, dots
 
 
-def place_dots(dots: list[ReviewDot], pages: list[ocr.OcrPage]) -> list[ReviewDot]:
-    """Pin each dot to the OCR word box where its quote starts on the scan.
+def _normalised_offsets(text: str) -> tuple[str, list[int]]:
+    """Whitespace-only normalization with an exact raw-character provenance map."""
+    parts: list[str] = []
+    offsets: list[int] = []
+    for token in re.finditer(r"\S+", text):
+        if parts:
+            parts.append(" ")
+            offsets.append(token.start() - 1)
+        parts.append(token.group())
+        offsets.extend(range(token.start(), token.end()))
+    return "".join(parts), offsets
 
-    A quote that is not found in the scan text stays unplaced: a guessed
-    place on the owner's copy would be worse than no dot.
+
+def _pin_word(page: ocr.OcrPage, start: int, end: int) -> ocr.OcrWord | None:
+    """All non-space characters must have exactly one actual, valid OCR word."""
+    covering = sorted(
+        (w for w in page.words if w.start < end and w.end > start),
+        key=lambda w: (w.start, w.end),
+    )
+    used = [0] * (end - start)
+    first = None
+    for word in covering:
+        x, y, width, height = word.box
+        if (
+            not 0 <= word.start < word.end <= len(page.text)
+            or page.text[word.start:word.end] != word.text
+            or min(x, y) < 0 or min(width, height) <= 0
+            or (page.width > 0 and x + width > page.width)
+            or (page.height > 0 and y + height > page.height)
+        ):
+            return None
+        if word.start <= start < word.end:
+            if first is not None:
+                return None
+            first = word
+        for i in range(max(start, word.start), min(end, word.end)):
+            used[i - start] += 1
+    if first is None or any(
+        count > 1 or (count != 1 and not char.isspace())
+        for char, count in zip(page.text[start:end], used, strict=True)
+    ):
+        return None
+    return first
+
+
+def place_dots(
+    dots: list[ReviewDot], pages: list[ocr.OcrPage], *, answer: str | None = None
+) -> list[ReviewDot]:
+    """Prove the intended full quote against the current complete OCR transcript.
+
+    Corrected or different text, repeated quotes, cross-page quotes, and
+    incomplete word coverage intentionally stay in the unplaced list.
     """
-    placed: list[ReviewDot] = []
+    unplaced = {
+        "placed": False, "page": None, "box": None,
+        "page_width": None, "page_height": None,
+    }
+    def empty(dot: ReviewDot) -> ReviewDot:
+        return dot.model_copy(update=unplaced)
+    if answer is None:
+        return [empty(dot) for dot in dots]
+    normalised, answer_offsets = _normalised_offsets(answer)
+    scans: list[tuple[ocr.OcrPage, str, list[int], int]] = []
+    cursor = 0
+    for page in pages:
+        text, offsets = _normalised_offsets(page.text)
+        if text:
+            scans.append((page, text, offsets, cursor))
+            cursor += len(text) + 1
+    if not normalised or normalised != " ".join(text for _, text, _, _ in scans):
+        return [empty(dot) for dot in dots]
+    if len({page.page for page, _, _, _ in scans}) != len(scans):
+        return [empty(dot) for dot in dots]
+    result = []
     for dot in dots:
-        found: ReviewDot | None = None
-        if dot.quote:
-            needle = re.sub(r"\s+", " ", dot.quote).strip()
-            for page in pages:
-                # Whitespace-normalised search, with a map back to original offsets
-                # so OCR word starts still line up.
-                chars: list[str] = []
-                origin: list[int] = []
-                for index, char in enumerate(page.text):
-                    if char.isspace():
-                        if chars and chars[-1] != " ":
-                            chars.append(" ")
-                            origin.append(index)
-                    else:
-                        chars.append(char)
-                        origin.append(index)
-                at_normalised = "".join(chars).find(needle[:60])
-                if at_normalised < 0:
-                    continue
-                at = origin[at_normalised]
-                word = next((w for w in page.words if w.start <= at < w.end), None) or next(
-                    (w for w in page.words if w.start >= at), None
-                )
-                if word is None:
-                    continue
-                found = dot.model_copy(
-                    update={
-                        "placed": True,
-                        "page": page.page,
-                        "box": word.box,
-                        "page_width": page.width or None,
-                        "page_height": page.height or None,
-                    }
-                )
+        fallback = empty(dot)
+        if not dot.quote or dot.char_start is None or dot.char_end is None:
+            result.append(fallback)
+            continue
+        start, end = dot.char_start, dot.char_end
+        needle, _ = _normalised_offsets(dot.quote)
+        if not needle or not 0 <= start < end <= len(answer):
+            result.append(fallback)
+            continue
+        if _normalised_offsets(answer[start:end])[0] != needle:
+            result.append(fallback)
+            continue
+        at = normalised.find(needle)
+        if (
+            at < 0 or normalised.find(needle, at + 1) >= 0
+            or answer_offsets[at] != start
+            or answer_offsets[at + len(needle) - 1] != end - 1
+        ):
+            result.append(fallback)
+            continue
+        for page, text, offsets, base in scans:
+            local = at - base
+            if not 0 <= local or local + len(needle) > len(text):
+                continue
+            if text[local:local+len(needle)] != needle:
                 break
-        placed.append(found or dot.model_copy(update={"placed": False}))
-    return placed
+            lo, hi = offsets[local], offsets[local + len(needle) - 1] + 1
+            word = _pin_word(page, lo, hi)
+            if word is not None:
+                fallback = dot.model_copy(update={
+                    "placed": True, "page": page.page, "box": word.box,
+                    "page_width": page.width or None, "page_height": page.height or None,
+                })
+            break
+        result.append(fallback)
+    return result
 
 
 # ------------------------------------------------------------ persistence
@@ -879,6 +946,12 @@ class TrainingScanIn(BaseModel):
     content_base64: str = Field(min_length=1, max_length=MAX_ENCODED)
 
 
+class TrainingAcceptIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_scan_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    expected_training_updated_at: str = Field(min_length=1, max_length=64)
+
+
 class ScanPageOut(BaseModel):
     page: int
     kind: str
@@ -891,6 +964,7 @@ class ScanPageOut(BaseModel):
 
 class ScanOut(BaseModel):
     training_id: int
+    revision: str
     ocr_status: Literal["read", "unavailable", "none"]
     limitations: str
     pages: list[ScanPageOut]
@@ -934,40 +1008,127 @@ def _clean(text: str | None) -> str | None:
     return cleaned[:MAX_TEXT]
 
 
+def _source_page_count(raw: bytes, kind: str) -> int:
+    try:
+        count = ocr.pdf_page_count(raw) if kind == "pdf" else 1
+    except ValueError:
+        raise TrainingError("Could not check all scan pages. Choose a readable PDF.") from None
+    if not 1 <= count <= MAX_SCAN_PAGES:
+        raise TrainingError("Choose a scan of at most three pages; no pages will be silently omitted.")
+    return count
+
+
+def _complete_scan(pages: list[ocr.OcrPage] | list[ScanPageOut], count: int) -> bool:
+    """All real source pages must have bounded, nonempty OCR. No prefix acceptance."""
+    if [p.page for p in pages] != list(range(1, count + 1)):
+        return False
+    texts = [p.text if isinstance(p, ocr.OcrPage) else p.ocr_text for p in pages]
+    return (
+        all(p.words and text.strip() for p, text in zip(pages, texts))
+        and len("\n\n".join(texts)) <= MAX_TEXT
+    )
+
+
 def _scan_out(conn: sqlite3.Connection, training_id: int) -> ScanOut | None:
     rows = conn.execute(
         "select * from topper_training_scan where training_id=? order by page", (training_id,)
     ).fetchall()
     if not rows:
         return None
+    intact = all(
+        len(row["content"]) == row["byte_size"]
+        and hashlib.sha256(row["content"]).hexdigest() == row["sha256"]
+        for row in rows
+    )
     pages = [
         ScanPageOut(
             page=row["page"],
             kind=row["kind"],
             width=row["width"],
             height=row["height"],
-            ocr_text=row["ocr_text"],
-            confidence=row["confidence"],
-            words=[ocr.OcrWord(**w) for w in json.loads(row["words_json"])],
+            ocr_text=row["ocr_text"] if intact else "",
+            confidence=row["confidence"] if intact else None,
+            words=[ocr.OcrWord(**w) for w in json.loads(row["words_json"])] if intact else [],
         )
         for row in rows
     ]
-    read = any(page.words for page in pages)
+    # An old database may hold only the prefix of a multi-page PDF. Validate
+    # its saved bytes as well as every stored page before exposing OCR as read.
+    read = False
+    if intact and any(page.ocr_text or page.words for page in pages):
+        try:
+            count = _source_page_count(rows[0]["content"], rows[0]["kind"])
+            read = (
+                all(row["sha256"] == rows[0]["sha256"] and row["kind"] == rows[0]["kind"] for row in rows)
+                and _complete_scan(pages, count)
+            )
+        except TrainingError:
+            pass
+    if not read:
+        pages = [
+            page.model_copy(update={"ocr_text": "", "confidence": None, "words": []})
+            for page in pages
+        ]
+    revision = hashlib.sha256(json.dumps({
+        "training_id": training_id,
+        "scan_rows": [
+            {k: row[k] for k in ("id", "page", "kind", "sha256", "byte_size", "width", "height",
+                                "ocr_text", "words_json", "confidence", "created_at")}
+            for row in rows
+        ],
+    }, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return ScanOut(
         training_id=training_id,
+        revision=revision,
         ocr_status="read" if read else "unavailable",
         limitations=(
-            "Local OCR machine reading; handwriting accuracy is unverified. "
+            "Stored scan could not be checked against its saved source; upload it again."
+            if not intact
+            else "Local OCR machine reading; handwriting accuracy is unverified. "
             "Correct the text before trusting the counts."
             if read
-            else "The scan is kept, but local OCR could not read it on this computer, "
-            "so review dots cannot be placed on it."
+            else "The scan is kept, but a complete, bounded local OCR transcript is unavailable. "
+            "Type the full answer instead; partial OCR cannot be accepted or used for review dots."
         ),
         pages=pages,
     )
 
 
+def _pages(scan: ScanOut | None) -> list[ocr.OcrPage]:
+    return [
+        ocr.OcrPage(
+            page=p.page, text=p.ocr_text, confidence=p.confidence,
+            width=p.width, height=p.height, words=p.words,
+        )
+        for p in scan.pages
+    ] if scan and scan.ocr_status == "read" else []
+
+
+def _legacy_partial_answer(conn: sqlite3.Connection, row: sqlite3.Row, scan: ScanOut | None) -> bool:
+    if scan is None or scan.ocr_status == "read" or not row["user_answer"].strip():
+        return False
+    old_text = "\n\n".join(
+        item["ocr_text"] for item in conn.execute(
+            "select ocr_text from topper_training_scan where training_id=? order by page",
+            (row["id"],),
+        ) if item["ocr_text"].strip()
+    ).strip()
+    # Previous versions silently accepted this exact truncated transcript.
+    # Without provenance we cannot distinguish it from identical typed text.
+    return bool(old_text and row["user_answer"] == old_text[:MAX_TEXT])
+
+
 def _out(conn: sqlite3.Connection, row: sqlite3.Row) -> TrainingOut:
+    scan = _scan_out(conn, row["id"])
+    incomplete = _legacy_partial_answer(conn, row, scan)
+    analysis = (AnalysisReport.model_validate_json(row["analysis_json"])
+                if row["analysis_json"] and not incomplete else None)
+    if analysis is not None:
+        # Old saved reports may predate the scan replacement fix. Re-prove pins
+        # against the current answer and scan, without rewriting/rescoring.
+        analysis = analysis.model_copy(update={
+            "dots": place_dots(analysis.dots, _pages(scan), answer=row["user_answer"])
+        })
     return TrainingOut(
         id=row["id"],
         topic=row["topic"],
@@ -980,9 +1141,9 @@ def _out(conn: sqlite3.Connection, row: sqlite3.Row) -> TrainingOut:
         topper_page=row["topper_page"],
         topper_text=row["topper_text"],
         user_answer=row["user_answer"],
-        status=row["status"],
-        analysis=(AnalysisReport.model_validate_json(row["analysis_json"]) if row["analysis_json"] else None),
-        scan=_scan_out(conn, row["id"]),
+        status="draft" if incomplete else row["status"],
+        analysis=analysis,
+        scan=scan,
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )
@@ -1055,6 +1216,9 @@ def analyse_training(conn: sqlite3.Connection, training_id: int) -> AnalysisRepo
     row = _row(conn, training_id)
     if not row["user_answer"].strip():
         raise TrainingError("Write or accept your scanned answer before the analysis.")
+    scan = _scan_out(conn, training_id)
+    if _legacy_partial_answer(conn, row, scan):
+        raise TrainingError("Complete or correct the incomplete scan transcript before analysis.")
     report = compare_answers(
         question=row["question"],
         marks=row["marks"],
@@ -1062,20 +1226,9 @@ def analyse_training(conn: sqlite3.Connection, training_id: int) -> AnalysisRepo
         topper_text=row["topper_text"],
         topper_label=row["topper_label"],
     )
-    scan = _scan_out(conn, training_id)
-    if scan and scan.pages:
-        pages = [
-            ocr.OcrPage(
-                page=p.page,
-                text=p.ocr_text,
-                confidence=p.confidence,
-                width=p.width,
-                height=p.height,
-                words=p.words,
-            )
-            for p in scan.pages
-        ]
-        report = report.model_copy(update={"dots": place_dots(report.dots, pages)})
+    report = report.model_copy(update={
+        "dots": place_dots(report.dots, _pages(scan), answer=row["user_answer"])
+    })
     conn.execute(
         "update topper_training set status='analysed', analysis_json=?, updated_at=? where id=?",
         (report.model_dump_json(), _now(), training_id),
@@ -1101,26 +1254,23 @@ def _detect(title: str, raw: bytes) -> str:
 
 
 def _read_scan(raw: bytes, kind: str) -> list[ocr.OcrPage]:
-    """OCR each scan page with word boxes. Unavailable OCR keeps the scan, words empty."""
+    """OCR every actual source page, or keep only the original scan."""
+    count = _source_page_count(raw, kind)
     suffix = {"pdf": ".pdf", "png": ".png", "jpeg": ".jpg"}[kind]
     pages: list[ocr.OcrPage] = []
     with tempfile.TemporaryDirectory(prefix="jarvis-training-scan-") as directory:
         path = Path(directory) / f"scan{suffix}"
         path.write_bytes(raw)
-        for page_number in range(1, MAX_SCAN_PAGES + 1):
+        for page_number in range(1, count + 1):
             try:
                 with ocr.preview_lease():
                     page = ocr.recognise(path, page=page_number, single_block=True, timeout=60)
-            except ocr.OcrUnavailable:
-                if page_number == 1:
-                    return []
-                break
-            except ValueError:
-                break  # past the last page of the PDF
+            except (ocr.OcrUnavailable, ValueError):
+                return []
+            if page.page != page_number or not page.text.strip() or not page.words:
+                return []
             pages.append(page)
-            if kind != "pdf":
-                break
-    return pages
+    return pages if _complete_scan(pages, count) else []
 
 
 def prepare_scan(body: TrainingScanIn) -> tuple[bytes, str, list[ocr.OcrPage]]:
@@ -1142,64 +1292,100 @@ def store_scan(
     kind: str,
     pages: list[ocr.OcrPage],
 ) -> ScanOut:
-    _row(conn, training_id)
-    digest = hashlib.sha256(raw).hexdigest()
-    conn.execute("delete from topper_training_scan where training_id=?", (training_id,))
-    if pages:
-        for page in pages:
-            conn.execute(
-                "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
-                "width,height,ocr_text,words_json,confidence,created_at) "
-                "values (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    training_id,
-                    page.page,
-                    kind,
-                    digest,
-                    len(raw),
-                    raw,
-                    page.width,
-                    page.height,
-                    page.text[:MAX_TEXT],
-                    json.dumps([w.model_dump() for w in page.words]),
-                    page.confidence,
-                    _now(),
-                ),
-            )
-    else:
+    count = _source_page_count(raw, kind)
+    if pages and not _complete_scan(pages, count):
+        pages = []
+    with transaction(conn):
+        _row(conn, training_id)
+        digest = hashlib.sha256(raw).hexdigest()
+        conn.execute("delete from topper_training_scan where training_id=?", (training_id,))
+        if pages:
+            for page in pages:
+                conn.execute(
+                    "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
+                    "width,height,ocr_text,words_json,confidence,created_at) "
+                    "values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        training_id,
+                        page.page,
+                        kind,
+                        digest,
+                        len(raw),
+                        raw,
+                        page.width,
+                        page.height,
+                        page.text[:MAX_TEXT],
+                        json.dumps([w.model_dump() for w in page.words if 0 <= w.start < w.end <= MAX_TEXT
+                                    and page.text[w.start:w.end] == w.text]),
+                        page.confidence,
+                        _now(),
+                    ),
+                )
+        else:
+            for page in range(1, count + 1):
+                conn.execute(
+                    "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
+                    "width,height,ocr_text,words_json,confidence,created_at) "
+                    "values (?,?,?,?,?,?,0,0,'','[]',null,?)",
+                    (training_id, page, kind, digest, len(raw), raw, _now()),
+                )
         conn.execute(
-            "insert into topper_training_scan(training_id,page,kind,sha256,byte_size,content,"
-            "width,height,ocr_text,words_json,confidence,created_at) "
-            "values (?,1,?,?,?,?,0,0,'','[]',null,?)",
-            (training_id, kind, digest, len(raw), raw, _now()),
+            "update topper_training set status='draft', analysis_json=null, updated_at=? where id=?",
+            (_now(), training_id),
         )
-    conn.execute("update topper_training set updated_at=? where id=?", (_now(), training_id))
-    scan = _scan_out(conn, training_id)
-    assert scan is not None
-    return scan
+        scan = _scan_out(conn, training_id)
+        assert scan is not None
+        return scan
+
+
+class TrainingConflict(TrainingError):
+    """The training changed while local OCR was reading; review it again."""
+
+
+def scan_revision(conn: sqlite3.Connection, training_id: int) -> tuple:
+    row = tuple(_row(conn, training_id))
+    scans = tuple(tuple(item) for item in conn.execute(
+        "select id,page,sha256,created_at from topper_training_scan where training_id=? order by page",
+        (training_id,),
+    ))
+    return row, scans
 
 
 def upload_scan(conn: sqlite3.Connection, training_id: int, body: TrainingScanIn) -> ScanOut:
+    before = scan_revision(conn, training_id)
     raw, kind, pages = prepare_scan(body)
+    if scan_revision(conn, training_id) != before:
+        raise TrainingConflict("Training changed during OCR. Review and try again.")
     return store_scan(conn, training_id, raw, kind, pages)
 
 
-def accept_scan_text(conn: sqlite3.Connection, training_id: int) -> TrainingOut:
-    """The owner accepts the OCR reading as their answer text. Explicit, never automatic."""
-    _row(conn, training_id)
-    scan = _scan_out(conn, training_id)
-    text = _clean("\n\n".join(p.ocr_text for p in scan.pages if p.ocr_text.strip())) if scan else None
-    if text is None:
-        raise TrainingError("There is no OCR text to accept. Type your answer instead.")
-    conn.execute(
-        "update topper_training set user_answer=?, status='draft', analysis_json=null, "
-        "updated_at=? where id=?",
-        (text, _now(), training_id),
-    )
-    return _out(conn, _row(conn, training_id))
+def accept_scan_text(
+    conn: sqlite3.Connection, training_id: int, body: TrainingAcceptIn
+) -> TrainingOut:
+    """Accept only the exact displayed OCR and training revision; never automatic."""
+    with transaction(conn):
+        row = _row(conn, training_id)
+        scan = _scan_out(conn, training_id)
+        if (
+            scan is None or scan.revision != body.expected_scan_revision
+            or row["updated_at"] != body.expected_training_updated_at
+        ):
+            raise TrainingConflict("The scan or training changed. Review the current OCR again.")
+        if scan.ocr_status != "read":
+            raise TrainingError("A complete OCR transcript is unavailable. Type the full answer instead.")
+        text = _clean("\n\n".join(p.ocr_text for p in scan.pages if p.ocr_text.strip()))
+        if text is None:
+            raise TrainingError("A complete OCR transcript is unavailable. Type the full answer instead.")
+        conn.execute(
+            "update topper_training set user_answer=?, status='draft', analysis_json=null, "
+            "updated_at=? where id=?",
+            (text, _now(), training_id),
+        )
+        return _out(conn, _row(conn, training_id))
 
 
 class ScanFileOut(BaseModel):
+    revision: str
     kind: str
     media_type: str
     content_base64: str
@@ -1207,15 +1393,22 @@ class ScanFileOut(BaseModel):
 
 def scan_file(conn: sqlite3.Connection, training_id: int, page: int) -> ScanFileOut:
     row = conn.execute(
-        "select kind, content from topper_training_scan where training_id=? and page=?",
+        "select kind, content, sha256, byte_size from topper_training_scan where training_id=? and page=?",
         (training_id, page),
     ).fetchone()
     if row is None:
         raise KeyError((training_id, page))
+    raw = bytes(row["content"])
+    if len(raw) != row["byte_size"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
+        raise TrainingError("The local scan could not be checked. Upload it again.")
+    scan = _scan_out(conn, training_id)
+    if scan is None:
+        raise KeyError(training_id)
     return ScanFileOut(
+        revision=scan.revision,
         kind=row["kind"],
         media_type=_MEDIA[row["kind"]],
-        content_base64=base64.b64encode(bytes(row["content"])).decode(),
+        content_base64=base64.b64encode(raw).decode(),
     )
 
 

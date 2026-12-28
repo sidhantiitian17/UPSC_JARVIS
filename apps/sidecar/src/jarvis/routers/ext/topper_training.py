@@ -8,6 +8,7 @@ No AI is called anywhere here.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated, Literal
@@ -49,6 +50,8 @@ def _http_errors() -> Iterator[None]:
         yield
     except KeyError as error:
         raise HTTPException(404, "not found") from error
+    except ta.TrainingConflict as error:
+        raise HTTPException(409, str(error)) from error
     except ta.TrainingError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -60,16 +63,21 @@ def build_router(state: AppState) -> APIRouter:
     @router.post(f"{BASE}/question", response_model=TrainingQuestions)
     def question_for_topic(body: TrainingTopicIn) -> TrainingQuestions:
         """A topper booklet question for this topic, from the index's question search."""
-        path = store.question_file()
+        index, path = store.question_snapshot()
         if path is None:
             raise HTTPException(
                 409,
                 "Get the question search first (Topper's answers, By question). "
                 "Without it there is no booklet question to train on, and none is invented.",
             )
-        index = store.catalogue()
         items: list[TrainingQuestion] = []
-        for hit in questions.find(path, body.topic):
+        try:
+            hits = questions.find(path, body.topic)
+        except (OSError, sqlite3.Error):
+            raise HTTPException(
+                409, "The local question index changed or is unavailable. Try again."
+            ) from None
+        for hit in hits:
             for key, page in hit.answers:
                 copy = index.copies.get(key)
                 if copy is None or copy.link == "not_served":
@@ -87,6 +95,8 @@ def build_router(state: AppState) -> APIRouter:
                 break  # one copy per question is enough to train on
             if len(items) >= 10:
                 break
+        if not store.is_current_question_file(path):
+            raise HTTPException(409, "The local question index changed. Try again.")
         return TrainingQuestions(items=items)
 
     @router.post(BASE, response_model=ta.TrainingOut, status_code=201)
@@ -112,14 +122,25 @@ def build_router(state: AppState) -> APIRouter:
     @router.post(f"{BASE}/{{training_id}}/scan", response_model=ta.ScanOut, status_code=201)
     async def upload_scan(training_id: RowId, body: ta.TrainingScanIn) -> ta.ScanOut:
         with _http_errors():
+            with state.lock:
+                conn, profile = state.conn, state.data_dir
+                before = ta.scan_revision(conn, training_id)
             raw, kind, pages = await run_in_threadpool(ta.prepare_scan, body)
             with state.lock:
-                return ta.store_scan(state.conn, training_id, raw, kind, pages)
+                if state.conn is not conn or state.data_dir != profile:
+                    raise ta.TrainingConflict("The study profile changed during OCR. Try again.")
+                try:
+                    unchanged = ta.scan_revision(conn, training_id) == before
+                except KeyError:
+                    unchanged = False
+                if not unchanged:
+                    raise ta.TrainingConflict("Training changed during OCR. Review and try again.")
+                return ta.store_scan(conn, training_id, raw, kind, pages)
 
     @router.post(f"{BASE}/{{training_id}}/scan/accept", response_model=ta.TrainingOut)
-    def accept_scan(training_id: RowId) -> ta.TrainingOut:
+    def accept_scan(training_id: RowId, body: ta.TrainingAcceptIn) -> ta.TrainingOut:
         with _http_errors(), state.lock:
-            return ta.accept_scan_text(state.conn, training_id)
+            return ta.accept_scan_text(state.conn, training_id, body)
 
     @router.get(f"{BASE}/{{training_id}}/scan/{{page}}/file", response_model=ta.ScanFileOut)
     def scan_file(training_id: RowId, page: Annotated[int, Path(ge=1, le=3)]) -> ta.ScanFileOut:

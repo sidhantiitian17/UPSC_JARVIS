@@ -32963,9 +32963,14 @@
           "media_type": {
             "title": "Media Type",
             "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
           }
         },
         "required": [
+          "revision",
           "kind",
           "media_type",
           "content_base64"
@@ -32995,6 +33000,10 @@
             "title": "Pages",
             "type": "array"
           },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
           "training_id": {
             "title": "Training Id",
             "type": "integer"
@@ -33002,6 +33011,7 @@
         },
         "required": [
           "training_id",
+          "revision",
           "ocr_status",
           "limitations",
           "pages"
@@ -40645,6 +40655,28 @@
           "items"
         ],
         "title": "TrackerOut",
+        "type": "object"
+      },
+      "TrainingAcceptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_scan_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Scan Revision",
+            "type": "string"
+          },
+          "expected_training_updated_at": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Expected Training Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_scan_revision",
+          "expected_training_updated_at"
+        ],
+        "title": "TrainingAcceptIn",
         "type": "object"
       },
       "TrainingAnswerIn": {
@@ -62442,6 +62474,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingAcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

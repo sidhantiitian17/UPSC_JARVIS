@@ -1,4 +1,5 @@
 import type { ScreenCatalogue } from './types'
+import { TOPPER_TRAINING_MESSAGES } from './topper-training'
 import { BROWSER_LECTURE_MESSAGES } from './browser-lecture'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
@@ -75,6 +76,7 @@ import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
+  'topper-training': TOPPER_TRAINING_MESSAGES,
   'browser-lecture': BROWSER_LECTURE_MESSAGES,
   'ask-books': ASK_BOOKS_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
