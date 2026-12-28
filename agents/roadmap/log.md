@@ -352,3 +352,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P06-485 ready-for-review | Keep malformed numeric groups distinct in story matching after #175 |
 | 2026-12-29 | WU-P07-498 ready-for-review | Verify restored PDF bytes before extraction and storage after #176 |
 | 2026-12-29 | WU-P03-901 ready-for-review | Release only an explicitly adopted browser window on Escape or unmount |
+| 2026-12-29 | WU-P10-576 ready-for-review | Preserve grouped, signed and leading-decimal amounts in literal and digest comparisons |

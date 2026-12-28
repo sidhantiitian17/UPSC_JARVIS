@@ -61,3 +61,4 @@ Feature: Decision heads with measured model selection
   Scenario: Preserve distinctions when comparing literal evidence
     Then vowel marks remain part of their word and a negated quote cannot support its positive fragment
     And an explicitly matching negative phrase can still match
+    And a whole number alone does not match part of a signed, grouped or fractional amount
