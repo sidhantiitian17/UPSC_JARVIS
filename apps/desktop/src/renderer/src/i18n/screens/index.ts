@@ -9,6 +9,7 @@ import { DIGEST_EVIDENCE_MESSAGES } from './digest-evidence'
 import { GATE_MESSAGES } from './gate'
 import { INTERVIEW_CORE_MESSAGES } from './interview-core'
 import { INTERVIEW_MEDIA_MESSAGES } from './interview-media'
+import { INTERVIEW_PANEL_ROOM_MESSAGES } from './interview-panel-room'
 import { INTERVIEW_PROFILE_MESSAGES } from './interview-profile'
 import { LIBRARY_MESSAGES } from './library'
 import { LOOK_MESSAGES } from './look'
@@ -88,6 +89,7 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   gate: GATE_MESSAGES,
   'interview-core': INTERVIEW_CORE_MESSAGES,
   'interview-media': INTERVIEW_MEDIA_MESSAGES,
+  'interview-panel-room': INTERVIEW_PANEL_ROOM_MESSAGES,
   'interview-profile': INTERVIEW_PROFILE_MESSAGES,
   library: LIBRARY_MESSAGES,
   look: LOOK_MESSAGES,

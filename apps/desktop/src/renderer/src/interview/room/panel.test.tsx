@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PROFILE_CHANGED } from '../profile/profile-panel'
 import { InterviewRoomPanel } from './panel'
 import { LocaleProvider } from '../../i18n/locale-context'
+import { SCREEN_CATALOGUES } from '../../i18n/screens'
 import { INTERVIEW_PANEL_ROOM_MESSAGES } from '../../i18n/screens/interview-panel-room'
 
 const gate = vi.hoisted(() => ({
@@ -345,6 +346,30 @@ it('keeps every authored interview-panel placeholder across English and Hindi', 
     expect(hi[key].match(/\{\w+\}/g)?.sort() ?? []).toEqual(en[key].match(/\{\w+\}/g)?.sort() ?? [])
     expect(hi[key]).toMatch(/[\u0900-\u097f]/)
   }
+})
+
+it('registers interview room for EN and HI catalogue parity', () => {
+  expect(SCREEN_CATALOGUES['interview-panel-room']).toBe(INTERVIEW_PANEL_ROOM_MESSAGES)
+})
+
+it('shows the optional scoring label in Hindi without altering or submitting the result', async () => {
+  status = { ...ready, prepared: true }
+  render(
+    <LocaleProvider locale="hi">
+      <MemoryRouter>
+        <InterviewRoomPanel />
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  fireEvent.click(await button('नतीजा लें'))
+  expect(
+    await screen.findByRole('checkbox', {
+      name: 'सेटिंग्स में जिस AI को मैंने अनुमति दी है, उससे हर उत्तर का स्कोर भी पूछें'
+    })
+  ).not.toBeChecked()
+  expect(screen.getByText(found.transcript[0].question)).toBeInTheDocument()
+  expect(screen.getByDisplayValue(found.transcript[0].answer)).toBeInTheDocument()
+  expect(sent('/interview/room/save')).toBeUndefined()
 })
 
 it('switches local interview labels without changing the draft or sending the DAF or consent', async () => {
