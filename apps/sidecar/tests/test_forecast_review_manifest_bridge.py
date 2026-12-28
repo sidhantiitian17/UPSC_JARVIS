@@ -7,7 +7,12 @@ from datetime import date
 from jarvis.forecast.evidence_adapter import PaperScope
 from jarvis.forecast.preview_service import build_preview
 from jarvis.forecast.receipt_import import preview_receipts, verify_receipts
-from jarvis.forecast.review_manifest_bridge import ParagraphPin, QuestionPin, anchor_metadata_sha256, review_bridge
+from jarvis.forecast.review_manifest_bridge import (
+    ParagraphPin,
+    QuestionPin,
+    anchor_metadata_sha256,
+    review_bridge,
+)
 from jarvis.forecast.trusted_archive import ProfileEpoch
 
 SHA = "a" * 64
@@ -59,7 +64,9 @@ class ReviewBridgeTests(unittest.TestCase):
         preview = preview_receipts(b.manifest, EPOCH, SCOPE, CUTOFF)
         self.assertEqual(len(preview.items), 101)
         self.assertTrue(all(not i.microthemes for i in preview.items))
-        self.assertEqual(verify_receipts(b.manifest, EPOCH, SCOPE, CUTOFF, "fixture", None).status, "unavailable")
+        self.assertEqual(
+            verify_receipts(b.manifest, EPOCH, SCOPE, CUTOFF, "fixture", None).status, "unavailable"
+        )
         out = build_preview("prelims_gs1", 2027, CUTOFF)
         self.assertEqual(out["sourceTrust"], "unavailable")
         self.assertEqual(out["leads"]["status"], "abstained")

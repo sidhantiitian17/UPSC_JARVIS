@@ -6,9 +6,9 @@ import sqlite3
 from dataclasses import replace
 from datetime import date
 from fractions import Fraction
-from typing import Literal
+from typing import Literal, NotRequired
 
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 from jarvis.forecast.blueprints import PAPER_IDS, PaperSpec, official_prelims_spec
 from jarvis.forecast.evidence_adapter import (
@@ -318,9 +318,14 @@ def _evaluated(history: AdaptedHistory) -> BacktestView | AbstainedView:
             "frequency": methods["frequency"], "recency": methods["recency"],
         })
     return {
-        "status": "evaluated", "k": report.k, "folds": folds,
+        "status": "evaluated",
+        "k": report.k,
+        "folds": folds,
         "skipped": [
-            {"year": row.year, "reason": "insufficientHistory" if row.reason == "insufficient_history" else "sourceGap"}
+            {
+                "year": row.year,
+                "reason": "insufficientHistory" if row.reason == "insufficient_history" else "sourceGap",
+            }
             for row in report.skipped
         ],
     }

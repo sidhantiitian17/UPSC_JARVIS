@@ -1,13 +1,19 @@
 """Synthetic local receipt lifecycle tests; no provider or persistence calls."""
-from dataclasses import asdict, replace
-from concurrent.futures import ThreadPoolExecutor
-from threading import Event
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, replace
+from threading import Event
 
 from jarvis.forecast.blueprints import PaperSpec, SectionSpec, SourceRef
 from jarvis.forecast.paper import AnswerKey, Item
-from jarvis.forecast.session import LocalScopeAuthority, PracticeCoordinator, Scope, Preview, Receipt, SessionRefusal
-
+from jarvis.forecast.session import (
+    LocalScopeAuthority,
+    PracticeCoordinator,
+    Preview,
+    Receipt,
+    Scope,
+    SessionRefusal,
+)
 
 SPEC = PaperSpec("prelims_gs1", "fixture", (SectionSpec("gs", "GS", "mcq", 2, 2, 2),))
 

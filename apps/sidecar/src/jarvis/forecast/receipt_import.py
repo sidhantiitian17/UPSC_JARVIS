@@ -260,7 +260,8 @@ def verify_receipts(
     missing source and mismatched bytes all fail without exposing partial items.
     The authenticated approval and byte registry are unresolved server hooks in
     the current app. No live integration is safe absent the gateway epoch or
-    atomic decision-lease contract and guarded result consumption. Source binding is still not owner-reviewed forecast input.
+    atomic decision-lease contract and guarded result consumption. Source binding
+    alone does not establish owner review of forecast input.
     """
     try:
         preview = preview_receipts(manifest, epoch, scope, cutoff)
@@ -348,7 +349,11 @@ def verify_receipts(
         if not permitted():
             return ImportResult("unavailable")
         return ImportResult(
-            "source_bound", tuple(accepted), epoch=epoch, preview_digest=preview.digest, approval_id=approval_id,
+            "source_bound",
+            tuple(accepted),
+            epoch=epoch,
+            preview_digest=preview.digest,
+            approval_id=approval_id,
         )
     except Exception:
         # Never leak raw metadata, registry paths or caught private error text.

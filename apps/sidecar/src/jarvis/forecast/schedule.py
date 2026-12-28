@@ -17,7 +17,14 @@ from itertools import islice
 
 from jarvis.forecast.blueprints import PaperSpec
 from jarvis.forecast.paper import (
-    Item, PaperPlan, SectionPlan, _canonical, _duplicate_groups, _near, _valid_item, assemble,
+    Item,
+    PaperPlan,
+    SectionPlan,
+    _canonical,
+    _duplicate_groups,
+    _near,
+    _valid_item,
+    assemble,
 )
 
 _MAX_BANK = 2_000
@@ -149,13 +156,16 @@ def _blocked_groups(
     }
 
 
+_EMPTY_LEDGER = ExposureLedger()
+
+
 def schedule(
     spec: PaperSpec,
     bank: Iterable[Item],
     *,
     quotas: Iterable[CategoryQuota] = (),
     categories: Iterable[tuple[str, str]] = (),
-    ledger: ExposureLedger = ExposureLedger(),
+    ledger: ExposureLedger = _EMPTY_LEDGER,
     count: int = 1,
     seed: int = 0,
     ranked_theme_ids: Iterable[str] = (),

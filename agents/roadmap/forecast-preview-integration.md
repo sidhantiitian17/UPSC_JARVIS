@@ -22,3 +22,13 @@ candidate edges and preview manifest. Counts distinguish searched hits,
 searched no-native-hit, and query-unprocessed slots. No forecast or negative
 labels are produced. Real historical evaluation remains withheld pending
 independently reviewed labels and dated archives.
+
+### WU-P04-227 · Integration checks on the cumulative review-status preview
+
+Regenerated both API contracts with the Topper changes in place. All paths and
+schemas from each parent are present unchanged. Local checks passed for the
+163 forecast cases, 73 subtests and 10 renderer cases. The CI follow-up binds
+the test callbacks to each revocation case, names the immutable empty ledger
+and applies scoped Python lint corrections. This remains a read-only preview.
+The route has no independently authenticated archive resolver, real backtest or
+reviewed labels and must abstain. No private indexes or answer data are included.

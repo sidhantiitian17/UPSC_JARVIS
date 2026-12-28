@@ -18,9 +18,18 @@ from typing import Literal, Protocol
 from .backtest import MAX_AUDITS
 from .contracts import check_date, check_id
 from .evidence_adapter import (
-    AdaptedHistory, ArchivePin, ExamSnapshot, OwnerReview, PaperScope, Provenance,
-    StorySnapshot, TaxonomySnapshot, adapt_history, question_review_binding,
-    roster_binding, story_review_binding,
+    AdaptedHistory,
+    ArchivePin,
+    ExamSnapshot,
+    OwnerReview,
+    PaperScope,
+    Provenance,
+    StorySnapshot,
+    TaxonomySnapshot,
+    adapt_history,
+    question_review_binding,
+    roster_binding,
+    story_review_binding,
 )
 
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024

@@ -145,7 +145,9 @@ def audit_local(
         digest = hashlib.sha256(stamp).hexdigest()
         hashes = sorted({item.sha256 for item in preview.items})
         counts = {
-            "confirmation_digest": digest, "candidate_items": len(preview.items), "expected_blobs": len(hashes),
+            "confirmation_digest": digest,
+            "candidate_items": len(preview.items),
+            "expected_blobs": len(hashes),
         }
         if not isinstance(confirmation, str) or confirmation != digest:
             return LocalAudit("confirmation_required", **counts)

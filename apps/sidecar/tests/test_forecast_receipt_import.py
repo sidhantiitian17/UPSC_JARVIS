@@ -7,7 +7,10 @@ from datetime import date
 
 from jarvis.forecast.evidence_adapter import PaperScope
 from jarvis.forecast.receipt_import import (
-    ImportAttestation, ImportRead, preview_receipts, verify_receipts,
+    ImportAttestation,
+    ImportRead,
+    preview_receipts,
+    verify_receipts,
 )
 from jarvis.forecast.trusted_archive import ProfileEpoch
 
@@ -187,7 +190,7 @@ class ImportTests(unittest.TestCase):
             original = g.approves
             calls = 0
 
-            def approves(epoch, digest, approval_id):
+            def approves(epoch, digest, approval_id, *, original=original, revoke_at=revoke_at, g=g):
                 nonlocal calls
                 calls += 1
                 result = original(epoch, digest, approval_id)

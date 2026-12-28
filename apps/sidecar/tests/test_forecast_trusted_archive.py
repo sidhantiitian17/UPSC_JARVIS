@@ -5,12 +5,25 @@ from dataclasses import replace
 from datetime import date
 
 from jarvis.forecast.evidence_adapter import (
-    ArchivePin, ExamSnapshot, ExpectedQuestion, OwnerReview, PaperScope, QuestionSnapshot,
-    RosterReceipt, StorySnapshot, TaxonomySnapshot, question_review_binding, roster_binding,
+    ArchivePin,
+    ExamSnapshot,
+    ExpectedQuestion,
+    OwnerReview,
+    PaperScope,
+    QuestionSnapshot,
+    RosterReceipt,
+    StorySnapshot,
+    TaxonomySnapshot,
+    question_review_binding,
+    roster_binding,
     story_review_binding,
 )
 from jarvis.forecast.trusted_archive import (
-    ArchiveAttestation, ArchiveBundle, ArchiveRead, ProfileEpoch, resolve_history,
+    ArchiveAttestation,
+    ArchiveBundle,
+    ArchiveRead,
+    ProfileEpoch,
+    resolve_history,
     taxonomy_binding,
 )
 

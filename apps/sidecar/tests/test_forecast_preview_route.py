@@ -13,7 +13,6 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from jarvis.forecast.blueprints import PAPER_IDS, PaperSpec, SectionSpec
-from jarvis.forecast.evidence_adapter import PaperScope
 from jarvis.forecast.preview_service import (
     PROFILE_SELECTION_KEY,
     UI_PAPER_IDS,
@@ -21,7 +20,7 @@ from jarvis.forecast.preview_service import (
 )
 from jarvis.routers.forecast_preview import build_router
 from jarvis.security import make_token_dependency
-from tests.test_forecast_evidence_adapter import GS1, adapt, exam, pin
+from tests.test_forecast_evidence_adapter import adapt, exam, pin
 
 TOKEN = "fixture-token-0000"
 PATH = "/forecast/preview"
@@ -85,7 +84,9 @@ class PreviewRouteTests(unittest.TestCase):
             {"source": "fixture"}, {"coverage": "audited"}, {"verified": "true"},
         ):
             self.assertEqual(self.get(**kwargs).status_code, 422, kwargs)
-        self.assertEqual(self.client.get(PATH + "?paper=prelims_gs1&paper=prelims_csat&target_year=2027").status_code, 422)
+        self.assertEqual(
+            self.client.get(PATH + "?paper=prelims_gs1&paper=prelims_csat&target_year=2027").status_code, 422
+        )
         self.assertEqual(self.client.request(
             "GET", PATH + "?paper=prelims_gs1&target_year=2027", json={"source": "fixture"}
         ).status_code, 422)
@@ -94,15 +95,33 @@ class PreviewRouteTests(unittest.TestCase):
     def test_scopes_are_not_inferred_and_local_selection_is_profile_bound(self):
         self.assertTrue(self.get(paper="mains_qualifying_language").json()["scope"]["selectionRequired"])
         self.assertTrue(self.get(paper="mains_optional_i").json()["scope"]["selectionRequired"])
-        self.conn.execute("insert into setting values (?,?)", (
-            PROFILE_SELECTION_KEY,
-            json.dumps({"profile": "foreign-profile", "optional_subject": "sociology", "qualifying_language": "hi"}),
-        ))
+        self.conn.execute(
+            "insert into setting values (?,?)",
+            (
+                PROFILE_SELECTION_KEY,
+                json.dumps(
+                    {
+                        "profile": "foreign-profile",
+                        "optional_subject": "sociology",
+                        "qualifying_language": "hi",
+                    }
+                ),
+            ),
+        )
         self.assertTrue(self.get(paper="mains_optional_i").json()["scope"]["selectionRequired"])
-        self.conn.execute("update setting set value_json=? where key=?", (
-            json.dumps({"profile": "fixture-profile", "optional_subject": "sociology", "qualifying_language": "hi"}),
-            PROFILE_SELECTION_KEY,
-        ))
+        self.conn.execute(
+            "update setting set value_json=? where key=?",
+            (
+                json.dumps(
+                    {
+                        "profile": "fixture-profile",
+                        "optional_subject": "sociology",
+                        "qualifying_language": "hi",
+                    }
+                ),
+                PROFILE_SELECTION_KEY,
+            ),
+        )
         optional = self.get(paper="mains_optional_i").json()
         self.assertEqual(optional["scope"]["subject"], "sociology")
         self.assertFalse(optional["scope"]["selectionRequired"])

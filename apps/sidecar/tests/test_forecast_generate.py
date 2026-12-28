@@ -15,10 +15,12 @@ from jarvis.forecast.generate import (
     SectionScope,
     SourceChunk,
     candidate_matches_registry,
-    generate_candidates as run_candidates,
     prepare_generation,
     preview_local_payload,
     preview_model_payload,
+)
+from jarvis.forecast.generate import (
+    generate_candidates as run_candidates,
 )
 
 TEXT = "A field trial found that amaranth thrived during the dry season."
@@ -315,7 +317,10 @@ class ForecastGenerationTests(unittest.TestCase):
 
     def test_registry_version_binds_preview_and_revalidated_scope_on_dispatch(self):
         staged = plan()
-        callback = lambda _: json.dumps([raw()])
+
+        def callback(_):
+            return json.dumps([raw()])
+
         grant = local_auth(staged, callback)
         revised = replace(REGISTRY, version="fixture-v2")
         result = run_candidates(plan(registry=revised), callback, authorization=grant)

@@ -1,10 +1,10 @@
 """Synthetic exposure scheduling cases; no real questions or learner data."""
-from dataclasses import replace
 import unittest
+from dataclasses import replace
 
 from jarvis.forecast.blueprints import PaperSpec, SectionSpec, SourceRef, official_prelims_spec
 from jarvis.forecast.paper import AnswerKey, Item
-from jarvis.forecast.schedule import CategoryQuota, ExposureLedger, schedule, mastery_priority
+from jarvis.forecast.schedule import CategoryQuota, ExposureLedger, mastery_priority, schedule
 
 
 def bank(n=30):
@@ -49,7 +49,9 @@ class ScheduleTests(unittest.TestCase):
         self.assertFalse(result.papers)
         self.assertEqual(result.ledger, ExposureLedger())
         self.assertEqual(result.stop_reason, "candidate_exhausted")
-        self.assertEqual([(s.category, s.missing) for s in result.shortages], [("history", 1), ("science", 1)])
+        self.assertEqual(
+            [(s.category, s.missing) for s in result.shortages], [("history", 1), ("science", 1)]
+        )
         history_only = items[:1]
         result = schedule(SPEC, history_only, quotas=QUOTAS, categories=assignments(history_only), count=1)
         self.assertEqual(result.shortages[1].missing, 2)
@@ -59,8 +61,15 @@ class ScheduleTests(unittest.TestCase):
         result = schedule(SPEC, items, quotas=QUOTAS, categories=assignments(items), count=1)
         original = result.papers[0].sections[0].items[0]
         alias = replace(original, id="practice:alias", family_id="different", concept_id="different")
-        second = schedule(SPEC, items + (alias,), quotas=QUOTAS, categories=assignments(items) + ((alias.id, "history"),),
-                          count=1, seed=0, ledger=result.ledger)
+        second = schedule(
+            SPEC,
+            items + (alias,),
+            quotas=QUOTAS,
+            categories=assignments(items) + ((alias.id, "history"),),
+            count=1,
+            seed=0,
+            ledger=result.ledger,
+        )
         self.assertTrue(second.papers)
         self.assertNotIn(alias.id, second.ledger.ids)
         self.assertEqual(result.ledger.ids, second.ledger.ids[:4])
