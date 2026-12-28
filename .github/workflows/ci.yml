@@ -120,3 +120,11 @@ jobs:
         working-directory: apps/desktop
         timeout-minutes: 3
         run: xvfb-run -a node e2e/own-plans-smoke.mjs
+
+      - name: Isolated Hindi release smoke (review branch only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dot/test-hindi-electron-20261227'
+        working-directory: apps/desktop
+        timeout-minutes: 5
+        run: |
+          node --test e2e/hindi-release-report.node-test.mjs
+          bash e2e/hindi-release-isolated.sh
