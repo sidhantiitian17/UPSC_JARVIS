@@ -31,12 +31,17 @@ _NEGATIONS = {"no", "not", "never", "without", "neither", "nor", "cannot", "न�
 
 
 def _literal_words(text: str) -> list[str]:
-    # Keep vowel signs with their base letters and decimal points inside numbers.
+    # Keep vowel signs with their base letters and signs and separators inside amounts.
     text = unicodedata.normalize("NFC", text.casefold()).replace("’", "'").replace("n't", " not")
     chars = []
     for i, ch in enumerate(text):
-        decimal = ch == "." and 0 < i < len(text) - 1 and text[i - 1].isdigit() and text[i + 1].isdigit()
-        if ch.isalnum() or ch == "_" or decimal or unicodedata.category(ch).startswith("M"):
+        before_digit = i + 1 < len(text) and text[i + 1].isdigit()
+        numeric = (
+            (ch == "." and before_digit)
+            or (ch == "," and before_digit and i > 0 and text[i - 1].isdigit())
+            or (ch in "+-−" and (before_digit or re.match(r"\.\d", text[i + 1 : i + 3])))
+        )
+        if ch.isalnum() or ch == "_" or numeric or unicodedata.category(ch).startswith("M"):
             chars.append(ch)
         else:
             chars.append(" ")
