@@ -1,3 +1,4 @@
+import { useTopperCopy } from '../i18n/screens/topper-method'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -9,7 +10,7 @@ type Schemas = components['schemas']
 type Sheet = Schemas['MethodSheet']
 type Tick = Sheet['ticks'][string]
 type Check = Schemas['MethodCheck']
-type Choice = { key: string; label: string }
+type Choice = { key: string; prompt: string; date?: string }
 
 const TICKS: [Tick, string][] = [
   ['done', 'Done'],
@@ -36,6 +37,7 @@ export function MethodSheet({
   method: Method
   onClose: () => void
 }): React.JSX.Element {
+  const { text: copy, message } = useTopperCopy()
   const [choices, setChoices] = useState<Choice[] | null>(null)
   const [chosen, setChosen] = useState('')
   const [error, setError] = useState('')
@@ -53,9 +55,10 @@ export function MethodSheet({
             .filter((a) => a.status === 'submitted')
             .map((a) => ({
               key: `attempt/${a.id}`,
-              label: `${new Date(a.started_ms).toLocaleDateString()}: ${a.prompt.slice(0, 90)}`
+              date: new Date(a.started_ms).toLocaleDateString(),
+              prompt: a.prompt.slice(0, 90)
             })),
-          ...essays.map((e) => ({ key: `essay/${e.id}`, label: `Essay: ${e.prompt.slice(0, 90)}` }))
+          ...essays.map((e) => ({ key: `essay/${e.id}`, prompt: e.prompt.slice(0, 90) }))
         ])
       },
       (e) => current && setError(problem(e))
@@ -67,33 +70,31 @@ export function MethodSheet({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Button onClick={onClose}>Back to my methods</Button>
+        <Button onClick={onClose}>{copy('back')}</Button>
       </div>
       <MethodLabel method={method} />
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {message(error)}
         </p>
       )}
-      {!choices && !error && <p className="text-sm text-muted">Loading your answers…</p>}
-      {choices?.length === 0 && (
-        <p className="text-sm">
-          There is no submitted answer yet. Write one above and submit it, or check a written essay.
-        </p>
-      )}
+      {!choices && !error && <p className="text-sm text-muted">{copy('loadingAnswers')}</p>}
+      {choices?.length === 0 && <p className="text-sm">{copy('noAnswers')}</p>}
       {choices && choices.length > 0 && (
         <label htmlFor={`${ids}-answer`} className="text-sm font-semibold">
-          Your answer
+          {copy('answer')}
           <select
             id={`${ids}-answer`}
             className={`${field} mt-1 font-normal`}
             value={chosen}
             onChange={(e) => setChosen(e.target.value)}
           >
-            <option value="">Choose a submitted answer</option>
+            <option value="">{copy('chooseAnswer')}</option>
             {choices.map((c) => (
               <option key={c.key} value={c.key}>
-                {c.label}
+                {c.date
+                  ? copy('dateChoice', { date: c.date, prompt: c.prompt })
+                  : copy('essayChoice', { prompt: c.prompt })}
               </option>
             ))}
           </select>
@@ -105,6 +106,7 @@ export function MethodSheet({
 }
 
 function Ticks({ path }: { path: string }): React.JSX.Element {
+  const { text: copy, message } = useTopperCopy()
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [check, setCheck] = useState<Check | null>(null)
   const [asking, setAsking] = useState(false)
@@ -158,31 +160,35 @@ function Ticks({ path }: { path: string }): React.JSX.Element {
 
   const alert = error && (
     <p role="alert" className="text-sm text-danger">
-      {error}
+      {message(error)}
     </p>
   )
-  if (!sheet) return alert || <p className="text-sm text-muted">Opening your answer…</p>
+  if (!sheet) return alert || <p className="text-sm text-muted">{copy('opening')}</p>
   const { steps } = sheet.method
   const given = Object.values(sheet.ticks)
-  const counts = TICKS.map(([id, name]) => {
+  const counts = TICKS.map(([id]) => {
     const n = given.filter((t) => t === id).length
-    return n > 0 ? `${n} ${name.toLowerCase()}` : ''
+    return n > 0
+      ? copy(id === 'done' ? 'doneCount' : id === 'partly' ? 'partlyCount' : 'missedCount', {
+          count: n
+        })
+      : ''
   }).filter(Boolean)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section
-        aria-label="Answer text"
+        aria-label={copy('answerText')}
         tabIndex={0}
         className="max-h-[36rem] overflow-auto rounded-lg border border-line p-3"
       >
         <h3 className="font-semibold wrap-anywhere">{sheet.prompt}</h3>
         <p className="mt-2 text-sm leading-relaxed whitespace-pre-line wrap-anywhere">
-          {sheet.answer || 'This answer is empty.'}
+          {sheet.answer || copy('emptyAnswer')}
         </p>
       </section>
-      <section aria-label="Checklist" className="flex flex-col gap-3">
+      <section aria-label={copy('checklist')} className="flex flex-col gap-3">
         <p role="status" className="text-sm font-semibold">
-          {given.length} of {steps.length} steps ticked by you
+          {copy('ticked', { given: given.length, total: steps.length })}
           {counts.length > 0 && `: ${counts.join(', ')}`}
         </p>
         {alert}
@@ -203,14 +209,14 @@ function Ticks({ path }: { path: string }): React.JSX.Element {
                         variant={on ? 'primary' : 'secondary'}
                         onClick={() => tick(step.id, on ? null : id)}
                       >
-                        {name}
+                        {message(name)}
                       </Button>
                     )
                   })}
                 </div>
                 {finding && (
                   <div className="text-sm">
-                    <p>{FOUND[finding.result]}</p>
+                    <p>{message(FOUND[finding.result])}</p>
                     {finding.quote && (
                       <blockquote className="mt-1 border-l-2 border-line pl-3 text-muted wrap-anywhere">
                         {finding.quote}
@@ -225,15 +231,13 @@ function Ticks({ path }: { path: string }): React.JSX.Element {
         <div className="flex flex-col gap-2 border-t border-line pt-3 text-sm">
           <div>
             <Button disabled={asking || !sheet.answer.trim()} onClick={() => void ask()}>
-              Ask AI where each step is
+              {copy('askWhere')}
             </Button>
           </div>
-          {asking && <p role="status">AI is reading your answer…</p>}
+          {asking && <p role="status">{copy('askingAnswer')}</p>}
           {check?.notice && <p>{check.notice}</p>}
           <p className="text-muted">
-            {check?.model
-              ? `AI remarks are by ${check.model}, can be mistaken and are not saved. Your ticks are yours.`
-              : 'This sends the steps and this answer to the AI you allowed in Settings. It never ticks for you.'}
+            {check?.model ? copy('aiRemarks', { model: check.model }) : copy('answerConsent')}
           </p>
         </div>
       </section>

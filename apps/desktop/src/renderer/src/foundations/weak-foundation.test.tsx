@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { components } from '@jarvis/shared'
 import { WeakFoundation } from './weak-foundation'
+import { LocaleProvider } from '../i18n/locale-context'
 
 type View = components['schemas']['FoundationView']
 type Request = { method: string; path: string; body?: unknown }
@@ -190,4 +191,26 @@ it('reads again after a privacy deletion', async () => {
   shown.rerender(<WeakFoundation source="pyq" id="a" />)
   expect(screen.queryByText('Parliament has two Houses.')).toBeNull()
   await waitFor(() => expect(api).toHaveBeenCalledTimes(2))
+})
+
+it('changes only Foundation interface copy in EN–HI–EN, preserving the result and source', async () => {
+  const page = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <WeakFoundation source="pyq" id="a" />
+    </LocaleProvider>
+  )
+  const mounted = render(page('en'))
+  await open()
+  expect(screen.getByText('Parliament has two Houses.')).toBeVisible()
+  const requests = api.mock.calls.length
+  mounted.rerender(page('hi'))
+  expect(
+    screen.getByRole('button', { name: /शायद कमज़ोर: Structure of Parliament/ })
+  ).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('Parliament has two Houses.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Polity Reader का पेज 12 खोलें' })).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(requests)
+  mounted.rerender(page('en'))
+  expect(screen.getByRole('button', { name: 'Open page 12 of Polity Reader' })).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(requests)
 })

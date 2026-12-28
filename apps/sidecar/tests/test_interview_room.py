@@ -314,6 +314,31 @@ def test_the_agent_is_told_to_change_voice_without_saying_so(app, server):
         assert part in said
 
 
+@pytest.mark.parametrize(
+    ("language", "parts"),
+    [
+        ("hinglish", ("Hinglish", "Roman letters", "English terms", "greeting")),
+        ("hindi", ("Hindi", "Devanagari", "greeting")),
+        ("english", ("English only", "greeting")),
+        ("follow", ("language the candidate speaks", "Hinglish", "greeting")),
+    ],
+)
+def test_the_board_is_told_how_to_speak_the_chosen_language(app, server, language, parts):
+    # The language choice alone ("hinglish") tells the agent nothing: the rules
+    # must say what speaking it means, or the board defaults to English.
+    agree(app, language=language)
+    prepare(app)
+    assert server.setup["language"] == language
+    said = " ".join(server.setup["rules"])
+    for part in parts:
+        assert part in said
+    # The lips follow the question text, so it must be written as spoken.
+    assert "set_current_speaker" in said and "same language" in said
+    # Mixing languages is how candidates speak; it is never scored down.
+    assert "never lower a score for mixing" in said.lower()
+    assert all(len(rule) <= 1000 for rule in server.setup["rules"])
+
+
 def test_the_profile_stays_here_when_it_is_not_ticked(app, server):
     agree(app, send_profile=False)
     prepare(app)

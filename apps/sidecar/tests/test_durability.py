@@ -212,3 +212,17 @@ def test_week_of_study_and_three_book_fullcopy_round_trip(tmp_path, monkeypatch)
         minimum_reviews=5,
         cold_runs=0,
     )
+
+
+def test_nested_transaction_refusal_preserves_outer_transaction(tmp_path):
+    """A nested helper call must fail without rolling back the caller's work."""
+    with closing(connect(tmp_path / "nested.db")) as conn:
+        conn.execute("create table sample(id integer primary key)")
+        with transaction(conn):
+            conn.execute("insert into sample values (1)")
+            with pytest.raises(RuntimeError, match="already in a transaction"):
+                with transaction(conn):
+                    conn.execute("insert into sample values (2)")
+            assert conn.in_transaction
+            conn.execute("insert into sample values (3)")
+        assert [row[0] for row in conn.execute("select id from sample order by id")] == [1, 3]

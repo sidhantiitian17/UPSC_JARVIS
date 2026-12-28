@@ -1,3 +1,4 @@
+import { useTopperCopy } from '../i18n/screens/topper-method'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LectureApi } from '@jarvis/shared'
@@ -17,6 +18,7 @@ export function MethodFromTranscript(): React.JSX.Element | null {
 }
 
 function Reader({ browser }: { browser: LectureApi }): React.JSX.Element {
+  const { text: copy, message: translate } = useTopperCopy()
   const navigate = useNavigate()
   const [message, setMessage] = useState('')
 
@@ -37,17 +39,13 @@ function Reader({ browser }: { browser: LectureApi }): React.JSX.Element {
   }
   return (
     <Card className="mt-4 flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Is this a talk about writing answers?</h2>
-      <p className="text-sm text-muted">
-        Open its transcript on the page, then turn it into your own checklist in Mains Studio. This
-        reads only the transcript text now visible, at most {SNAPSHOT.toLocaleString()} characters.
-        Nothing is downloaded, and the text is not saved.
-      </p>
+      <h2 className="text-lg font-semibold">{copy('talkHeading')}</h2>
+      <p className="text-sm text-muted">{copy('talkIntro', { max: SNAPSHOT.toLocaleString() })}</p>
       <div>
-        <Button onClick={() => void read()}>Make an answer method</Button>
+        <Button onClick={() => void read()}>{copy('makeAnswer')}</Button>
       </div>
       <p role="status" className="text-sm">
-        {message}
+        {message ? translate(message) : ''}
       </p>
     </Card>
   )

@@ -1,3 +1,4 @@
+import { useTopperCopy } from '../i18n/screens/topper-method'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -29,6 +30,7 @@ export function MethodEditor({
   method: Method | null
   onClose: () => void
 }): React.JSX.Element {
+  const { text: copy, message } = useTopperCopy()
   const ids = useId()
   const [talk] = useState(() => (method ? null : waitingTalk()))
   const [text, setText] = useState(talk?.text ?? '')
@@ -123,18 +125,15 @@ export function MethodEditor({
     })
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={save} aria-label="Edit method">
+    <form className="flex flex-col gap-4" onSubmit={save} aria-label={copy('editMethod')}>
       <details open={!method} className="flex flex-col gap-2">
-        <summary className="cursor-pointer font-semibold">Find steps in a text</summary>
+        <summary className="cursor-pointer font-semibold">{copy('findInText')}</summary>
         <div className="mt-2 flex flex-col gap-2">
           <label htmlFor={`${ids}-text`} className="text-sm font-semibold">
-            Transcript or notes
+            {copy('transcript')}
           </label>
           <p id={`${ids}-help`} className="text-sm text-muted">
-            On YouTube, open “Show transcript”, copy it and paste it here. If the video is open in
-            the Focus Browser, press “Make an answer method” under it instead. The app downloads
-            nothing from YouTube. The pasted text is not saved: only the steps you keep, each with
-            at most one short quote.
+            {copy('transcriptHelp')}
           </p>
           <textarea
             id={`${ids}-text`}
@@ -147,36 +146,30 @@ export function MethodEditor({
             onChange={(e) => setText(e.target.value)}
           />
           {text.length >= MAX_TEXT && (
-            <p className="text-sm">
-              The text reached the size limit of {MAX_TEXT.toLocaleString()} characters; anything
-              more is cut.
-            </p>
+            <p className="text-sm">{copy('limit', { max: MAX_TEXT.toLocaleString() })}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <Button disabled={!!busy} onClick={() => find(false)}>
-              Find steps
+              {copy('findSteps')}
             </Button>
             <Button disabled={!!busy} onClick={() => find(true)}>
-              Ask AI to find steps
+              {copy('askSteps')}
             </Button>
           </div>
-          <p className="text-sm text-muted">
-            Only “Ask AI” sends the text, to the AI you allowed in Settings. With study AI set to
-            local, it stays on this PC.
-          </p>
+          <p className="text-sm text-muted">{copy('textConsent')}</p>
         </div>
       </details>
       {notes.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm" aria-label="About these suggestions">
+        <ul className="flex flex-col gap-1 text-sm" aria-label={copy('about')}>
           {notes.map((note) => (
-            <li key={note}>{note}</li>
+            <li key={note}>{message(note)}</li>
           ))}
         </ul>
       )}
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="font-semibold">Steps</legend>
-        {rows.length === 0 && <p className="mt-1 text-sm text-muted">No steps yet.</p>}
+        <legend className="font-semibold">{copy('steps')}</legend>
+        {rows.length === 0 && <p className="mt-1 text-sm text-muted">{copy('none')}</p>}
         <ol className="mt-1 flex flex-col gap-3">
           {rows.map((r, index) => (
             <li key={r.key} className="flex flex-col gap-1 rounded-lg border border-line p-3">
@@ -187,29 +180,29 @@ export function MethodEditor({
                     checked={r.kept}
                     onChange={(e) => change(r.key, { kept: e.target.checked })}
                   />
-                  Keep step {index + 1}
+                  {copy('keepStep', { index: index + 1 })}
                 </label>
                 <span className="ml-auto flex">
                   <Button
                     variant="ghost"
-                    aria-label={`Move step ${index + 1} up`}
+                    aria-label={copy('moveUp', { index: index + 1 })}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
                   >
-                    Up
+                    {copy('up')}
                   </Button>
                   <Button
                     variant="ghost"
-                    aria-label={`Move step ${index + 1} down`}
+                    aria-label={copy('moveDown', { index: index + 1 })}
                     disabled={index === rows.length - 1}
                     onClick={() => move(index, 1)}
                   >
-                    Down
+                    {copy('down')}
                   </Button>
                 </span>
               </div>
               <input
-                aria-label={`Step ${index + 1}`}
+                aria-label={copy('stepLabel', { index: index + 1 })}
                 className={field}
                 maxLength={300}
                 value={r.text}
@@ -229,18 +222,18 @@ export function MethodEditor({
               ])
             }
           >
-            Add my own step
+            {copy('addOwn')}
           </Button>
           {rows.some((r) => !r.kept) && (
             <Button onClick={() => setRows((now) => now.map((r) => ({ ...r, kept: true })))}>
-              Keep all
+              {copy('keepAll')}
             </Button>
           )}
         </div>
       </fieldset>
 
       <label htmlFor={`${ids}-title`} className="text-sm font-semibold">
-        Title
+        {copy('title')}
         <input
           id={`${ids}-title`}
           className={`${field} mt-1 font-normal`}
@@ -250,7 +243,7 @@ export function MethodEditor({
         />
       </label>
       <label htmlFor={`${ids}-source`} className="text-sm font-semibold">
-        Person or channel (optional)
+        {copy('person')}
         <input
           id={`${ids}-source`}
           className={`${field} mt-1 font-normal`}
@@ -260,7 +253,7 @@ export function MethodEditor({
         />
       </label>
       <label htmlFor={`${ids}-link`} className="text-sm font-semibold">
-        Link (optional)
+        {copy('link')}
         <input
           id={`${ids}-link`}
           className={`${field} mt-1 font-normal`}
@@ -272,19 +265,19 @@ export function MethodEditor({
       </label>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {message(error)}
         </p>
       )}
       <p role="status" className="text-sm">
-        {busy}
+        {message(busy)}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant="primary" disabled={!!busy}>
-          Save method
+          {copy('save')}
         </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{copy('cancel')}</Button>
         <span className="text-sm text-muted">
-          {kept.length} of {rows.length} steps kept. Others are not saved.
+          {copy('kept', { kept: kept.length, total: rows.length })}
         </span>
       </div>
     </form>
