@@ -145,3 +145,4 @@ Feature: A daily news digest worth 35 minutes
   Scenario: Ambiguous numeric punctuation keeps stories separate
     Then normalize only complete decimal numbers and valid Indian or western grouping
     And do not collapse malformed groups, lists or dotted dates into a different quantity
+    And keep leading decimals and negative amounts distinct from positive whole numbers
