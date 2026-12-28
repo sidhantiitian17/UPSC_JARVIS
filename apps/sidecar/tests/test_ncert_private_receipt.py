@@ -33,7 +33,7 @@ class TestReceipt(unittest.TestCase):
     def test_private_receipt_preview_rebinds_current_question_and_unique_local_source(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        tmp_path = Path(temporary.name)
+        tmp_path = Path(temporary.name).resolve(strict=True)
         c = sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
         c.row_factory = sqlite3.Row
         c.executescript("""create table setting(key text primary key,value_json text);
@@ -143,7 +143,7 @@ class TestReceipt(unittest.TestCase):
         char_start int,char_end int);
         create table pyq(id text primary key,phase text,year int,paper text,number int,status text,stem text);
         create table platform_report(kind text,target text);""")
-            pdf = Path(root) / "fixture-multi.pdf"
+            pdf = Path(root).resolve(strict=True) / "fixture-multi.pdf"
             pdf.write_bytes(make_pdf(["Before the invented fox crosses a quiet orchard after dawn."]))
             raw = extract_pages(pdf.read_bytes())[0]
             docsha = hashlib.sha256(pdf.read_bytes()).hexdigest()

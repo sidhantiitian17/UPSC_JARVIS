@@ -25,7 +25,7 @@ class TestTagService(unittest.TestCase):
         create table pyq(id text primary key,phase text,year int,paper text,number int,status text,stem text);
         create table platform_report(kind text,target text);""")
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "fictional.pdf"
+            path = Path(d).resolve(strict=True) / "fictional.pdf"
             path.write_bytes(make_pdf(["Fictional cobalt orchard irrigation experiment."]))
             raw = path.read_bytes()
             sha = hashlib.sha256(raw).hexdigest()
