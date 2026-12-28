@@ -65,3 +65,8 @@ Feature: The Agent chat is a calm place to talk
     Given the Agent chat is open
     Then the full screen button fills the screen and Esc brings the window back
     And the photo, message box and Send stay usable at 75, 125, 150 and 200 percent zoom
+
+  Scenario: A shortcut never silently includes an attachment or repeats an effect
+    When a file is waiting or the AI changes
+    Then only the composer can send the next message
+    And Ask again is absent after an effect, an action step or an attached message

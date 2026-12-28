@@ -861,3 +861,35 @@ it('speaks Hindi when the app does', async () => {
     expect(sent('/agent/chat')[0].body).toMatchObject({ message: 'What are my due cards?' })
   )
 })
+
+it('does not repeat a timer effect with Ask again', async () => {
+  replies['POST /agent/chat'] = () =>
+    turnOf({ reply: 'Started', effects: [{ type: 'timer', op: 'start_focus', minutes: 25 }] })
+  show(timer())
+  await userEvent.type(await screen.findByLabelText('Message to the agent'), 'start{Enter}')
+  await screen.findByText('Started')
+  expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull()
+})
+
+it('does not repeat a completed step even if it has no undo', async () => {
+  replies['POST /agent/chat'] = () =>
+    turnOf({ reply: 'Done once', steps: [{ ...entry, undoable: false, lines: [], log_id: null }] })
+  show()
+  await userEvent.type(await screen.findByLabelText('Message to the agent'), 'do it{Enter}')
+  await screen.findByText('Done once')
+  expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull()
+})
+
+it('keeps a waiting attachment out of starter and repeat shortcuts', async () => {
+  replies[`POST /agent/chats/${CHAT}/files`] = () => file('f', 'notes.txt')
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'Read once' })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.upload(screen.getByLabelText('Files for this chat'), new File(['a'], 'notes.txt'))
+  await screen.findByRole('button', { name: 'Remove notes.txt' })
+  expect(document.querySelector('.chat-starters button:not(:disabled)')).toBeNull()
+  await userEvent.type(box, 'read{Enter}')
+  await screen.findByText('Read once')
+  expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull()
+  expect(sent('/agent/chat')).toHaveLength(1)
+})

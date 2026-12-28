@@ -160,8 +160,8 @@ const greeting = (hour: number): 'morning' | 'afternoon' | 'evening' =>
   hour >= 4 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening'
 
 /** Asking again must not do something twice, so it is offered only when nothing was changed or waits. */
-const repeatable = ({ steps = [] }: AgentTurn): boolean =>
-  steps.every((step) => !step.undoable && !['waiting', 'undone', 'rejected'].includes(step.status))
+const repeatable = ({ steps = [], effects = [] }: AgentTurn): boolean =>
+  steps.length === 0 && effects.length === 0
 
 function Answer({ turn, again }: { turn: AgentTurn; again?: () => void }): React.JSX.Element {
   const say = useChatText()
@@ -226,11 +226,16 @@ function Messages(): React.JSX.Element {
     look()
   }, [newest])
 
-  const canAsk = !busy && state?.running && asked?.from === 'owner' && last?.from === 'agent'
-  const again =
-    canAsk && repeatable(last.turn)
-      ? () => void send(asked.text, chat?.switch ? false : undefined)
-      : undefined
+  const canAsk =
+    !busy &&
+    state?.running &&
+    !state.pending?.length &&
+    !chat?.switch &&
+    !chat?.waiting_files?.length &&
+    asked?.from === 'owner' &&
+    !asked.files?.length &&
+    last?.from === 'agent'
+  const again = canAsk && repeatable(last.turn) ? () => void send(asked.text) : undefined
 
   return (
     <div className="chat-log-box">
@@ -266,7 +271,11 @@ function Messages(): React.JSX.Element {
               {line.files && line.files.length > 0 && <SentFiles files={line.files} />}
             </div>
           ) : line.from === 'player' ? (
-            <div key={line.id} data-from="player" className="flex flex-col items-start gap-1 text-sm">
+            <div
+              key={line.id}
+              data-from="player"
+              className="flex flex-col items-start gap-1 text-sm"
+            >
               <p>{line.text}</p>
               {line.results?.map((result, n) => (
                 <Button
@@ -361,7 +370,7 @@ function Composer(): React.JSX.Element {
     const message = draft.trim()
     if (!message || cannotSend) return
     setDraft('')
-    const ok = await send(message, change ? carry : undefined)
+    const ok = await send(message, change ? carry : undefined, 'composer')
     if (ok) setCarryFor(null)
     else setDraft((now) => now || message)
   }
@@ -552,7 +561,7 @@ export function ChatView({
       <div className="chat-foot">
         <ConfirmCards />
         <Composer />
-        {fresh && <Starters />}
+        {fresh && !chat?.waiting_files?.length && !chat?.switch && <Starters />}
         <p role="status" data-running={state?.running} className="chat-status">
           {status}
         </p>
