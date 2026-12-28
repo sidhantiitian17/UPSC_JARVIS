@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -283,8 +284,24 @@ def with_details(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row | dict]) -
     return found
 
 
+# One number, however a publisher writes it: 1,00,000 is 100000, 4.50 is 4.5, ५०० is 500.
+# A dotted date or version (24.12.2026) is left alone, so its parts still compare as before.
+_NUMBER = re.compile(r"\d+(?:\.\d+){2,}|\d+(?:,\d+)*(?:\.\d+)?")
+
+
+def _one_number(found: re.Match[str]) -> str:
+    text = found.group()
+    if text.count(".") > 1:
+        return text
+    whole, _, fraction = text.partition(".")
+    fraction = "".join(str(unicodedata.digit(ch)) for ch in fraction).rstrip("0")
+    whole = str(int(whole.replace(",", "")))
+    return f"{whole}p{fraction}" if fraction else whole
+
+
 class _Words:
     def __init__(self, title: str) -> None:
+        title = _NUMBER.sub(_one_number, title)
         raw = words(title)
         self.numbers = {w for w in raw if any(ch.isdigit() for ch in w)}
         self.against = bool(_NO & set(raw))
