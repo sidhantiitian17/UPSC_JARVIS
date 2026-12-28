@@ -1,0 +1,84 @@
+branch	sha	ahead	behind	paths	different	different_vs_batch	source_runs
+antigravity/docs-m14-status	f96ca102bff94e8014a0e43f36b29e24a65d79ec	2	637	1	1	1	51773122616 success
+antigravity/fix-windows-full-copy-restore	180d3006722b3a9059dbfb62ac0331c47d6a45ab	1	696	1	1	1	51763429167 success
+chatgpt/crash-report-privacy-dec27	b158d7296da349c354d09a460fdb9a1f1620279d	1	11	4	4	4	52111038562 success
+chatgpt/docs-historical-snapshot-20261227	697a4e634fd7fc7b12bfc392085f5bb8d2625add	2	21	2	2	2	52108598096 success
+chatgpt/feature-reaudit-20261227	e0ec1259a80d4529d65b9f8d69d3eca250351626	2	11	3	3	3	52111413691 success
+chatgpt/student-journey-lecture-portability	fd21d16d689f83e719851b5b31f72f0d6e20d208	1	11	6	6	6	52111173408 success
+claude/agent-chat	9be8814e884be3702acfb7c9e541b4d5b1fbf886	6	11	28	28	28	52129607351 failure
+dot/feature-app-zoom	d20f2a55bb9e732a0f46720b8959f828f31b5528	1	66	3	0	0	none
+dot/hindi-foundations-release-dec27	c826b7e9ee41468b19d68089c0adb1d1ad20687e	2	11	5	5	1	52111359768 success
+dot/hindi-interview-registry-dec27	e0ea182382cde6c54db30b1f7f5a3b929e33fc71	5	11	16	16	5	52112235044 success
+dot/hindi-today-native-selector-only-dec26	daa17c8a84f3b0e7edbc60e748ea163b03f05558	1	294	2	2	2	none
+dot/hindi-topper-method-release-dec27	72a52d36ba22fb04d4d979847f1c27dc155916ae	4	11	12	12	1	52112062993 success
+dot/ncert-private-receipt-multi-span	64eb6ce5c6636ce9f12bddbe35d510457e0f15fc	4	179	21	21	21	none
+dot/ncert-private-receipt-reader-preview	1851cb275d35eb2cc0e362f71580da8b6ae3935a	3	179	21	21	21	none
+dot/next-app-updater	241c82e5009ef095f62641eecbd160786201bbfd	2	463	15	15	15	51805947753 success, 51805947770 success
+dot/next-integration	911381cb5aa1ee468f5f8ec0039fbf500ed429ce	6	427	60	42	42	51811744232 success, 51811744240 success
+dot/next-library-index	bf1b2cfe4339c2eebcb05081116fddde524c0204	2	463	18	18	18	51804066083 success
+dot/next-local-model-adapters	a3f58bcb063dce1a6e8e914fd1508731ce4ea2d7	4	463	27	27	27	51812071255 success
+dot/next-mains-pyq-coverage	439dd50bdbb532ad24cc37ecf9bc31e5c46d1a8c	1	11	2	2	2	52116792540 success
+dot/next-pyq-corpus	82c8c3975cd280ca7d7ddda8d048e5862fc5fc28	2	463	7	7	7	51800290030 success
+dot/next-pyq-local-cache	cdf2a1e99bb91abefa86637f7ffb45371b38bab2	4	463	23	23	23	51805112639 success
+dot/next-pyq-ocr-repair	476e82f5bcca0d56e8eb57123214d586dc0e8794	6	463	9	9	9	52118803942 success
+dot/next-pyq-prelims-coverage-metadata	5c1c17c7c87d29a6bb8056ab82db8be01f732556	1	11	2	2	2	52116578878 success
+dot/next-pyq-review-v2	9f6dd215289be3386b4e3a6dbbf4375c06ac15ad	3	463	20	20	20	51804459130 success
+dot/next-semantic-search	175e3041e898376733d7796dc44ef0b6ded69681	1	463	12	12	12	51800471155 success
+dot/ontology-converter-proof-20261224	b00fb8bbfdc5f12a021cfe6ef1754e96520a6266	1	875	4	4	4	none
+dot/opencode-own-models	157fb4865731db37dce7381555620594e30a7e95	1	378	8	8	8	51826133597 success
+dot/prediction-evidence-adapter	c52b3da395113a43fcc0017dde94f89c0bd8f173	2	2	8	8	8	none
+dot/prediction-exposure-schedule	ae7b6042f96bfa477180fe8374a198e87298d0ca	3	2	31	31	31	none
+dot/prediction-generation-guard	4f6a1372436ed8163ae1fbf0ad1defb5cc9c69b9	1	2	2	2	2	none
+dot/prediction-historical-blueprints	22e0da9207957f810005cfbe4da30a7ab538e822	2	2	29	29	29	none
+dot/prediction-integrated-preview	03d752d5030e48c29ec7831bafe6c0b33658d17c	1	2	27	27	27	none
+dot/prediction-local-receipt-check	fc21bb015a381e53b9e110165dcdb64480ac8f38	4	2	33	33	33	none
+dot/prediction-paper-core	ce1654609819f3a3e60d1a6eac8c6edef4565f40	1	2	3	3	3	none
+dot/prediction-practice-session	61c7b6985692cb43cda268eb80171e1ec1b54ebb	4	2	33	33	33	none
+dot/prediction-preview-contract	246c12841b28c2b5198a1657b23e51875cbdcbec	2	2	29	29	29	none
+dot/prediction-preview-ui	bed43e1e065fda0537abcd009cbd17e390502b57	1	2	6	6	6	none
+dot/prediction-receipt-import	dd6d98231d3d94e6b3c567ef9b5e3b4c2b74729c	3	2	31	31	31	none
+dot/prediction-retrospective	d67a0fc541ca22891fc213e6391a5a43f822224b	2	2	29	29	29	none
+dot/prediction-review-manifest-bridge	be79e72e6d0ad50c2597498621cc41953098e9a5	5	0	47	47	47	none
+dot/prediction-trend-core	daf62b80770767e7809c25a2da6289fa39ef9a7b	1	2	6	6	6	none
+dot/prediction-trusted-archive-resolver	499f3f4cb70ddcdd1d270a700a2dbb4ce0cd4ad7	2	2	29	29	29	none
+dot/prediction-wave3-cumulative	fcfad6d709a0d702a07b33295727d1a3ca748ced	1	0	35	35	35	none
+dot/prediction-wave3-generated-contract	7d261ba90c590ad60fda382ad9f485bb5f57af4a	2	0	37	37	37	none
+dot/prediction-wave4-cumulative	020e4dd684e84a020a00eb73a73e47ba432df9c9	3	0	41	41	41	none
+dot/prediction-wave5-cumulative	11154139b241e7813d7e30439630ec3a33324440	4	0	45	45	45	none
+dot/recovery-browser-independent-dec27	b0d36f50f17d89465b9be02a28be21946859ab60	1	175	16	14	14	none
+dot/recovery-browser-verified-dec27	e77d9d62cd7fcd501bd52dd62e9b8b7e3e022562	2	175	16	13	13	none
+dot/recovery-foundations-current-dec27	453257202f81d133bfa2b1a46221a5ec004fbdd5	1	66	5	5	1	none
+dot/recovery-fsrs-full-sync-20261227	9ad0db066515fbf58372afd5fcd55679680d9f68	1	73	11	11	11	none
+dot/recovery-hindi-interview-panel-20261227	ceeaa1219b5f7d33b41899a0193e5445814d03cd	1	73	5	0	0	none
+dot/recovery-hindi-syllabus-cover-20261227	0778e6173dc688458e1c18518844d9050b10893f	1	73	2	0	0	none
+dot/recovery-ncert-20261227	2b35ddf14c7cd339f23b2e6132020e309f86a86e	2	179	15	15	15	none
+dot/recovery-semantic-20261227	ba80c208cd5885a128243cc9870d444cd5f579b0	2	179	33	33	33	none
+dot/recovery-topper-current-dec27	39a4638e0376419330774132a11fb3c13590b3aa	1	66	8	8	1	none
+dot/release-flashcard-hosted-guard	7a837fa0db74a67119887a226cd4a8a240d728f7	2	290	10	3	3	none
+feat/live-interview	5a52efaa324887974c603b5040c81a9e3fbbb341	2	332	32	29	29	none
+feat/topper-answers	f44829488ed11fc31409d2fcd6742f01b3fe0cae	3	295	32	19	19	51913855821 success
+feat/youtube-feed	d835e98c93d7872dceb4fa2968277f85b660c545	18	530	41	20	20	none
+integration/wave7	b8c56c49cda7761c15a361a6245143b237b426b0	8	679	74	52	52	none
+spark/bug-data-fsrs	2e1652d2211f0889cd3aea92a0d1d9399deb3c47	1	11	6	6	0	52113592316 success, 52113592310 success
+spark/bug-main-sidecar	7523e3a0b5eae6e8a527ff0870f8f93e0ca17efb	2	11	6	6	6	52131097244 success
+spark/bug-mcp-interview	cbc6a19c2b8b317a9b39a7f317ba68bf090a4722	1	11	4	4	4	52112908087 success
+spark/bug-renderer	1d216d34d06a1495bccf71e3527258320fae4d09	1	11	6	6	6	52113878956 success
+spark/bug-shared	939682d77b9e8be5036cb69e47114266b827860e	1	11	4	4	0	52112913654 success
+spark/bugfix-1	2c09032f8cd65cede3f383811e24eb210ea41706	1	368	92	37	39	none
+spark/dry-run-push-20261225	a5e918cb8393d50a051aaffd3d36283ff3909819	1	727	1	1	1	none
+spark/mcp-oauth-build	303d06ac2b907e6ec829c16d093b9f3fda196480	1	73	7	7	7	52069511822 success
+spark/mcp-oauth-build-v2	703bbb26e84bfe59f7e54161c11c806a4b36d129	1	39	8	8	8	52096199998 success
+spark/mcp-oauth-build-v3	211cc6e56bf494e3cdce3cd78638d764ee0e13e2	1	21	12	12	12	52102453231 success
+spark/mcp-oauth-integration	461d40321fc657fd7ef791c55507bb64cf3a4b70	2	73	13	13	13	52069750118 success
+spark/mcp-oauth-integration-v2	494b510f1e0eb17c6ce3bb5edc17559f2e15d91a	2	39	15	15	15	52097524761 success
+spark/mcp-oauth-integration-v3	517a5292de97a4aacf29e909842e6b50073f142d	3	21	17	17	17	52103135042 success
+spark/next-official-sources	e5102c43431bae1c9ecb3559c5401713c23ed5eb	1	415	1	1	1	none
+spark/takeover-fsrs-backup	0ad0d8fbaab9e83bf64025131d44f7b826823590	1	11	4	4	4	52129617719 success
+spark/takeover-hindi-audit	3f273ddfcafdcc94f1381d675b675f2ef3e822ad	1	11	4	4	1	52131074870 success
+spark/takeover-interview	e151b646671cff4d4b0877e50245120d2b2f3624	1	11	5	5	1	52131154789 success
+spark/takeover-layout-deleted	7e002a7898e3475bb08e59b4c7b71b32daad592b	1	11	17	17	17	52131130757 success
+spark/takeover-mains	15f5dd58a246d271e745ca46f289538bf9c43f33	1	11	4	4	1	52131083151 success
+spark/takeover-news-backtest	7f3583d2a04f7a61a1241fb576b0dd4c28378f12	1	11	4	4	4	52131113183 success
+spark/takeover-security	6d42176416def3e6eb589d21c442f6355e40b00a	1	11	5	5	1	52129606652 success
+spark/takeover-updater-decision	463283a453ac6747718d376947f9685dd56edd64	1	11	4	4	4	52131078964 failure
+spark/topper-answer-analysis	4e219c68d0a5191e4d3a45d78539d1a0b4ca5d6e	2	0	14	14	14	52305791379 success

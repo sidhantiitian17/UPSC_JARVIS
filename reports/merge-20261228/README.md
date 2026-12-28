@@ -1,0 +1,27 @@
+# UPSC JARVIS merge handoff · 28 December 2026
+
+This evidence branch is for handoff only. Keep it out of the product merge queue.
+
+## Starting point
+
+The actual default branch was `claude/gallant-volta-orla5n` at `9a14add94ee0ff4b8602d7c5292bbd18eaebafeb` (#179). Of 274 initial remote branches, 191 were already ancestors and 83 were outside that history. [Initial PRs](initial-prs.tsv) lists the exact heads and hosted runs of all 38 open PRs, including 21 drafts. [Other histories](unmerged-branches.tsv) covers all 83 non-ancestor heads, including those PRs. Ahead and behind counts use initial default. Path counts cover each source change since its merge base. The two difference columns count these paths that differ from initial default and from #181, respectively. Several old integrations have multiple merge bases. Counts are diagnostic and do not establish unique functionality or completion.
+
+## Merge order and verification
+
+1. [#181](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/181) combines the independently reviewed heads of #177, #147 including #145, #172, #170, #174, #164 and #165. The head is `2e437b7a223f1e9c9e40e7247a7425918408a30a`, tree `bc575458b6e4766e80991d93d13ff10437de3b8f`. Check [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52337790963) and [Windows recovery](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52337791146). The test merge on #179 had this same tree. The two append conflicts affected only the roadmap. All existing rows were retained and WU-P09-490, WU-P01-873 and WU-P05-724 were appended once each. The registry retains every previous entry. No SQL changed. Regenerated OpenAPI and TypeScript files matched exactly.
+2. [#182](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/182) tests #162 after #147 on the full #181 tree. The head is `bcbb0cd14653d285bc5bdca7341deeb910c2e375`, tree `9e83d75211d2795281c422713dae6dda65916ff2`. [Stacked CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52338390081) includes five additional changed paths relative to #181. After #181 lands, ensure #182 targets actual default and its merge tree remains identical before considering the follow-up. Never merge into the #181 source branch.
+3. Before writing, confirm a single merger, fetch the live default, recheck exact PR heads, reviews, base and complete CI. If anything has moved, integrate and test again. Use GitHub's head-pinned merge commit, preserve source ancestry, confirm resulting SHA, tree, included heads and new checks. Skip already integrated work. No force pushes or direct patches to default. Do not set owner acceptance flags or publish, sign, package or install a release.
+
+Local checks on #181 passed 171 sidecar tests, 93 desktop and four shared tests. One desktop test initially timed out under load and the complete focused rerun passed with unchanged limits. The cloud Electron dependency download failed locally. Hosted Electron smoke passed on both trees. The #182 interview and catalogue suites passed 22/22 locally. These tests do not establish live provider behaviour. Hindi Mains feedback remains advisory.
+
+## Held work
+
+See the initial inventory for individual reasons. #180 stays on hold until one integrated UI, backend and API tree resolves stale score and pins, quote placement, native PDF CSP, reopening and index freshness. The UI checkpoint 3db69e83 and backend 7bdce20f are separate. The small English OCR benchmark establishes neither Hindi nor full-paper app performance.
+
+NCERT 64eb6ce5 includes 1851cb27 and remains a source preview, with reader-view.tsx and both generated API files conflicting on the initial base. Forecast be79e72e includes 11154139 plus two bridge files. Require authority, backtesting, UI verification and integrated CI before use. FSRS 9ad0db06 and semantic ba80c208 lack hosted checks on these heads. Keep all source data and indexes private. SQL 0040 and 0041 already belong to the quote bank and Telegram library. Default has 0048_pyq_full_exam and reaches 0053_subject_books. Do not replay #66 or replace historical migrations.
+
+Zoom d20f2a55, Hindi syllabus 0778e617 and interview ceeaa121 already match the original default byte-for-byte. Foundations 45325720 and Topper Method 39a4638e are covered by #147 with the registry union. Legacy browser work was followed by #142, YouTube by #179 and older Topper copies by the clean integration 4c2644ee. Old successful runs on superseded branches are not current approval.
+
+## State at checkpoint
+
+At 16:58 UTC the default remained 9a14add9. Both hosted Electron jobs and #181 Windows recovery had passed. Linux and Windows full verification were still running. Read current PR state before continuing.
