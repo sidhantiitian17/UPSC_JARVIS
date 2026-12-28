@@ -142,3 +142,7 @@ Feature: Recall gate question generation
     Then it holds questions made from that page
     And long sentences may be asked about in separate parts, never twice in the same words
     And fewer than 10 questions are practice only, as for any short reading
+
+  Scenario: Article exceptions do not leak into unrelated words
+    Then a horse and a house keep their h sound
+    And an onerous task differs from a one-time task

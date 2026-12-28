@@ -192,3 +192,12 @@ def test_a_very_long_reading_is_quick_and_asked_about_from_start_to_end():
     assert len(made) == 30
     places = [q["source_chunk_id"] for q in made]
     assert places == sorted(places) and places[0] < 15 and places[-1] >= 285
+
+
+def test_article_exceptions_respect_pronounced_prefixes():
+    from jarvis.gate.recall import _takes_an
+
+    for word in ("horse", "horseshoe", "house", "one-time", "once", "union", "European", "utensil"):
+        assert not _takes_an(word), word
+    for word in ("onerous", "honest", "hour", "heir", "umbrella", "unidentified", "unimportant"):
+        assert _takes_an(word), word

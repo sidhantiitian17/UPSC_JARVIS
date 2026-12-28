@@ -28,9 +28,9 @@ Unit = tuple[int, str]
 # "a"/"an" follows the sound, not the letter: a university, a union, a European,
 # a one-time rule, but an hour, an heir, an honest answer. A wrong option that
 # cannot follow the printed article would give the answer away.
-_AN_SOUND = re.compile(r"(?:hour|honou?r|heir|honest|homage|hors)")
+_AN_SOUND = re.compile(r"(?:hour|honou?r|heir|honest)")
 _A_SOUND = re.compile(
-    r"(?:eu|one|once|ouija|use|usu|uti|ute|utop|ubiq|"
+    r"(?:eu|one\b|once\b|ouija|use|usu|uti|ute|utop|ubiq|"
     r"uni(?:vers|on|t|form|que|later|corn|cycle|ty|val|sex|son|direction|dimensional|polar))"
 )
 
@@ -41,7 +41,7 @@ def _takes_an(text: str) -> bool:
         return True
     if _A_SOUND.match(word):
         return False
-    return word[:1] in "aeiou"
+    return bool(word) and word[0] in "aeiou"
 
 
 def _units(chunks: list[dict]) -> list[Unit]:
