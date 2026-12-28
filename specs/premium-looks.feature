@@ -25,6 +25,10 @@ Feature: Three looks for the whole app
     Then the app opens in Graphite with the same font and text size
     And "undo" still brings the owner's own colours back
 
+  Scenario: The look words are checked in both languages
+    Then the "Look of the app" words are in the central English/Hindi catalogue check
+    And every English line has a Hindi line with the same placeholders
+
   Scenario: Text stays readable
     Then text, links and status colours reach 4.5 to 1 on every surface of every look
 

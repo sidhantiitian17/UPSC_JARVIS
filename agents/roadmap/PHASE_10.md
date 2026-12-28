@@ -79,6 +79,13 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 
 - [Installed app checks](../../docs/packaged-sidecar.md) passed on the build VM; no upgrade, clean offline device or real chooser proof. One unsigned build deleted; distribution hold unchanged.
 
+### WU-P10-006z — Look catalogue in the Hindi parity check (ready-for-review)
+
+- The "Look of the app" words already had English and Hindi lines and were shown through the locale, but the
+  catalogue was not in the central registry, so the EN/HI parity suite never checked it. It is registered now,
+  with a regression test that failed before and passes after. No words changed. Verify with
+  `vitest run src/renderer/src/i18n/catalogue.test.ts` in apps/desktop. Open: native Windows look at the card.
+
 ### WU-P10-009 — Frozen Telegram and audio imports (ready-for-review)
 
 - Staging runs the frozen executable with `--check-packaged-imports` before manifest generation. Linux freeze failed without the extras and imported both classes with them. No login, transcription or installer acceptance implied.

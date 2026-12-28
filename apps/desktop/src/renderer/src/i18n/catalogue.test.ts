@@ -47,6 +47,11 @@ describe('i18n catalogue parity', () => {
     }
   })
 
+  it('registers the look catalogue so its EN/HI parity is checked', () => {
+    expect(SCREEN_CATALOGUES['look']).toBeDefined()
+    assertParity('look', SCREEN_CATALOGUES['look'].en, SCREEN_CATALOGUES['look'].hi)
+  })
+
   it('falls back to English for unknown locales and translates known keys', () => {
     expect(readLocale('hi')).toBe('hi')
     expect(readLocale('en')).toBe('en')
