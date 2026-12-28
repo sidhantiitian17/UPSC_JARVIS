@@ -15,3 +15,10 @@ Status: draft source-only; review required. Do not describe as a deployed featur
 - Added lazy `pyq.bottom.95.forecast-preview.tsx` slot with explicit open/close, all 11 paper scopes and next exam-year label. No shared route, screen, profile, or registry changed. Native runtime remains unverified.
 - Exact full-app schema export attempted but failed on missing `sqlite_vec`; existing `vitest` unavailable (locked frontend dependencies not installed). Do not claim generated API parity or passing renderer tests. Merge owner must run the existing `gen:api` and native tests after locked dependencies are available. Isolated route OpenAPI contract and dependency-free transport boundary tests are checked separately.
 - Current default inspected read-only at `9a14add94ee0ff4b8602d7c5292bbd18eaebafeb`: new slot path absent, route glob still discovers slots, gate privacy fields retained. This is a conflict check, not a successful rebase or full-app test.
+
+### Review bridge coverage preservation (ready for review)
+Source-bound, review-only question status is retained independently of the
+candidate edges and preview manifest. Counts distinguish searched hits,
+searched no-native-hit, and query-unprocessed slots. No forecast or negative
+labels are produced. Real historical evaluation remains withheld pending
+independently reviewed labels and dated archives.

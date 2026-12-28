@@ -92,3 +92,25 @@ class ReviewBridgeTests(unittest.TestCase):
         data["questions"][1]["question"] = 1
         with self.assertRaises(ValueError):
             bridge(data, q, p)
+
+    def test_preserves_complete_question_status_without_labels(self):
+        data, q, p = fixture()
+        data["questions"][2]["status"] = "question_query_unprocessed"
+        result = bridge(data, q, p)
+        self.assertEqual(len(result.question_statuses), 100)
+        states = dict(result.question_statuses)
+        self.assertEqual(len(states), 100)
+        self.assertEqual(result.coverage_counts, (100, 99, 2, 97, 1))
+        self.assertEqual({edge[0] for edge in result.candidate_edges},
+                         {loc for loc, status in states.items() if status == "uncertain_candidates"})
+        self.assertEqual(set(states), {i.id for i in preview_receipts(
+                         result.manifest, EPOCH, SCOPE, CUTOFF).items if i.kind == "pyq"})
+        self.assertFalse(result.forecast_eligible)
+        self.assertTrue(all(not i.microthemes for i in preview_receipts(
+                        result.manifest, EPOCH, SCOPE, CUTOFF).items))
+
+    def test_unprocessed_with_candidate_is_rejected(self):
+        data, q, p = fixture()
+        data["questions"][0]["status"] = "question_query_unprocessed"
+        with self.assertRaises(ValueError):
+            bridge(data, q, p)

@@ -25,3 +25,10 @@ Feature: Read-only UPSC forecast and practice paper preview
     Given injected preview data for Hindi or English
     Then authored interface copy uses the selected language
     And the panel neither writes study data nor starts a network or model request
+
+  Scenario: Review-only NCERT bridge preserves question coverage states
+    Given a source-bound complete 100-slot lexical review receipt
+    When the receipt is projected into the review-only bridge
+    Then every exact question locator retains its distinct review status
+    And unprocessed slots do not count as searched no-hits
+    And no candidate or no-hit creates a verified label

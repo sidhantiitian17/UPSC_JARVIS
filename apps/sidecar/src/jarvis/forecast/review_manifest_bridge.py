@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from typing import Literal, Mapping
+from typing import Literal, Mapping, NamedTuple
 
 from .contracts import check_id
 
@@ -64,6 +64,18 @@ class ParagraphPin:
     anchor_sha256: str
 
 
+ReviewStatus = Literal["question_query_unprocessed", "no_candidate_in_native_search", "uncertain_candidates"]
+
+
+class ReviewCoverage(NamedTuple):
+    """Counts within one source-bound edition/year receipt, not accuracy."""
+    expected_questions: int
+    searched: int
+    with_candidates: int
+    no_native_hit: int
+    query_unprocessed: int
+
+
 @dataclass(frozen=True, slots=True)
 class ReviewBridge:
     manifest: bytes
@@ -72,7 +84,18 @@ class ReviewBridge:
     book_index_sha256: str
     # (question locator, paragraph locator, raw receipt rank) references, never labels.
     candidate_edges: tuple[tuple[str, str, int], ...]
+    # Complete question-level metadata projection, outside the receipt manifest.
+    # It is review-only even when all slots were searched.
+    question_statuses: tuple[tuple[str, ReviewStatus], ...]
     forecast_eligible: Literal[False] = False
+
+    @property
+    def coverage_counts(self) -> ReviewCoverage:
+        statuses = tuple(status for _, status in self.question_statuses)
+        hits = statuses.count("uncertain_candidates")
+        no_hit = statuses.count("no_candidate_in_native_search")
+        return ReviewCoverage(len(statuses), hits + no_hit, hits, no_hit,
+                              statuses.count("question_query_unprocessed"))
 
 
 def anchor_metadata_sha256(anchor: dict) -> str:
@@ -117,6 +140,7 @@ def review_bridge(
             raise ValueError("incomplete review roster")
         items: dict[str, dict] = {}
         edges = []
+        question_statuses = []
         seen = set()
         for row in rows:
             number = row["question"]
@@ -152,6 +176,7 @@ def review_bridge(
                 or ("footer-artifact-flagged" in row["slot_status"] and bool(matches))
             ):
                 raise ValueError("inconsistent review candidate state")
+            question_statuses.append((qloc, status))
             used = set()
             for rank, match in enumerate(matches, 1):
                 if (
@@ -181,4 +206,5 @@ def review_bridge(
     except (KeyError, TypeError, AttributeError, RecursionError) as exc:
         raise ValueError("invalid review receipt") from exc
     manifest = _json({"schema": 1, "scope": "prelims:gs1", "items": [items[k] for k in sorted(items)]})
-    return ReviewBridge(manifest, receipt_sha, qindex, bindex, tuple(sorted(edges)))
+    return ReviewBridge(manifest, receipt_sha, qindex, bindex, tuple(sorted(edges)),
+                        tuple(sorted(question_statuses)))
