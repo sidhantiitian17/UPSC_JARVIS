@@ -92,12 +92,24 @@ class NcertRecoveryPageOut(BaseModel):
     truncated: bool
 
 
+class NcertCheckedSpan(BaseModel):
+    document_id: int
+    book_sha256: str
+    page: int
+    char_start: int
+    char_end: int
+    quote: str
+    members: list[ComparedPassage] = Field(min_length=2, max_length=3)
+    span_digest: str
+
+
 class NcertReceiptOut(BaseModel):
     classification: Literal["uncertain_candidate"]
     app_question_revision: str
     receipt_question_version: str
     passage: ComparedPassage
     selected_quote: str
+    checked_span: NcertCheckedSpan | None = None
 
 
 def build_router(state: AppState) -> APIRouter:

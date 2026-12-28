@@ -11,7 +11,11 @@ import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { useLocale } from '../i18n/locale-context'
 import { screenText, type ScreenCatalogue } from '../i18n/screens/types'
-import type { CheckedPassage } from '../reader/checked-source'
+import {
+  assertNcertSpan,
+  type CheckedPassage,
+  type NcertCheckedSpan
+} from '../reader/checked-source'
 
 const en = {
   title: 'NCERT • PYQ paragraph suggestions',
@@ -241,6 +245,7 @@ function ActivePanel(): React.JSX.Element {
         passage: CheckedPassage
         selected_quote: string
         app_question_revision: string
+        checked_span?: NcertCheckedSpan | null
       }>('POST', '/ncert-tags/receipt-preview', request)
       const p = result.passage
       if (
@@ -251,10 +256,11 @@ function ActivePanel(): React.JSX.Element {
         !id.test(p.source_digest) ||
         !id.test(result.app_question_revision) ||
         typeof result.selected_quote !== 'string' ||
-        !result.selected_quote.trim() ||
-        !p.quote.includes(result.selected_quote)
+        !result.selected_quote.trim()
       )
         throw new Error('Receipt changed')
+      if (result.checked_span) assertNcertSpan(result.checked_span, p, result.selected_quote)
+      else if (!p.quote.includes(result.selected_quote)) throw new Error('Receipt changed')
       if (live())
         requestReader({
           documentId: doc,
@@ -265,7 +271,8 @@ function ActivePanel(): React.JSX.Element {
               request: { ...request, expected_app_revision: result.app_question_revision },
               selected_quote: result.selected_quote,
               privacy_revision: privacyRevision,
-              app_question_revision: result.app_question_revision
+              app_question_revision: result.app_question_revision,
+              ...(result.checked_span ? { checked_span: result.checked_span } : {})
             }
           }
         })

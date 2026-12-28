@@ -20014,11 +20014,74 @@
         "title": "MostMissed",
         "type": "object"
       },
+      "NcertCheckedSpan": {
+        "properties": {
+          "book_sha256": {
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "char_end": {
+            "title": "Char End",
+            "type": "integer"
+          },
+          "char_start": {
+            "title": "Char Start",
+            "type": "integer"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedPassage"
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "title": "Members",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "span_digest": {
+            "title": "Span Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "book_sha256",
+          "page",
+          "char_start",
+          "char_end",
+          "quote",
+          "members",
+          "span_digest"
+        ],
+        "title": "NcertCheckedSpan",
+        "type": "object"
+      },
       "NcertReceiptOut": {
         "properties": {
           "app_question_revision": {
             "title": "App Question Revision",
             "type": "string"
+          },
+          "checked_span": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NcertCheckedSpan"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "classification": {
             "const": "uncertain_candidate",

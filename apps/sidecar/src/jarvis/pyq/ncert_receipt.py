@@ -16,6 +16,8 @@ from jarvis.pyq.ncert_question_source import checked_question
 
 Hash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Positive = Annotated[int, Field(ge=1, le=100_000)]
+MAX_SPAN_CHARS = 1800
+MAX_SPAN_MEMBERS = 3
 
 
 class ReceiptIn(BaseModel):
@@ -55,7 +57,7 @@ def unique_exact_span(text: str, target_sha: str) -> tuple[int, int] | None:
         for j in range(i, len(tokens)):
             part = parts[j] if j == i else " " + parts[j]
             size += len(part)
-            if size > extract.MAX_CHUNK_CHARS:
+            if size > MAX_SPAN_CHARS:
                 break
             attempts += 1
             if attempts > 200_000:
@@ -64,6 +66,8 @@ def unique_exact_span(text: str, target_sha: str) -> tuple[int, int] | None:
             if state.hexdigest() != target_sha:
                 continue
             bounds = (token.start(), tokens[j].end())
+            if bounds[1] - bounds[0] > MAX_SPAN_CHARS:
+                return None
             if hashlib.sha256(_clean(text[bounds[0]:bounds[1]]).encode()).hexdigest() != target_sha:
                 return None
             if found is not None:
@@ -74,6 +78,42 @@ def unique_exact_span(text: str, target_sha: str) -> tuple[int, int] | None:
 
 def _reject() -> None:
     raise annotations.AnnotationConflict("Receipt or local source changed or cannot be proved.")
+
+
+def exact_cover(page_text: str, bounds: tuple[int, int], candidates: list[dict]) -> list[dict]:
+    """Actual indexed members, ordered and covering every non-whitespace character.
+
+    Never create, extend, or join a synthetic chunk. All member text must
+    still be the exact slice on the already SHA-proved local page.
+    """
+    start, end = bounds
+    if not 0 <= start < end <= len(page_text) or end - start > MAX_SPAN_CHARS:
+        _reject()
+    rows = sorted(
+        (r for r in candidates if r["char_start"] < end and r["char_end"] > start),
+        key=lambda r: (r["char_start"], r["char_end"], r["id"]),
+    )
+    if not 1 <= len(rows) <= MAX_SPAN_MEMBERS:
+        _reject()
+    cursor = start
+    previous = None
+    for row in rows:
+        lo, hi = row["char_start"], row["char_end"]
+        if (
+            not 0 <= lo < hi <= len(page_text)
+            or not 0 < len(row["text"]) <= annotations.MAX_PASSAGE
+            or page_text[lo:hi] != row["text"]
+            or (previous is not None and (
+                lo < previous["char_end"] or row["ordinal"] != previous["ordinal"] + 1
+            ))
+            or (lo > cursor and page_text[cursor:lo].strip())
+        ):
+            _reject()
+        cursor = min(end, hi)
+        previous = row
+    if rows[0]["char_start"] > start or cursor < end:
+        _reject()
+    return rows
 
 
 def preview(conn: sqlite3.Connection, receipt: ReceiptIn) -> dict:
@@ -123,20 +163,34 @@ def preview(conn: sqlite3.Connection, receipt: ReceiptIn) -> dict:
     if bounds is None:
         _reject()
     start, end = bounds
-    match = [
-        row for row in candidates
-        if row["char_start"] <= start < end <= row["char_end"]
-        and page_text[row["char_start"]:row["char_end"]] == row["text"]
-    ]
-    if len(match) != 1:
+    match = exact_cover(page_text, bounds, candidates)
+    # Each member was checked against the same exact local source bytes.
+    # A member remains an existing genuine chunk, never a synthetic chunk.
+    members = [annotations.preview(conn, receipt.document_id, row["id"]) for row in match]
+    if any(p != annotations.indexed_identity(row) for p, row in zip(members, match, strict=True)):
         _reject()
-    passage = annotations.preview(conn, receipt.document_id, match[0]["id"])
-    if passage["book_sha256"] != receipt.pdf_sha256 or passage["page"] != receipt.page:
+    if any(p["book_sha256"] != receipt.pdf_sha256 or p["page"] != receipt.page for p in members):
         _reject()
+    quote = page_text[start:end]
+    if not _clean(quote).strip():
+        _reject()
+    span = None
+    if len(members) > 1:
+        identity = {
+            "document_id": receipt.document_id,
+            "book_sha256": receipt.pdf_sha256,
+            "page": receipt.page,
+            "char_start": start,
+            "char_end": end,
+            "quote": quote,
+            "members": members,
+        }
+        span = {**identity, "span_digest": ncert_tags.digest(identity)}
     return {
         "classification": "uncertain_candidate",
         "app_question_revision": revision,
         "receipt_question_version": receipt.question_version_id,
-        "passage": passage,
-        "selected_quote": page_text[start:end],
+        "passage": members[0],
+        "selected_quote": quote,
+        "checked_span": span,
     }

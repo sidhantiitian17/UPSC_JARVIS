@@ -94,3 +94,69 @@ class TestReceipt(unittest.TestCase):
         with self.assertRaises(annotations.AnnotationConflict):
             ncert_receipt.preview(c,ncert_receipt.ReceiptIn(**body))
     c.close()
+
+ def test_bounded_multi_chunk_preview_checks_real_spans_not_concatenated_chunks(self):
+    with tempfile.TemporaryDirectory() as root:
+        c=sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
+        self.addCleanup(c.close)
+        c.row_factory=sqlite3.Row
+        c.executescript("""create table setting(key text primary key,value_json text);
+        create table document(id integer primary key,sha256 text,path text,kind text,scanned int);
+        create table chunk(id integer primary key,document_id int,page int,ordinal int,text text,char_start int,char_end int);
+        create table pyq(id text primary key,phase text,year int,paper text,number int,status text,stem text);
+        create table platform_report(kind text,target text);""")
+        pdf=Path(root)/"fixture-multi.pdf"
+        pdf.write_bytes(make_pdf(["Before the invented fox crosses a quiet orchard after dawn."]))
+        raw=extract_pages(pdf.read_bytes())[0]
+        docsha=hashlib.sha256(pdf.read_bytes()).hexdigest()
+        c.execute("insert into document values(1,?,?,'pdf',0)",(docsha,str(pdf)))
+        pieces=[(0,raw.index(" crosses")), (raw.index("crosses"),raw.index(" orchard")), (raw.index("orchard"),len(raw))]
+        for i,(start,end) in enumerate(pieces):
+            c.execute("insert into chunk values(?,1,1,?,?,?,?)",(i+1,i,raw[start:end],start,end))
+        c.execute("insert into pyq values('local','prelims',2020,'gs-paper-1',4,'parsed','Which animal?')")
+        q={"stem":"Which animal?","options":dict(zip("abcd",["Fox","Bird","Cat","Dog"])),
+           "proof":"owner-compared-local","paper_sha256":"a"*64,"page":2}
+        ext="UPSC-CSE-PRELIMS-2020-GS1-EN-004";origin="invented";textsha="b"*64
+        body={"document_id":1,"question_id":"local","external_question_id":ext,"version_origin":origin,
+              "question_text_sha256":textsha,"question_version_id":ncert_tags.digest([ext,origin,textsha]),
+              "query_sha256":ncert_tags.digest([q["stem"],list(q["options"].values())]),"paper_sha256":"a"*64,
+              "question_page":2,"pdf_sha256":docsha,"page":1,"paragraph_text_sha256":sha("fox crosses a quiet orchard")}
+        with patch("jarvis.pyq.ncert_receipt.checked_question",return_value=q):
+            before=c.total_changes
+            result=ncert_receipt.preview(c,ncert_receipt.ReceiptIn(**body))
+            self.assertEqual(result["selected_quote"],"fox crosses a quiet orchard")
+            span=result["checked_span"]
+            self.assertEqual([m["chunk_id"] for m in span["members"]],[1,2,3])
+            self.assertEqual(raw[span["char_start"]:span["char_end"]],span["quote"])
+            self.assertEqual(span["quote"],result["selected_quote"])
+            self.assertEqual(c.total_changes,before)
+            app=FastAPI()
+            app.include_router(build_router(SimpleNamespace(conn=c,lock=RLock())))
+            with patch("jarvis.routers.ext.ncert_tags.awaiting_gate_session_id",return_value=None):
+                with TestClient(app) as client:
+                    response=client.post("/ncert-tags/receipt-preview",json=body)
+                    self.assertEqual(response.status_code,200)
+                    self.assertEqual(response.json()["checked_span"],span)
+            c.execute("delete from chunk where id=2")
+            with self.assertRaises(annotations.AnnotationConflict):
+                ncert_receipt.preview(c,ncert_receipt.ReceiptIn(**body))
+            self.assertEqual(ncert_tags.count(c),0)
+            self.assertEqual(c.execute("select status from pyq").fetchone()[0],"parsed")
+
+ def test_exact_cover_rejects_overlap_gaps_ordinals_four_members_and_overlong(self):
+    text="one two three four"
+    def row(i,start,end):
+        return {"id":i+1,"ordinal":i,"char_start":start,"char_end":end,"text":text[start:end]}
+    ok=[row(0,0,7),row(1,8,18)]
+    self.assertEqual(ncert_receipt.exact_cover(text,(0,18),ok),ok)
+    for bad in (
+        [row(0,0,10),row(1,8,18)],
+        [row(0,0,3),row(1,8,18)],
+        [row(0,0,7),row(2,8,18)],
+        [row(0,0,3),row(1,4,7),row(2,8,13),row(3,14,18)],
+        [ok[0],{**ok[1],"text":"stale"}],
+    ):
+        with self.assertRaises(annotations.AnnotationConflict):
+            ncert_receipt.exact_cover(text,(0,18),bad)
+    long="x"*1801
+    self.assertIsNone(ncert_receipt.unique_exact_span(long,sha(long)))

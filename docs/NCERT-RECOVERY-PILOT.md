@@ -61,10 +61,28 @@ prove every character of the external, raw OCR transcription.
 The local chapter PDF SHA and page are verified against freshly read local
 bytes. A bounded exact token-span search uses the normalized paragraph text SHA
 only, with no external text or geometry. The matching page span must be unique
-and wholly inside one exact current indexed chunk. Reader re-proves both the
+and wholly covered by one to three exact current indexed chunks. Reader re-proves both the
 receipt and app revision on opening, measures the selected text rather than the
 whole chunk, and refuses unmeasurable/ambiguous text-layer geometry.
-Cross-chunk, noncontiguous, stale, unsupported, scanned-uncompared or ambiguous
+Unbounded, noncontiguous, stale, unsupported, scanned-uncompared or ambiguous
 sources fail closed; the source span remains a tentative relevance candidate.
 No local tag or verified status is written, and no model or network is used.
 This does not mount automatic page-margin tags or solve the corpus/OCR proof gap.
+
+### Bounded exact multi-chunk spans
+
+The metadata-only preview supports a unique normalized word-bound hash match
+within a native local chapter page, up to 1,800 raw and normalized characters.
+If the exact span crosses two or three actual indexed chunks, every member
+must match its original local page text and source PDF bytes exactly, in
+consecutive ordinal order, with only whitespace between members. Overlap,
+missing content, duplicate matches, more than three chunks, or a budget
+exhaustion refuse rather than guess. The existing first passage remains a
+real indexed chunk, not a synthetic merged chunk. A separate checked span
+contains the local exact quote, page offsets, every member's checked passage,
+and a digest binding them. Reader rechecks the receipt and all span/member
+proofs at opening, and measures the exact raw span in its own PDF text layer.
+Missing or ambiguous local geometry yields no highlight. Existing one-chunk
+passages and source semantics stay unchanged; no tag, score or reviewed
+status is written. Reader position/time retain their normal behavior.
+A local compatibility diagnostic is not semantic accuracy or native visual QA.

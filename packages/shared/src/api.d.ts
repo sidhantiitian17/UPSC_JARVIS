@@ -16453,10 +16453,30 @@ export interface components {
              */
             steps: number[];
         };
+        /** NcertCheckedSpan */
+        NcertCheckedSpan: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Char End */
+            char_end: number;
+            /** Char Start */
+            char_start: number;
+            /** Document Id */
+            document_id: number;
+            /** Members */
+            members: components["schemas"]["ComparedPassage"][];
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            /** Span Digest */
+            span_digest: string;
+        };
         /** NcertReceiptOut */
         NcertReceiptOut: {
             /** App Question Revision */
             app_question_revision: string;
+            checked_span?: components["schemas"]["NcertCheckedSpan"] | null;
             /**
              * Classification
              * @constant

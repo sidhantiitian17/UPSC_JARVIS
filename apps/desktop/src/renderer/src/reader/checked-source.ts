@@ -23,8 +23,119 @@ export type CheckedPassage = {
     selected_quote: string
     privacy_revision: number
     app_question_revision: string
+    checked_span?: NcertCheckedSpan | null
   }
   syllabus_reference?: { node_id: string; node_revision: string; mapping_revision: string }
+}
+
+/** Multi-chunk spans prove existing members and the actual selected local span,
+ * never a synthetic chunk identity. The first member is only a compatibility anchor. */
+export type NcertCheckedSpan = {
+  document_id: number
+  book_sha256: string
+  page: number
+  char_start: number
+  char_end: number
+  quote: string
+  members: CheckedPassage[]
+  span_digest: string
+}
+
+const sha = /^[a-f0-9]{64}$/
+export function assertNcertSpan(
+  span: NcertCheckedSpan,
+  anchor: CheckedPassage,
+  selectedQuote: string
+): void {
+  if (
+    !span ||
+    !sha.test(span.span_digest) ||
+    span.document_id !== anchor.document_id ||
+    span.book_sha256 !== anchor.book_sha256 ||
+    span.page !== anchor.page ||
+    !Number.isInteger(span.char_start) ||
+    !Number.isInteger(span.char_end) ||
+    span.char_start < 0 ||
+    span.char_end <= span.char_start ||
+    typeof span.quote !== 'string' ||
+    span.quote !== selectedQuote ||
+    !span.quote.trim() ||
+    Array.from(span.quote).length !== span.char_end - span.char_start ||
+    span.char_end - span.char_start > 1800 ||
+    !Array.isArray(span.members) ||
+    span.members.length < 2 ||
+    span.members.length > 3
+  )
+    throw new Error('The exact NCERT span changed.')
+  assertSamePassage(anchor, span.members[0])
+  const ids = new Set<number>()
+  let previous: CheckedPassage | undefined
+  let cursor = span.char_start
+  const spanChars = Array.from(span.quote)
+  for (const m of span.members) {
+    if (
+      !Number.isInteger(m.chunk_id) ||
+      ids.has(m.chunk_id) ||
+      !sha.test(m.source_digest) ||
+      m.document_id !== span.document_id ||
+      m.book_sha256 !== span.book_sha256 ||
+      m.page !== span.page ||
+      !Number.isInteger(m.ordinal) ||
+      !Number.isInteger(m.char_start) ||
+      !Number.isInteger(m.char_end) ||
+      m.char_start < 0 ||
+      m.char_end <= m.char_start ||
+      m.char_start >= span.char_end ||
+      m.char_end <= span.char_start ||
+      typeof m.quote !== 'string' ||
+      Array.from(m.quote).length !== m.char_end - m.char_start ||
+      (previous && (m.ordinal !== previous.ordinal + 1 || m.char_start < previous.char_end))
+    )
+      throw new Error('The exact NCERT span changed.')
+    const lo = Math.max(m.char_start, span.char_start)
+    const hi = Math.min(m.char_end, span.char_end)
+    if (
+      (lo > cursor &&
+        spanChars
+          .slice(cursor - span.char_start, lo - span.char_start)
+          .join('')
+          .trim()) ||
+      Array.from(m.quote)
+        .slice(lo - m.char_start, hi - m.char_start)
+        .join('') !== spanChars.slice(lo - span.char_start, hi - span.char_start).join('')
+    )
+      throw new Error('The exact NCERT span changed.')
+    cursor = hi
+    ids.add(m.chunk_id)
+    previous = m
+  }
+  if (
+    span.members[0].char_start > span.char_start ||
+    span.members[span.members.length - 1].char_end < span.char_end
+  )
+    throw new Error('The exact NCERT span changed.')
+}
+
+function assertSameNcertSpan(expected: NcertCheckedSpan, current: NcertCheckedSpan): void {
+  const fields = [
+    'document_id',
+    'book_sha256',
+    'page',
+    'char_start',
+    'char_end',
+    'quote',
+    'span_digest'
+  ] as const
+  if (
+    fields.some((field) => current[field] !== expected[field]) ||
+    expected.members.length !== current.members.length
+  )
+    throw new Error('The exact NCERT span changed.')
+  try {
+    expected.members.forEach((member, index) => assertSamePassage(member, current.members[index]))
+  } catch {
+    throw new Error('The exact NCERT span changed.')
+  }
 }
 
 export async function recheckPassage(expected: CheckedPassage): Promise<CheckedPassage> {
@@ -35,6 +146,7 @@ export async function recheckPassage(expected: CheckedPassage): Promise<CheckedP
       passage: CheckedPassage
       selected_quote: string
       app_question_revision: string
+      checked_span?: NcertCheckedSpan | null
     }>('POST', '/ncert-tags/receipt-preview', ncert.request)
     if (
       result.classification !== 'uncertain_candidate' ||
@@ -44,6 +156,14 @@ export async function recheckPassage(expected: CheckedPassage): Promise<CheckedP
       throw new Error('The private receipt or local question changed.')
     }
     assertSamePassage(expected, result.passage)
+    const before = ncert.checked_span
+    const current = result.checked_span
+    if (before || current) {
+      if (!before || !current) throw new Error('The exact NCERT span changed.')
+      assertNcertSpan(before, expected, ncert.selected_quote)
+      assertNcertSpan(current, result.passage, result.selected_quote)
+      assertSameNcertSpan(before, current)
+    }
   }
   const ca = expected.ca_mains_reference
   if (ca) {

@@ -88,7 +88,9 @@ export function ReaderView({
   const scrolledCitation = useRef<string | null>(null)
   const askReference = initialCitation?.ask_reference
   const receiptReference = initialCitation?.ncert_receipt_reference
-  const receiptKey = receiptReference ? JSON.stringify(receiptReference.request) : ''
+  const receiptKey = receiptReference
+    ? JSON.stringify([receiptReference.request, receiptReference.checked_span?.span_digest ?? null])
+    : ''
   const [checkedReceiptKey, setCheckedReceiptKey] = useState<string | null>(null)
   const receiptVisible =
     !receiptReference ||
@@ -244,9 +246,11 @@ export function ReaderView({
     const selectedQuote =
       initialCitation.ncert_receipt_reference?.selected_quote ??
       initialCitation.ask_reference?.selected_quote
-    const rectangles =
-      (initialCitation.ask_reference || initialCitation.ncert_receipt_reference) &&
-      typeof selectedQuote !== 'string'
+    const checkedSpan = initialCitation.ncert_receipt_reference?.checked_span
+    const rectangles = checkedSpan
+      ? measuredCitationRects(text, stage, checkedSpan.quote)
+      : (initialCitation.ask_reference || initialCitation.ncert_receipt_reference) &&
+          typeof selectedQuote !== 'string'
         ? null
         : measuredCitationRects(text, stage, initialCitation.quote, selectedQuote ?? undefined)
     setCitationHighlight({ key: highlightKey, rectangles })
@@ -469,7 +473,7 @@ export function ReaderView({
 
       {canHighlight && initialCitation && (
         <section
-          aria-label="Verified selected source"
+          aria-label={receiptReference ? 'Tentative NCERT source' : 'Verified selected source'}
           className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
         >
           <h2 className="font-semibold">
@@ -493,8 +497,10 @@ export function ReaderView({
             </p>
           )}
           <p className="text-xs text-muted">
-            Page {initialCitation.page} · paragraph {initialCitation.ordinal + 1} · extracted
-            character range {initialCitation.char_start}–{initialCitation.char_end}
+            Page {initialCitation.page} ·{' '}
+            {receiptReference?.checked_span
+              ? `${receiptReference.checked_span.members.length} checked paragraphs · exact span range ${receiptReference.checked_span.char_start}–${receiptReference.checked_span.char_end}`
+              : `paragraph ${initialCitation.ordinal + 1} · ${receiptReference ? 'containing chunk' : 'extracted character'} range ${initialCitation.char_start}–${initialCitation.char_end}`}
           </p>
           <blockquote className="mt-2 whitespace-pre-wrap break-words">
             {receiptReference?.selected_quote ?? initialCitation.quote}
