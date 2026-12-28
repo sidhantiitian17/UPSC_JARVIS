@@ -2,6 +2,19 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Recovery queue · 22:25 UTC
+
+Default still points to 8d466c3c. The four PRs below are stacked for testing. All four live GitHub test merges matched the candidate trees at this checkpoint. Hosted checks are pending. Merge only into the freshly fetched default, in order, after reviewing each change and verifying the exact expected head and integrated test tree. Retarget the next draft to the actual default, never merge it into its stack parent. Keep the original #167 and #184 on hold.
+
+| Integration | Scope | Head | Tested tree candidate | Hosted checks |
+| --- | --- | --- | --- | --- |
+| [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) | #163, #166, #171, #173, #175, #176 and non-store cleanup from #167 | `fc737c008f683a4b5b83489fd48a42e81af1dcea` | `fbd060b156b1a0879eb30913c7241e918dc4c389` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52398407620) |
+| [#186](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/186) | Reconciled #157 and guarded chat shortcuts | `7e2c1bf01473d95e52ab60a0827166c0b63329dd` | `6c7033ffc24df2ec51214bf9dcd87b6bd6cf082a` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52398450845) |
+| [#187](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/187) | NCERT receipt and tentative local suggestions through 64eb6ce5 | `f9a6959eb030d4702810244189e90b2a80ca4709` | `d922ca30a9163aa8bd4d1483c9e7c94c2b26b101` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52398486857) |
+| [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) | Alternative to #167 raw store retention | `fe5799b8f3e1e0340f14e79db64cafd1064323a8` | `0ce59ba392a8b7a978e89c795dd82a39422a73e7` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52398505992) |
+
+The first #185 Ubuntu run found browser fullscreen cleanup failing. The repair at fc737c00 preserves an explicitly requested window session until Escape or unmount and leaves unrelated video sessions alone. All 17 browser and timer tests passed locally. The #186 source retained player actions and blocked retries after app effects, steps or attached messages. The #187 pilot accepts only ten metadata fields at the panel, rechecks local sources and requires separate confirmation for the suggestion ledger. A synthetic app test exercised the migrated database, backup exclusion and library clearing. Existing 564 paths and 1,053 schemas remain unchanged. The combined contract adds ten paths and 18 schemas, with no SQL or workflow changes. #188 refuses unreadable store writes without making a raw copy or claiming a successful deletion. The original remains for owner resolution. The original recovery behavior from #167 is excluded. No semantic accuracy, full corpus, real OCR, Windows visual flow or forecast validation is established. No owner acceptance was recorded.
+
 ## Recovery checkpoint · 22:15 UTC
 
 Default remains 8d466c3c. [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) is in [hosted CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52396799084) on head `76547079060778f6b540fdf4440a3e96526cd06a`, tree `ece1f3571bc13b44f1545640229a33ed6661a1d7`. It includes #163, #166, #171, #173, #175, #176 with regression repairs. Only the sidecar supervisor and login cleanup from #167 are included. Keep its raw credential retention change out. Local tests passed for 104 interview checks, 36 desktop lifecycle checks, 29 library renderer checks and 136 Python cases, plus two repeated restore tests. Regenerating OpenAPI and TypeScript produced no changes. No SQL changed. Check all three jobs and the exact test merge tree before merging. #157 is being reconciled separately. #184 remains held. The previous inventory below is historical.
