@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AbstainedView": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "sourceGap",
+              "notEvaluated",
+              "noEligibleThemes",
+              "insufficientHistory"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "const": "abstained",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "AbstainedView",
+        "type": "object"
+      },
       "AcceptWeekPlan": {
         "additionalProperties": false,
         "properties": {
@@ -2741,6 +2766,41 @@
         "title": "AutoOcrIn",
         "type": "object"
       },
+      "BacktestView": {
+        "properties": {
+          "folds": {
+            "items": {
+              "$ref": "#/components/schemas/FoldView"
+            },
+            "title": "Folds",
+            "type": "array"
+          },
+          "k": {
+            "title": "K",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedView"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "status": {
+            "const": "evaluated",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "k",
+          "folds",
+          "skipped"
+        ],
+        "title": "BacktestView",
+        "type": "object"
+      },
       "BackupExportIn": {
         "additionalProperties": false,
         "properties": {
@@ -4890,6 +4950,28 @@
         "title": "CandidateThemesOut",
         "type": "object"
       },
+      "CandidateView": {
+        "properties": {
+          "status": {
+            "const": "candidate",
+            "title": "Status",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicView"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "topics"
+        ],
+        "title": "CandidateView",
+        "type": "object"
+      },
       "CandidateYear": {
         "properties": {
           "duplicate_locator_rows": {
@@ -5683,6 +5765,50 @@
           "char_end"
         ],
         "title": "ChunkOut",
+        "type": "object"
+      },
+      "CitationView": {
+        "properties": {
+          "availableOn": {
+            "title": "Availableon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pyq",
+              "ncert",
+              "standardBook",
+              "currentAffairs"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          },
+          "sourceVersion": {
+            "title": "Sourceversion",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "locator",
+          "sourceVersion",
+          "availableOn"
+        ],
+        "title": "CitationView",
         "type": "object"
       },
       "ClearIntention": {
@@ -7202,6 +7328,24 @@
         "title": "CopyOut",
         "type": "object"
       },
+      "CountsView": {
+        "properties": {
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched",
+          "returned"
+        ],
+        "title": "CountsView",
+        "type": "object"
+      },
       "CoverNode": {
         "properties": {
           "covered": {
@@ -7360,6 +7504,53 @@
           "nodes"
         ],
         "title": "CoverOut",
+        "type": "object"
+      },
+      "CoverageView": {
+        "properties": {
+          "examined": {
+            "title": "Examined",
+            "type": "integer"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "kind": {
+            "enum": [
+              "pyq",
+              "ncert",
+              "standardBook",
+              "currentAffairs"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "audited",
+              "partial",
+              "unprocessed",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "examined",
+          "expected"
+        ],
+        "title": "CoverageView",
         "type": "object"
       },
       "CriterionRange": {
@@ -13364,6 +13555,36 @@
         "title": "FocusSummaryOut",
         "type": "object"
       },
+      "FoldView": {
+        "properties": {
+          "forecast": {
+            "$ref": "#/components/schemas/CountsView"
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/CountsView"
+          },
+          "recency": {
+            "$ref": "#/components/schemas/CountsView"
+          },
+          "referenceCount": {
+            "title": "Referencecount",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "referenceCount",
+          "forecast",
+          "frequency",
+          "recency"
+        ],
+        "title": "FoldView",
+        "type": "object"
+      },
       "Forecast": {
         "properties": {
           "assumed_exam_date": {
@@ -13395,6 +13616,73 @@
           "projected_verified_hours"
         ],
         "title": "Forecast",
+        "type": "object"
+      },
+      "ForecastPreviewOut": {
+        "properties": {
+          "backtest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BacktestView"
+              },
+              {
+                "$ref": "#/components/schemas/AbstainedView"
+              }
+            ],
+            "title": "Backtest"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageView"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "cutoff": {
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateView"
+              },
+              {
+                "$ref": "#/components/schemas/AbstainedView"
+              }
+            ],
+            "title": "Leads"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/PaperView"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeView"
+          },
+          "sourceTrust": {
+            "enum": [
+              "unavailable",
+              "synthetic_fixture",
+              "owner_reviewed_snapshot"
+            ],
+            "title": "Sourcetrust",
+            "type": "string"
+          },
+          "targetYear": {
+            "title": "Targetyear",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope",
+          "targetYear",
+          "cutoff",
+          "sourceTrust",
+          "coverage",
+          "leads",
+          "backtest"
+        ],
+        "title": "ForecastPreviewOut",
         "type": "object"
       },
       "ForgettingRiskSummary": {
@@ -24048,6 +24336,79 @@
         "title": "PaperSummary",
         "type": "object"
       },
+      "PaperView": {
+        "properties": {
+          "blueprint": {
+            "enum": [
+              "repositoryTemplate",
+              "fixture",
+              "unsupported"
+            ],
+            "title": "Blueprint",
+            "type": "string"
+          },
+          "durationMinutes": {
+            "title": "Durationminutes",
+            "type": "integer"
+          },
+          "groundingVerified": {
+            "const": false,
+            "title": "Groundingverified",
+            "type": "boolean"
+          },
+          "paperId": {
+            "title": "Paperid",
+            "type": "string"
+          },
+          "scoreable": {
+            "const": false,
+            "title": "Scoreable",
+            "type": "boolean"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionView"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "totalAttempts": {
+            "title": "Totalattempts",
+            "type": "integer"
+          },
+          "totalMarks": {
+            "title": "Totalmarks",
+            "type": "string"
+          },
+          "variety": {
+            "additionalProperties": {
+              "const": "notChecked",
+              "type": "string"
+            },
+            "propertyNames": {
+              "const": "status"
+            },
+            "title": "Variety",
+            "type": "object"
+          }
+        },
+        "required": [
+          "paperId",
+          "blueprint",
+          "sections",
+          "totalAttempts",
+          "totalMarks",
+          "variety",
+          "scoreable",
+          "groundingVerified"
+        ],
+        "title": "PaperView",
+        "type": "object"
+      },
       "ParagraphDiff": {
         "properties": {
           "mine": {
@@ -32425,6 +32786,28 @@
         "title": "ScheduleRequest",
         "type": "object"
       },
+      "ScopeView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "selectionRequired": {
+            "title": "Selectionrequired",
+            "type": "boolean"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "selectionRequired"
+        ],
+        "title": "ScopeView",
+        "type": "object"
+      },
       "Scorecard": {
         "additionalProperties": false,
         "properties": {
@@ -32594,6 +32977,62 @@
           "set"
         ],
         "title": "SecretOut",
+        "type": "object"
+      },
+      "SectionView": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "marksPerQuestion": {
+            "title": "Marksperquestion",
+            "type": "string"
+          },
+          "maxAttempt": {
+            "title": "Maxattempt",
+            "type": "integer"
+          },
+          "present": {
+            "title": "Present",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "wordLimit": {
+            "title": "Wordlimit",
+            "type": "integer"
+          },
+          "wordMin": {
+            "title": "Wordmin",
+            "type": "integer"
+          },
+          "wrongMarkFraction": {
+            "title": "Wrongmarkfraction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "present",
+          "attempt",
+          "maxAttempt",
+          "available",
+          "marksPerQuestion",
+          "wrongMarkFraction"
+        ],
+        "title": "SectionView",
         "type": "object"
       },
       "SectionalAggregateOut": {
@@ -34215,6 +34654,30 @@
           }
         },
         "title": "SkipIn",
+        "type": "object"
+      },
+      "SkippedView": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "sourceGap",
+              "notEvaluated",
+              "noEligibleThemes",
+              "insufficientHistory"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "reason"
+        ],
+        "title": "SkippedView",
         "type": "object"
       },
       "SleepOut": {
@@ -39166,6 +39629,46 @@
           "tagged_pct"
         ],
         "title": "TopicTrendsOut",
+        "type": "object"
+      },
+      "TopicView": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "enum": [
+                "recurrence",
+                "recentShift",
+                "currentAffairsLink",
+                "staticLink"
+              ],
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "signals",
+          "evidence"
+        ],
+        "title": "TopicView",
         "type": "object"
       },
       "TopperAnnotationOut": {
@@ -50202,6 +50705,71 @@
         "summary": "Get Summary",
         "tags": [
           "focus"
+        ]
+      }
+    },
+    "/forecast/preview": {
+      "get": {
+        "operationId": "preview_forecast_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "enum": [
+                "prelims_gs1",
+                "prelims_csat",
+                "mains_essay",
+                "mains_gs1",
+                "mains_gs2",
+                "mains_gs3",
+                "mains_gs4",
+                "mains_qualifying_english",
+                "mains_qualifying_language",
+                "mains_optional_i",
+                "mains_optional_ii"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_year",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}$",
+              "title": "Target Year",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "forecast-preview"
         ]
       }
     },
