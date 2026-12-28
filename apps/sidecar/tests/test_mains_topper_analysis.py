@@ -221,3 +221,29 @@ def test_topic_question_without_index_search_says_so(tmp_path):
         assert found.status_code in (200, 409)
         if found.status_code == 409:
             assert "question search" in found.json()["detail"].lower()
+
+
+def test_corpus_perspective_counts_add_up_and_gaps_are_named():
+    corpus = ta.corpus_perspective()
+    assert corpus.copies == 204 and corpus.years == "2013-2025"
+    assert sum(corpus.by_year.values()) == 204
+    assert sum(corpus.by_paper.values()) == 204
+    assert sum(corpus.optional_subjects.values()) == corpus.by_paper["Optional"] == 65
+    assert {"History", "Philosophy", "Public Administration"} <= set(corpus.optional_subjects)
+    gaps = " ".join(corpus.gaps)
+    assert "2010-2012" in gaps and "2019" in gaps and "qualifying" in gaps
+    assert "not UPSC evaluated" in corpus.note
+    assert "handwritten" in corpus.note  # patterns not claimed from scans
+
+
+def test_report_carries_corpus_focus_for_paper_and_optional():
+    report = ta.compare_answers(question=QUESTION, marks=15, mine=MINE, paper="GS2")
+    assert report.corpus.focus == "GS2" and report.corpus.focus_copies == 26
+    assert report.guidance[-1].step == "corpus"
+    assert "204 copies" in report.guidance[-1].change
+    optional = ta.corpus_perspective(optional_subject="History")
+    assert optional.focus_copies == 8
+    # Old stored reports without a corpus field still validate.
+    dumped = report.model_dump()
+    del dumped["corpus"]
+    assert ta.AnalysisReport.model_validate(dumped).corpus.copies == 204

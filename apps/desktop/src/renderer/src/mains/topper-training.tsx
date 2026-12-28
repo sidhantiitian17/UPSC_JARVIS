@@ -439,6 +439,27 @@ function ReportView({
           ))}
         </ol>
       </div>
+      {report.corpus && (
+        <div>
+          <h3 className="font-semibold">Corpus behind this training</h3>
+          <p>
+            {report.corpus.copies} topper copies, {report.corpus.years}, {report.corpus.toppers}{' '}
+            toppers — GS1 {report.corpus.by_paper.GS1}, GS2 {report.corpus.by_paper.GS2}, GS3{' '}
+            {report.corpus.by_paper.GS3}, GS4 {report.corpus.by_paper.GS4}, Essay{' '}
+            {report.corpus.by_paper.Essay}, Optional {report.corpus.by_paper.Optional} (
+            {Object.entries(report.corpus.optional_subjects)
+              .map(([subject, count]) => `${subject} ${count}`)
+              .join(', ')}
+            ).
+          </p>
+          <p className="text-muted">{report.corpus.note}</p>
+          <ul className="list-disc space-y-1 pl-5 text-muted">
+            {report.corpus.gaps.map((gap) => (
+              <li key={gap}>{gap}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <section
           aria-label={`${training.user_name}'s answer`}

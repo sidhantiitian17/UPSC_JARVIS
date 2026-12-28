@@ -43,6 +43,18 @@ Feature: Topper answer analysis and training (deterministic, no AI)
     And when no topper text is available, the basis is the marks and
       directive alone and the report says so
 
+  Scenario: Corpus perspective counted from the collected copies
+    Given the collected topper copies are counted in a manifest
+      (204 copies, 2013-2025, GS1-GS4, Essay and ten optional subjects)
+    When the analysis report is shown
+    Then it states that coverage by year, paper and optional subject
+    And it names the gaps plainly: no 2010-2012 copies, 2019 thin,
+      and no qualifying English/Hindi topper copy
+    And it says the copies are coaching test-series booklets, not UPSC
+      evaluated copies, and that their handwritten answers are not
+      machine-counted, so intro, structure and directive patterns are
+      counted only from answer text given to the engine
+
   Scenario: Review dots on my scanned copy
     Given my uploaded scan with OCR word boxes
     When the review is drawn on the scan

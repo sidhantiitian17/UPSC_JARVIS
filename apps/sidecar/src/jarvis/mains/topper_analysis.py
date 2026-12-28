@@ -299,6 +299,81 @@ class ReviewDot(BaseModel):
     page_height: int | None = None
 
 
+class CorpusPerspective(BaseModel):
+    """Coverage counted from the collected copies' manifest (2026-12-28).
+
+    Metadata only: the copies are scanned handwritten coaching test-series
+    booklets, so no intro/structure/directive pattern is claimed from them.
+    Those patterns are counted only from answer text given to the engine.
+    """
+
+    copies: int
+    toppers: int
+    years: str
+    by_year: dict[str, int]
+    by_paper: dict[str, int]
+    optional_subjects: dict[str, int]
+    median_booklet_pages: dict[str, int]
+    gaps: list[str]
+    note: str
+    focus: str | None = None
+    focus_copies: int | None = None
+
+
+# Counted from manifest-combined-204.csv (204 copies: the first 36 plus 168
+# added 2026-12-28). Coaching-hosted public test-series copies; UPSC does not
+# publish evaluated Mains copies.
+_CORPUS_BY_YEAR = {
+    "2013": 2, "2014": 3, "2015": 10, "2016": 10, "2017": 12, "2018": 13,
+    "2019": 7, "2020": 14, "2021": 10, "2022": 18, "2023": 38, "2024": 31,
+    "2025": 36,
+}  # fmt: skip
+_CORPUS_BY_PAPER = {"GS1": 23, "GS2": 26, "GS3": 27, "GS4": 27, "Essay": 31, "Optional": 65, "GS": 5}
+_CORPUS_OPTIONALS = {
+    "Public Administration": 11, "Mathematics": 10, "Sociology": 9, "PSIR": 9,
+    "History": 8, "Anthropology": 5, "Philosophy": 5, "Economics": 4,
+    "Geography": 3, "Medical Science": 1,
+}  # fmt: skip
+_CORPUS_GAPS = [
+    "No 2010-2012 topper copy was found free and public; coverage starts 2013.",
+    "2013-2014 and 2019 are thin (2, 3 and 7 copies); most indexed copies "
+    "from those years sit on a dead coaching CDN.",
+    "No qualifying English/Hindi (Paper A/B) topper copy was found anywhere.",
+    "No free public optional copy for Law, literature, Commerce, Psychology, "
+    "Agriculture or engineering optionals; Geography has only 3 copies.",
+    "Optional Paper I vs II is not labelled by most sources, so it is not guessed.",
+]
+
+
+def corpus_perspective(paper: str | None = None, optional_subject: str | None = None) -> CorpusPerspective:
+    focus, focus_copies = None, None
+    if optional_subject:
+        focus = f"Optional {optional_subject}"
+        focus_copies = _CORPUS_OPTIONALS.get(optional_subject, 0)
+    elif paper:
+        focus = paper
+        focus_copies = _CORPUS_BY_PAPER.get(paper, 0)
+    return CorpusPerspective(
+        copies=204,
+        toppers=107,
+        years="2013-2025",
+        by_year=dict(_CORPUS_BY_YEAR),
+        by_paper=dict(_CORPUS_BY_PAPER),
+        optional_subjects=dict(_CORPUS_OPTIONALS),
+        median_booklet_pages={"GS1": 54, "GS2": 54, "GS3": 54, "GS4": 59, "Essay": 30, "Optional": 51},
+        gaps=list(_CORPUS_GAPS),
+        note=(
+            "Counted from the manifest of 204 collected copies (107 toppers, "
+            "2013-2025): coaching test-series booklets, not UPSC evaluated "
+            "copies. The answers are handwritten scans, so introduction, "
+            "structure and directive patterns are counted only from answer "
+            "text given here, never claimed from the corpus itself."
+        ),
+        focus=focus,
+        focus_copies=focus_copies,
+    )
+
+
 class AnalysisReport(BaseModel):
     basis: Literal["topper-text", "marks-and-directive"]
     basis_note: str
@@ -309,6 +384,7 @@ class AnalysisReport(BaseModel):
     lacks: list[Lack]
     guidance: list[GuidanceStep]
     dots: list[ReviewDot]
+    corpus: CorpusPerspective = Field(default_factory=corpus_perspective)
 
 
 def _ratio(mine: float, basis: float) -> float:
@@ -322,6 +398,8 @@ def compare_answers(
     mine: str,
     topper_text: str | None = None,
     topper_label: str | None = None,
+    paper: str | None = None,
+    optional_subject: str | None = None,
 ) -> AnalysisReport:
     """My counted pattern against the topper basis (or marks+directive alone)."""
     my = analyse_answer(mine, question=question, marks=marks)
@@ -456,6 +534,20 @@ def compare_answers(
         components=components,
     )
     lacks, guidance, dots = _review(question, mine, my, top)
+    corpus = corpus_perspective(paper=paper, optional_subject=optional_subject)
+    focus_line = f"For {corpus.focus} the corpus holds {corpus.focus_copies} copies; " if corpus.focus else ""
+    guidance.append(
+        GuidanceStep(
+            step="corpus",
+            change=(
+                f"{focus_line}read across years, not one topper: 204 copies, "
+                "2013-2025 (GS1 23, GS2 26, GS3 27, GS4 27, Essay 31, "
+                "Optional 65 across ten subjects). 2019 is thin and there is "
+                "no 2010-2012 or qualifying-paper copy, so do not treat one "
+                "year's style as the pattern."
+            ),
+        )
+    )
     return AnalysisReport(
         basis="topper-text" if top else "marks-and-directive",
         basis_note=(
@@ -471,6 +563,7 @@ def compare_answers(
         lacks=lacks,
         guidance=guidance,
         dots=dots,
+        corpus=corpus,
     )
 
 

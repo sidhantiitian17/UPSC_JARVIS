@@ -72,6 +72,19 @@ const report = {
       { kind: 'facts', earned: 0, possible: 20, counted: true, how: '0 fact sentences found.' }
     ]
   },
+  corpus: {
+    copies: 204,
+    toppers: 107,
+    years: '2013-2025',
+    by_year: { '2019': 7, '2025': 36 },
+    by_paper: { GS1: 23, GS2: 26, GS3: 27, GS4: 27, Essay: 31, Optional: 65, GS: 5 },
+    optional_subjects: { History: 8, Philosophy: 5, 'Public Administration': 11 },
+    median_booklet_pages: { GS1: 54, Essay: 30 },
+    gaps: ['No 2010-2012 topper copy was found.'],
+    note: 'Coaching test-series booklets, not UPSC evaluated copies.',
+    focus: null,
+    focus_copies: null
+  },
   lacks: [{ kind: 'facts', text: 'Fact density is below the basis.', mine: '0', basis: '3' }],
   guidance: [{ step: 'introduction', change: 'Define the term in about 30 words.' }],
   dots: [
@@ -211,6 +224,9 @@ it('trains from a topic question to a counted side-by-side report with scan dots
   expect(screen.getByText(/not UPSC marks/)).toBeTruthy()
   expect(screen.getByText(/Fact density is below the basis/)).toBeTruthy()
   expect(screen.getByText(/Define the term in about 30 words/)).toBeTruthy()
+  expect(screen.getByText(/204 topper copies, 2013-2025/)).toBeTruthy()
+  expect(screen.getByText(/History 8/)).toBeTruthy()
+  expect(screen.getByText(/No 2010-2012 topper copy/)).toBeTruthy()
   // Side by side under both names.
   expect(screen.getByRole('heading', { name: /Test User/ })).toBeTruthy()
   expect(screen.getByRole('heading', { name: /Fake Topper/ })).toBeTruthy()

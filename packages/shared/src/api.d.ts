@@ -10084,6 +10084,7 @@ export interface components {
             basis: "topper-text" | "marks-and-directive";
             /** Basis Note */
             basis_note: string;
+            corpus?: components["schemas"]["CorpusPerspective"];
             /** Dots */
             dots: components["schemas"]["ReviewDot"][];
             /** Guidance */
@@ -12492,6 +12493,46 @@ export interface components {
             source_declaration: "own" | "authorized_private";
             /** Title */
             title: string;
+        };
+        /**
+         * CorpusPerspective
+         * @description Coverage counted from the collected copies' manifest (2026-12-28).
+         *
+         *     Metadata only: the copies are scanned handwritten coaching test-series
+         *     booklets, so no intro/structure/directive pattern is claimed from them.
+         *     Those patterns are counted only from answer text given to the engine.
+         */
+        CorpusPerspective: {
+            /** By Paper */
+            by_paper: {
+                [key: string]: number;
+            };
+            /** By Year */
+            by_year: {
+                [key: string]: number;
+            };
+            /** Copies */
+            copies: number;
+            /** Focus */
+            focus?: string | null;
+            /** Focus Copies */
+            focus_copies?: number | null;
+            /** Gaps */
+            gaps: string[];
+            /** Median Booklet Pages */
+            median_booklet_pages: {
+                [key: string]: number;
+            };
+            /** Note */
+            note: string;
+            /** Optional Subjects */
+            optional_subjects: {
+                [key: string]: number;
+            };
+            /** Toppers */
+            toppers: number;
+            /** Years */
+            years: string;
         };
         /** CoverNode */
         CoverNode: {

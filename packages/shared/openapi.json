@@ -677,6 +677,9 @@
             "title": "Basis Note",
             "type": "string"
           },
+          "corpus": {
+            "$ref": "#/components/schemas/CorpusPerspective"
+          },
           "dots": {
             "items": {
               "$ref": "#/components/schemas/ReviewDot"
@@ -7387,6 +7390,97 @@
           "created_at"
         ],
         "title": "CopyOut",
+        "type": "object"
+      },
+      "CorpusPerspective": {
+        "description": "Coverage counted from the collected copies' manifest (2026-12-28).\n\nMetadata only: the copies are scanned handwritten coaching test-series\nbooklets, so no intro/structure/directive pattern is claimed from them.\nThose patterns are counted only from answer text given to the engine.",
+        "properties": {
+          "by_paper": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Paper",
+            "type": "object"
+          },
+          "by_year": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Year",
+            "type": "object"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "focus_copies": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Copies"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "median_booklet_pages": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Median Booklet Pages",
+            "type": "object"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "optional_subjects": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Optional Subjects",
+            "type": "object"
+          },
+          "toppers": {
+            "title": "Toppers",
+            "type": "integer"
+          },
+          "years": {
+            "title": "Years",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copies",
+          "toppers",
+          "years",
+          "by_year",
+          "by_paper",
+          "optional_subjects",
+          "median_booklet_pages",
+          "gaps",
+          "note"
+        ],
+        "title": "CorpusPerspective",
         "type": "object"
       },
       "CoverNode": {
