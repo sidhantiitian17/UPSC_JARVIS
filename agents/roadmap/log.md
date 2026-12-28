@@ -343,3 +343,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P09-500 ready-for-review | Interview setup timestamp regression (specs/interview-room.feature). Reject impossible UTC offset hours and minutes in both coverage and preparation fields. The two new tests failed before the fix, then 104/104 passed on synthetic records. |
 | 2026-12-29 | WU-P03-900 ready-for-review | Limit fullscreen cleanup to the timer’s own request after #166 |
 | 2026-12-29 | WU-P01-901 ready-for-review | Apply the tested sidecar shutdown and login cleanup from #167 without its secret retention changes |
+| 2026-12-27 | WU-P02-734 ready-for-review | Recall gate blanks after a printed "a" or "an" now match wrong options by sound, not first letter: "a university/union/unit" and "an hour" can no longer be offered where the article gives the answer away. Test first; sidecar tests on Linux only. |
