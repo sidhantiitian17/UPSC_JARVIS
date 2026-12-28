@@ -29539,8 +29539,7 @@
             "type": "string"
           },
           "version_origin": {
-            "maxLength": 128,
-            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
             "title": "Version Origin",
             "type": "string"
           }

@@ -8,8 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library.annotations import AnnotationConflict
 from jarvis.library.compare import ComparedPassage
-from jarvis.pyq import ncert_tags as tags
 from jarvis.pyq import ncert_receipt
+from jarvis.pyq import ncert_tags as tags
 from jarvis.state import AppState
 
 

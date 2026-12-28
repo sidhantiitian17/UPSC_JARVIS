@@ -50,7 +50,8 @@ const en = {
   timerMissing: 'A study session is running but its timer is not.',
   ncertSource: 'Tentative NCERT source',
   ncertCandidate: 'Tentative NCERT candidate (exact local text)',
-  ncertCaution: 'The text matches the local PDF. Its relevance and use by the examiner remain uncertain.',
+  ncertCaution:
+    'The text matches the local PDF. Its relevance and use by the examiner remain uncertain.',
   ncertSpan: 'Page {page} · {count} checked paragraphs · exact span range {start}–{end}',
   ncertChunk: 'Page {page} · paragraph {ordinal} · containing chunk range {start}–{end}',
   verifiedSource: 'Verified selected source',
@@ -125,7 +126,8 @@ const hi: Record<ReaderMessageKey, string> = {
   timerMissing: 'अध्ययन सत्र चल रहा है, लेकिन उसका टाइमर नहीं चल रहा।',
   ncertSource: 'संभावित NCERT स्रोत',
   ncertCandidate: 'संभावित NCERT अंश (स्थानीय पाठ का सटीक मिलान)',
-  ncertCaution: 'पाठ स्थानीय PDF से मेल खाता है। इसकी प्रासंगिकता और परीक्षक द्वारा उपयोग की पुष्टि नहीं हुई है।',
+  ncertCaution:
+    'पाठ स्थानीय PDF से मेल खाता है। इसकी प्रासंगिकता और परीक्षक द्वारा उपयोग की पुष्टि नहीं हुई है।',
   ncertSpan: 'पृष्ठ {page} · {count} जाँचे गए अनुच्छेद · अंश की सीमा {start}–{end}',
   ncertChunk: 'पृष्ठ {page} · अनुच्छेद {ordinal} · मूल खंड की सीमा {start}–{end}',
   verifiedSource: 'सत्यापित चयनित स्रोत',

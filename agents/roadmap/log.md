@@ -351,3 +351,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P10-575 ready-for-review | Preserve Unicode marks and abstain on ambiguous negated evidence after #173 |
 | 2026-12-29 | WU-P06-485 ready-for-review | Keep malformed numeric groups distinct in story matching after #175 |
 | 2026-12-29 | WU-P07-498 ready-for-review | Verify restored PDF bytes before extraction and storage after #176 |
+| 2026-12-29 | WU-P07-499 ready-for-review | Reject non-metadata receipts and exercise NCERT privacy on the current app schema |

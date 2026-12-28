@@ -144,7 +144,27 @@ it('opens only a re-proved private receipt via the ordinary Reader without insta
   await user.selectOptions(screen.getByLabelText('Local Prelims paper'), '0')
   await user.click(screen.getByRole('button', { name: 'Load question numbers' }))
   await user.click(await screen.findByRole('button', { name: 'Select all' }))
-  const metadata = { pdf_sha256: preview.book_sha256, page: 2 }
+  const metadata = {
+    pdf_sha256: preview.book_sha256,
+    page: 2,
+    external_question_id: 'UPSC-CSE-PRELIMS-2024-GS1-EN-001',
+    version_origin: 'local-test',
+    question_text_sha256: 'a'.repeat(64),
+    question_version_id: 'b'.repeat(64),
+    query_sha256: 'c'.repeat(64),
+    paper_sha256: 'd'.repeat(64),
+    question_page: 1,
+    paragraph_text_sha256: 'e'.repeat(64)
+  }
+  const field = screen.getByLabelText('Private candidate receipt (metadata JSON)')
+  for (const extra of [{ text: 'synthetic' }, { path: 'sample.pdf' }, { verified: true }]) {
+    await user.click(field)
+    await user.paste(JSON.stringify({ ...metadata, ...extra }))
+    await user.click(screen.getByRole('button', { name: 'Preview private candidate in Reader' }))
+    expect(api).toHaveBeenCalledTimes(1)
+    expect(gate.requestReader).not.toHaveBeenCalled()
+    await user.clear(field)
+  }
   await user.click(screen.getByLabelText('Private candidate receipt (metadata JSON)'))
   await user.paste(JSON.stringify(metadata))
   await user.click(screen.getByRole('button', { name: 'Preview private candidate in Reader' }))

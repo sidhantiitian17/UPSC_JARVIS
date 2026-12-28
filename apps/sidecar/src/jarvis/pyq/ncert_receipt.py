@@ -25,7 +25,7 @@ class ReceiptIn(BaseModel):
     document_id: Positive
     question_id: str = Field(min_length=1, max_length=128)
     external_question_id: str = Field(pattern=r"^UPSC-CSE-PRELIMS-[0-9]{4}-GS1-EN-[0-9]{3}$")
-    version_origin: str = Field(min_length=1, max_length=128)
+    version_origin: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
     question_text_sha256: Hash
     question_version_id: Hash
     query_sha256: Hash

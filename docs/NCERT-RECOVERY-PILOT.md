@@ -46,6 +46,8 @@ JSON object (for a row `q` and one of its `matches` entries `m`, take these keys
 | page | m.paragraph.page |
 | paragraph_text_sha256 | m.paragraph.text_sha256 |
 
+The panel accepts exactly these ten fields. The origin must be a short ASCII identifier
+starting with a letter or digit and using only letters, digits, underscore, dot, colon or hyphen.
 No question text, passage text, file paths, external bounding boxes, or
 reviewed/verified flags are accepted by this API. This is not bulk import.
 The selected local question is explicitly mapped, never resolved just by

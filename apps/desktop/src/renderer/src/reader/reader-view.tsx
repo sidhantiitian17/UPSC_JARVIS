@@ -518,11 +518,7 @@ export function ReaderView({
           <h2 className="font-semibold">
             {receiptReference ? copy('ncertCandidate') : copy('verifiedPassage')}
           </h2>
-          {receiptReference && (
-            <p className="text-xs text-muted">
-              {copy('ncertCaution')}
-            </p>
-          )}
+          {receiptReference && <p className="text-xs text-muted">{copy('ncertCaution')}</p>}
           {initialCitation.ca_mains_reference && (
             <p className="text-xs text-muted">{copy('currentAffairsBinding')}</p>
           )}

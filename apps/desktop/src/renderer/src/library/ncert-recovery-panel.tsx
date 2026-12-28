@@ -166,9 +166,10 @@ function ActivePanel(): React.JSX.Element {
       .catch(() => {
         if (token === epoch.current) setError(true)
       })
-    return () => {
-      epoch.current++
+    const cancelPending = (): void => {
+      epoch.current += 1
     }
+    return cancelPending
   }, [])
 
   function invalidate(): void {
@@ -239,6 +240,29 @@ function ActivePanel(): React.JSX.Element {
       if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
         throw new Error('Invalid receipt')
       const fields = metadata as Record<string, unknown>
+      const hashes = [
+        'question_text_sha256',
+        'question_version_id',
+        'query_sha256',
+        'paper_sha256',
+        'pdf_sha256',
+        'paragraph_text_sha256'
+      ]
+      const pageNumbers = ['question_page', 'page']
+      // Accept exactly the ten compact fields. Local IDs and revision fences belong to the app.
+      if (
+        Object.keys(fields).length !== 10 ||
+        typeof fields.external_question_id !== 'string' ||
+        !/^UPSC-CSE-PRELIMS-[0-9]{4}-GS1-EN-[0-9]{3}$/.test(fields.external_question_id) ||
+        typeof fields.version_origin !== 'string' ||
+        !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(fields.version_origin) ||
+        !hashes.every((k) => typeof fields[k] === 'string' && id.test(fields[k])) ||
+        !pageNumbers.every((k) => {
+          const n = fields[k]
+          return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 100000
+        })
+      )
+        throw new Error('Invalid receipt metadata')
       const request = { ...fields, document_id: doc, question_id: selected[0] }
       const result = await api<{
         classification: string
