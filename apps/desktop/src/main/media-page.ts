@@ -40,6 +40,32 @@ export const stopAutoplay = `window.addEventListener('ended', e => {
  }
 }, true)`
 
+/** What the page itself says about this one video, or null while that is missing or about another video. */
+export function lengthScript(id: string): string {
+  return String.raw`(()=>{
+ const id=${JSON.stringify(id)}
+ for(const s of document.scripts){
+   const at=s.textContent.indexOf('"videoDetails":{"videoId":"'+id+'"')
+   if(at<0)continue
+   const own=s.textContent.slice(at,at+20000)
+   const value=name=>own.match(new RegExp('"'+name+'":"((?:[^"\\\\]|\\\\.)*)'))?.[1]??''
+   const seconds=value('lengthSeconds')
+   if(/^\d{1,6}$/.test(seconds))return {seconds:Number(seconds),text:value('title')+' '+value('shortDescription')}
+ }
+ const meta=name=>document.querySelector('meta[itemprop="'+name+'"]')?.content??''
+ const time=meta('duration').match(/^PT(?:(\d{1,3})H)?(?:(\d{1,4})M)?(?:(\d{1,5})S)?$/)
+ if(!time||![meta('identifier'),meta('videoId')].includes(id))return null
+ return {seconds:(time[1]||0)*3600+(time[2]||0)*60+Number(time[3]||0),text:meta('name')+' '+meta('description')}
+})()`
+}
+
+/** YouTube allows Shorts of up to three minutes. The feed in the sidecar uses the same limit. */
+export function clearlyNotShort(page: { seconds: number; text: string }): boolean {
+  return (
+    Number.isInteger(page.seconds) && page.seconds > 180 && !/#shorts?\b/i.test(String(page.text))
+  )
+}
+
 export function resultScript(shorts: boolean): string {
   return `(()=>{
  const found=new Map()

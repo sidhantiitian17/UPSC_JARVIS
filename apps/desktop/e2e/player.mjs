@@ -44,7 +44,7 @@ try {
       const search = !req.url.includes('/watch')
       const html = search
         ? '<a href="/shorts/shorts00001">Practice</a><ytmusic-responsive-list-item-renderer><a href="/watch?v=abcdefghijk">Raag</a></ytmusic-responsive-list-item-renderer>'
-        : `<title>Raag</title><video loop src="data:audio/wav;base64,${wav.toString('base64')}"></video><button class="next-button" onclick="document.title='Next song'; history.pushState({},'', '/watch?v=12345678901')">Next</button>
+        : `<title>Raag</title><script type="data">{"videoDetails":{"videoId":"${new URL(req.url).searchParams.get('v')}","title":"Raag","lengthSeconds":"${req.url.includes('shorts') ? 40 : 2400}"}}</script><video loop src="data:audio/wav;base64,${wav.toString('base64')}"></video><button class="next-button" onclick="document.title='Next song'; history.pushState({},'', '/watch?v=12345678901')">Next</button>
            `
       return new Response(html, { headers: { 'Content-Type': 'text/html' } })
     })
@@ -67,7 +67,23 @@ try {
         ).length
     )
   assert.equal(await shortsCount(), 1)
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const openVideo = (id) =>
+    win.evaluate(async (video) => {
+      const player = window.jarvis.ext.player
+      return (await player.open('youtube', video))?.videoId ?? null
+    }, id)
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const nowOpen = () =>
+    win.evaluate(async () => (await window.jarvis.ext.player.nowPlaying())?.videoId ?? null)
+  assert.equal(await openVideo('abcdefghijk'), 'abcdefghijk')
+  await win.evaluate(() => window.jarvis.ext.player.shorts(false))
+  await new Promise((done) => setTimeout(done, 1000))
+  assert.equal(await nowOpen(), 'abcdefghijk', 'a long lecture stays')
+  await win.evaluate(() => window.jarvis.ext.player.shorts(true))
+  assert.equal(await openVideo('shorts00001'), 'shorts00001')
   await toggle.click()
+  await win.waitForFunction(async () => !(await window.jarvis.ext.player.nowPlaying()))
   await win.getByRole('switch', { name: 'YouTube Shorts', checked: false }).waitFor()
   await win.getByRole('button', { name: 'YouTube Music', exact: true }).click()
   assert.equal(await shortsCount(), 0)
@@ -93,6 +109,10 @@ try {
   )
   await mini.getByRole('button', { name: 'Next' }).click()
   await mini.getByText('Next song').waitFor()
+  assert.equal(
+    await win.evaluate(() => window.jarvis.ext.player.open('youtube', 'shorts00001')),
+    null
+  )
   assert.equal(
     await win.evaluate(
       async () => (await window.jarvis.ext.player.open('youtube', 'abcdefghijk')).locked

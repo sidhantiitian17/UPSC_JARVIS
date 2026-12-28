@@ -129,7 +129,7 @@ function ChatHeader(): React.JSX.Element {
 }
 
 function Messages(): React.JSX.Element {
-  const { chat, lines, busy, showEarlier } = useAgent()
+  const { chat, lines, busy, showEarlier, openResult } = useAgent()
   const end = useRef<HTMLDivElement>(null)
   const newest = lines.at(-1)?.id
 
@@ -164,6 +164,20 @@ function Messages(): React.JSX.Element {
             <span className="sr-only">You: </span>
             {line.text}
             {line.files && line.files.length > 0 && <SentFiles files={line.files} />}
+          </div>
+        ) : line.from === 'player' ? (
+          <div key={line.id} className="flex flex-col items-start gap-1 text-sm">
+            <p>{line.text}</p>
+            {line.results?.map((result, n) => (
+              <Button
+                key={result.videoId}
+                variant="ghost"
+                className="h-auto justify-start text-left"
+                onClick={() => openResult(result)}
+              >
+                {n + 1}. {result.title}
+              </Button>
+            ))}
           </div>
         ) : (
           <div key={line.id} className="flex max-w-prose flex-col gap-2">
