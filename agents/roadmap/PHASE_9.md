@@ -191,5 +191,11 @@ could see it, and it was never tried again. A turn now lasts as long as its word
 for the voice to start; the lips stop at once when the candidate answers or the interview is over. One lost signal no
 longer ends the turn for good. Verify with `vitest run src/renderer/src/interview/room`. Open: a real call.
 
+### WU-P09-499 — Interview room Hindi catalogue parity (ready-for-review)
+
+Register the merged interview room catalogue with desktop EN/HI parity checks and use the Hindi
+Settings label in the optional scoring checkbox. The result, unattended save behavior and AI
+permission are unchanged. Verify with the desktop catalogue and interview room Vitest suites.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
