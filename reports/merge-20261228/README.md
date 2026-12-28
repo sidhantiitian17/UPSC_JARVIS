@@ -2,6 +2,17 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Current candidate queue · 22:28 UTC
+
+These heads supersede the earlier queue. The live default remains 8d466c3c. Ten further regressions reproduced false matches for grouped, negative or fractional amounts. After the repair, the targeted comparison suite passed 49 tests. The combined desktop stack passed 275 tests across 24 suites, and the interview tool passed 104 tests. The numeric changes touched only Python source, tests, specs and the roadmap. No new desktop changes. All four new GitHub test merges matched the following source trees and all eight original PR heads were rechecked. The hosted runs are in progress. Review the green results, re-fetch default and recheck heads and trees before writing. Keep #167 and #184 on hold.
+
+| Integration | Scope | Head | Tested tree candidate | Hosted checks |
+| --- | --- | --- | --- | --- |
+| [#185](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/185) | #163, #166, #171, #173, #175, #176 and non-store cleanup from #167 | `2ce3afec7a1eeb5ea5edd8cfd0052e6e558212d1` | `6e2c7ea3c056c82e4625c9ed3b3eed01a72f988a` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399044852) |
+| [#186](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/186) | Reconciled #157 and guarded chat shortcuts | `df25124319ab657a9bce91a40c84dd09d3eec369` | `dffc34af1554d3df0050964dce5a911376b4b4f3` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399056858) |
+| [#187](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/187) | NCERT receipt and tentative local suggestions through 64eb6ce5 | `bf47a3b21e5bc565d508e53a807b987c97bd1a93` | `1403003c1d7ed2222eb593fa59d44f28ebd016b9` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399070863) |
+| [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) | Alternative to #167 raw store retention | `e22049d39d31088d4f3c223d63702da294cabfb0` | `c24aa02369d14fe261c06d3952b47de99744a0c7` | [CI](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52399082575) |
+
 ## Recovery queue · 22:25 UTC
 
 Default still points to 8d466c3c. The four PRs below are stacked for testing. All four live GitHub test merges matched the candidate trees at this checkpoint. Hosted checks are pending. Merge only into the freshly fetched default, in order, after reviewing each change and verifying the exact expected head and integrated test tree. Retarget the next draft to the actual default, never merge it into its stack parent. Keep the original #167 and #184 on hold.
