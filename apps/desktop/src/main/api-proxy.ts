@@ -8,8 +8,10 @@ const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9\-._~/%=&:,+]*$/
 const SAFE_QUERY = /^[A-Za-z0-9\-._~/%?=&:,+!'()*]*$/
 
 // These answers may hold the owner's Telegram session, so only the main process asks for them
-// (ext/telegram.ts).
-const MAIN_ONLY = /^\/telegram\/(login|logout)(\/|$)/
+// (ext/telegram.ts). Secret writes are main-only too: the page sets secrets through the
+// secrets:set IPC, which stores them encrypted (safeStorage) before forwarding, so a direct
+// page call here would bypass that store and could overwrite or delete a key in the sidecar.
+const MAIN_ONLY = /^\/(telegram\/(login|logout)|secrets)(\/|$)/
 
 type Options = {
   baseUrl: string

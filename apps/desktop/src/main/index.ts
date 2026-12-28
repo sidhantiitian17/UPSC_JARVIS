@@ -174,10 +174,10 @@ const agyBrain = createAgyBrain({
 })
 
 async function pushSecretsToSidecar(): Promise<void> {
-  if (!proxy || !secretStore) return
+  if (!mainProxy || !secretStore) return
   for (const [name, value] of Object.entries(secretStore.getAll())) {
     try {
-      await proxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
+      await mainProxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
     } catch {
       /* a stale or rejected secret must not stop the app */
     }
@@ -786,8 +786,8 @@ app.whenReady().then(() => {
     assertTrusted(event.senderFrame?.url)
     if (!secretStore) throw new Error('secret store not ready')
     secretStore.set(name, value)
-    if (proxy) {
-      const res = await proxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
+    if (mainProxy) {
+      const res = await mainProxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
       if (res.status >= 400) {
         secretStore.delete(name)
         throw new Error(`sidecar rejected the secret (HTTP ${res.status})`)
@@ -797,7 +797,7 @@ app.whenReady().then(() => {
   ipcMain.handle('secrets:delete', async (event, name: string) => {
     assertTrusted(event.senderFrame?.url)
     secretStore?.delete(name)
-    if (proxy) await proxy({ method: 'DELETE', path: `/secrets/${name}` })
+    if (mainProxy) await mainProxy({ method: 'DELETE', path: `/secrets/${name}` })
   })
   ipcMain.handle('secrets:names', (event) => {
     assertTrusted(event.senderFrame?.url)
