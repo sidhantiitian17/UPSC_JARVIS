@@ -25,3 +25,11 @@ Zoom d20f2a55, Hindi syllabus 0778e617 and interview ceeaa121 already match the 
 ## State at checkpoint
 
 At 16:58 UTC the default remained 9a14add9. Both hosted Electron jobs and #181 Windows recovery had passed. Linux and Windows full verification were still running. Read current PR state before continuing.
+
+### Combined Topper checkpoint
+
+[#183](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/183) tests the combined corrective commit `d77c0784a69567eaf58b8837614b846918383168` (tree `e018b3dfd18c3214969696d28c1dff8bbed174fd`, exact parent #180) on #182. Do not merge #180 alone. The integrated head is `10b45b4ea4d7a5c7ae536cb0b303a185c519a2bd` and GitHub test merge 1e3bb81f has the same tree `bb8516e1485bbe0a13d9ce93abe572787d5e106f`. [Hosted suite](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52343695899) must pass. Wait for both earlier integrations, then retarget #183 to actual default and compare the merge tree before considering it.
+
+The only conflict was the append-only roadmap. Both WU-P05-730 lines and all earlier rows remain. The registry includes the Topper training entry and the existing Hindi Mains checks remain intact. All 54 migration pins match. A synthetic 0053 database upgraded to 0054, added exactly the two expected tables, reopened with the existing record and passed integrity and foreign key checks. The generated API schema and TypeScript types were unchanged after regeneration. Local runs passed 29 backend and migration tests and 23 renderer and catalogue tests. A separate Vite fixture exposed the component for a Chromium check with the repository CSP and real PDF.js engine. Both synthetic PDF pages produced their expected colour at the sample pixel with no embedded frames or CSP violations. This check does not show native Windows, real OCR or corpus accuracy.
+
+As of 17:07 UTC #182's stacked CI had passed all three jobs. #181 Windows verification and #183 combined CI were still running. No default merge yet.
