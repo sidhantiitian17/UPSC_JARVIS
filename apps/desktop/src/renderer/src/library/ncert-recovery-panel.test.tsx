@@ -113,3 +113,63 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
   expect(screen.queryByText('Fictional passage.')).not.toBeInTheDocument()
   gate.annotationsLocked = false
 })
+
+it('opens only a re-proved private receipt via the ordinary Reader without installation', async () => {
+  vi.clearAllMocks()
+  vi.mocked(listDocuments).mockResolvedValue([
+    { id: 5, title: 'Fictional PDF', scanned: false, chunks: 2, page_count: 2 } as never
+  ])
+  vi.mocked(getPyqPapers).mockResolvedValue([
+    { phase: 'prelims', year: 2024, paper: 'gs-paper-1' } as never
+  ])
+  vi.mocked(api).mockImplementation(async (_method, url) => {
+    if (url.startsWith('/ncert-tags/roster')) return { rows: [row] } as never
+    if (url === '/ncert-tags/receipt-preview')
+      return {
+        classification: 'uncertain_candidate',
+        passage,
+        selected_quote: 'Fictional',
+        app_question_revision: 'd'.repeat(64)
+      } as never
+    throw new Error('Unexpected request')
+  })
+  const user = userEvent.setup()
+  render(
+    <LocaleProvider locale="en">
+      <NcertRecoveryPanel />
+    </LocaleProvider>
+  )
+  await screen.findByRole('option', { name: 'Fictional PDF' })
+  await user.selectOptions(screen.getByLabelText('Local PDF'), '5')
+  await user.selectOptions(screen.getByLabelText('Local Prelims paper'), '0')
+  await user.click(screen.getByRole('button', { name: 'Load question numbers' }))
+  await user.click(await screen.findByRole('button', { name: 'Select all' }))
+  const metadata = { pdf_sha256: preview.book_sha256, page: 2 }
+  await user.click(screen.getByLabelText('Private candidate receipt (metadata JSON)'))
+  await user.paste(JSON.stringify(metadata))
+  await user.click(screen.getByRole('button', { name: 'Preview private candidate in Reader' }))
+  expect(api).toHaveBeenCalledWith('POST', '/ncert-tags/receipt-preview', {
+    ...metadata,
+    document_id: 5,
+    question_id: 'fictional-q'
+  })
+  expect(gate.requestReader).toHaveBeenCalledWith({
+    documentId: 5,
+    page: 2,
+    citation: {
+      ...passage,
+      ncert_receipt_reference: {
+        request: {
+          ...metadata,
+          document_id: 5,
+          question_id: 'fictional-q',
+          expected_app_revision: 'd'.repeat(64)
+        },
+        selected_quote: 'Fictional',
+        privacy_revision: 0,
+        app_question_revision: 'd'.repeat(64)
+      }
+    }
+  })
+  expect(api).toHaveBeenCalledTimes(2)
+})

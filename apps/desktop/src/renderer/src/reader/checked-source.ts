@@ -18,10 +18,33 @@ export type CheckedPassage = {
   }
   /** Renderer-only Ask handoff; the indexed paragraph above remains the proof identity. */
   ask_reference?: { selected_quote: string | null; privacy_revision: number }
+  ncert_receipt_reference?: {
+    request: Record<string, unknown>
+    selected_quote: string
+    privacy_revision: number
+    app_question_revision: string
+  }
   syllabus_reference?: { node_id: string; node_revision: string; mapping_revision: string }
 }
 
 export async function recheckPassage(expected: CheckedPassage): Promise<CheckedPassage> {
+  const ncert = expected.ncert_receipt_reference
+  if (ncert) {
+    const result = await api<{
+      classification: string
+      passage: CheckedPassage
+      selected_quote: string
+      app_question_revision: string
+    }>('POST', '/ncert-tags/receipt-preview', ncert.request)
+    if (
+      result.classification !== 'uncertain_candidate' ||
+      result.selected_quote !== ncert.selected_quote ||
+      result.app_question_revision !== ncert.app_question_revision
+    ) {
+      throw new Error('The private receipt or local question changed.')
+    }
+    assertSamePassage(expected, result.passage)
+  }
   const ca = expected.ca_mains_reference
   if (ca) {
     const current = await api<{

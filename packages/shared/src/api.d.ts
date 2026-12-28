@@ -5080,6 +5080,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ncert-tags/receipt-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receipt Preview */
+        post: operations["receipt_preview_ncert_tags_receipt_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ncert-tags/roster": {
         parameters: {
             query?: never;
@@ -16436,6 +16453,21 @@ export interface components {
              */
             steps: number[];
         };
+        /** NcertReceiptOut */
+        NcertReceiptOut: {
+            /** App Question Revision */
+            app_question_revision: string;
+            /**
+             * Classification
+             * @constant
+             */
+            classification: "uncertain_candidate";
+            passage: components["schemas"]["ComparedPassage"];
+            /** Receipt Question Version */
+            receipt_question_version: string;
+            /** Selected Quote */
+            selected_quote: string;
+        };
         /** NcertRecoveryInstallIn */
         NcertRecoveryInstallIn: {
             /** Confirmed */
@@ -19014,6 +19046,35 @@ export interface components {
             preview_digest: string;
             /** Tsv */
             tsv: string;
+        };
+        /** ReceiptIn */
+        ReceiptIn: {
+            /** Document Id */
+            document_id: number;
+            /** Expected App Revision */
+            expected_app_revision?: string | null;
+            /** External Question Id */
+            external_question_id: string;
+            /** Page */
+            page: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /** Paragraph Text Sha256 */
+            paragraph_text_sha256: string;
+            /** Pdf Sha256 */
+            pdf_sha256: string;
+            /** Query Sha256 */
+            query_sha256: string;
+            /** Question Id */
+            question_id: string;
+            /** Question Page */
+            question_page: number;
+            /** Question Text Sha256 */
+            question_text_sha256: string;
+            /** Question Version Id */
+            question_version_id: string;
+            /** Version Origin */
+            version_origin: string;
         };
         /** RecoverIn */
         RecoverIn: {
@@ -35751,6 +35812,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NcertRecoveryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receipt_preview_ncert_tags_receipt_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertReceiptOut"];
                 };
             };
             /** @description Validation Error */

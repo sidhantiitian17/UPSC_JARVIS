@@ -24,6 +24,10 @@ const en = {
   selectAll: 'Select all',
   selected: 'Selected: {count}',
   preview: 'Preview paragraph suggestions',
+  receipt: 'Private candidate receipt (metadata JSON)',
+  receiptNotice:
+    'Choose exactly one local question and PDF. Preview only: no tags are saved or verified.',
+  receiptOpen: 'Preview private candidate in Reader',
   confirm: 'I am authorized to use these local materials and want to save tentative tags.',
   save: 'Save these suggestions',
   refresh: 'Check saved tags',
@@ -59,6 +63,10 @@ const copy: ScreenCatalogue<keyof typeof en> = {
     selectAll: 'सभी चुनें',
     selected: 'चुने गए: {count}',
     preview: 'अनुच्छेद सुझाव देखें',
+    receipt: 'निजी सुझाव रसीद (मेटाडेटा JSON)',
+    receiptNotice:
+      'एक स्थानीय सवाल और PDF चुनें। केवल पूर्वावलोकन: कोई टैग सहेजा या सत्यापित नहीं होगा।',
+    receiptOpen: 'Reader में निजी सुझाव देखें',
     confirm:
       'मुझे इन स्थानीय सामग्रियों के उपयोग की अनुमति है और मैं अस्थायी टैग सहेजना चाहता हूँ।',
     save: 'ये सुझाव सहेजें',
@@ -121,7 +129,7 @@ export function NcertRecoveryPanel(): React.JSX.Element | null {
 
 function ActivePanel(): React.JSX.Element {
   const { locale } = useLocale()
-  const { requestReader } = useGate()
+  const { requestReader, privacyRevision } = useGate()
   const t = (key: keyof typeof en, vars?: Record<string, string | number>): string =>
     screenText(copy, locale, key, vars)
   const [docs, setDocs] = useState<LibraryDocument[]>([])
@@ -133,6 +141,7 @@ function ActivePanel(): React.JSX.Element {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  const [receipt, setReceipt] = useState('')
   const [opened, setOpened] = useState<{
     passage: CheckedPassage
     question: LocalQuestion | null
@@ -216,6 +225,50 @@ function ActivePanel(): React.JSX.Element {
       if (result.document_id !== doc || !id.test(result.digest) || !id.test(result.book_sha256))
         throw new Error('Selection changed')
       if (live()) setPreview(result)
+    })
+  }
+
+  function previewReceipt(): void {
+    if (!doc || selected.length !== 1 || !receipt.trim() || receipt.length > 10000) return
+    void run(async (live) => {
+      const metadata: unknown = JSON.parse(receipt)
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
+        throw new Error('Invalid receipt')
+      const fields = metadata as Record<string, unknown>
+      const request = { ...fields, document_id: doc, question_id: selected[0] }
+      const result = await api<{
+        classification: string
+        passage: CheckedPassage
+        selected_quote: string
+        app_question_revision: string
+      }>('POST', '/ncert-tags/receipt-preview', request)
+      const p = result.passage
+      if (
+        result.classification !== 'uncertain_candidate' ||
+        p.document_id !== doc ||
+        p.book_sha256 !== fields.pdf_sha256 ||
+        p.page !== fields.page ||
+        !id.test(p.source_digest) ||
+        !id.test(result.app_question_revision) ||
+        typeof result.selected_quote !== 'string' ||
+        !result.selected_quote.trim() ||
+        !p.quote.includes(result.selected_quote)
+      )
+        throw new Error('Receipt changed')
+      if (live())
+        requestReader({
+          documentId: doc,
+          page: p.page,
+          citation: {
+            ...p,
+            ncert_receipt_reference: {
+              request: { ...request, expected_app_revision: result.app_question_revision },
+              selected_quote: result.selected_quote,
+              privacy_revision: privacyRevision,
+              app_question_revision: result.app_question_revision
+            }
+          }
+        })
     })
   }
 
@@ -390,6 +443,28 @@ function ActivePanel(): React.JSX.Element {
       <Button disabled={busy || !doc || !selected.length} onClick={generate}>
         {t('preview')}
       </Button>
+      <section className="space-y-2">
+        <p>{t('receiptNotice')}</p>
+        <label className="block">
+          {t('receipt')}
+          <textarea
+            className="block w-full"
+            maxLength={10000}
+            value={receipt}
+            disabled={busy}
+            onChange={(e) => {
+              invalidate()
+              setReceipt(e.target.value)
+            }}
+          />
+        </label>
+        <Button
+          disabled={busy || !doc || selected.length !== 1 || !receipt.trim()}
+          onClick={previewReceipt}
+        >
+          {t('receiptOpen')}
+        </Button>
+      </section>
       {preview && (
         <section className="space-y-2">
           <h3 className="font-medium">{t('results')}</h3>

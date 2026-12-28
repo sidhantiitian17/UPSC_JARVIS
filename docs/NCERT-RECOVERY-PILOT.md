@@ -24,3 +24,47 @@ The standard frozen cloud development dependencies have been restored without ch
 lockfiles. Native-proof, matcher, service and privacy regressions passed on the first
 recovered checkpoint; the expanded source-proof and renderer gates remain separate.
 Do not mark release-ready from this checkpoint.
+
+## Private V6.1 candidate receipt preview (read-only)
+
+The Study NCERT panel can also preview one private candidate in the ordinary
+Reader using the existing checked-passage handoff. Import the authorized
+original chapter PDF and the local GS-I question first. Choose that PDF and
+exactly one local roster question explicitly. Paste one compact **metadata-only**
+JSON object (for a row `q` and one of its `matches` entries `m`, take these keys):
+
+| Compact key | Source in the private candidate receipt |
+| --- | --- |
+| external_question_id | q.question_id |
+| version_origin | q.version_origin |
+| question_text_sha256 | q.question_text_sha256 |
+| question_version_id | q.question_version_id |
+| query_sha256 | q.query_sha256 |
+| paper_sha256 | q.source_pdf_sha256 |
+| question_page | q.source_pdf_page |
+| pdf_sha256 | m.paragraph.pdf_sha256 |
+| page | m.paragraph.page |
+| paragraph_text_sha256 | m.paragraph.text_sha256 |
+
+No question text, passage text, file paths, external bounding boxes, or
+reviewed/verified flags are accepted by this API. This is not bulk import.
+The selected local question is explicitly mapped, never resolved just by
+year/number: the full current stem and all four ordered choices must hash
+to the same candidate query after the private index's normalization, and the
+existing `checked_question` service must establish native or owner-compared local
+transcription for the exact pinned paper bytes and page. External version ID
+self-consistency is checked, not treated as a source signature or the app revision.
+The full app-row revision is separately returned; an optional
+`expected_app_revision` can fence a repeat preview. A matching query does not
+prove every character of the external, raw OCR transcription.
+
+The local chapter PDF SHA and page are verified against freshly read local
+bytes. A bounded exact token-span search uses the normalized paragraph text SHA
+only, with no external text or geometry. The matching page span must be unique
+and wholly inside one exact current indexed chunk. Reader re-proves both the
+receipt and app revision on opening, measures the selected text rather than the
+whole chunk, and refuses unmeasurable/ambiguous text-layer geometry.
+Cross-chunk, noncontiguous, stale, unsupported, scanned-uncompared or ambiguous
+sources fail closed; the source span remains a tentative relevance candidate.
+No local tag or verified status is written, and no model or network is used.
+This does not mount automatic page-margin tags or solve the corpus/OCR proof gap.

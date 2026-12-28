@@ -87,6 +87,14 @@ export function ReaderView({
   } | null>(null)
   const scrolledCitation = useRef<string | null>(null)
   const askReference = initialCitation?.ask_reference
+  const receiptReference = initialCitation?.ncert_receipt_reference
+  const receiptKey = receiptReference ? JSON.stringify(receiptReference.request) : ''
+  const [checkedReceiptKey, setCheckedReceiptKey] = useState<string | null>(null)
+  const receiptVisible =
+    !receiptReference ||
+    (!gate.privacyPending &&
+      !gate.privacyUncertain &&
+      gate.privacyRevision === receiptReference.privacy_revision)
   const askVisible =
     !askReference ||
     (!gate.privacyPending &&
@@ -99,10 +107,12 @@ export function ReaderView({
     loadedEdition?.documentId === documentId &&
     loadedEdition.digest === initialCitation.book_sha256 &&
     askVisible &&
+    receiptVisible &&
+    (!receiptReference || checkedReceiptKey === receiptKey) &&
     !locked &&
     !gate.annotationsLocked
   )
-  const highlightKey = `${renderKey}:${initialCitation?.source_digest ?? ''}`
+  const highlightKey = `${renderKey}:${initialCitation?.source_digest ?? ''}:${receiptKey}`
   const visibleHighlight =
     canHighlight && renderedKey === renderKey && citationHighlight?.key === highlightKey
       ? citationHighlight
@@ -133,6 +143,7 @@ export function ReaderView({
     let handle: PdfDocHandle | null = null
     ;(async () => {
       try {
+        setCheckedReceiptKey(null)
         const info = await getDocumentInfo(documentId)
         if (initialCitation) {
           if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
@@ -157,7 +168,11 @@ export function ReaderView({
         ) {
           throw new Error('The selected passage page is absent in the loaded edition.')
         }
-        if (initialCitation?.syllabus_reference || initialCitation?.ca_mains_reference)
+        if (
+          initialCitation?.syllabus_reference ||
+          initialCitation?.ca_mains_reference ||
+          initialCitation?.ncert_receipt_reference
+        )
           await recheckPassage(initialCitation)
         if (!alive) return
         const start = clampPage(initialPage ?? info.last_page, opened.numPages)
@@ -169,6 +184,7 @@ export function ReaderView({
         // fails. A cited opening already checked the digest above.
         setLoadedEdition(null)
         setDocumentGeneration((generation) => generation + 1)
+        setCheckedReceiptKey(receiptKey || null)
         setPdf(opened)
         void digestPromise.then((loadedDigest) => {
           if (alive && handle === opened && loadedDigest !== null) {
@@ -187,7 +203,7 @@ export function ReaderView({
       handle = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initialPage is only used when opening
-  }, [documentId, engine])
+  }, [documentId, engine, receiptKey])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -225,14 +241,17 @@ export function ReaderView({
       !initialCitation
     )
       return
-    const selectedQuote = initialCitation.ask_reference?.selected_quote
+    const selectedQuote =
+      initialCitation.ncert_receipt_reference?.selected_quote ??
+      initialCitation.ask_reference?.selected_quote
     const rectangles =
-      initialCitation.ask_reference && typeof selectedQuote !== 'string'
+      (initialCitation.ask_reference || initialCitation.ncert_receipt_reference) &&
+      typeof selectedQuote !== 'string'
         ? null
         : measuredCitationRects(text, stage, initialCitation.quote, selectedQuote ?? undefined)
     setCitationHighlight({ key: highlightKey, rectangles })
     if (rectangles?.length && !viewport.closest('[inert]')) {
-      const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}`
+      const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}:${receiptKey}`
       if (scrolledCitation.current !== openedCitation) {
         scrolledCitation.current = openedCitation
         const pageBounds = stage.getBoundingClientRect()
@@ -253,6 +272,7 @@ export function ReaderView({
     renderKey,
     highlightKey,
     initialCitation,
+    receiptKey,
     documentId,
     documentGeneration
   ])
@@ -452,7 +472,15 @@ export function ReaderView({
           aria-label="Verified selected source"
           className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
         >
-          <h2 className="font-semibold">Verified passage</h2>
+          <h2 className="font-semibold">
+            {receiptReference ? 'Tentative NCERT candidate (exact local text)' : 'Verified passage'}
+          </h2>
+          {receiptReference && (
+            <p className="text-xs text-muted">
+              Source text checked; topic link is uncertain, not an examiner-source claim or verified
+              tag.
+            </p>
+          )}
           {initialCitation.ca_mains_reference && (
             <p className="text-xs text-muted">
               Saved CA practice binding rechecked at opening, not proof of headline accuracy.
@@ -469,7 +497,7 @@ export function ReaderView({
             character range {initialCitation.char_start}–{initialCitation.char_end}
           </p>
           <blockquote className="mt-2 whitespace-pre-wrap break-words">
-            {initialCitation.quote}
+            {receiptReference?.selected_quote ?? initialCitation.quote}
           </blockquote>
           <p className="mt-2 text-xs text-muted">
             Exact indexed text and verified PDF edition, not a visual line number.
@@ -478,7 +506,7 @@ export function ReaderView({
             {visibleHighlight?.rectangles
               ? 'Unique on-page text-layer match.'
               : visibleHighlight
-                ? askReference
+                ? askReference || receiptReference
                   ? 'Exact line could not be located on this page. No text was highlighted.'
                   : 'Verified quote; on-page text match unavailable.'
                 : 'Checking the exact text layer…'}

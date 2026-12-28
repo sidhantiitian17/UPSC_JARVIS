@@ -20014,6 +20014,39 @@
         "title": "MostMissed",
         "type": "object"
       },
+      "NcertReceiptOut": {
+        "properties": {
+          "app_question_revision": {
+            "title": "App Question Revision",
+            "type": "string"
+          },
+          "classification": {
+            "const": "uncertain_candidate",
+            "title": "Classification",
+            "type": "string"
+          },
+          "passage": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "receipt_question_version": {
+            "title": "Receipt Question Version",
+            "type": "string"
+          },
+          "selected_quote": {
+            "title": "Selected Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "app_question_revision",
+          "receipt_question_version",
+          "passage",
+          "selected_quote"
+        ],
+        "title": "NcertReceiptOut",
+        "type": "object"
+      },
       "NcertRecoveryInstallIn": {
         "additionalProperties": false,
         "properties": {
@@ -27285,6 +27318,104 @@
           "tsv"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "ReceiptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "expected_app_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected App Revision"
+          },
+          "external_question_id": {
+            "pattern": "^UPSC-CSE-PRELIMS-[0-9]{4}-GS1-EN-[0-9]{3}$",
+            "title": "External Question Id",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "paragraph_text_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paragraph Text Sha256",
+            "type": "string"
+          },
+          "pdf_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Pdf Sha256",
+            "type": "string"
+          },
+          "query_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Query Sha256",
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          },
+          "question_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Question Page",
+            "type": "integer"
+          },
+          "question_text_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Text Sha256",
+            "type": "string"
+          },
+          "question_version_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Version Id",
+            "type": "string"
+          },
+          "version_origin": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Version Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "question_id",
+          "external_question_id",
+          "version_origin",
+          "question_text_sha256",
+          "question_version_id",
+          "query_sha256",
+          "paper_sha256",
+          "question_page",
+          "pdf_sha256",
+          "page",
+          "paragraph_text_sha256"
+        ],
+        "title": "ReceiptIn",
         "type": "object"
       },
       "RecoverIn": {
@@ -59760,6 +59891,47 @@
           }
         },
         "summary": "Preview",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/receipt-preview": {
+      "post": {
+        "operationId": "receipt_preview_ncert_tags_receipt_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertReceiptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Receipt Preview",
         "tags": [
           "ncert-tags"
         ]

@@ -97,3 +97,46 @@ it('refuses a stale saved CA association even when the exact local file is still
   })
   await expect(recheckPassage(expected)).rejects.toThrow(/saved CA practice sources changed/)
 })
+
+it('re-proves a private NCERT receipt and exact selected subspan before highlighting', async () => {
+  const expected: CheckedPassage = {
+    document_id: 1,
+    chunk_id: 2,
+    page: 3,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 21,
+    quote: 'invented selected fox',
+    source_digest: 'a'.repeat(64),
+    book_sha256: 'b'.repeat(64),
+    ncert_receipt_reference: {
+      request: { document_id: 1, expected_app_revision: 'c'.repeat(64) },
+      selected_quote: 'selected fox',
+      privacy_revision: 0,
+      app_question_revision: 'c'.repeat(64)
+    }
+  }
+  vi.mocked(api).mockResolvedValueOnce({
+    classification: 'uncertain_candidate',
+    passage: expected,
+    selected_quote: 'invented',
+    app_question_revision: 'c'.repeat(64)
+  })
+  await expect(recheckPassage(expected)).rejects.toThrow(/receipt or local question changed/)
+  vi.mocked(api).mockResolvedValueOnce({
+    classification: 'uncertain_candidate',
+    passage: expected,
+    selected_quote: 'selected fox',
+    app_question_revision: 'd'.repeat(64)
+  })
+  await expect(recheckPassage(expected)).rejects.toThrow(/receipt or local question changed/)
+  vi.mocked(api)
+    .mockResolvedValueOnce({
+      classification: 'uncertain_candidate',
+      passage: expected,
+      selected_quote: 'selected fox',
+      app_question_revision: 'c'.repeat(64)
+    })
+    .mockResolvedValueOnce(expected)
+  await expect(recheckPassage(expected)).resolves.toEqual(expected)
+})

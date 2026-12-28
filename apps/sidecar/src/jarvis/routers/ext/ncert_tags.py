@@ -9,6 +9,7 @@ from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library.annotations import AnnotationConflict
 from jarvis.library.compare import ComparedPassage
 from jarvis.pyq import ncert_tags as tags
+from jarvis.pyq import ncert_receipt
 from jarvis.state import AppState
 
 
@@ -91,6 +92,14 @@ class NcertRecoveryPageOut(BaseModel):
     truncated: bool
 
 
+class NcertReceiptOut(BaseModel):
+    classification: Literal["uncertain_candidate"]
+    app_question_revision: str
+    receipt_question_version: str
+    passage: ComparedPassage
+    selected_quote: str
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/ncert-tags", tags=["ncert-tags"])
 
@@ -107,6 +116,10 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(404, "Tag or source not available.") from None
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid local tag request or ledger.") from None
+
+    @router.post("/receipt-preview", response_model=NcertReceiptOut)
+    def receipt_preview(body: ncert_receipt.ReceiptIn, response: Response):
+        return call(response, ncert_receipt.preview, body)
 
     @router.get("/roster", response_model=NcertRecoveryRosterOut)
     def roster(year: int, paper: str, response: Response):
