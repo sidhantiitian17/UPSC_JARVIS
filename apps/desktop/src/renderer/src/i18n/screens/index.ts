@@ -1,5 +1,7 @@
 import type { ScreenCatalogue } from './types'
 import { BROWSER_LECTURE_MESSAGES } from './browser-lecture'
+import { FOUNDATIONS_MESSAGES } from './foundations'
+import { TOPPER_METHOD_MESSAGES } from './topper-method'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
 import { CSAT_MESSAGES } from './csat'
@@ -76,6 +78,8 @@ import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'browser-lecture': BROWSER_LECTURE_MESSAGES,
+  foundations: FOUNDATIONS_MESSAGES,
+  'topper-method': TOPPER_METHOD_MESSAGES,
   'ask-books': ASK_BOOKS_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
   csat: CSAT_MESSAGES,

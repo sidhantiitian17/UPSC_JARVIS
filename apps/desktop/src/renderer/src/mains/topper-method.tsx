@@ -1,3 +1,4 @@
+import { useTopperCopy } from '../i18n/screens/topper-method'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -21,6 +22,7 @@ export function TopperMethod(): React.JSX.Element | null {
 }
 
 function Panel(): React.JSX.Element {
+  const { text: copy, message } = useTopperCopy()
   const [methods, setMethods] = useState<Method[] | null>(null)
   const [error, setError] = useState('')
   const [view, setView] = useState<View>(() =>
@@ -59,12 +61,9 @@ function Panel(): React.JSX.Element {
     >
       <div>
         <h2 id="topper-method-title" className="text-xl font-semibold">
-          Topper method
+          {copy('heading')}
         </h2>
-        <p className="mt-1 text-sm text-muted">
-          Turn a talk or notes about answer writing into your own checklist, then tick it on your
-          own answers. It is one person&apos;s way, not a UPSC rule. This works without AI.
-        </p>
+        <p className="mt-1 text-sm text-muted">{copy('intro')}</p>
       </div>
       {view.kind === 'edit' && <MethodEditor method={view.method} onClose={back} />}
       {view.kind === 'use' && <MethodSheet method={view.method} onClose={back} />}
@@ -72,25 +71,21 @@ function Panel(): React.JSX.Element {
         <>
           <div>
             <Button variant="primary" onClick={() => setView({ kind: 'edit', method: null })}>
-              Make a method
+              {copy('make')}
             </Button>
           </div>
           {error && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <p role="status" className="text-danger">
-                {error}
+                {message(error)}
               </p>
-              <Button onClick={() => void load()}>Load methods again</Button>
+              <Button onClick={() => void load()}>{copy('reload')}</Button>
             </div>
           )}
-          {!methods && !error && <p className="text-sm text-muted">Loading your methods…</p>}
-          {methods?.length === 0 && (
-            <p className="text-sm">
-              No method saved yet. Start with a talk you liked, or your notes.
-            </p>
-          )}
+          {!methods && !error && <p className="text-sm text-muted">{copy('loading')}</p>}
+          {methods?.length === 0 && <p className="text-sm">{copy('empty')}</p>}
           {methods && methods.length > 0 && (
-            <ul aria-label="My methods" className="flex flex-col gap-4">
+            <ul aria-label={copy('list')} className="flex flex-col gap-4">
               {methods.map((method) => (
                 <Saved
                   key={method.id}
@@ -119,6 +114,7 @@ function Saved({
   onEdit: () => void
   onDeleted: () => void
 }): React.JSX.Element {
+  const { text: copy, message } = useTopperCopy()
   const [sure, setSure] = useState(false)
   const [error, setError] = useState('')
   const missed = method.most_missed
@@ -136,7 +132,7 @@ function Saved({
       <MethodLabel method={method} />
       <details>
         <summary className="cursor-pointer text-sm font-semibold">
-          Steps ({method.steps.length})
+          {copy('stepCount', { count: method.steps.length })}
         </summary>
         <ol className="mt-2 flex list-decimal flex-col gap-2 pl-6 text-sm">
           {method.steps.map((step) => (
@@ -149,34 +145,36 @@ function Saved({
       </details>
       {missed && (
         <p className="text-sm wrap-anywhere">
-          In your last {missed.answers} answers you ticked “missed” most often, {missed.missed}{' '}
-          times, on:{' '}
-          {method.steps
-            .filter((step) => missed.steps.includes(step.id))
-            .map((step) => step.text)
-            .join('; ')}
+          {copy('lastMissed', {
+            answers: missed.answers,
+            missed: missed.missed,
+            steps: method.steps
+              .filter((step) => missed.steps.includes(step.id))
+              .map((step) => step.text)
+              .join('; ')
+          })}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {message(error)}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {sure ? (
           <>
-            <span className="text-sm">Delete this method and its ticks? Your answers stay.</span>
+            <span className="text-sm">{copy('deleteAsk')}</span>
             <Button variant="danger" onClick={() => void remove()}>
-              Yes, delete
+              {copy('deleteConfirm')}
             </Button>
-            <Button onClick={() => setSure(false)}>Keep</Button>
+            <Button onClick={() => setSure(false)}>{copy('keep')}</Button>
           </>
         ) : (
           <>
-            <Button onClick={onUse}>Use on an answer</Button>
-            <Button onClick={onEdit}>Edit</Button>
+            <Button onClick={onUse}>{copy('use')}</Button>
+            <Button onClick={onEdit}>{copy('edit')}</Button>
             <Button variant="ghost" onClick={() => setSure(true)}>
-              Delete
+              {copy('delete')}
             </Button>
           </>
         )}

@@ -1,3 +1,5 @@
+import { useLocale } from '../i18n/locale-context'
+import { useFoundationsCopy, type FoundationsCopy } from '../i18n/screens/foundations'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -12,17 +14,36 @@ type Earlier = Schemas['EarlierTopic']
 type OpenPage = (page: { documentId: number; page: number }) => void
 type Props = { source: 'pyq' | 'gate' | 'review'; id: string | number; onOpenPage?: OpenPage }
 
-const VERDICT: Record<Earlier['verdict'], string> = {
-  shaky: 'Probably shaky',
-  untested: 'Not enough answers to say',
-  steady: 'Looks steady'
+function counts(item: Earlier, text: FoundationsCopy, short = false): string {
+  if (!short && !item.last_answer) return text('noAnswers')
+  const vars = {
+    right: item.right,
+    total: item.total,
+    last: item.last_answer ? new Date(item.last_answer).toLocaleDateString() : '',
+    title: item.counted_in?.title ?? ''
+  }
+  return text(
+    short
+      ? item.counted_in
+        ? 'countShortWide'
+        : 'countShort'
+      : item.counted_in
+        ? 'countRecentWide'
+        : 'countRecent',
+    vars
+  )
 }
 
-function counts(t: Earlier): string {
-  if (!t.last_answer) return 'No answers in the last 90 days'
-  const where = t.counted_in ? `, counted over the wider topic “${t.counted_in.title}”` : ''
-  const last = new Date(t.last_answer).toLocaleDateString()
-  return `${t.right} of ${t.total} right in the last 90 days${where}. Last answer: ${last}`
+function summary(view: View, text: FoundationsCopy, locale: string): string {
+  if (locale === 'en') return view.summary
+  if (view.status === 'no_topic') return text('noTopic')
+  if (view.status === 'no_links') return text('noLinks')
+  const top = view.earlier?.[0]
+  if (!top) return view.summary
+  if (top.verdict === 'shaky')
+    return text('shakySummary', { title: top.title, counts: counts(top, text, true) })
+  if (top.verdict === 'untested') return text('untestedSummary', { title: top.title })
+  return text('steadySummary')
 }
 
 /**
@@ -36,6 +57,8 @@ export function WeakFoundation(props: Props): React.JSX.Element | null {
 
 function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
   const { requestReader } = useGate()
+  const { locale } = useLocale()
+  const text = useFoundationsCopy()
   const details = useId()
   const [view, setView] = useState<View | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'nothing' | 'failed'>('loading')
@@ -82,17 +105,19 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
   if (state !== 'ready' || !view)
     return (
       <p className="text-sm text-muted">
-        {state === 'loading'
-          ? 'Checking the earlier topics…'
-          : 'Could not check the earlier topics.'}
+        {state === 'loading' ? text('checking') : text('checkFailed')}
       </p>
     )
   const earlier = view.earlier ?? []
   if (view.status === 'no_topic' || view.status === 'no_links')
-    return <p className="text-sm text-muted">{[view.summary, view.note].join(' ').trim()}</p>
+    return (
+      <p className="text-sm text-muted">
+        {[summary(view, text, locale), view.note].join(' ').trim()}
+      </p>
+    )
   return (
     <section
-      aria-label="Earlier topics"
+      aria-label={text('earlierTopics')}
       className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm"
     >
       <button
@@ -102,7 +127,7 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
         className="min-h-10 text-left font-semibold wrap-anywhere"
         onClick={() => setOpen(!open)}
       >
-        <span aria-hidden>{open ? '▾' : '▸'}</span> {view.summary}
+        <span aria-hidden>{open ? '▾' : '▸'}</span> {summary(view, text, locale)}
       </button>
       <div id={details} hidden={!open} className="flex flex-col gap-3 [&[hidden]]:hidden">
         {open && (
@@ -113,8 +138,12 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
                 {passage ? (
                   <>
                     <p>
-                      Read first for “{topic.title}”: {passage.title}, page {passage.page},
-                      paragraph {passage.paragraph}
+                      {text('readFirst', {
+                        topic: topic.title,
+                        book: passage.title,
+                        page: passage.page,
+                        paragraph: passage.paragraph
+                      })}
                       <TextOrigin chunk={passage} />
                     </p>
                     {passage.excerpt && (
@@ -123,7 +152,7 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
                       </blockquote>
                     )}
                     <Button
-                      aria-label={`Open page ${passage.page} of ${passage.title}`}
+                      aria-label={text('openPageAria', { page: passage.page, book: passage.title })}
                       onClick={() =>
                         (onOpenPage ?? requestReader)({
                           documentId: passage.document_id,
@@ -131,53 +160,49 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
                         })
                       }
                     >
-                      Open page {passage.page}
+                      {text('openPage', { page: passage.page })}
                     </Button>
                   </>
                 ) : (
-                  <p className="text-muted">
-                    No matching passage was found in your books for “{topic.title}”.
-                  </p>
+                  <p className="text-muted">{text('noPassage', { topic: topic.title })}</p>
                 )}
               </div>
             ))}
             {source === 'review' && view.read_first?.some((r) => r.passage) && (
-              <p className="text-muted">
-                Opening a page leaves this review. This answer stays saved for 10 minutes; after
-                that the card is asked again.
-              </p>
+              <p className="text-muted">{text('reviewLeave')}</p>
             )}
-            <ul aria-label="Earlier topics to check" className="flex flex-col gap-3">
+            <ul aria-label={text('checkTopics')} className="flex flex-col gap-3">
               {earlier.map((t) => (
                 <li key={t.id} className="flex flex-col gap-1 border-t border-line pt-3">
                   <p className="font-semibold">{t.title}</p>
                   <p>
-                    {VERDICT[t.verdict]}. {counts(t)}.
+                    {text(t.verdict)}. {counts(t, text)}.
                   </p>
                   <p className="text-muted">
-                    Needed for “{t.needed_by.title}”{t.why ? `: ${t.why}` : '.'}
+                    {text('needed', { title: t.needed_by.title })}
+                    {t.why ? `: ${t.why}` : '.'}
                   </p>
                   {t.state === 'suggested' ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-muted">Suggested link, not confirmed by you.</span>
+                      <span className="text-muted">{text('suggested')}</span>
                       <Button
                         disabled={busy}
-                        aria-label={`Confirm link: ${t.title}`}
+                        aria-label={text('confirmAria', { title: t.title })}
                         onClick={() => void decide(t, 'confirm')}
                       >
-                        Confirm
+                        {text('confirm')}
                       </Button>
                       <Button
                         disabled={busy}
-                        aria-label={`Not related: ${t.title}`}
+                        aria-label={text('rejectAria', { title: t.title })}
                         onClick={() => void decide(t, 'reject')}
                       >
-                        Not related
+                        {text('reject')}
                       </Button>
                     </div>
                   ) : (
                     <p className="text-muted">
-                      {t.state === 'own' ? 'You added this link.' : 'You confirmed this link.'}
+                      {t.state === 'own' ? text('ownLink') : text('confirmedLink')}
                     </p>
                   )}
                 </li>
@@ -185,7 +210,10 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
             </ul>
             {error && (
               <p role="alert" className="text-danger">
-                {error}
+                {error ===
+                'That did not work. Check that the local service is running, then try again.'
+                  ? text('linkFailed')
+                  : error}
               </p>
             )}
           </>
