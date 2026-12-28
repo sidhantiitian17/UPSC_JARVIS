@@ -13,6 +13,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { BookTopics } from '../library/book-topics'
 import { FolderImportCard } from '../library/folder-import-card'
+import { RecentlyRemoved } from '../library/recently-removed'
 import { RemoveBook } from '../library/remove-book'
 import { SourceBudget } from '../library/source-budget'
 import { useGate } from '../gate/gate-host'
@@ -465,6 +466,7 @@ export function LibraryScreen(): React.JSX.Element {
       )}
 
       {docs && <FolderImportCard onChanged={reload} />}
+      {docs && <RecentlyRemoved onChanged={reload} />}
     </section>
   )
 }

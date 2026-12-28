@@ -77,6 +77,7 @@ beforeEach(() => {
       return ok(folder)
     }
     if (path === '/library/ingest/check') return ok(folder)
+    if (path === '/library/recently-removed') return ok([])
     if (path === '/settings') return ok({})
     if (path.startsWith('/library/search'))
       return ok([

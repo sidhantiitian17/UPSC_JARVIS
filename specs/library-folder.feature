@@ -64,6 +64,21 @@ Feature: Library folder, book topics, removal and first run
     Given a running study session on the book, or an open recall check that uses its questions
     Then removal is refused with the reason
 
+  # Recently removed
+  Scenario: A removed book can be added back from Recently removed
+    Given a book was removed and its PDF is still at the same place, unchanged
+    Then Recently removed lists its name, place, pages and when it was removed
+    And adding it back needs confirmation and makes the book searchable again
+    And its old sessions, cards and notes do not come back, and the list entry goes
+    And the folder does not import it twice
+
+  Scenario: A changed or missing file is not added back
+    Given a removed book whose PDF was changed or is no longer at its place
+    Then adding it back is refused with the reason and the list entry stays
+    And forgetting the entry needs confirmation, deletes no file, and the folder
+      still does not import the book by itself
+    And deleting "Library text" in Privacy clears the Recently removed list
+
   # Search
   Scenario: A search result opens its page
     When the owner picks a library search result

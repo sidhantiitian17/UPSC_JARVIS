@@ -5,6 +5,7 @@ type Schemas = components['schemas']
 export type FolderImport = Schemas['IngestOut']
 export type BookTopic = Schemas['BookTopic']
 export type RemovalPreview = Schemas['RemovalPreview']
+export type RecentlyRemovedBook = Schemas['RecentlyRemoved']
 type TopicAction = Schemas['TopicDecision']['action']
 
 const book = (id: number): string => `/library/documents/${id}`
@@ -22,6 +23,13 @@ export const relocateBook = (id: number, path: string): Promise<Schemas['BookFil
 export const getRemoval = (id: number): Promise<RemovalPreview> => api('GET', `${book(id)}/removal`)
 export const removeBook = (id: number, revision: string): Promise<Schemas['BookRemoved']> =>
   api('DELETE', book(id), { revision, confirmed: true })
+
+export const getRecentlyRemoved = (): Promise<RecentlyRemovedBook[]> =>
+  api('GET', '/library/recently-removed')
+export const restoreRecentlyRemoved = (sha256: string): Promise<Schemas['BookRestored']> =>
+  api('POST', `/library/recently-removed/${sha256}/restore`, { confirmed: true })
+export const forgetRecentlyRemoved = (sha256: string): Promise<Schemas['BookRemoved']> =>
+  api('DELETE', `/library/recently-removed/${sha256}`, { confirmed: true })
 
 export const getBookTopics = (): Promise<BookTopic[]> => api('GET', '/library/topics')
 export const decideTopic = (
