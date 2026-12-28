@@ -136,6 +136,7 @@ try {
   console.log('PASS a second account signs in to a folder of its own')
 
   await win.getByRole('link', { name: 'Agent', exact: true }).click()
+  await win.getByRole('button', { name: 'App upgrades' }).click()
   await win.getByLabel('AI that builds it').selectOption({ label: 'Claude, my plan “Work”' })
   await win.getByLabel('What should the app do?').fill('Show due cards in a band')
   await win.getByRole('button', { name: 'Add request' }).click()
@@ -161,6 +162,7 @@ try {
   assert.ok(existsSync(path.join(userData, 'mods/drop/due-clock/mod.js')))
   console.log('PASS the second account writes a mod, and it waits for the owner')
 
+  await win.getByRole('button', { name: 'Chat', exact: true }).click()
   await win.getByRole('link', { name: 'AI and chat settings' }).click()
   await work.getByRole('button', { name: 'Sign out and remove' }).click()
   await work.waitFor({ state: 'detached' })
