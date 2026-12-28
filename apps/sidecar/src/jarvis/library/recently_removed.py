@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from jarvis.library.service import LibraryError, add_pdf, get_document, read_pdf
+from jarvis.library.service import LibraryError, add_pdf, get_document
 
 KEY = "recently_removed_books_v1"
 MAX_ENTRIES = 50
@@ -127,13 +127,7 @@ def restore(conn: sqlite3.Connection, sha256: str) -> BookRestored:
         raise LibraryError(
             "That PDF is no longer at its old place. Put it back there, or use Add PDF to add it."
         )
-    try:
-        digest, _ = read_pdf(path)
-    except (LibraryError, OSError) as e:
-        raise LibraryError("That PDF could not be read. Check the file is still accessible.") from e
-    if digest != sha256:
-        raise LibraryError("That PDF changed since the book was removed. Use Add PDF to add the new version.")
-    doc = add_pdf(conn, path)
+    doc = add_pdf(conn, path, expected_sha256=sha256)
     ingest.note_added(conn, doc["id"])  # also drops this entry
     forget(conn, sha256)
     return BookRestored(document_id=doc["id"], title=doc["title"], duplicate=bool(doc.get("duplicate")))

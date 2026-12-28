@@ -403,6 +403,9 @@ def test_removal_lists_everything_and_leaves_other_books_alone(app):
     a, b = two_books(app)
     study(app, b)
     before = {t: [tuple(r) for r in app.state.conn.execute(f"select * from {t}")] for t in SNAPSHOT}
+    removed = dict(app.state.conn.execute(
+        "select sha256,title,path,page_count from document where id=?", (a,)
+    ).fetchone())
     study(app, a)
     preview = app.get(f"/library/documents/{a}/removal").json()
     goes = {i["label"]: i["count"] for i in preview["goes"]}
@@ -421,6 +424,10 @@ def test_removal_lists_everything_and_leaves_other_books_alone(app):
     assert remove(revision=preview["revision"], confirmed=True).json() == {"removed": True}
 
     after = {t: [tuple(r) for r in app.state.conn.execute(f"select * from {t}")] for t in SNAPSHOT}
+    saved = [json.loads(r[1]) for r in after["setting"] if r[0] == "recently_removed_books_v1"]
+    assert len(saved) == 1 and len(saved[0]) == 1
+    assert saved[0][0].pop("removed_at")
+    assert saved[0][0] == removed
     epoch = "ca_mixed_link_epoch_v1"
     after["setting"] = [r for r in after["setting"] if r[0] not in (epoch, "recently_removed_books_v1")]
     before["document"] = [r for r in before["document"] if r[0] != a]
@@ -535,3 +542,30 @@ def test_deleting_library_text_clears_recently_removed(app):
 
     delete_category(app.state.conn, "library")
     assert app.get("/library/recently-removed").json() == []
+
+
+def test_restore_never_indexes_replacement_bytes_after_validation(app, monkeypatch):
+    from pathlib import Path
+
+    path = app.folder / "a.pdf"
+    write(path)
+    app.look()
+    remove_book(app, docs(app)[0]["id"])
+    entry = app.get("/library/recently-removed").json()[0]
+    original = Path.read_bytes
+    reads = []
+
+    def swap_after_read(self):
+        raw = original(self)
+        if self == path and not reads:
+            reads.append(self)
+            write(path, ["An entirely different replacement file must not enter the index."])
+        return raw
+
+    monkeypatch.setattr(Path, "read_bytes", swap_after_read)
+    out = app.post(f"/library/recently-removed/{entry['sha256']}/restore", json={"confirmed": True})
+    assert reads
+    assert out.status_code == 409
+    rows = app.state.conn.execute("select sha256 from document").fetchall()
+    assert rows == []
+    assert app.get("/library/recently-removed").json()[0]["sha256"] == entry["sha256"]

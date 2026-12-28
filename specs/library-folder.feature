@@ -92,3 +92,8 @@ Feature: Library folder, book topics, removal and first run
     And each step can be skipped, and all of them can be closed for good
     And online AI still needs its own notice to be accepted
     And a profile that was already set up never sees the steps
+
+  Scenario: A PDF changes during restoration
+    When a path is replaced between checking a removed book and adding it back
+    Then the bytes used for extraction and storage must match the confirmed digest
+    And the replacement must never be imported as the removed book
