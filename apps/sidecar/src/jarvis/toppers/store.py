@@ -59,21 +59,40 @@ class Store:
             return None
         try:
             name = json.loads((self.root / "current.json").read_text(encoding="utf-8"))["folder"]
+            if not isinstance(name, str) or Path(name).name != name or not name.startswith("index-"):
+                return None
             folder = self.root / name
-            return folder if folder.parent == self.root and folder.is_dir() else None
+            if folder.parent != self.root or folder.is_symlink() or not folder.is_dir():
+                return None
+            return folder
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
+    def _catalogue_locked(self) -> Catalogue:
+        current = self._current()
+        if self._catalogue is None or current != self._folder:
+            self._folder = current
+            try:
+                self._catalogue = catalogue.load(self._read(current) if current else None)
+            except (OSError, ValueError):
+                self._folder = None  # a damaged download never hides the packaged index
+                self._catalogue = catalogue.load()
+        return self._catalogue
+
     def catalogue(self) -> Catalogue:
         with self.lock:
-            if self._catalogue is None:
-                self._folder = self._current()
-                try:
-                    self._catalogue = catalogue.load(self._read(self._folder) if self._folder else None)
-                except (OSError, ValueError):
-                    self._folder = None  # a damaged download never hides the packaged index
-                    self._catalogue = catalogue.load()
-            return self._catalogue
+            return self._catalogue_locked()
+
+    def question_snapshot(self) -> tuple[Catalogue, Path | None]:
+        """The catalogue and question DB must come from the same installed index."""
+        with self.lock:
+            index = self._catalogue_locked()
+            path = self._folder / "questions.sqlite" if self._folder else None
+            return index, path if path and path.is_file() else None
+
+    def is_current_question_file(self, path: Path) -> bool:
+        with self.lock:
+            return self._current() == path.parent and path.is_file()
 
     @staticmethod
     def _read(folder: Path) -> Snapshot:
@@ -85,9 +104,7 @@ class Store:
         )
 
     def question_file(self) -> Path | None:
-        self.catalogue()
-        path = self._folder / "questions.sqlite" if self._folder else None
-        return path if path and path.is_file() else None
+        return self.question_snapshot()[1]
 
     # Getting a newer one
 

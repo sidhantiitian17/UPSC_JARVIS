@@ -1,0 +1,7 @@
+{
+  "sha256": "20b660e9f9e966db533ebf13bd275bca626497237744725225c159a12cb16a48",
+  "tables": [
+    "topper_training",
+    "topper_training_scan"
+  ]
+}

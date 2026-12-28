@@ -272,6 +272,33 @@ def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
         return result
 
 
+def pdf_page_count(raw: bytes) -> int:
+    """Count source pages in the disposable native parser, without OCR or rendering."""
+    if len(raw) > MAX_PDF or not raw.startswith(b"%PDF-"):
+        raise ValueError("Unsupported or oversized PDF.")
+    # The count-only worker emits only a decimal integer and starts no descendants.
+    # Keep untrusted PDFs and native parsing out of the app process.
+    try:
+        result = subprocess.run(
+            [*worker_command(), "--page-count"],
+            input=raw,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=child_env(),
+            timeout=8,
+            check=False,
+            **child_options(),
+        )
+        if result.returncode != 0 or not result.stdout.isdigit() or len(result.stdout) > 10:
+            raise ValueError
+        count = int(result.stdout)
+        if count < 1:
+            raise ValueError
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        raise ValueError("Could not check the PDF page count.") from None
+    return count
+
+
 def recognise(
     source: Path,
     *,

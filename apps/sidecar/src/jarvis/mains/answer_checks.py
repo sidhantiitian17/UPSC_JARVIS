@@ -149,6 +149,36 @@ def _with(pattern: str, pieces: list[str]) -> str | None:
     return next((s for s in pieces if found.search(s)), None)
 
 
+def fact_sentences(pieces: list[str]) -> list[str]:
+    """Sentences resting on a figure, date, law or named source (counted, not verified)."""
+    return [s for s in pieces if _CLAIM.search(s)]
+
+
+def visual_kinds(text: str) -> list[str]:
+    """Diagram/flowchart/map/table words the text mentions, in the order found."""
+    kinds = []
+    for match in re.finditer(
+        r"\b(diagram|flow\s?-?chart|figure|map|sketch|table|graph|mind\s?map)s?\b", text, re.I
+    ):
+        kind = re.sub(r"[\s-]", "", match.group(1).casefold())
+        if kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+def directive_needs(prompt: str, answer: str) -> tuple[list[str], list[str]]:
+    """(met, missing) wording needs of the question's directive, from the same checks."""
+    checks = check_answer(prompt, answer, kind="answer")
+    items = [
+        i
+        for i in checks.items
+        if i.dimension == "directive" and not i.text.startswith("Words of the question")
+    ]
+    met = [i.text for i in items if i.status == "ok"]
+    missing = [i.text for i in items if i.status == "look"]
+    return met, missing
+
+
 def missing_terms(prompt: str, answer: str) -> list[str]:
     # A Hindi answer to an English question (or the reverse) cannot reuse the
     # question's words; naming them all as missing would fault the medium.
@@ -312,7 +342,7 @@ def check_answer(prompt: str, answer: str, *, kind: Kind, target_words: int = 0)
             quote=longest,
         )
     )
-    claims = [s for s in pieces if _CLAIM.search(s)]
+    claims = fact_sentences(pieces)
     items += [
         AnswerCheck(
             dimension="facts",
