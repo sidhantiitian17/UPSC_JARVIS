@@ -3346,6 +3346,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/recently-removed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recently Removed List */
+        get: operations["recently_removed_list_library_recently_removed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/recently-removed/{sha256}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Recently Removed Forget */
+        delete: operations["recently_removed_forget_library_recently_removed__sha256__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/recently-removed/{sha256}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recently Removed Restore */
+        post: operations["recently_removed_restore_library_recently_removed__sha256__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/search": {
         parameters: {
             query?: never;
@@ -11235,6 +11286,15 @@ export interface components {
             /** Removed */
             removed: boolean;
         };
+        /** BookRestored */
+        BookRestored: {
+            /** Document Id */
+            document_id: number;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Title */
+            title: string;
+        };
         /** BookTopic */
         BookTopic: {
             /** Document Id */
@@ -12213,6 +12273,11 @@ export interface components {
             /** Digest */
             digest: string;
             ui?: components["schemas"]["UiState"];
+        };
+        /** ConfirmOnly */
+        ConfirmOnly: {
+            /** Confirmed */
+            confirmed: boolean;
         };
         /** ConfirmQuestion */
         ConfirmQuestion: {
@@ -20201,6 +20266,21 @@ export interface components {
             preview_digest: string;
             /** Tsv */
             tsv: string;
+        };
+        /** RecentlyRemoved */
+        RecentlyRemoved: {
+            /** File Present */
+            file_present: boolean;
+            /** Page Count */
+            page_count: number;
+            /** Path */
+            path: string;
+            /** Removed At */
+            removed_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Title */
+            title: string;
         };
         /** RecoverIn */
         RecoverIn: {
@@ -33183,6 +33263,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfficialReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recently_removed_list_library_recently_removed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentlyRemoved"][];
+                };
+            };
+        };
+    };
+    recently_removed_forget_library_recently_removed__sha256__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOnly"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookRemoved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recently_removed_restore_library_recently_removed__sha256__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOnly"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookRestored"];
                 };
             };
             /** @description Validation Error */

@@ -343,3 +343,40 @@ it('keeps the full pane and URL across EN–HI–EN without reopening or closing
   expect(open).toHaveBeenCalledTimes(1)
   expect(close).toHaveBeenCalledTimes(closes)
 })
+
+it('leaves a pre-existing window alone until full page was requested and never exits a replacement video', async () => {
+  const exit = vi.fn().mockResolvedValue(undefined)
+  Object.assign(document, { exitFullscreen: exit })
+  let current: Element = document.body
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => current })
+  try {
+    const first = await openPage()
+    first.unmount()
+    expect(exit).not.toHaveBeenCalled()
+    const second = await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    current = document.createElement('video')
+    second.unmount()
+    expect(exit).not.toHaveBeenCalled()
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenElement')
+    Reflect.deleteProperty(document, 'exitFullscreen')
+  }
+})
+
+it('releases an explicitly adopted window on Escape before unmounting', async () => {
+  const exit = vi.fn().mockResolvedValue(undefined)
+  Object.assign(document, { exitFullscreen: exit })
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.body })
+  try {
+    const { unmount } = await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(exit).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(exit).toHaveBeenCalledTimes(1)
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenElement')
+    Reflect.deleteProperty(document, 'exitFullscreen')
+  }
+})

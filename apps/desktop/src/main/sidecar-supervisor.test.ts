@@ -67,6 +67,22 @@ describe('superviseSidecar', () => {
     expect(onDown).toHaveBeenLastCalledWith(expect.stringMatching(/stopped unexpectedly.*9/))
   })
 
+  it('stops the engine when becoming ready fails, instead of leaving it running unseen', async () => {
+    const running = fakeRunning()
+    const onDown = vi.fn()
+    superviseSidecar({
+      start: async () => running,
+      onReady: async () => {
+        throw new Error('the restored study records could not be read')
+      },
+      onDown,
+      log: () => {}
+    })
+    await settle()
+    expect(running.stopped).toBe(true)
+    expect(onDown).toHaveBeenLastCalledWith('the restored study records could not be read')
+  })
+
   it('never restarts after stop', async () => {
     const running = fakeRunning()
     const start = vi.fn(async () => running)

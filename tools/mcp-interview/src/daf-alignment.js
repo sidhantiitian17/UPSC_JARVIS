@@ -123,15 +123,19 @@ function mapService(value) {
 }
 
 // Preserve unmappable free text where the board/agent will still see
-// it. No-op (value not preserved) only if profile is not a usable
-// array or is already full - the warning still fires either way.
+// it. Returns false when preservation is impossible (profile not a
+// usable array, already full, or line over the profile cap): callers
+// must then leave the original value in place so the strict validator
+// refuses the setup, instead of silently dropping the text while
+// warning that it was moved.
 function preserveInProfile(setup, about, line) {
-  if (!Array.isArray(setup.profile) || setup.profile.length >= 100) return;
-  if (typeof line !== "string" || line.trim() === "" || line.length > 1000) return;
+  if (!Array.isArray(setup.profile) || setup.profile.length >= 100) return false;
+  if (typeof line !== "string" || line.trim() === "" || line.length > 1000) return false;
   const entry = { about, line: line.trim() };
   const exists = setup.profile.some(
     (p) => isObj(p) && p.about === entry.about && p.line === entry.line);
   if (!exists) setup.profile.push(entry);
+  return true;
 }
 
 function normalizeDaf(setup, warnings) {
@@ -142,10 +146,12 @@ function normalizeDaf(setup, warnings) {
   if ("optional_subject" in daf && typeof daf.optional_subject === "string") {
     const mapped = mapOptional(daf.optional_subject);
     if (mapped === null) {
-      preserveInProfile(setup, "optional subject", daf.optional_subject);
-      delete daf.optional_subject;
-      warn(warnings, "OPTIONAL_UNMAPPED_MOVED_TO_PROFILE",
-        "setup.daf.optional_subject");
+      if (preserveInProfile(setup, "optional subject", daf.optional_subject)) {
+        delete daf.optional_subject;
+        warn(warnings, "OPTIONAL_UNMAPPED_MOVED_TO_PROFILE",
+          "setup.daf.optional_subject");
+      }
+      // Not preserved: keep the value; the validator refuses it.
     } else if (mapped !== daf.optional_subject) {
       daf.optional_subject = mapped;
       warn(warnings, "OPTIONAL_NORMALIZED", "setup.daf.optional_subject");
@@ -165,7 +171,10 @@ function normalizeDaf(setup, warnings) {
         if (typeof entry !== "string") { out.push(entry); return; } // validator refuses
         const mapped = mapService(entry);
         if (mapped === null) {
-          preserveInProfile(setup, "service preference", entry);
+          if (!preserveInProfile(setup, "service preference", entry)) {
+            out.push(entry); // not preserved: validator refuses it
+            return;
+          }
           warn(warnings, "SERVICE_UNMAPPED_AS_OTHER", field);
           if (!out.includes("other")) out.push("other");
           return;

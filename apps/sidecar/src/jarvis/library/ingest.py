@@ -20,7 +20,7 @@ import pypdfium2 as pdfium
 from pydantic import BaseModel
 
 from jarvis.db.migrate import transaction
-from jarvis.library import ocr_book, ocr_jobs, topics
+from jarvis.library import ocr_book, ocr_jobs, recently_removed, topics
 from jarvis.library.extract import _page_text
 from jarvis.library.service import LibraryError, known_pdf, read_pdf, store_pdf
 
@@ -129,17 +129,21 @@ def note_added(conn: sqlite3.Connection, doc_id: int) -> None:
         "and sha256=(select sha256 from document where id=?)",
         (doc_id,),
     )
+    row = conn.execute("select sha256 from document where id=?", (doc_id,)).fetchone()
+    if row:
+        recently_removed.forget(conn, row["sha256"])
 
 
 def privacy_count(conn: sqlite3.Connection) -> int:
     return conn.execute(
         "select (select count(*) from library_ingest_file)+(select count(*) from document_topic_suggestion)"
-    ).fetchone()[0]
+    ).fetchone()[0] + recently_removed.count(conn)
 
 
 def privacy_clear(conn: sqlite3.Connection) -> None:
     ocr_book.clear_watched_ocr(conn)
     conn.execute("delete from library_ingest_file")
+    recently_removed.clear(conn)
     conn.execute("delete from document_topic_suggestion")
     conn.execute("delete from link where src_type='document' and dst_type='node' and kind='tag'")
     if _setting(conn, "library_path"):

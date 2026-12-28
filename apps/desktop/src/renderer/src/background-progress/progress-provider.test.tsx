@@ -266,6 +266,46 @@ describe('BackgroundProgressProvider central poller', () => {
     expect(await screen.findByText('OCR: New Book')).toBeInTheDocument()
     expect(screen.getByText('3 of 12 pages (25%)')).toBeInTheDocument()
   })
+
+  it('does not call a paused book OCR canceled, and shows it again on resume', async () => {
+    let status: 'running' | 'paused' = 'running'
+    mockSidecar((req) => {
+      if (req.path === '/upgrades') return { status: 200, body: { jobs: [] } }
+      if (req.path.startsWith('/telegram/material')) return { status: 200, body: [] }
+      if (req.path === '/library/documents') {
+        return { status: 200, body: [{ id: 2, title: 'New Book', scanned: true }] }
+      }
+      if (req.path === '/library/documents/2/ocr') {
+        return {
+          status: 200,
+          body: { document_id: 2, status, pages_done: 3, page_count: 12, pages_failed: 0 }
+        }
+      }
+      return { status: 200, body: [] }
+    })
+
+    render(
+      <BackgroundProgressProvider>
+        <BackgroundProgressStrip />
+      </BackgroundProgressProvider>
+    )
+    expect(await screen.findByText('OCR: New Book')).toBeInTheDocument()
+
+    // Pausing is not canceling: no canceled badge or announcement.
+    status = 'paused'
+    act(() => {
+      requestBackgroundRefresh()
+    })
+    await waitFor(() => expect(screen.queryByText('OCR: New Book')).not.toBeInTheDocument())
+    expect(screen.queryByText('Canceled')).not.toBeInTheDocument()
+
+    status = 'running'
+    act(() => {
+      requestBackgroundRefresh()
+    })
+    expect(await screen.findByText('OCR: New Book')).toBeInTheDocument()
+    expect(screen.getByText('3 of 12 pages (25%)')).toBeInTheDocument()
+  })
 })
 
 describe('BackgroundProgressProvider never invents a time', () => {

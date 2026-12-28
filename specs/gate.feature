@@ -134,6 +134,7 @@ Feature: Recall gate question generation
     Then every wrong option comes from the pages read and has the same type as the answer
     And a year is offered beside years, a percentage beside percentages and a name beside names
     And no option is shown elsewhere in the question, and none is part of another option
+    And every option can follow a printed "a" or "an" before the blank, by sound and not first letter
 
   Scenario: One dense page gets a gate
     Given a reading that starts and ends on one page of dense text
@@ -141,3 +142,7 @@ Feature: Recall gate question generation
     Then it holds questions made from that page
     And long sentences may be asked about in separate parts, never twice in the same words
     And fewer than 10 questions are practice only, as for any short reading
+
+  Scenario: Article exceptions do not leak into unrelated words
+    Then a horse and a house keep their h sound
+    And an onerous task differs from a one-time task

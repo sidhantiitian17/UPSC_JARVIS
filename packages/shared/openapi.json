@@ -3929,6 +3929,29 @@
         "title": "BookRemoved",
         "type": "object"
       },
+      "BookRestored": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "duplicate"
+        ],
+        "title": "BookRestored",
+        "type": "object"
+      },
       "BookTopic": {
         "properties": {
           "document_id": {
@@ -6672,6 +6695,20 @@
           "confirmed"
         ],
         "title": "ConfirmIn",
+        "type": "object"
+      },
+      "ConfirmOnly": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
+        ],
+        "title": "ConfirmOnly",
         "type": "object"
       },
       "ConfirmQuestion": {
@@ -28917,6 +28954,44 @@
           "tsv"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "RecentlyRemoved": {
+        "properties": {
+          "file_present": {
+            "title": "File Present",
+            "type": "boolean"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "removed_at": {
+            "title": "Removed At",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "title",
+          "path",
+          "page_count",
+          "removed_at",
+          "file_present"
+        ],
+        "title": "RecentlyRemoved",
         "type": "object"
       },
       "RecoverIn": {
@@ -55815,6 +55890,135 @@
           }
         },
         "summary": "Download",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/recently-removed": {
+      "get": {
+        "operationId": "recently_removed_list_library_recently_removed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecentlyRemoved"
+                  },
+                  "title": "Response Recently Removed List Library Recently Removed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recently Removed List",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/recently-removed/{sha256}": {
+      "delete": {
+        "operationId": "recently_removed_forget_library_recently_removed__sha256__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOnly"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookRemoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recently Removed Forget",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/recently-removed/{sha256}/restore": {
+      "post": {
+        "operationId": "recently_removed_restore_library_recently_removed__sha256__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOnly"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookRestored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recently Removed Restore",
         "tags": [
           "library"
         ]

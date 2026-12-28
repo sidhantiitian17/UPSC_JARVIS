@@ -246,15 +246,31 @@ function intField(v, where, min, max) {
   }
   return v;
 }
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+// Date.parse alone is not validation: it rolls "2026-02-30" over to
+// Mar 2 and accepts non-ISO strings like "Jan 1 2026", so a bogus
+// last_revised/updated_at would be stored verbatim and read back as a
+// different day. Check the calendar day actually exists (UTC round-trip).
+function isCalendarDate(y, m, d) {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d;
+}
 function dateField(v, where) {
-  if (typeof v !== "string" || !DATE_RE.test(v) || Number.isNaN(Date.parse(v))) {
+  const match = typeof v === "string" && DATE_RE.exec(v);
+  if (!match || !isCalendarDate(+match[1], +match[2], +match[3])) {
     fail(`${where} must be a date string YYYY-MM-DD`);
   }
   return v;
 }
+const TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/;
 function timestampField(v, where) {
-  if (typeof v !== "string" || v.length > 40 || Number.isNaN(Date.parse(v))) {
+  const match = typeof v === "string" && v.length <= 40 && TIMESTAMP_RE.exec(v);
+  const timeOk = match && (match[4] === undefined ||
+    (+match[4] <= 23 && +match[5] <= 59 &&
+     (match[6] === undefined || +match[6] <= 59)));
+  if (!match || !isCalendarDate(+match[1], +match[2], +match[3]) || !timeOk) {
     fail(`${where} must be an ISO date/time string`);
   }
   return v;

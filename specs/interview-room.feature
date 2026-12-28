@@ -88,3 +88,9 @@ Feature: Interview panel room
     When the owner reads a retrieved result in Hindi
     Then the optional scoring checkbox refers to Settings in Hindi and is not checked automatically
     And the retrieved question and answer are unchanged, and nothing is saved automatically
+
+  Scenario: Validate interview setup timestamp offsets before saving
+    Given a coverage update or preparation assessment includes an ISO timestamp
+    When its signed time offset has hours above 23 or minutes above 59
+    Then reject the setup and identify the field
+    And preserve valid offsets of either sign and UTC timestamps
