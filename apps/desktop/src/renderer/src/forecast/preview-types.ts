@@ -155,3 +155,33 @@ export function visibleLeads(
     status: 'abstained', reason: result.topics.length ? 'sourceGap' : 'noEligibleThemes'
   }
 }
+
+/** Transport boundary: a response cannot revive a previous scope or claim data
+ * when the authenticated resolver reports unavailable. */
+export function matchesPreviewRequest(
+  preview: ForecastPreview | null | undefined,
+  scope: ForecastScopeId,
+  targetYear: number
+): preview is ForecastPreview {
+  if (!preview || preview.scope?.id !== scope || preview.targetYear !== targetYear ||
+      !isIsoDay(preview.cutoff) || preview.cutoff > `${targetYear}-01-01` ||
+      !Array.isArray(preview.coverage)) return false
+  const qualified = scope === 'mains:language' || scope === 'mains:optional1' || scope === 'mains:optional2'
+  if (qualified && preview.scope.selectionRequired !== true &&
+      (typeof preview.scope.subject !== 'string' ||
+        !(scope === 'mains:language' ? /^[a-z]{2,3}$/ : /^[a-z][a-z0-9_-]*$/).test(preview.scope.subject))) {
+    return false
+  }
+  if ((!qualified || preview.scope.selectionRequired) && preview.scope.subject !== undefined) return false
+  if (preview.paper && (preview.paper.paperId !== FORECAST_PAPER_IDS[scope] ||
+      preview.paper.subject !== preview.scope.subject ||
+      preview.paper.scoreable !== false || preview.paper.groundingVerified !== false)) return false
+  if (preview.sourceTrust === 'unavailable') {
+    return preview.leads?.status === 'abstained' && preview.backtest?.status === 'abstained' &&
+      preview.coverage.every((row) => row.examined === 0 && row.expected === null && row.status === 'unknown') &&
+      (!preview.paper || preview.paper.sections.every((section) =>
+        section.available === 0 && !section.items?.length
+      ))
+  }
+  return preview.sourceTrust === 'synthetic_fixture' || preview.sourceTrust === 'owner_reviewed_snapshot'
+}

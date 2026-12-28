@@ -1,23 +1,35 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { useGate } from '../gate/gate-host'
 import { useForecastPreviewText } from '../i18n/screens/forecast-preview'
 import { ForecastPreviewPanel } from './forecast-preview-panel'
 import {
   FORECAST_PAPER_IDS,
+  matchesPreviewRequest,
   type ForecastPreview,
   type ForecastScopeId
 } from './preview-types'
 
 type LoadResult = { key: string; preview: ForecastPreview | null }
+type ScopeSelection = { scope: ForecastScopeId; targetYear: number }
 
 /** Mount through a screen owned by the merge owner; no provider or write actions. */
-export function ForecastPreviewWorkspace({
-  scope,
-  targetYear
-}: {
-  scope: ForecastScopeId
-  targetYear: number
-}): React.JSX.Element {
+export function ForecastPreviewWorkspace(props: ScopeSelection): React.JSX.Element {
+  const text = useForecastPreviewText()
+  const { privacyRevision, privacyPending, privacyUncertain, annotationsLocked } = useGate()
+  // Profile changes use a process restart in study-switch; the privacy provider
+  // invalidates in-process erases, including ambiguous outcomes. Unmount the
+  // response holder rather than keeping a private stale response in state.
+  if (privacyPending || privacyUncertain || annotationsLocked) {
+    return <p role="status">{text('privacyHidden')}</p>
+  }
+  return <CurrentPreview
+    key={JSON.stringify([privacyRevision, props.scope, props.targetYear])}
+    {...props}
+  />
+}
+
+function CurrentPreview({ scope, targetYear }: ScopeSelection): React.JSX.Element {
   const text = useForecastPreviewText()
   const paper = FORECAST_PAPER_IDS[scope]
   const key = `${paper}:${targetYear}`
@@ -27,11 +39,7 @@ export function ForecastPreviewWorkspace({
     void api<ForecastPreview>(
       'GET', `/forecast/preview?paper=${encodeURIComponent(paper)}&target_year=${targetYear}`
     ).then((preview) => {
-      const sameScope = preview?.scope?.id === scope && preview.targetYear === targetYear
-      const knownTrust = ['unavailable', 'synthetic_fixture', 'owner_reviewed_snapshot'].includes(
-        preview?.sourceTrust ?? ''
-      )
-      if (active) setResult({ key, preview: sameScope && knownTrust ? preview : null })
+      if (active) setResult({ key, preview: matchesPreviewRequest(preview, scope, targetYear) ? preview : null })
     }).catch(() => {
       if (active) setResult({ key, preview: null })
     })

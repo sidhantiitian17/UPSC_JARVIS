@@ -42,6 +42,19 @@ class PreviewRouteTests(unittest.TestCase):
         app.include_router(build_router(self.state), dependencies=[Depends(make_token_dependency(TOKEN))])
         self.client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
 
+    def test_isolated_openapi_contract_exposes_only_closed_read_only_query(self):
+        schema = self.client.get("/openapi.json").json()
+        operation = schema["paths"][PATH]["get"]
+        self.assertEqual(set(schema["paths"][PATH]), {"get"})
+        self.assertNotIn("requestBody", operation)
+        self.assertEqual({p["name"] for p in operation["parameters"]}, {"paper", "target_year"})
+        paper = next(p for p in operation["parameters"] if p["name"] == "paper")
+        self.assertEqual(set(paper["schema"]["enum"]), set(PAPER_IDS))
+        out = schema["components"]["schemas"]["ForecastPreviewOut"]
+        self.assertIn("sourceTrust", out["required"])
+        self.assertIn("coverage", out["required"])
+        self.assertIn("backtest", out["required"])
+
     def get(self, **params):
         return self.client.get(PATH, params={"paper": "prelims_gs1", "target_year": "2027"} | params)
 

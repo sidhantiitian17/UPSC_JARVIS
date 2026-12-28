@@ -3,6 +3,11 @@ import { screenText, type ScreenCatalogue } from './types'
 
 const en = {
   heading: '{year} UPSC forecast preview',
+  privacyHidden: 'Preview hidden while a privacy change or recall gate is unfinished.',
+  openPreview: 'Open forecast preview',
+  closePreview: 'Close forecast preview',
+  selectPaper: 'Practice paper',
+  forecastYear: 'Target exam year',
   sourceUnavailable: 'No authenticated historical archive is available. The preview abstains.',
   syntheticFixture: 'Synthetic example data only; not an actual UPSC forecast.',
   owner_reviewed_snapshot: 'Projection from owner-reviewed snapshot; not a validated forecast.',
@@ -82,6 +87,11 @@ const en = {
 type Key = keyof typeof en
 const hi: Record<Key, string> = {
   heading: '{year} UPSC पूर्वानुमान की झलक',
+  privacyHidden: 'निजता में बदलाव या Recall Gate पूरा होने तक झलक छिपी रहेगी।',
+  openPreview: 'पूर्वानुमान की झलक खोलें',
+  closePreview: 'पूर्वानुमान की झलक बंद करें',
+  selectPaper: 'अभ्यास प्रश्नपत्र',
+  forecastYear: 'लक्ष्य परीक्षा वर्ष',
   sourceUnavailable: 'प्रमाणित ऐतिहासिक संग्रह उपलब्ध नहीं है। पूर्वानुमान रोका गया है।',
   syntheticFixture: 'केवल उदाहरण के लिए बनाया डेटा; UPSC का वास्तविक पूर्वानुमान नहीं।',
   owner_reviewed_snapshot: 'मालिक द्वारा जाँचे गए संग्रह की झलक; सत्यापित पूर्वानुमान नहीं।',
