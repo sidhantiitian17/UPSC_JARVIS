@@ -71,3 +71,9 @@ def test_distinct_or_negated_text_is_not_support(answer, quote):
 def test_unicode_equivalents_and_explicit_negative_phrases_match():
     assert grounded("café", "The cafe\u0301 opened.") == "literal match"
     assert grounded("मान्य नहीं", "यह मान्य नहीं है।") == "literal match"
+
+
+@pytest.mark.parametrize("quote", ["21,000 units", "21,00,000 units", "-21 units", "−21 units", ".21 units"])
+def test_numeric_fragments_do_not_ground_an_amount(quote):
+    assert grounded("21", quote) != "literal match"
+    assert grounded(quote, quote) == "literal match"

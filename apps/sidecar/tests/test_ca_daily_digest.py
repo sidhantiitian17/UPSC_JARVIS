@@ -704,3 +704,9 @@ def test_report_digest_invalidates_open_quiz(app):
 def test_ambiguous_numeric_groups_stay_separate(first, second):
     title = "Centre approves {} crore railway station redevelopment programme"
     assert len(merge([head(title.format(first)), head(title.format(second), 1)])) == 2
+
+
+@pytest.mark.parametrize("amount", [".5", "-5", "−5", "-5.00", "+.5"])
+def test_fraction_or_loss_does_not_merge_with_positive_whole(amount):
+    title = "Ministry reports {} percent change in national railway station expenditure"
+    assert len(merge([head(title.format(amount)), head(title.format("5"), 1)])) == 2
