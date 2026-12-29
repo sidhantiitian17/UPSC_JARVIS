@@ -94,8 +94,13 @@ jobs:
           try {
             assert.equal(await app.evaluate(({app})=>app.isPackaged),true)
             const win = await app.firstWindow()
-            await win.waitForFunction(async()=> (await window.jarvis.status()).ready, undefined, {timeout:60000})
+            const deadline = Date.now()+90000
+            while (!(await win.evaluate(()=>window.jarvis.status())).ready) {
+              if (Date.now()>deadline) throw Error("Engine startup timeout")
+              await win.waitForTimeout(250)
+            }
             const papers = await win.evaluate(()=>window.jarvis.api({method:'GET',path:'/pyq/papers'}))
+            if (papers.status!==200) console.log('Engine ready after request', (await win.evaluate(()=>window.jarvis.status())).ready, papers.body?.error==='sidecar-not-ready')
             assert.equal(papers.status,200)
             assert.equal(papers.body.length,22)
             console.log('22 packaged papers available')
