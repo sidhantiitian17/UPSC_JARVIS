@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
+from jarvis.brain.agent import chats
 from jarvis.brain.agent import store as agent_store
 from jarvis.current_affairs.mixed_epoch import rotate as rotate_mixed_epoch
 from jarvis.db.migrate import transaction
 from jarvis.gate.cloze_proof import PROOF_PREFIX
-from jarvis.library import ingest, ocr_book, transcripts
+from jarvis.library import ingest, ocr_book, recently_removed, transcripts
 from jarvis.library.service import LibraryError, get_document
 from jarvis.mains import archive_association, ca_source_binding, evidence, opinion_bank
 from jarvis.planner import start_delay
@@ -23,7 +24,10 @@ from jarvis.syllabus import source_reference
 STAYS = [
     "The PDF file itself. Jarvis never deletes it.",
     "Your other books and their records, your own questions and written answers.",
-    "Notes already written to your vault, saved AI answers (Privacy, AI cache) and existing backups.",
+    "Notes already written to your vault, saved chats with the agent, saved AI answers (Privacy, AI cache) "
+    "and existing backups.",
+    "A Recently removed entry with its name and place, so the same unchanged PDF can be added back. "
+    "Its sessions, cards and notes do not come back.",
 ]
 _CHUNKS = "(select id from chunk where document_id=:doc)"
 _SESSIONS = "(select id from study_session where document_id=:doc)"
@@ -42,6 +46,7 @@ _COUNTS = (
     ("Recall questions made from this book", f"select count(*) from {_QUESTIONS}"),
     ("Review cards with their history", f"select count(*) from {_CARDS}"),
     ("Highlights", "select count(*) from reader_highlight where document_id=:doc"),
+    ("Line bookmarks and doubts", "select count(*) from reader_line where document_id=:doc"),
     ("Paragraph notes", f"select count(*) from paragraph_annotation where chunk_id in {_CHUNKS}"),
     ("Mains value additions", f"select count(*) from mains_value_addition where chunk_id in {_CHUNKS}"),
     (
@@ -183,6 +188,7 @@ def remove(conn: sqlite3.Connection, doc_id: int, revision: str) -> None:
             raise LibraryError(plan.blocked)
         if plan.revision != revision:
             raise RemovalChanged("Something changed since the list was made. Read the new list first.")
+        chats.forget_sharing(conn)  # saved chats may quote this book
         for keys in plan.pointer_keys.values():
             conn.executemany("delete from setting where key=?", [(key,) for key in keys])
         for key, kept in plan.citations.items():
@@ -213,6 +219,7 @@ def remove(conn: sqlite3.Connection, doc_id: int, revision: str) -> None:
         )
         ocr_book.forget_book(conn, doc_id, plan.doc["sha256"])
         conn.execute(f"delete from question where id in {_QUESTIONS}", args)
+        recently_removed.note(conn, plan.doc)
         conn.execute("delete from document where id=:doc", args)
         ingest.note_removed(conn, plan.doc["path"], plan.doc["sha256"])
         agent_store.forget_undo(conn)

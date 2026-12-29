@@ -22,10 +22,19 @@ const DIMENSIONS: [Check['dimension'], string][] = [
 const STATUS: Record<Check['status'], string> = { ok: 'Found', look: 'Look again', info: 'Note' }
 const POLL_MS = 2000
 
-function Quote({ text }: { text: string }): React.JSX.Element {
+function Quote({
+  text,
+  paragraph
+}: {
+  text: string
+  paragraph?: number | null
+}): React.JSX.Element {
   return (
     <blockquote className="mt-1 border-l-2 border-line pl-3 text-muted whitespace-pre-line wrap-anywhere">
       {text}
+      {paragraph != null && (
+        <footer className="text-xs">Paragraph {paragraph} of your answer</footer>
+      )}
     </blockquote>
   )
 }
@@ -39,7 +48,7 @@ export function RemarkItem({ remark }: { remark: Schemas['Remark'] }): React.JSX
         </span>{' '}
         {remark.comment}
       </p>
-      <Quote text={remark.quote} />
+      <Quote text={remark.quote} paragraph={remark.paragraph} />
     </li>
   )
 }
@@ -50,7 +59,7 @@ export function FactItem({ fact }: { fact: Schemas['FactFlag'] }): React.JSX.Ele
       <p>
         <span className="font-semibold">AI is not sure.</span> {fact.text}
       </p>
-      <Quote text={fact.quote} />
+      <Quote text={fact.quote} paragraph={fact.paragraph} />
     </li>
   )
 }

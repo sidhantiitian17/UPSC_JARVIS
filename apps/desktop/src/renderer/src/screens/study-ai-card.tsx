@@ -385,7 +385,8 @@ export function StudyAiCard({
             <span>
               Offline switch
               <span className="block text-muted">
-                Stops every AI and speech request at once, local ones included.
+                Only this computer is used: a local model may still answer, but online AI, speech,
+                news checks, lecture search and downloads stop. A banner shows while it is on.
               </span>
             </span>
           </label>

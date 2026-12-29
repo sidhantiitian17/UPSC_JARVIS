@@ -40,7 +40,16 @@ class PyqError(ValueError):
 
 def _row(r: sqlite3.Row) -> dict:
     d = dict(r)
-    d["options"] = json.loads(d.pop("options_json"))
+    try:
+        options = json.loads(d.pop("options_json"))
+    except (TypeError, ValueError):
+        options = []
+    # Corrupt options fail closed (no options -> not markable/practisable),
+    # never a 500 for bouncers or any other PYQ read. Nested/non-string
+    # entries are corrupt too: they are unhashable in the flag cache key.
+    d["options"] = (
+        options if isinstance(options, list) and all(isinstance(o, str) for o in options) else []
+    )
     if d["answer_source"] == "official-key":
         # Older versions accepted this label without separate key or edition evidence.
         # Keep the underlying record intact; expose the letter only as an unscored suggestion.
@@ -164,8 +173,13 @@ def update_question(
     answer: str | None,
 ) -> dict:
     current = get_question(conn, qid)
+    if stem is not None and not stem.strip():
+        raise PyqError("A question needs a stem. Fix the text first.")
+    if stem is not None and len(stem.strip()) > 20_000:
+        raise PyqError("A question stem is too long to save.")
     if options is not None and (
-        len(options) != 4 or not all(isinstance(o, str) and o.strip() for o in options)
+        len(options) != 4
+        or not all(isinstance(o, str) and o.strip() and len(o.strip()) <= 20_000 for o in options)
     ):
         raise PyqError("A question needs exactly four options, all non-empty.")
     if answer is not None and answer not in ("", "a", "b", "c", "d"):

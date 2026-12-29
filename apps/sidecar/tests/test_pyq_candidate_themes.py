@@ -183,3 +183,112 @@ def test_reviewed_microthemes_keep_microtheme_level(local):  # noqa: F811
     client, db = local
     prepare(client, db)
     assert get(client)["level"] == "microtheme"
+
+
+def test_distractor_terms_band_and_no_probability_or_verified_label(local):  # noqa: F811
+    import json
+
+    client, db = local
+    prepare(client, db)
+    for i in range(6):
+        options = [
+            "Finance Commission grants",
+            "Grants Commission is the correct body",
+            "Finance Commission tenure",
+            "River basin authority",
+        ]
+        db.execute(
+            "update pyq set options_json=? where id=?", (json.dumps(options), f"candidate-{i}")
+        )
+    result = get(client)
+    themes = {row["node_id"]: row for row in result["themes"]}
+    assert themes["micro-1"]["band"] == "strong_recurrence"
+    assert themes["micro-2"]["band"] == "recurring"
+    terms = {row["term"].lower(): row for row in themes["micro-1"]["distractor_terms"]}
+    assert terms["finance commission"]["question_count"] == 6
+    assert terms["finance commission"]["year_count"] == 4
+    # A term that only appears in the owner-keyed correct option is never mined.
+    assert "grants commission" not in terms
+    assert "correct" not in terms
+    blob = str(result).lower()
+    assert "probab" not in blob and "verified" not in blob and "%" not in blob
+    assert all("score" not in row and "probability" not in row for row in result["themes"])
+
+
+def test_hypothesis_template_fallback_is_ephemeral(local):  # noqa: F811
+    client, db = local
+    prepare(client, db)
+    before = db.total_changes
+    for body in (
+        {"node_id": "micro-1", "use_ai": False},
+        {"node_id": "micro-1", "use_ai": True},  # no provider in this fixture
+    ):
+        response = client.post("/pyq/candidate-themes/hypothesis", json=body)
+        assert response.is_success, response.text
+        draft = response.json()
+        assert draft["method"] == "template"
+        assert draft["node_id"] == "micro-1"
+        assert "hypothesis" in draft["hypothesis"].lower()
+        assert "%" not in draft["hypothesis"]
+        assert "probab" not in draft["hypothesis"].lower()
+        assert "verified" not in draft["hypothesis"].lower()
+        assert draft["notice"]
+    assert db.total_changes == before  # ephemeral: nothing saved, no cache row
+    missing = client.post(
+        "/pyq/candidate-themes/hypothesis", json={"node_id": "nope", "use_ai": False}
+    )
+    assert missing.status_code == 409
+
+
+def test_hypothesis_llm_draft_guards():
+    from types import SimpleNamespace
+
+    from jarvis.pyq import candidate_themes
+
+    theme = {
+        "node_id": "micro-1",
+        "title": "Federalism",
+        "band": "recurring",
+        "distractor_terms": [
+            {"term": "Finance Commission", "question_count": 6, "year_count": 4}
+        ],
+    }
+    calls = []
+
+    def fake_llm(task, messages, **kwargs):
+        calls.append((task, messages, kwargs))
+        return SimpleNamespace(
+            data={"hypothesis": "Hypothesis: Finance Commission distractors may recur as a theme to revise."},
+            model="fake-1",
+            reported_model=None,
+        )
+
+    draft = candidate_themes.hypothesis(theme, llm_call=fake_llm)
+    assert draft["method"] == "ai" and draft["model"] == "fake-1"
+    assert calls[0][2]["cache_enabled"] is False  # ephemeral, never cached
+    assert calls[0][2]["context_pack"] is False
+
+    def bad_llm(task, messages, **kwargs):
+        return SimpleNamespace(
+            data={"hypothesis": "Verified prediction: 80% probability this will be asked."},
+            model="fake-1",
+            reported_model=None,
+        )
+
+    draft = candidate_themes.hypothesis(theme, llm_call=bad_llm)
+    assert draft["method"] == "template" and draft["notice"]
+    assert "%" not in draft["hypothesis"]
+
+
+def test_candidates_query_count_budget(local):  # noqa: F811
+    client, db = local
+    prepare(client, db)
+    seen = []
+    db.set_trace_callback(seen.append)
+    try:
+        result = get(client, year_from=2020, year_to=2024)
+    finally:
+        db.set_trace_callback(None)
+    assert result["tagged_questions"] == 12
+    selects = [q for q in seen if q.lstrip().lower().startswith("select")]
+    assert len(selects) < 50, len(selects)

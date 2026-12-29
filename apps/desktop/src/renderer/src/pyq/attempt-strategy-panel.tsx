@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../components/ui/button'
+import { usePyqExamText, strategyError } from '../i18n/screens/pyq-exams'
 import { Card } from '../components/ui/card'
 import {
   compareExpected,
@@ -21,12 +22,20 @@ function CountFields({
   value: Scenario
   onChange: (value: Scenario) => void
 }): React.JSX.Element {
+  const text = usePyqExamText()
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="mb-2 font-semibold">{name}</legend>
       {KEYS.map((key) => (
         <label key={key} className="flex flex-col gap-1 text-sm">
-          {name} {key}
+          {text(
+            key === 'correct'
+              ? 'scenarioCorrect'
+              : key === 'wrong'
+                ? 'scenarioWrong'
+                : 'scenarioSkipped',
+            { name }
+          )}
           <input
             type="text"
             inputMode="numeric"
@@ -49,11 +58,12 @@ function ExpectedFields({
   value: ExpectedScenario
   onChange: (value: ExpectedScenario) => void
 }): React.JSX.Element {
+  const text = usePyqExamText()
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="mb-2 font-semibold">{name}</legend>
       <label className="flex flex-col gap-1 text-sm">
-        {name} attempted
+        {text('scenarioAttempted', { name })}
         <input
           type="text"
           inputMode="numeric"
@@ -63,7 +73,7 @@ function ExpectedFields({
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        {name} accuracy assumption (%)
+        {text('scenarioAccuracy', { name })}
         <input
           type="text"
           inputMode="decimal"
@@ -77,6 +87,7 @@ function ExpectedFields({
 }
 
 export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = usePyqExamText()
   const [mode, setMode] = useState<'counts' | 'expected'>('counts')
   const [paperTotal, setPaperTotal] = useState('')
   const [expectedA, setExpectedA] = useState<ExpectedScenario>(EXPECTED_EMPTY)
@@ -110,15 +121,12 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
-        <Button onClick={onBack}>Back to PYQ Lab</Button>
-        <h1 className="text-xl font-semibold">Attempt strategy</h1>
+        <Button onClick={onBack}>{text('back')}</Button>
+        <h1 className="text-xl font-semibold">{text('strategy')}</h1>
       </header>
-      <p className="text-sm text-muted">
-        A what-if calculation, not a prediction of your UPSC marks, accuracy or rank. Enter your own
-        assumptions for both scenarios. Nothing is saved or counted as an actual attempt or XP.
-      </p>
+      <p className="text-sm text-muted">{text('strategyIntro')}</p>
       <fieldset className="flex flex-wrap gap-4">
-        <legend className="mb-2 font-semibold">Comparison type</legend>
+        <legend className="mb-2 font-semibold">{text('comparisonType')}</legend>
         <label className="flex items-center gap-2 min-h-10">
           <input
             type="radio"
@@ -129,7 +137,7 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
               invalidate()
             }}
           />
-          Explicit counts
+          {text('explicit')}
         </label>
         <label className="flex items-center gap-2 min-h-10">
           <input
@@ -141,14 +149,14 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
               invalidate()
             }}
           />
-          Expected value
+          {text('expected')}
         </label>
       </fieldset>
       <Card className="flex flex-col gap-4">
         <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 font-semibold">Hypothetical marking rule</legend>
+          <legend className="mb-2 font-semibold">{text('rule')}</legend>
           <label className="flex flex-col gap-1 text-sm">
-            Correct points
+            {text('correctPoints')}
             <input
               value={reward}
               type="text"
@@ -160,7 +168,7 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Wrong deduction
+            {text('wrongDeduction')}
             <input
               value={deduction}
               type="text"
@@ -172,15 +180,12 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
             />
           </label>
         </fieldset>
-        <p className="text-xs text-muted">
-          Enter a decimal (up to three decimal places) or a fraction, for example 2/3. Deduction is
-          a nonnegative value to subtract; skipped questions earn zero.
-        </p>
+        <p className="text-xs text-muted">{text('pointHelp')}</p>
         {mode === 'counts' ? (
           <>
             <div className="grid gap-5 sm:grid-cols-2">
               <CountFields
-                name="Scenario A"
+                name={text('scenario', { id: 'A' })}
                 value={a}
                 onChange={(next) => {
                   setA(next)
@@ -188,7 +193,7 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
                 }}
               />
               <CountFields
-                name="Scenario B"
+                name={text('scenario', { id: 'B' })}
                 value={b}
                 onChange={(next) => {
                   setB(next)
@@ -196,19 +201,13 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
                 }}
               />
             </div>
-            <p className="text-xs text-muted">
-              Both sets must have the same total questions (1 to 1000).
-            </p>
+            <p className="text-xs text-muted">{text('totalsHelp')}</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-muted">
-              Accuracy is your own assumed percentage, not inferred from your history. Expected
-              value is an average under these assumptions, not a predicted result or probability of
-              passing.
-            </p>
+            <p className="text-sm text-muted">{text('accuracyHelp')}</p>
             <label className="flex flex-col gap-1 text-sm">
-              Paper total
+              {text('paperTotal')}
               <input
                 type="text"
                 inputMode="numeric"
@@ -222,7 +221,7 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
             </label>
             <div className="grid gap-5 sm:grid-cols-2">
               <ExpectedFields
-                name="Scenario A"
+                name={text('scenario', { id: 'A' })}
                 value={expectedA}
                 onChange={(next) => {
                   setExpectedA(next)
@@ -230,7 +229,7 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
                 }}
               />
               <ExpectedFields
-                name="Scenario B"
+                name={text('scenario', { id: 'B' })}
                 value={expectedB}
                 onChange={(next) => {
                   setExpectedB(next)
@@ -238,44 +237,46 @@ export function AttemptStrategyPanel({ onBack }: { onBack: () => void }): React.
                 }}
               />
             </div>
-            <p className="text-xs text-muted">
-              Shared total 1 to 1000; accuracy 0 to 100%, up to three decimal places. All
-              unattempted questions count as skips.
-            </p>
+            <p className="text-xs text-muted">{text('expectedHelp')}</p>
           </>
         )}
         <div>
           <Button variant="primary" onClick={compare}>
-            Compare scenarios
+            {text('compare')}
           </Button>
         </div>
       </Card>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {strategyError(error, text)}
         </p>
       )}
       {result && (
         <Card className="flex flex-col gap-2">
           <div role="status" className="space-y-2">
             <h2 className="font-semibold">
-              {mode === 'counts'
-                ? 'Hypothetical points, exact arithmetic'
-                : 'Expected points under your assumptions'}
+              {text(mode === 'counts' ? 'exact' : 'expectedPoints')}
             </h2>
             <p>
-              Scenario A: {result.aPoints} points ({result.aAttempted}/{result.total} attempted)
+              {text('scenarioPoints', {
+                id: 'A',
+                points: result.aPoints,
+                attempted: result.aAttempted,
+                total: result.total
+              })}
             </p>
             <p>
-              Scenario B: {result.bPoints} points ({result.bAttempted}/{result.total} attempted)
+              {text('scenarioPoints', {
+                id: 'B',
+                points: result.bPoints,
+                attempted: result.bAttempted,
+                total: result.total
+              })}
             </p>
-            <p className="font-semibold">B minus A: {result.difference} points</p>
+            <p className="font-semibold">{text('difference', { difference: result.difference })}</p>
           </div>
           <p className="text-xs text-muted">
-            {mode === 'counts'
-              ? 'Points = correct count × correct points − wrong count × wrong deduction. This difference only follows from your given hypothetical counts.'
-              : 'Expected points = attempted × (assumed accuracy probability × correct points − (1 − assumed accuracy probability) × wrong deduction).'}{' '}
-            Fractions are exact, not rounded.
+            {text(mode === 'counts' ? 'exactRule' : 'expectedRule')} {text('exactFractions')}
           </p>
         </Card>
       )}

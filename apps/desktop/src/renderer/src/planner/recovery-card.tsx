@@ -3,35 +3,44 @@ import type { components } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { api } from '../api/client'
+import { useLocale } from '../i18n/locale-context'
+import { PLANNER_MESSAGES, type PlannerMessageKey } from '../i18n/screens/planner'
+import { screenText } from '../i18n/screens/types'
 
 type Recovery = components['schemas']['RecoveryOut']
 type Plan = components['schemas']['PlanOut']
 
 function PlanPreview({ title, plan }: { title: string; plan: Plan }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
   return (
     <div className="rounded border border-line p-3">
       <h3 className="font-medium">
-        {title} · {plan.planned_minutes} min
+        {title} · {msg('minutesShort', { minutes: plan.planned_minutes })}
       </h3>
       {plan.blocks.length ? (
         <ol className="mt-2 space-y-1 text-sm">
           {plan.blocks.map((block, index) => (
             <li key={index}>
               {block.kind === 'recovery'
-                ? 'General re-study (choose material)'
+                ? msg('generalRestudy')
                 : block.subject || block.kind.replace('_', ' ')}{' '}
-              · {block.minutes} min
+              · {msg('minutesShort', { minutes: block.minutes })}
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-muted">No blocks fit.</p>
+        <p className="text-sm text-muted">{msg('noBlocksFit')}</p>
       )}
     </div>
   )
 }
 
 export function RecoveryCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
   const [minutes, setMinutes] = useState('')
   const [preview, setPreview] = useState<Recovery | null>(null)
   const [busy, setBusy] = useState(false)
@@ -61,12 +70,9 @@ export function RecoveryCard(): React.JSX.Element {
     }
   }
   return (
-    <Card role="region" aria-label="Yesterday recovery preview">
-      <h2 className="text-xl font-semibold">Yesterday’s recovery preview</h2>
-      <p className="mt-1 text-sm text-muted">
-        Optional comparison using yesterday’s stored commitment and rounded verified minutes. No
-        missed subject is inferred. Nothing is committed or credited.
-      </p>
+    <Card role="region" aria-label={msg('recoveryAria')} lang={locale}>
+      <h2 className="text-xl font-semibold">{msg('recoveryHeading')}</h2>
+      <p className="mt-1 text-sm text-muted">{msg('recoveryIntro')}</p>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -75,7 +81,7 @@ export function RecoveryCard(): React.JSX.Element {
         }}
       >
         <label className="flex flex-col gap-1 text-sm">
-          Remaining available minutes today
+          {msg('remainingMinutesToday')}
           <input
             className="rounded border border-line bg-app-bg p-2"
             type="number"
@@ -94,45 +100,52 @@ export function RecoveryCard(): React.JSX.Element {
           />
         </label>
         <Button type="submit" disabled={!valid || busy}>
-          Preview recovery options
+          {msg('previewRecovery')}
         </Button>
       </form>
       {busy && (
         <p role="status" className="text-sm text-muted">
-          Building local preview…
+          {msg('buildingPreview')}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          Could not load the recovery preview.
+          {msg('recoveryError')}
         </p>
       )}
       {preview && (
         <div className="mt-3 space-y-3">
           <p className="text-sm">
-            Yesterday ({preview.yesterday_date}):{' '}
-            {preview.committed_minutes === null
-              ? 'No saved commitment'
-              : `${preview.committed_minutes} min committed`}{' '}
-            · {preview.verified_minutes} min verified (rounded).
+            {msg('recoveryYesterday', {
+              date: preview.yesterday_date,
+              committed:
+                preview.committed_minutes === null
+                  ? msg('noSavedCommitment')
+                  : msg('committedMinutes', { minutes: preview.committed_minutes }),
+              verified: preview.verified_minutes
+            })}
           </p>
           <p className="text-sm font-medium">
             {preview.deficit_minutes === null
-              ? 'Deficit unknown without a commitment.'
-              : `${preview.deficit_minutes} min deficit · ${preview.allocated_recovery_minutes} min optional allocation · ${preview.unallocated_deficit_minutes} min unallocated`}
+              ? msg('deficitUnknown')
+              : preview.unallocated_deficit_minutes === null
+                ? msg('deficitSummaryUnknownRemaining', {
+                    deficit: preview.deficit_minutes,
+                    allocated: preview.allocated_recovery_minutes
+                  })
+                : msg('deficitSummary', {
+                    deficit: preview.deficit_minutes,
+                    allocated: preview.allocated_recovery_minutes,
+                    unallocated: preview.unallocated_deficit_minutes
+                  })}
           </p>
-          <PlanPreview title="Ordinary plan" plan={preview.ordinary} />
+          <PlanPreview title={msg('ordinaryPlanTitle')} plan={preview.ordinary} />
           {preview.recovery ? (
-            <PlanPreview title="Optional recovery variant" plan={preview.recovery} />
+            <PlanPreview title={msg('optionalRecoveryTitle')} plan={preview.recovery} />
           ) : (
-            <p className="text-sm text-muted">
-              No eligible recovery block within the remaining budget and recorded deficit.
-            </p>
+            <p className="text-sm text-muted">{msg('noEligibleRecovery')}</p>
           )}
-          <p className="text-xs text-muted">
-            A time allocation is not verified recovery. Choose your own material; neither preview is
-            committed.
-          </p>
+          <p className="text-xs text-muted">{msg('recoveryFooter')}</p>
         </div>
       )}
     </Card>

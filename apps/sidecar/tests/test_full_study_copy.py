@@ -402,3 +402,35 @@ def test_only_a_restored_database_can_be_staged(restored, tmp_path):
         assert stage(client, database, target).status_code == 422, database
         assert not target.exists()
     assert not target.parent.exists() or list(target.parent.iterdir()) == []
+
+
+def test_manifest_entry_kind_must_be_a_string(copied, tmp_path):
+    """A list/dict kind used to raise TypeError (HTTP 500 on inspect), not a refusal."""
+    client, _, archive = copied
+    forged = tmp_path / "forged.zip"
+    rebuild(archive, forged, lambda _m, manifest: manifest["files"][0].update(kind=["note"]))
+    assert inspect(client, forged).status_code == 422
+
+
+def test_prepended_bytes_are_not_a_full_copy(copied, tmp_path):
+    client, _, archive = copied
+    padded = tmp_path / "padded.zip"
+    padded.write_bytes(b"junkjunk" + archive.read_bytes())
+    assert inspect(client, padded).status_code == 422
+
+
+def test_full_copy_missing_folder_or_database_is_a_clear_refusal(tmp_path):
+    sources = study_full_copy.Sources([], None)
+    with pytest.raises(BackupError, match="folder that exists"):
+        study_full_copy.create_full_copy(
+            tmp_path / "jarvis.db", tmp_path / "deleted" / "full.zip", sources, pdfs=False, notes=False
+        )
+    with pytest.raises(BackupError, match="does not exist"):
+        study_full_copy.create_full_copy(
+            tmp_path / "jarvis.db", tmp_path / "full.zip", sources, pdfs=False, notes=False
+        )
+    with pytest.raises(BackupError, match="folder that exists"):
+        study_full_copy.restore_full_copy(
+            tmp_path / "full.zip", tmp_path / "deleted" / "new.db", preview={}
+        )
+    assert list(tmp_path.iterdir()) == []

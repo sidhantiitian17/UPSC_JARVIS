@@ -30,53 +30,314 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.prehistoric.rock-art
+          title: Prehistoric rock art - Bhimbetka and other painted shelters
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.prehistoric.indus-towns
+          title: Indus Valley town planning, drainage and public buildings
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.prehistoric.indus-art
+          title: Indus Valley seals, figurines, pottery and ornaments
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.buddhist-jain
         title: Buddhist and Jain architecture - stupas, chaityas, viharas and rock-cut caves
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.buddhist-jain.stupas
+          title: Stupas - Sanchi, Bharhut, Amaravati and the parts of a stupa
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.buddhist-jain.chaitya-vihara
+          title: Chaityas, viharas and monasteries - Karle, Nalanda and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.buddhist-jain.caves
+          title: Rock-cut caves - Ajanta, Ellora, Elephanta and Udayagiri
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.buddhist-jain.jain
+          title: Jain architecture - Dilwara, Shravanabelagola and Palitana
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.temples
         title: Temple architecture - Nagara, Dravida and Vesara styles
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.temples.elements
+          title: Parts and plan of a Hindu temple - garbhagriha, mandapa, shikhara and gopuram
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.temples.nagara
+          title: Nagara temples - Odisha, Khajuraho and Solanki schools
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.temples.dravida
+          title: Dravida temples - Pallava, Chola, Vijayanagara and Nayaka
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.temples.vesara
+          title: Vesara and Hoysala temples of the Deccan
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.temples.regional
+          title: Regional temple styles - Bengal, Kashmir, Kerala and the North-East
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.indo-islamic
         title: Indo-Islamic and Mughal architecture
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.indo-islamic.sultanate
+          title: Delhi Sultanate architecture - arch, dome and early monuments
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.indo-islamic.provincial
+          title: Provincial styles - Bengal, Gujarat, Malwa, Jaunpur and the Deccan
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.indo-islamic.mughal
+          title: Mughal forts, tombs, mosques and gardens
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.indo-islamic.late
+          title: Rajput, Sikh and Awadh architecture
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.colonial
         title: Colonial and modern architecture
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.colonial.european
+          title: Portuguese, French and British buildings, Indo-Saracenic style and New Delhi
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.colonial.modern
+          title: Architecture after independence - Chandigarh, Laurie Baker and others
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.sculpture
         title: Schools of sculpture - Mauryan, Gandhara, Mathura, Amaravati, Gupta and Chola bronzes
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.sculpture.three-schools
+          title: Gandhara, Mathura and Amaravati schools compared
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.sculpture.gupta
+          title: Gupta and post-Gupta sculpture - Sarnath and Deogarh
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.sculpture.bronzes
+          title: Chola bronzes, the Nataraja and lost-wax casting
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.painting
         title: Painting traditions - Ajanta murals, miniatures, folk and modern painting
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.painting.murals
+          title: Mural painting - Ajanta, Bagh, Badami and Lepakshi
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.painting.early-miniatures
+          title: Pala and Western Indian miniatures
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.painting.mughal-deccani
+          title: Mughal and Deccani miniatures
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.painting.rajput-pahari
+          title: Rajasthani and Pahari schools of painting
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.painting.folk
+          title: Folk painting - Madhubani, Warli, Pattachitra, Kalamkari and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.painting.modern
+          title: Modern painting - Ravi Varma, Bengal School and the Progressive Artists
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.performing
         title: Classical and folk music, dance, theatre and puppetry
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.performing.classical-music
+          title: Hindustani and Carnatic music - forms, gharanas and instruments
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.performing.classical-dance
+          title: Classical dance forms and their features
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.performing.folk-dance-music
+          title: Folk dances and folk music of the regions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.performing.theatre
+          title: Classical Sanskrit theatre and folk theatre
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.performing.puppetry-martial
+          title: Puppetry and traditional martial arts
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.literature
         title: Ancient, medieval and modern Indian literature and languages
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.literature.vedic-epic
+          title: Vedas, Upanishads, epics and Puranas
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.sanskrit
+          title: Classical Sanskrit poetry, drama and prose
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.pali-prakrit
+          title: Buddhist and Jain literature in Pali and Prakrit
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.sangam
+          title: Sangam and early Dravidian literature
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.medieval
+          title: Medieval regional, Persian and Urdu literature
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.modern
+          title: Modern Indian literature and the national awakening
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.literature.languages
+          title: Language families, scripts and classical languages
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.philosophy
         title: Schools of philosophy, Bhakti and Sufi movements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.culture.p1.philosophy.orthodox
+          title: Six orthodox schools of Indian philosophy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.philosophy.heterodox
+          title: Buddhist, Jain, Ajivika and Charvaka thought
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.philosophy.vedanta
+          title: Vedanta - Shankara, Ramanuja, Madhva and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.philosophy.bhakti
+          title: Bhakti movement - Alvars and Nayanars to Kabir, Nanak and Chaitanya
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.philosophy.sufi
+          title: Sufi orders, ideas and their influence
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.culture.p1.heritage
         title: Intangible heritage, UNESCO sites and conservation of monuments
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.culture.p1.heritage.unesco
+          title: World Heritage Sites in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.heritage.intangible
+          title: Intangible heritage, fairs and festivals
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.heritage.crafts
+          title: Handicrafts, handlooms and geographical indications
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.culture.p1.heritage.conservation
+          title: Archaeological Survey, monument laws and conservation issues
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.culture.p1.mauryan
+        title: Mauryan court art - pillars, capitals, edicts and rock-cut caves
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs1.culture.p1.coins-inscriptions
+        title: Coins, inscriptions and manuscripts as records of culture
         kind: microtheme
         source: draft
         reviewed: false
@@ -98,31 +359,218 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.decline.mughal
+          title: Causes of Mughal decline and the invasions of Nadir Shah and Abdali
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.decline.successor
+          title: Successor states - Bengal, Awadh and Hyderabad
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.decline.marathas
+          title: Rise and decline of the Maratha power
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.decline.new-states
+          title: Mysore, Punjab, Rajput and Jat states
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p1.expansion
         title: British expansion - Carnatic wars, Plassey, Buxar, Mysore, Maratha and Sikh wars
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.expansion.companies
+          title: European trading companies and the Carnatic wars
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.expansion.bengal
+          title: Plassey, Buxar and dual government in Bengal
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.expansion.mysore-maratha
+          title: Anglo-Mysore and Anglo-Maratha wars
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.expansion.annexation
+          title: Subsidiary alliance, Doctrine of Lapse and the annexation of Sindh and Punjab
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.expansion.frontier
+          title: British policy towards Afghanistan, Burma, Nepal and Tibet
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p1.economic-impact
         title: Economic impact of British rule - land revenue settlements, drain of wealth, deindustrialisation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.economic-impact.land-revenue
+          title: Permanent, Ryotwari and Mahalwari settlements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.economic-impact.agriculture
+          title: Commercialisation of agriculture, rural debt and famines
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.economic-impact.drain
+          title: Drain of wealth and its Indian critics
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.economic-impact.industry
+          title: Ruin of handicrafts and the growth of modern industry
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.economic-impact.transport
+          title: Railways, post and telegraph and their effects
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p1.administration
         title: Colonial administration, constitutional acts, education and press policy
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.administration.company-acts
+          title: Regulating Act to the Government of India Act 1858
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.administration.crown-acts
+          title: Councils Acts and the Government of India Acts 1909 to 1935
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.administration.services
+          title: Civil service, police, army and courts under the British
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.administration.education
+          title: Education policy from Macaulay to the Sargent plan
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.administration.press-local
+          title: Press laws and local self-government
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p1.reform
         title: Socio-religious reform movements of the nineteenth century
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.reform.bengal
+          title: Rammohan Roy, Brahmo Samaj, Young Bengal and Vidyasagar
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.reform.west
+          title: Prarthana Samaj, Phule and the Satyashodhak Samaj
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.reform.north
+          title: Arya Samaj, Ramakrishna Mission and the Theosophical Society
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.reform.communities
+          title: Reform among Muslims, Sikhs and Parsis
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.reform.anti-caste
+          title: Narayana Guru, Periyar, Self-Respect and other anti-caste movements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.reform.women
+          title: Social laws and the reform of women's position
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p1.revolts
         title: Revolt of 1857 and peasant, tribal and civil uprisings
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p1.revolts.civil
+          title: Civil uprisings before 1857 - Sanyasi, Poligar and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.revolts.tribal
+          title: Tribal uprisings - Santhal, Munda, Kol, Bhil and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.revolts.peasant
+          title: Peasant movements - Indigo, Pabna, Deccan and Moplah
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.revolts.causes-1857
+          title: Revolt of 1857 - causes, centres and leaders
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.revolts.nature-1857
+          title: Revolt of 1857 - nature, failure and consequences
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.history.p1.viceroys
+        title: Governors-General and Viceroys - policies and events
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs1.history.p1.since-1947
+        title: Major events, personalities and issues from 1947 to the present
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.history.p1.since-1947.wars
+          title: Wars and crises - 1948, 1962, 1965, 1971 and Kargil
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.since-1947.politics
+          title: Emergency, coalition politics and changes of government
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.since-1947.movements
+          title: Green Revolution, Chipko, JP and other movements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p1.since-1947.reforms
+          title: Economic reforms of 1991 and later turning points
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs1.history.p2
       title: The Freedom Struggle — its various stages and important contributors/contributions from different parts
         of the country.
@@ -135,38 +583,201 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.early-congress.associations
+          title: Political associations before 1885 and the founding of the Congress
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.early-congress.moderates
+          title: Moderates - methods, demands and contribution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.early-congress.extremists
+          title: Extremists - ideas, methods and leaders
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.swadeshi
         title: Partition of Bengal, the Swadeshi movement and Home Rule leagues
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.swadeshi.bengal
+          title: Partition of Bengal and the Swadeshi and Boycott movement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.swadeshi.split-pact
+          title: Surat split, Lucknow Pact and Home Rule leagues
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.gandhian
         title: Gandhian mass movements - Non-Cooperation, Civil Disobedience and Quit India
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.gandhian.early
+          title: Champaran, Kheda, Ahmedabad, Rowlatt and Jallianwala Bagh
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.non-cooperation
+          title: Khilafat and Non-Cooperation movement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.swarajists
+          title: Swarajists, Simon Commission and Nehru Report
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.civil-disobedience
+          title: Civil Disobedience, Round Table Conferences and the Poona Pact
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.ministries
+          title: Provincial elections of 1937 and Congress ministries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.quit-india
+          title: Individual satyagraha and the Quit India movement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.gandhian.constructive
+          title: Constructive programme and Gandhi's work against untouchability
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.revolutionary
         title: Revolutionary nationalism and the Indian National Army
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.revolutionary.first-phase
+          title: Early revolutionary groups in Bengal, Maharashtra and Punjab
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.revolutionary.abroad
+          title: Revolutionaries abroad - Ghadar and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.revolutionary.second-phase
+          title: Hindustan Republican groups, Bhagat Singh and Chittagong
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.revolutionary.ina
+          title: Subhas Bose, the Indian National Army and the naval mutiny
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.left-labour
         title: Left politics, workers, peasants and States' people's movements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.left-labour.socialist
+          title: Socialist and communist groups in the national movement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.left-labour.workers
+          title: Growth of trade unions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.left-labour.peasants
+          title: Kisan Sabhas, Bardoli, Tebhaga and Telangana
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.left-labour.states
+          title: States' people's movements in the princely states
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.women-regions
         title: Contribution of women, tribes, princely states and different regions
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.women-regions.women
+          title: Women in the freedom struggle
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.women-regions.tribes-dalits
+          title: Tribal and Dalit participation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.women-regions.regions
+          title: Contribution of the South, the North-East, Odisha and other regions
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.communal-partition
         title: Communal politics, constitutional negotiations and Partition
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p2.communal-partition.communal
+          title: Growth of communal politics from 1906 to the Lahore resolution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.communal-partition.negotiations
+          title: August Offer, Cripps, Wavell and Cabinet Mission
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.communal-partition.partition
+          title: Mountbatten Plan, Independence Act and Partition
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p2.ideas
         title: Ideas of Gandhi, Nehru, Ambedkar, Tagore, Bose and Patel
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.history.p2.ideas.gandhi
+          title: Gandhi's ideas - satyagraha, swaraj, trusteeship
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.ideas.ambedkar
+          title: Ambedkar's ideas on caste, rights and representation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.ideas.nehru-patel
+          title: Nehru and Patel - ideas and role
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p2.ideas.tagore-bose
+          title: Tagore, Bose, Tilak and other thinkers of the struggle
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.history.p2.society-groups
+        title: Role of the press, literature, students and business in the freedom struggle
         kind: microtheme
         source: draft
         reviewed: false
@@ -181,21 +792,80 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p3.integration.princely
+          title: Accession of princely states - Junagadh, Hyderabad and Kashmir
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.integration.enclaves
+          title: Merger of French and Portuguese territories and Sikkim
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p3.states
         title: Linguistic reorganisation of states and later state formation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p3.states.linguistic
+          title: Linguistic demand, commissions and the States Reorganisation Act 1956
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.states.later
+          title: Later states - Maharashtra and Gujarat to the North-East and Telangana
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p3.nation-building
         title: Nation building - refugees, planning, institutions and foreign policy
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p3.nation-building.refugees
+          title: Partition refugees and rehabilitation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.nation-building.democracy
+          title: First elections and building of democratic institutions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.nation-building.economy
+          title: Planning, public sector and early land reform
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.nation-building.foreign-policy
+          title: Non-alignment, Panchsheel and early foreign policy
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p3.tribal-language
         title: Tribal consolidation, the language question and regional movements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p3.tribal-language.tribal
+          title: Policy towards tribal areas after independence
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.tribal-language.language
+          title: Official language question
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p3.tribal-language.regional
+          title: Regional movements in Punjab, Assam, Kashmir and the North-East
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs1.history.p4
       title: History of the world will include events from 18th century such as industrial revolution, world wars,
         redrawal of national boundaries, colonization, decolonization, political philosophies like communism, capitalism,
@@ -209,26 +879,106 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.revolutions.american
+          title: American Revolution - causes, course and influence
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.revolutions.french
+          title: French Revolution and Napoleon
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.industrial
         title: Industrial revolution and its social effects
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.industrial.origin
+          title: Why industrial revolution began in Britain and how it spread
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.industrial.effects
+          title: Effects of industrialisation on society, labour and cities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.industrial.japan-others
+          title: Industrialisation in Germany, the United States, Russia and Japan
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.nationalism
         title: Unification of Italy and Germany and the growth of nationalism
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.nationalism.italy-germany
+          title: Unification of Italy and Germany
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.nationalism.europe
+          title: Nationalism in Europe and the Balkans, 1815 to 1914
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.world-wars
         title: World wars, the inter-war economic crisis and redrawn boundaries
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.world-wars.first
+          title: First World War - causes, course and results
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.world-wars.settlement
+          title: Versailles settlement, redrawn boundaries and the League of Nations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.world-wars.depression
+          title: Great Depression of 1929
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.world-wars.second
+          title: Second World War - causes, course and results
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.world-wars.boundaries-1945
+          title: Redrawn boundaries after 1945 - Germany, Korea, Palestine and Eastern Europe
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.russian
         title: Russian revolution, communism and socialism
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.russian.revolution
+          title: Russian revolutions of 1905 and 1917
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.russian.soviet
+          title: Soviet Union under Lenin and Stalin
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.russian.china
+          title: Chinese revolutions of 1911 and 1949
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.fascism
         title: Fascism and Nazism
         kind: microtheme
@@ -239,11 +989,74 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.colonial.asia
+          title: Colonisation of Asia and imperialism in China
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.colonial.africa
+          title: Scramble for Africa and colonial rule
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.colonial.decolonisation-asia
+          title: Decolonisation in Asia
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.colonial.decolonisation-africa
+          title: Decolonisation in Africa and the end of apartheid
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.history.p4.cold-war
         title: Cold War and its end
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.history.p4.cold-war.origins
+          title: Origins of the Cold War and rival blocs
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.cold-war.crises
+          title: Cuba, Vietnam, West Asia and other Cold War crises
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.cold-war.end
+          title: Collapse of the Soviet Union and the end of the Cold War
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.history.p4.philosophies
+        title: Political philosophies - forms and effect on society
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.history.p4.philosophies.capitalism
+          title: Capitalism - forms and social effects
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.philosophies.socialism
+          title: Socialism - early, Marxian and democratic forms
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.philosophies.communism
+          title: Communism in theory and in practice
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.history.p4.philosophies.liberalism
+          title: Liberalism and democracy as political ideas
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs1.society
     title: Indian Society
     kind: subject
@@ -261,23 +1074,82 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p1.caste.features
+          title: Features and origin of the caste system
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.caste.change
+          title: Caste mobility, Sanskritisation and weakening of ritual status
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.caste.today
+          title: Caste in politics, jobs and marriage today
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p1.family
         title: Family, kinship and marriage
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p1.family.forms
+          title: Joint and nuclear family and changing household
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.family.marriage
+          title: Marriage patterns, dowry and age at marriage
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p1.diversity
         title: Linguistic, religious and ethnic diversity
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p1.diversity.language
+          title: Linguistic diversity
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.diversity.religion
+          title: Religious diversity
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.diversity.ethnic
+          title: Ethnic and regional diversity
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p1.tribes
         title: Tribal communities
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p1.tribes.profile
+          title: Tribes - distribution, features and particularly vulnerable groups
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p1.tribes.issues
+          title: Land alienation, displacement and identity of tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p1.unity
         title: Unity in diversity and composite culture
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs1.society.p1.rural-urban
+        title: Village society, rural-urban links and the new middle class
         kind: microtheme
         source: draft
         reviewed: false
@@ -293,31 +1165,132 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.women.status
+          title: Status of women - education, health and survival
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.women.work
+          title: Women's paid work, care burden and the wage gap
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.women.violence
+          title: Violence against women - causes and responses
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.women.politics
+          title: Women in politics and decision making
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p2.womens-orgs
         title: Women's organisations and movements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.womens-orgs.movement
+          title: Women's movement in India - phases and issues
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.womens-orgs.groups
+          title: Women's organisations and self-help groups today
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p2.population
         title: Population growth, demographic dividend, ageing and sex ratio
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.population.growth
+          title: Population growth, transition and regional variation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.population.dividend
+          title: Demographic dividend
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.population.ageing
+          title: Ageing population and care of the elderly
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.population.sex-ratio
+          title: Sex ratio and son preference
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.population.policy
+          title: Population policy and family planning
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p2.migration
         title: Internal migration and its effects
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.migration.patterns
+          title: Internal migration - causes and patterns
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.migration.effects
+          title: Migrant workers and the effects of migration
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p2.poverty
         title: Poverty, deprivation and developmental issues
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.poverty.causes
+          title: Poverty - types, causes and social groups affected
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.poverty.development
+          title: Developmental issues - displacement, inequality and access to services
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p2.urbanisation
         title: Urbanisation, slums, housing and urban remedies
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p2.urbanisation.process
+          title: Urbanisation trends, census towns and urban sprawl
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.urbanisation.slums
+          title: Slums, housing and the urban poor
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.urbanisation.services
+          title: Urban water, waste, transport and flooding
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p2.urbanisation.remedies
+          title: Urban planning, missions and other remedies
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs1.society.p3
       title: Effects of globalization on Indian society.
       kind: topic
@@ -329,6 +1302,17 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p3.culture.homogenisation
+          title: Cultural homogenisation, revival and local forms
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p3.culture.consumption
+          title: Consumer culture, media and youth
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p3.work
         title: Globalisation, labour, informal work and migration
         kind: microtheme
@@ -336,6 +1320,16 @@ nodes:
         reviewed: false
       - id: gs1.society.p3.groups
         title: Effects of globalisation on women, youth, the elderly and farmers
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs1.society.p3.family-caste
+        title: Globalisation and changes in family, marriage and caste
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs1.society.p3.inequality
+        title: Globalisation, inequality and rural society
         kind: microtheme
         source: draft
         reviewed: false
@@ -350,21 +1344,75 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p4.empowerment.meaning
+          title: Meaning and dimensions of social empowerment
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.empowerment.sc
+          title: Empowerment of Scheduled Castes and the end of untouchability
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.empowerment.st
+          title: Empowerment of Scheduled Tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.empowerment.obc-minorities
+          title: Empowerment of backward classes and minorities
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p4.communalism
         title: Communalism - causes, forms and responses
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p4.communalism.causes
+          title: Communalism - meaning, stages and causes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.communalism.responses
+          title: Communal violence and responses to it
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p4.regionalism
         title: Regionalism, sub-nationalism and sons-of-the-soil movements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p4.regionalism.causes
+          title: Regionalism - causes and forms
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.regionalism.sons-soil
+          title: Sons-of-the-soil politics and demands for new states
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.society.p4.secularism
         title: Indian secularism and its comparison with the western model
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.society.p4.secularism.model
+          title: Indian model of secularism and the western model
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.society.p4.secularism.debate
+          title: Secularism - Constitution, personal laws and current debate
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs1.geography
     title: Geography
     kind: subject
@@ -382,26 +1430,142 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p1.geomorphology.interior
+          title: Earth's interior and rocks
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.geomorphology.tectonics
+          title: Continental drift, sea-floor spreading and plate tectonics
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.geomorphology.mountains
+          title: Folding, faulting and mountain building
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.geomorphology.landforms
+          title: Landforms made by rivers, wind, glaciers, waves and groundwater
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.geomorphology.weathering
+          title: Weathering, mass movement and erosion
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p1.climatology
         title: Climatology - atmosphere, winds, pressure belts, jet streams and rainfall
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p1.climatology.atmosphere
+          title: Atmosphere, insolation and heat budget
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.climatology.pressure-winds
+          title: Pressure belts, planetary and local winds
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.climatology.jets-fronts
+          title: Jet streams, air masses and fronts
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.climatology.rainfall
+          title: Humidity, clouds and types of rainfall
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.climatology.climates
+          title: World climatic regions and their classification
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p1.monsoon
         title: Indian monsoon, El Nino and the Indian Ocean Dipole
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p1.monsoon.mechanism
+          title: Mechanism of the Indian monsoon - onset, breaks and withdrawal
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.monsoon.enso
+          title: El Nino, La Nina and the Indian Ocean Dipole
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p1.oceanography
         title: Oceanography - currents, tides, salinity, temperature and relief
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p1.oceanography.relief
+          title: Ocean floor relief and marine deposits
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.oceanography.temperature-salinity
+          title: Temperature and salinity of oceans
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.oceanography.currents
+          title: Ocean currents and their effects
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.oceanography.tides-corals
+          title: Tides, waves and coral reefs
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p1.soils-vegetation
         title: World soils, vegetation and climatic regions
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p1.soils-vegetation.soils
+          title: World soils and soil formation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.soils-vegetation.biomes
+          title: Natural vegetation and biomes of the world
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.geography.p1.india
+        title: Physical geography of India
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.geography.p1.india.physiography
+          title: Physiographic divisions of India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.india.drainage
+          title: River systems and drainage of India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p1.india.soils-forests
+          title: Soils and natural vegetation of India
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs1.geography.p2
       title: Distribution of key natural resources across the world (including South Asia and the Indian sub-continent);
         factors responsible for the location of primary, secondary, and tertiary sector industries in various parts
@@ -415,28 +1579,114 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p2.energy.fossil
+          title: Coal, petroleum and natural gas of the world
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.energy.nuclear-renewable
+          title: Uranium, thorium, solar, wind and hydro resources
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p2.minerals
         title: Distribution of iron ore, bauxite, copper and critical minerals
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p2.minerals.metallic
+          title: Iron ore, bauxite, copper and other metallic minerals
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.minerals.critical
+          title: Lithium, cobalt, rare earths and other critical minerals
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p2.water-land
         title: Water, land, forest and marine resources
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p2.water-land.water
+          title: Fresh water resources and water stress
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.water-land.land-forest
+          title: Land and forest resources
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.water-land.marine
+          title: Marine and seabed resources
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p2.primary
         title: Location of primary activities - agriculture, fishing and mining
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p2.primary.farming
+          title: World agricultural regions and plantation crops
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.primary.fishing-mining
+          title: Location of fishing grounds and mining
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p2.secondary
         title: Location factors of iron and steel, textile and other manufacturing industries
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p2.secondary.factors
+          title: Factors and theories of industrial location
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.secondary.metals
+          title: Iron and steel and aluminium industries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.secondary.textile
+          title: Cotton, jute and other textile industries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.secondary.modern
+          title: Automobile, chemical, electronics and semiconductor industries
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p2.tertiary
         title: Location of services, information technology and tourism
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.geography.p2.tertiary.it-finance
+          title: Information technology, finance and outsourcing centres
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p2.tertiary.tourism-trade
+          title: Tourism, transport and trade centres
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.geography.p2.south-asia
+        title: Natural resources of South Asia and the Indian subcontinent
         kind: microtheme
         source: draft
         reviewed: false
@@ -453,6 +1703,17 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p3.earthquakes.earthquake
+          title: Earthquakes - causes, waves, distribution and effects
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.earthquakes.tsunami
+          title: Tsunami - origin, spread and warning
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p3.volcanoes
         title: Volcanic activity and its distribution
         kind: microtheme
@@ -463,13 +1724,61 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p3.cyclones.tropical
+          title: Tropical cyclones - formation, tracks and naming
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.cyclones.temperate
+          title: Temperate cyclones and western disturbances
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.cyclones.extremes
+          title: Cloudbursts, thunderstorms and heat waves
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p3.ice-water
         title: Changes in glaciers, ice caps, rivers, lakes and coastlines
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs1.geography.p3.ice-water.glaciers
+          title: Retreat of glaciers and ice caps and glacial lakes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.ice-water.coast
+          title: Sea level rise and changing coastlines
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.ice-water.rivers-lakes
+          title: Shifting rivers, shrinking lakes and drying wetlands
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs1.geography.p3.flora-fauna
         title: Changes in flora and fauna and their effects
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs1.geography.p3.flora-fauna.shifts
+          title: Range shifts, coral bleaching and forest change
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs1.geography.p3.flora-fauna.effects
+          title: Effects of ecological change on people and livelihood
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs1.geography.p3.landslides
+        title: Landslides, avalanches and land subsidence
         kind: microtheme
         source: draft
         reviewed: false

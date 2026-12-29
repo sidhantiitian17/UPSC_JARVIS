@@ -52,3 +52,28 @@ describe('Focus Guard window classification', () => {
     expect(JSON.stringify(r)).not.toContain('Secret')
   })
 })
+
+describe('custom app rules (M13.3)', () => {
+  it("the owner's rule wins over the built-in rules, matching the whole app name", () => {
+    expect(classifyWindow({ app: 'Steam' }, [{ app: 'steam', category: 'neutral' }])).toBe(
+      'neutral'
+    )
+    expect(
+      classifyWindow({ app: 'My Game' }, [{ app: ' My Game ', category: 'distraction' }])
+    ).toBe('distraction')
+    expect(classifyWindow({ app: 'Anki' }, [{ app: 'Anki', category: 'distraction' }])).toBe(
+      'distraction'
+    )
+    // A rule for a different app changes nothing.
+    expect(classifyWindow({ app: 'Steam' }, [{ app: 'Stea', category: 'study' }])).toBe(
+      'distraction'
+    )
+  })
+
+  it('a custom rule never makes JARVIS or OpenPets sampled', () => {
+    expect(
+      classifyWindow({ app: 'UPSC JARVIS' }, [{ app: 'UPSC JARVIS', category: 'study' }])
+    ).toBeNull()
+    expect(classifyWindow({ app: 'openpets' }, [{ app: 'openpets', category: 'study' }])).toBeNull()
+  })
+})

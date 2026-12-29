@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
@@ -23,6 +24,7 @@ from jarvis.planner import (
     long_range,
     mock_calendar,
     multiday,
+    next_study,
     start_delay,
     topic_day,
     topic_recovery,
@@ -39,11 +41,28 @@ from jarvis.planner.service import (
     yesterday_status,
 )
 from jarvis.state import AppState
-from jarvis.syllabus.active_ontology import authority_write
+from jarvis.syllabus.active_ontology import authority_write, checked_roster
+
+
+def _free_hours(value: object) -> object:
+    # A sentinel string fails float parsing with a JSON-safe error input: raising here, or
+    # letting NaN reach the validator, puts NaN in FastAPI's 422 body and encoding it 500s.
+    if isinstance(value, bool) or isinstance(value, str):
+        return "not-a-number"
+    if isinstance(value, float) and not math.isfinite(value):
+        return "not-a-number"
+    return value
+
+
+# NaN/Infinity must be a 422, not a 500 from int(free_hours * 60); bool/str are not hours.
+FreeHours = Annotated[
+    float, BeforeValidator(_free_hours), Field(ge=1, le=16, allow_inf_nan=False)
+]
 
 
 class PlanIn(BaseModel):
-    free_hours: float = Field(ge=1, le=16)
+    model_config = ConfigDict(extra="forbid")
+    free_hours: FreeHours
     weak_subject: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -123,7 +142,7 @@ class HorizonIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     exam_date: date
     weekdays: list[Annotated[int, Field(strict=True, ge=1, le=7)]] = Field(min_length=1, max_length=7)
-    free_hours: float = Field(ge=1, le=16)
+    free_hours: FreeHours
 
 
 class HorizonCoverage(BaseModel):
@@ -252,6 +271,33 @@ def _recovery_access(state: AppState, response: Response):
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/planner", tags=["planner"])
+
+    def _next_study_roster():  # noqa: ANN202
+        # Drift needs the checked roster; without it that one signal reports
+        # not-enough-data and the other signals still answer.
+        try:
+            return checked_roster(state.conn, available=state.ontology_available)
+        except sqlite3.Error:
+            return None
+
+    @router.get("/next-study", response_model=next_study.NextStudyOut)
+    def get_next_study() -> next_study.NextStudyOut:
+        with planner_access(state):
+            state.conn.execute("begin")
+            try:
+                return next_study.snapshot(state.conn, current_time(), roster=_next_study_roster())
+            finally:
+                state.conn.execute("rollback")
+
+    @router.post("/next-study/approve", response_model=next_study.NextStudyOut)
+    def approve_next_study(body: next_study.ApproveIn) -> next_study.NextStudyOut:
+        try:
+            with planner_access(state), transaction(state.conn):
+                return next_study.approve(
+                    state.conn, body, current_time(), roster=_next_study_roster()
+                )
+        except next_study.Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.get("/intention", response_model=intention.IntentionSnapshot)
     def get_intention() -> intention.IntentionSnapshot:

@@ -7,13 +7,18 @@ import json
 import sqlite3
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from jarvis.ask import check, search
+from jarvis.ask import check, search, semantic, vector_index
+from jarvis.db.migrate import transaction
+from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage
+from jarvis.library.extract import ExtractError, extract_selected_pages
+from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing, indexed_pdf
+from jarvis.library.source_proof import local_source_path
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
@@ -21,6 +26,9 @@ from jarvis.state import AppState
 MAX_TURNS = 50
 MAX_CHATS = 100
 EARLIER = 2
+MAX_RELATED_BOOKS = 100
+MAX_RELATED_PAGES = 64
+MAX_RELATED_PDF_BYTES = 32 * 1024 * 1024
 
 Status = Literal["answered", "passages", "not_in_books"]
 
@@ -95,6 +103,81 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _clean(result: object) -> dict:
+    """A saved result in the shape _view reads. Anything damaged or from an older shape
+    degrades to an unreadable turn instead of breaking the whole chat on open."""
+    if not isinstance(result, dict):
+        result = {}
+    passages = (
+        [
+            {
+                "chunk_id": p["chunk_id"],
+                "digest": p["digest"],
+                **(
+                    {"source_digest": p["source_digest"]}
+                    if isinstance(p.get("source_digest"), str)
+                    else {}
+                ),
+            }
+            for p in result.get("passages", [])
+            if isinstance(p, dict) and _whole(p.get("chunk_id")) and isinstance(p.get("digest"), str)
+        ]
+        if isinstance(result.get("passages"), list)
+        else []
+    )
+    sentences = (
+        [
+            {"text": s["text"], "passage": s["passage"], "start": s["start"], "end": s["end"]}
+            for s in result.get("sentences", [])
+            if isinstance(s, dict)
+            and isinstance(s.get("text"), str)
+            and _whole(s.get("passage"))
+            and _whole(s.get("start"))
+            and _whole(s.get("end"))
+        ]
+        if isinstance(result.get("sentences"), list)
+        else []
+    )
+    status = result.get("status")
+    readable = status in ("answered", "passages", "not_in_books")
+    return {
+        "status": status if readable else "not_in_books",
+        "terms": [t for t in result.get("terms", []) if isinstance(t, str)]
+        if isinstance(result.get("terms"), list)
+        else [],
+        "passages": passages,
+        "sentences": sentences,
+        "syllabus": [s for s in result.get("syllabus", []) if isinstance(s, str)]
+        if isinstance(result.get("syllabus"), list)
+        else [],
+        "headlines": [
+            [h[0], h[1]]
+            for h in result.get("headlines", [])
+            if isinstance(h, list) and len(h) == 2 and all(isinstance(x, str) for x in h)
+        ]
+        if isinstance(result.get("headlines"), list)
+        else [],
+        "notice": result.get("notice")
+        if isinstance(result.get("notice"), str)
+        else None
+        if readable
+        else "This saved answer could not be read, so it is not shown.",
+        "dropped": result["dropped"] if _whole(result.get("dropped")) and result["dropped"] >= 0 else 0,
+        "model": result.get("model") if isinstance(result.get("model"), str) else None,
+    }
+
+
+def _parse(raw: str) -> dict:
+    try:
+        return _clean(json.loads(raw))
+    except (ValueError, TypeError, RecursionError):
+        return _clean(None)
+
+
 def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
     out = []
     for node_id in result["syllabus"]:
@@ -121,7 +204,14 @@ def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
                     kind="headline", title=row["title"], detail=f"Headline · {row['published_at'][:10]}"
                 )
             )
-    return out
+    # The same headline from two sources, or two syllabus nodes with one title, is one row.
+    seen, unique = set(), []
+    for item in out:
+        key = (item.kind, item.title, item.detail)
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
 
 
 def _indexed_citation(row: dict) -> ComparedPassage | None:
@@ -153,6 +243,7 @@ def _saved_passage(row: dict) -> dict:
 
 def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
     """Read every cited passage again; what no longer matches its stored digest is left out."""
+    result = _clean(result)
     now = search.read_passages(conn, [p["chunk_id"] for p in result["passages"]])
     passages: dict[int, AskPassage] = {}
     for place, ref in enumerate(result["passages"]):
@@ -182,14 +273,17 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
             quote=passages[s["passage"]].text[s["start"] : s["end"]],
         )
         for s in result["sentences"]
-        if s["passage"] in passages
+        if s["passage"] in passages and 0 <= s["start"] < s["end"] <= len(passages[s["passage"]].text)
     ]
     status: Status = result["status"]
-    if sentences and conn.execute(
-        "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
-        "and json_extract(t.result_json,'$.sentences')=json(?)",
-        (json.dumps(result["sentences"]),),
-    ).fetchone():
+    if (
+        sentences
+        and conn.execute(
+            "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
+            "and json_valid(t.result_json) and json_extract(t.result_json,'$.sentences')=json(?)",
+            (json.dumps(result["sentences"]),),
+        ).fetchone()
+    ):
         sentences = []
     if status == "answered" and not sentences:
         status = "passages"
@@ -208,7 +302,7 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
 
 def _row(conn: sqlite3.Connection, row: sqlite3.Row) -> AskTurn:
     turn = {key: row[key] for key in ("id", "chat_id", "question", "asked_at")}
-    return _view(conn, turn, json.loads(row["result_json"]))
+    return _view(conn, turn, _parse(row["result_json"]))
 
 
 def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tuple[dict, dict, list[str]]:
@@ -220,7 +314,7 @@ def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tupl
             raise AskError(404, "That chat was deleted. Start a new one.")
         if len(rows) >= MAX_TURNS:
             raise AskError(409, "This chat is full. Start a new one.")
-    terms = json.loads(rows[-1]["result_json"])["terms"] if rows else []
+    terms = _parse(rows[-1]["result_json"])["terms"] if rows else []
     found = search.find(conn, question, terms)
     texts = [p["text"] for p in found.passages]
     result = {
@@ -250,7 +344,7 @@ def _word_answer(state: AppState, question: str, earlier: list[dict], texts: lis
             check.build_messages(question, earlier, texts),
             json_schema=check.SCHEMA,
             prompt_version=check.PROMPT_VERSION,
-            context_pack=False,  # a question about a book does not need the study profile
+            context_pack=True,  # M1.1: wording fits the student's exam, plan and weak nodes
         )
     except AIUnavailable as error:
         result["notice"] = error.message
@@ -294,6 +388,179 @@ def ask(state: AppState, question: str, chat_id: str | None = None, *, save: boo
             if not changed:
                 raise AskError(409, "This chat was deleted, so the answer was thrown away.")
         return _view(state.conn, turn, result)
+
+
+class RelatedScope(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    document_id: int = Field(gt=0, le=2**53 - 1)
+    book_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    first_page: int = Field(gt=0, le=10**6)
+    last_page: int = Field(gt=0, le=10**6)
+
+    @model_validator(mode="after")
+    def bounded_range(self) -> Self:
+        if not 0 <= self.last_page - self.first_page < MAX_RELATED_PAGES:
+            raise ValueError(f"Choose an inclusive range of at most {MAX_RELATED_PAGES} pages.")
+        return self
+
+
+class RelatedBook(BaseModel):
+    document_id: int
+    title: str
+    page_count: int
+    book_sha256: str
+
+
+class RelatedBooks(BaseModel):
+    books: list[RelatedBook]
+    truncated: bool
+
+
+def _related_available(conn: sqlite3.Connection) -> None:
+    if awaiting_gate_session_id(conn) is not None:
+        raise AskError(409, "Finish the waiting recall check before searching your books.")
+
+
+def related_books(conn: sqlite3.Connection) -> RelatedBooks:
+    _related_available(conn)
+    rows = conn.execute(
+        "select d.id document_id,d.title,d.page_count,d.sha256 book_sha256 from document d "
+        "where d.kind='pdf' and d.scanned=0 and d.page_count>0 "
+        "and exists (select 1 from chunk c where c.document_id=d.id) "
+        "order by d.id desc limit ?",
+        (MAX_RELATED_BOOKS + 1,),
+    ).fetchall()
+    return RelatedBooks(
+        books=[RelatedBook(**dict(row)) for row in rows[:MAX_RELATED_BOOKS]],
+        truncated=len(rows) > MAX_RELATED_BOOKS,
+    )
+
+
+def _scope_bytes(conn: sqlite3.Connection, scope: RelatedScope) -> bytes:
+    row = conn.execute(
+        "select path,sha256,page_count,kind,scanned from document where id=?", (scope.document_id,)
+    ).fetchone()
+    if (
+        not row
+        or row["sha256"] != scope.book_sha256
+        or row["kind"] != "pdf"
+        or row["scanned"]
+        or not row["page_count"]
+    ):
+        raise AskError(409, "The selected PDF edition is no longer available. Reload and choose it again.")
+    if scope.last_page > row["page_count"]:
+        raise AskError(422, "The selected page range is outside this PDF.")
+    try:
+        local_source_path(row["path"], canonical=True)
+        data = indexed_pdf(dict(row), include_bytes=True, max_bytes=MAX_RELATED_PDF_BYTES)
+    except (OSError, IndexedPdfChanged, IndexedPdfMissing):
+        raise AskError(
+            409, "The selected PDF changed or could not be checked as a local file up to 32 MiB."
+        ) from None
+    if data is None:
+        raise AskError(409, "The selected PDF could not be verified.")
+    return data
+
+
+def _exact_scoped_rows(scope: RelatedScope, data: bytes, rows: list[dict]) -> list[dict]:
+    selected = [
+        row
+        for row in rows
+        if row["document_id"] == scope.document_id
+        and row["sha256"] == scope.book_sha256
+        and scope.first_page <= row["page"] <= scope.last_page
+    ]
+    if not selected:
+        return []
+    try:
+        pages = extract_selected_pages(data, {row["page"] for row in selected})
+    except (ExtractError, ValueError):
+        raise AskError(409, "The selected PDF pages could not be checked.") from None
+    return [
+        row
+        for row in selected
+        if 0 <= row["char_start"] < row["char_end"] <= len(pages.get(row["page"], ""))
+        and pages[row["page"]][row["char_start"] : row["char_end"]] == row["text"]
+    ]
+
+
+def index_status(state: AppState) -> vector_index.IndexStatus:
+    model, _ = semantic.configured_model()
+    with state.lock:
+        _related_available(state.conn)
+        return vector_index.status(state.conn, model)
+
+
+def prepare_index(state: AppState, expected_revision: str) -> vector_index.IndexStatus:
+    model, _ = semantic.configured_model()
+    if model is None:
+        raise AskError(409, "Install and configure a supported local embedding model first.")
+    with state.lock, transaction(state.conn):
+        _related_available(state.conn)
+        try:
+            return vector_index.prepare(state.conn, model, expected_revision)
+        except (vector_index.IndexConflict, semantic.onnx_local.ModelError) as error:
+            raise AskError(409, str(error)) from None
+
+
+def find_related(state: AppState, question: str, scope: RelatedScope | None = None) -> AskTurn:
+    """An explicit, unsaved local search. No AI, chat context, or reply generation."""
+    question = " ".join(question.split())
+    model, model_note = semantic.configured_model()
+    with state.lock:
+        _related_available(state.conn)
+        data = _scope_bytes(state.conn, scope) if scope else None
+        selected = (scope.document_id, scope.first_page, scope.last_page) if scope else None
+        found = search.find(state.conn, question, [], scope=selected)
+        indexed = (
+            vector_index.status(state.conn, model)
+            if scope is None or (model and model.requires_index)
+            else None
+        )
+        if indexed and indexed.has_cache and not indexed.ready:
+            model = None
+            model_note = (
+                "Prepared index is incomplete or stale; keyword and concept matches only. Prepare again."
+            )
+        rows, notice = semantic.related(
+            state.conn,
+            question,
+            found,
+            model,
+            model_note,
+            scope=selected,
+            prepared=bool(indexed and indexed.ready),
+        )
+        if scope is None and indexed and indexed.has_cache:
+            checked = vector_index.verify_hits(state.conn, rows)
+            if len(checked) != len(rows):
+                notice += " Stale, non-native or unverified PDF excerpts were omitted."
+            rows = checked
+        if scope is not None and data is not None:
+            exact = _exact_scoped_rows(scope, data, rows)
+            prefix = f"Searched PDF pages {scope.first_page}–{scope.last_page} only."
+            if len(exact) != len(rows):
+                prefix += " Indexed excerpts that did not match the verified PDF were omitted."
+            rows, notice = exact, prefix + " " + notice
+        return _view(
+            state.conn,
+            {
+                "id": 0,
+                "chat_id": uuid.uuid4().hex,
+                "question": question,
+                "asked_at": datetime.now(UTC).isoformat(),
+            },
+            {
+                "status": "passages",
+                "passages": [_saved_passage(row) for row in rows],
+                "sentences": [],
+                "syllabus": found.syllabus,
+                "headlines": found.headlines,
+                "notice": notice if rows else notice + " No related indexed passage was found.",
+                "dropped": 0,
+                "model": None,
+            },
+        )
 
 
 def chats(conn: sqlite3.Connection) -> AskChats:

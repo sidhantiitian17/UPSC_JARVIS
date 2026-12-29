@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { parseNcertReviewQueue, REVIEW_PAGE_SIZE } from './ncert-review-queue'
+
+const hash = 'a'.repeat(64)
+const compact = {
+  external_question_id: 'UPSC-CSE-PRELIMS-2018-GS1-EN-012',
+  version_origin: 'synthetic-origin',
+  question_text_sha256: hash,
+  question_version_id: hash,
+  query_sha256: hash,
+  paper_sha256: hash,
+  question_page: 3,
+  pdf_sha256: hash,
+  page: 2,
+  paragraph_text_sha256: hash
+}
+const base = { owner_reviewed: false, owner_verified: false, importable: false }
+const earlyRow = (payload = compact): Record<string, unknown> => ({
+  ...base,
+  payload,
+  classification: 'uncertain_candidate',
+  book_code: 'demo1',
+  microtheme_id: null,
+  app_local_source_proof_not_run: true,
+  reader_preview_requires_local_document_and_question_selection: true,
+  prior_exact_pair_diagnostic_label: null
+})
+const early = (rows = [earlyRow()]): Record<string, unknown> => ({
+  ...base,
+  review_only: true,
+  schema: 'private-reader-compact-2016-19-en-v1',
+  app_preview_run: false,
+  no_answer_key: true,
+  rows
+})
+const laterPayload = { ...compact, external_question_id: 'UPSC-CSE-PRELIMS-2020-GS1-EN-012' }
+const later = (proposal = {}): Record<string, unknown> => ({
+  ...base,
+  review_only: true,
+  schema: 'private-ncert-reader-compatible-review-queue-v1',
+  answer_key_used: false,
+  auto_tag: false,
+  microthemes_unassigned: true,
+  abstentions: [],
+  queue: [
+    {
+      ...base,
+      external_question_id: laterPayload.external_question_id,
+      year: 2020,
+      number: 12,
+      source_pdf_sha256: hash,
+      source_page: 3,
+      question_text_sha256: hash,
+      query_sha256: hash,
+      status: 'review_shortlist',
+      proposals: [
+        {
+          ...base,
+          book_code: 'sample2',
+          microtheme_id: null,
+          review_status: 'manual_review_required',
+          independent_sample_status: 'unassessed',
+          source_type: 'native_paragraph',
+          receipt: laterPayload,
+          ranking_features: { local_matched_terms: ['never retain'] },
+          ...proposal
+        }
+      ]
+    }
+  ]
+})
+describe('bounded metadata-only NCERT review queue', () => {
+  it('projects compact receipts only, discards ranking text, supports both known schemas', () => {
+    expect(parseNcertReviewQueue(JSON.stringify(early()))).toEqual([
+      { receipt: compact, bookCode: 'demo1', year: 2018, number: 12 }
+    ])
+    expect(parseNcertReviewQueue(JSON.stringify(later()))).toEqual([
+      { receipt: laterPayload, bookCode: 'sample2', year: 2020, number: 12 }
+    ])
+    expect(REVIEW_PAGE_SIZE).toBeLessThanOrEqual(25)
+  })
+  it('refuses malformed payloads, unexpected fields and non-review flags', () => {
+    for (const x of [
+      { ...early(), owner_verified: true },
+      early([{ ...earlyRow(), raw_text: 'not metadata' }] as never),
+      early([earlyRow({ ...compact, page: true } as never)]),
+      early([earlyRow({ ...compact, raw: 'not metadata' } as never)]),
+      later({ importable: true }),
+      later({ microtheme_id: 'guessed' }),
+      later({ receipt: { ...laterPayload, paper_sha256: 'b'.repeat(64) } })
+    ]) {
+      expect(() => parseNcertReviewQueue(JSON.stringify(x))).toThrow()
+    }
+  })
+  it('never permits explicitly rejected or unresolved entries to be selected', () => {
+    expect(
+      parseNcertReviewQueue(
+        JSON.stringify(
+          early([{ ...earlyRow(), prior_exact_pair_diagnostic_label: 'irrelevant' }] as never)
+        )
+      )
+    ).toEqual([])
+    expect(() => parseNcertReviewQueue(JSON.stringify(later({ review_status: 'hold' })))).toThrow()
+  })
+  it('refuses duplicate receipt identities and excessive bytes', () => {
+    expect(() => parseNcertReviewQueue(JSON.stringify(early([earlyRow(), earlyRow()])))).toThrow()
+    expect(() => parseNcertReviewQueue(' '.repeat(8 * 1024 * 1024 + 1))).toThrow()
+  })
+})

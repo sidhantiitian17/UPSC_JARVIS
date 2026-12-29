@@ -25,20 +25,29 @@ Feature: One switchable study AI gateway
     Then the owner's router is tried before OmniRoute and the Gemini key
     And a router on this computer is still treated as online, because it forwards requests
 
-  Scenario Outline: Off and offline stop every model and speech call
-    Given the study AI is set to <state>
+  Scenario: Off stops every model and speech call
+    Given the study AI mode is "off"
     When tagging, a study request, the coach, speech, an interview turn, Mains hints, a source question or a test ping is started
     Then nothing is sent and the feature says why
     And features with a result that needs no AI still give it
 
-    Examples:
-      | state   |
-      | off     |
-      | offline |
+  Scenario: The offline switch degrades to this computer only (M16.6)
+    Given the owner turned the offline switch on
+    Then a model on this computer may still answer study requests, and no model is bundled
+    And no online provider, forwarding router, coach or speech request is sent
+    And with no local model ready the feature gives its no-AI result and says the offline switch is on
+    And non-AI network work is stopped too: current-affairs checks, lecture search, booklet downloads, official PDF downloads and Telegram sign-in, channel checks, channel finding and file downloads, each saying the offline switch is on
+    And a banner on every screen says the app is offline and only this computer is used
+    And turning the switch off restores the mode the owner had picked
 
-  Scenario: Switching off while a request is being tried
+  Scenario: A failed offline-status check says unknown, never online (M16.6)
+    Given the banner cannot read the offline switch, or the answer is malformed
+    Then the banner says the connection status is unknown instead of disappearing
+    And a later successful check replaces the unknown state with the real one
+
+  Scenario: Switching offline while a request is being tried
     Given the first provider fails after the owner turned the offline switch on
-    Then no further provider is tried
+    Then no further online provider is tried, and only a model on this computer may still answer
 
   Scenario: The student profile that goes with a request
     When a study request is built
@@ -71,3 +80,9 @@ Feature: One switchable study AI gateway
   Scenario: Names for later credentials
     Then the Telegram API ID, API hash and bot token can be stored encrypted
     And a value with the wrong shape is refused
+
+  Scenario: A switch flipped while work is running stops the rest of it
+    Given a long Mains feedback, a passage question, a Telegram download or an official download
+    When the owner switches AI off, or offline, after it has started
+    Then nothing more is sent, not even a retry or the next part
+    And a Telegram file stays queued and no part of a download is left behind

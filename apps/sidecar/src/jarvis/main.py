@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
 import uvicorn
 
 from jarvis.app import MIN_TOKEN_LENGTH, create_app
+from jarvis.parent_watch import parent_pid_from_env, start_parent_watch
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES
 from jarvis.syllabus.strict_authority import note_failed_preflight
 
@@ -71,4 +73,16 @@ def main(argv: list[str] | None = None) -> None:
 
         sys.exit(ocr_worker.main(command[1:]))
     args = parse_args(argv)
-    uvicorn.Server(build_uvicorn_config(args.port, load_token(os.environ))).run()
+    server = uvicorn.Server(build_uvicorn_config(args.port, load_token(os.environ)))
+    parent = parent_pid_from_env(os.environ)
+    if parent is not None:
+        start_parent_watch(parent, lambda: _stop_after_parent_gone(server))
+    server.run()
+
+
+def _stop_after_parent_gone(server: uvicorn.Server) -> None:
+    """The app that started this sidecar is gone: stop serving, and exit even if a connection hangs."""
+    server.should_exit = True
+    grace = threading.Timer(5, os._exit, [0])
+    grace.daemon = True
+    grace.start()

@@ -8,10 +8,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import ingest, removal, topics
+from jarvis.library import ingest, ocr_book, recently_removed, removal, topics
 from jarvis.library.service import LibraryError, get_document, read_pdf
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
@@ -31,6 +31,14 @@ class IngestCheck(Body):
     retry_failed: bool = False
 
 
+class WatchedOcrSwitch(Body):
+    folder: str = Field(min_length=1, max_length=4096)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    enabled: bool
+    languages: ocr_book.Languages = "eng"
+    confirmed: bool
+
+
 class RemoveBook(Body):
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     confirmed: bool
@@ -38,6 +46,10 @@ class RemoveBook(Body):
 
 class BookRemoved(BaseModel):
     removed: bool
+
+
+class ConfirmOnly(Body):
+    confirmed: bool
 
 
 class FindFile(Body):
@@ -86,6 +98,25 @@ def build_router(state: AppState) -> APIRouter:
                 importer.retry_failed()
             importer.wake()
             return importer.status()
+
+    @router.get("/ingest/ocr", response_model=ocr_book.WatchedOcrChoice)
+    def watched_ocr_status(response: Response) -> ocr_book.WatchedOcrChoice:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            return ocr_book.watched_ocr_choice(state.conn)
+
+    @router.put("/ingest/ocr", response_model=ocr_book.WatchedOcrChoice)
+    def choose_watched_ocr(body: WatchedOcrSwitch, response: Response) -> ocr_book.WatchedOcrChoice:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm automatic local OCR for this library folder.")
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            if (
+                body.folder != ocr_book.watched_folder(state.conn)
+                or body.revision != ocr_book.watched_ocr_choice(state.conn).revision
+            ):
+                raise HTTPException(409, "The folder or OCR choice changed. Review the current setting.")
+            return ocr_book.save_watched_ocr(state.conn, body.folder, body.enabled, body.languages)
 
     @router.get("/missing-files", response_model=list[int])
     def missing_files() -> list[int]:
@@ -139,6 +170,32 @@ def build_router(state: AppState) -> APIRouter:
                 raise HTTPException(404, GONE) from e
             except LibraryError as e:
                 raise HTTPException(409, str(e)) from e
+        return BookRemoved(removed=True)
+
+    @router.get("/recently-removed", response_model=list[recently_removed.RecentlyRemoved])
+    def recently_removed_list() -> list[recently_removed.RecentlyRemoved]:
+        with state.lock:
+            return recently_removed.listing(state.conn)
+
+    @router.post("/recently-removed/{sha256}/restore", response_model=recently_removed.BookRestored)
+    def recently_removed_restore(sha256: str, body: ConfirmOnly) -> recently_removed.BookRestored:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm that this book may be added back.")
+        with review_access(state):
+            try:
+                return recently_removed.restore(state.conn, sha256)
+            except KeyError as e:
+                raise HTTPException(404, "That book is not in Recently removed.") from e
+            except LibraryError as e:
+                raise HTTPException(409, str(e)) from e
+
+    @router.delete("/recently-removed/{sha256}", response_model=BookRemoved)
+    def recently_removed_forget(sha256: str, body: ConfirmOnly) -> BookRemoved:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm that this entry may be forgotten for good.")
+        with state.lock:
+            if not recently_removed.forget(state.conn, sha256):
+                raise HTTPException(404, "That book is not in Recently removed.")
         return BookRemoved(removed=True)
 
     @router.get("/topics", response_model=list[topics.BookTopic])

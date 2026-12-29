@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookmarkPanel } from './bookmark-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const CHUNKS = [
   {
@@ -229,7 +230,7 @@ describe('BookmarkPanel', () => {
     expect(screen.queryByRole('button', { name: /set start bookmark/i })).not.toBeInTheDocument()
   })
 
-  it('ends the session and shows tags, the gate hint and a Source Budget warning', async () => {
+  it('ends the session and shows tags, the gate hint and a reading-history advisory', async () => {
     const done = session({
       status: 'gate',
       end: point(12, 5, 1),
@@ -254,6 +255,57 @@ describe('BookmarkPanel', () => {
     expect(within(result).getByText('Constitution and Polity')).toBeInTheDocument()
     expect(within(result).getByText(/4 sources/i)).toBeInTheDocument()
     expect(within(result).getByText(/recall gate/i)).toBeInTheDocument()
+  })
+
+  it('localizes the actual end bookmark and reading-history receipt without extra calls', async () => {
+    const onEnded = vi.fn()
+    const done = session({
+      status: 'gate',
+      end: point(12, 5, 1),
+      tags: [{ id: 'gs2.polity', title: 'Constitution and Polity' }],
+      source_budget: [{ node_id: 'gs2.polity', title: 'Constitution and Polity', sources: 4 }]
+    })
+    const api = setup({
+      ...chunksRoute,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': { status: 200, body: done }
+    })
+    const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <BookmarkPanel documentId={7} page={5} onEnded={onEnded} />
+      </LocaleProvider>
+    )
+    const { rerender } = render(view('en'))
+    await screen.findByRole('button', { name: 'Set end bookmark at paragraph 2' })
+    const beforeSwitch = api.mock.calls.length
+    rerender(view('hi'))
+    expect(screen.getByRole('complementary', { name: 'बुकमार्क' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'पृष्ठ 5 के अनुच्छेद' })).toBeVisible()
+    expect(screen.getByText(CHUNKS[1].text)).toBeVisible()
+    expect(api).toHaveBeenCalledTimes(beforeSwitch)
+    fireEvent.click(screen.getByRole('button', { name: 'अनुच्छेद 2 पर अंत बुकमार्क लगाएँ' }))
+    const receipt = await screen.findByRole('region', { name: 'सत्र सहेजा गया' })
+    expect(within(receipt).getByText(/पठन इतिहास:.*Constitution and Polity.*4 स्रोत/)).toBeVisible()
+    expect(within(receipt).getByText('Constitution and Polity')).toBeVisible()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/sessions/3/end',
+      body: { end_chunk_id: 12 }
+    })
+    expect(onEnded).toHaveBeenCalledTimes(1)
+    expect(onEnded).toHaveBeenCalledWith(done)
+    rerender(view('en'))
+    expect(screen.getByRole('region', { name: 'Session saved' })).toHaveTextContent(
+      /Reading history:.*Constitution and Polity.*4 sources/
+    )
+    // Ending the session mounts the existing late-night notice, which checks the local guard.
+    // Neither locale change may repeat that lookup or add an extra session write.
+    expect(
+      api.mock.calls.slice(beforeSwitch).map(([request]) => [request.method, request.path])
+    ).toEqual([
+      ['POST', '/sessions/3/end'],
+      ['GET', '/guard/status']
+    ])
   })
 
   it('lets the owner tag manually when automatic tagging found nothing', async () => {
@@ -353,6 +405,69 @@ describe('BookmarkPanel', () => {
         body: { end_chunk_id: 21, focused_seconds: 3000 }
       })
     )
+  })
+
+  it('guides expiry to one click: end at the last eligible paragraph and open the recall gate', async () => {
+    const onEnded = vi.fn()
+    const api = setup({
+      ...chunksRoute,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': {
+        status: 200,
+        body: session({ status: 'gate', end: point(12, 5, 1), focused_seconds: 3000 })
+      }
+    })
+    render(<BookmarkPanel documentId={7} page={5} timeUp focusedSeconds={3000} onEnded={onEnded} />)
+    const guided = await screen.findByRole('button', {
+      name: 'End at page 5, paragraph 2 and open recall gate'
+    })
+    // Manual choice is retained, and nothing ends silently before the click.
+    expect(screen.getByRole('button', { name: /set end bookmark at paragraph 1/i })).toBeEnabled()
+    expect(api.mock.calls.some(([req]) => req.path === '/sessions/3/end')).toBe(false)
+    expect(onEnded).not.toHaveBeenCalled()
+    await userEvent.click(guided)
+    await waitFor(() => expect(onEnded).toHaveBeenCalled())
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/sessions/3/end',
+        body: { end_chunk_id: 12, focused_seconds: 3000 }
+      })
+    )
+  })
+
+  it('guides expiry on a textless page to the last readable page in one click', async () => {
+    const onEnded = vi.fn()
+    const api = setup({
+      'GET /library/documents/7/pages/7/chunks': { status: 200, body: [] },
+      'GET /library/documents/7/pages/6/chunks': PAGE_SIX,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': {
+        status: 200,
+        body: session({ status: 'gate', end: point(21, 6, 0), focused_seconds: 3000 })
+      }
+    })
+    render(<BookmarkPanel documentId={7} page={7} timeUp focusedSeconds={3000} onEnded={onEnded} />)
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'End at page 6, paragraph 1 and open recall gate'
+      })
+    )
+    await waitFor(() => expect(onEnded).toHaveBeenCalled())
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/sessions/3/end',
+        body: { end_chunk_id: 21, focused_seconds: 3000 }
+      })
+    )
+  })
+
+  it('shows no guided expiry card before time is up', async () => {
+    setup({ ...chunksRoute, 'GET /sessions/active': { status: 200, body: session() } })
+    render(<BookmarkPanel documentId={7} page={5} />)
+    await screen.findByRole('button', { name: /set end bookmark at paragraph 2/i })
+    expect(screen.queryByRole('button', { name: /open recall gate/i })).not.toBeInTheDocument()
   })
 
   it('tells the reader when a session starts, ends (with focused seconds) and is cancelled', async () => {

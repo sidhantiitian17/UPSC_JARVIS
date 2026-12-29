@@ -1,4 +1,11 @@
-import { searchUrl, watchId, watchUrl, stopAutoplay, resultScript } from './media-page'
+import {
+  searchUrl,
+  watchId,
+  watchUrl,
+  stopAutoplay,
+  resultScript,
+  lengthScript
+} from './media-page'
 import { expect, expectTypeOf, it } from 'vitest'
 import type { PlayerApi, PlayerState, PlayerResult } from '@jarvis/shared'
 
@@ -61,4 +68,31 @@ it('intercepts lecture end before page autoplay handlers', () => {
   new Function(stopAutoplay)()
   video.dispatchEvent(new Event('ended'))
   expect(advanced).toBe(false)
+})
+
+it('reads the length of the chosen video only, and says nothing when unsure', () => {
+  const read = (html: string): unknown => {
+    document.body.innerHTML = html
+    return new Function('document', 'return ' + lengthScript('abcdefghijk'))(document)
+  }
+  const details = (id: string, title: string, seconds: string): string =>
+    `<script type="x">var ytInitialPlayerResponse = {"videoDetails":{"videoId":"${id}","title":${JSON.stringify(title)},"lengthSeconds":"${seconds}","shortDescription":"A \\"quote\\" #short"}}</script>`
+  expect(read(details('abcdefghijk', 'Say "hi"', '59'))).toEqual({
+    seconds: 59,
+    text: 'Say \\"hi\\" A \\"quote\\" #short'
+  })
+  expect(read(details('otherother1', 'Long', '4000'))).toBeNull()
+  expect(
+    read(
+      '<div><meta itemprop="identifier" content="abcdefghijk"><meta itemprop="name" content="Rights">' +
+        '<meta itemprop="description" content="Polity"><meta itemprop="duration" content="PT42M10S"></div>'
+    )
+  ).toEqual({ seconds: 2530, text: 'Rights Polity' })
+  expect(read('<meta itemprop="duration" content="PT42M10S">')).toBeNull()
+  expect(
+    read(
+      '<meta itemprop="identifier" content="abcdefghijk"><meta itemprop="duration" content="soon">'
+    )
+  ).toBeNull()
+  expect(read('')).toBeNull()
 })

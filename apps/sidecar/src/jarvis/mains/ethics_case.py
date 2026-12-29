@@ -167,3 +167,70 @@ def remove(conn: sqlite3.Connection, body: Delete) -> None:
     with authority_write(conn):
         _match(read(conn), body.record_id, body.revision)
         conn.execute("delete from setting where key=?", (KEY,))
+
+
+# --- M7.16 decision rubric: a practice rubric, not an official marking scheme.
+# No numeric score or point estimate; each criterion is met / missing / unreviewed,
+# from worksheet completeness combined with the owner's explicit self-checks.
+Criterion = str  # stakeholders | dilemma | alternatives | tradeoffs | decision
+
+
+class RubricIn(Closed):
+    case: Case
+    review: Review
+
+
+class RubricRow(Closed):
+    criterion: Criterion
+    status: str  # met | missing | unreviewed
+    guidance: str
+
+
+class RubricOut(Closed):
+    criteria: list[RubricRow]
+    met_range: str  # e.g. "1-3 of 5" — a range, never a point score
+    next_step: str
+    practice_rubric: bool = True
+
+
+_GUIDANCE = {
+    "stakeholders": "Name every affected group and what each stands to gain or lose.",
+    "dilemma": "State the values in tension, not just the problem.",
+    "alternatives": "Give at least two real options, each with benefits and harms.",
+    "tradeoffs": "Say what your decision costs, who bears it, and how you mitigate it.",
+    "decision": "Commit to one course, justify it, and name the safeguards.",
+}
+
+
+def decision_rubric(body: RubricIn) -> RubricOut:
+    case, review = body.case, body.review
+    complete = {
+        "stakeholders": bool(case.stakeholders) and all(s.interest.strip() for s in case.stakeholders),
+        "dilemma": bool(case.dilemma.strip()),
+        "alternatives": len(case.options) >= 2
+        and all(o.benefits.strip() and o.harms.strip() for o in case.options),
+        "tradeoffs": bool(case.tradeoffs.strip()),
+        "decision": bool(case.decision.strip()),
+    }
+    rows: list[RubricRow] = []
+    for key in ("stakeholders", "dilemma", "alternatives", "tradeoffs", "decision"):
+        check = getattr(review, key)
+        if not complete[key] or check is False:
+            status = "missing"
+        elif check is None:
+            status = "unreviewed"
+        else:
+            status = "met"
+        rows.append(RubricRow(criterion=key, status=status, guidance=_GUIDANCE[key]))
+    met = sum(r.status == "met" for r in rows)
+    unreviewed = sum(r.status == "unreviewed" for r in rows)
+    first_gap = next((r for r in rows if r.status != "met"), None)
+    return RubricOut(
+        criteria=rows,
+        met_range=f"{met}-{met + unreviewed} of {len(rows)} criteria",
+        next_step=(
+            f"Work on {first_gap.criterion}: {first_gap.guidance}"
+            if first_gap
+            else "All practice-rubric criteria are met; try a harder case or a timed attempt."
+        ),
+    )

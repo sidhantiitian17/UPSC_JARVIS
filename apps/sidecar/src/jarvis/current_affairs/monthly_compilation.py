@@ -39,6 +39,7 @@ class CompilationOut(BaseModel):
     month: str
     timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
     total: int
+    urls_withheld: int
     markdown: str
     digest: str
     filename: str
@@ -65,6 +66,7 @@ class SavedCompilation(BaseModel):
 class Snapshot:
     month: str
     total: int
+    urls_withheld: int
     markdown: str
     digest: str
     filename: str
@@ -84,32 +86,127 @@ def _vault(conn: sqlite3.Connection) -> tuple[Path | None, tuple[int, int] | Non
         return None, None
 
 
+# Per-source public query grammar: (allowed names, required names). Sources not
+# listed here export path-only URLs; any query (tracking, tokens, …) is withheld.
+_QUERY_GRAMMAR: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "pib-press-releases": (frozenset({"prid", "reg", "lang"}), frozenset({"prid"})),
+    "rbi-press-releases": (frozenset({"prid"}), frozenset()),
+}
+
+
 def _public_article_url(source: Source, url: str) -> bool:
-    """Export only the known public PIB article identifiers, not arbitrary query metadata.
+    """Whether this URL passes its own source's public export grammar.
 
     Imported URLs can carry arbitrary (including reversibly encoded) private data.
-    This export is stricter than the general feed import: reject every percent escape,
-    fragment, duplicate, unknown parameter and non-decimal value, rather than guessing
-    which layer to decode. New source/path formats require an explicit policy update.
+    This export is stricter than the general feed import: withhold every percent
+    escape, fragment, duplicate, unknown parameter and non-decimal query value,
+    rather than guessing which layer to decode. Host/path must already match the
+    source registry (canonical_article_url). New source/path/query formats require
+    an explicit policy update here; until then only that URL is withheld.
     """
     canonical = canonical_article_url(source, url)
-    if source.id != "pib-press-releases" or canonical is None or canonical[0] != url:
+    if canonical is None or canonical[0] != url:
+        return False
+    if (
+        "%" in url
+        or re.search(r"[\x00-\x20\x7f\\]", url)
+        or any(unicodedata.category(ch).startswith("C") for ch in url)
+    ):
         return False
     parsed = urlsplit(url)
-    if parsed.path not in {"/PressReleasePage.aspx", "/PressReleseDetailm.aspx"}:
+    if not re.fullmatch(r"/[A-Za-z0-9._~/-]*", parsed.path) or "//" in parsed.path or "/." in parsed.path:
+        return False
+    allowed, required = _QUERY_GRAMMAR.get(source.id, (frozenset(), frozenset()))
+    if not parsed.query:
+        return not required
+    if not allowed:
         return False
     # Raw grammar means parse_qsl cannot decode an alternate representation,
     # including nested percent encodings or encoded Unicode/control characters.
-    if not re.fullmatch(r"[A-Za-z]+=[0-9]{1,20}(?:&[A-Za-z]+=[0-9]{1,20}){0,2}", parsed.query):
+    if not re.fullmatch(r"[A-Za-z]+=[0-9]{1,20}(?:&[A-Za-z]+=[0-9]{1,20})*", parsed.query):
         return False
-    pairs = parse_qsl(parsed.query, strict_parsing=True, max_num_fields=3)
+    # More fields than the grammar allows can never pass (unknown/duplicate
+    # names); withhold this URL instead of letting parse_qsl's max_num_fields
+    # raise and reject the whole month.
+    if parsed.query.count("&") + 1 > len(allowed):
+        return False
+    try:
+        pairs = parse_qsl(parsed.query, strict_parsing=True, max_num_fields=len(allowed))
+    except ValueError:
+        return False
     names = [name.lower() for name, _ in pairs]
     return (
         len(names) == len(set(names))
-        and "prid" in names
-        and set(names) <= {"prid", "reg", "lang"}
+        and required <= set(names) <= allowed
         and all(re.fullmatch(r"[0-9]{1,20}", value) for _, value in pairs)
     )
+
+
+def _wikilink(title: str) -> str | None:
+    """An Obsidian wikilink target from an untrusted syllabus title, or None.
+
+    Brackets, pipe, heading/block markers and controls are removed so a title
+    cannot become an embed, alias, or heading link; the caller falls back to
+    escaped literal text when nothing linkable remains.
+    """
+    plain = "".join(
+        ch
+        for ch in title
+        if ch not in "[]|#^\\" and (ch.isspace() or not unicodedata.category(ch).startswith("C"))
+    )
+    plain = " ".join(plain.split()).strip(".-")
+    return f"[[{plain}]]" if plain else None
+
+
+def _markdown(month: str, items: list[tuple[monthly.MonthlyEntry, bool]], urls_withheld: int) -> str:
+    total = len(items)
+    lines = [
+        "---",
+        "type: monthly-current-affairs",
+        f"month: {month}",
+        "timezone: Asia/Kolkata",
+        f"total: {total}",
+        f"urls_withheld: {urls_withheld}",
+        "tags: [current-affairs, monthly-compilation]",
+        "---",
+        f"# Monthly headline compilation — {month} (IST)",
+        "",
+        f"Complete saved-month metadata roster: {total} entries.",
+        "All currently saved entries are included (none)."
+        if total == 0
+        else "All currently saved entries for this month are included.",
+        "Live local snapshot at load time, not a complete news record.",
+        "Owner-supplied metadata only. Categories and syllabus links are owner choices, "
+        "not verified article facts or legal status.",
+        "Private notes, revisit dates and local passage excerpts are excluded.",
+    ]
+    if urls_withheld:
+        lines.append(
+            f"{urls_withheld} source URL(s) withheld: they did not pass their source's "
+            "public URL check, so the headlines are included without those links."
+        )
+    for label in monthly._ORDER:
+        group = [(item, safe) for item, safe in items if item.category == label]
+        if not group:
+            continue
+        lines.extend(["", f"## Owner category: {label}" if label is not None else "## Unclassified"])
+        for item, safe in group:
+            lines.extend(
+                [
+                    f"- {monthly._literal(item.title)}",
+                    f"  - {monthly._literal(item.source_name)} · {item.publication_date_ist.isoformat()} IST",
+                    f"  - Origin: {'Live feed' if item.provenance == 'publisher_feed' else 'Local snapshot'}",
+                    f"  - Source URL: {monthly._code(item.url)}"
+                    if safe
+                    else "  - Source URL withheld: it did not pass this source's public URL check.",
+                ]
+            )
+            if item.syllabus_links:
+                titles = "; ".join(
+                    _wikilink(link.title) or monthly._literal(link.title) for link in item.syllabus_links
+                )
+                lines.append(f"  - Owner-confirmed syllabus: {titles}")
+    return "\n".join(lines) + "\n"
 
 
 def snapshot(
@@ -140,38 +237,43 @@ def snapshot(
     # The writer's existing guard checks raw metadata before Markdown escaping can
     # obscure secret-shaped strings, even when no vault was selected.
     guard = VaultWriter(Path("."), stored_secrets)
+    # One unsafe URL withholds only that URL, never the whole month: the headline
+    # stays, the raw URL is neither rendered nor secret-checked (it is not exported).
+    items: list[tuple[monthly.MonthlyEntry, bool]] = []
     for item in review.items:
-        if not _public_article_url(sources[item.source_id], item.url):
-            raise CompilationConflict("A saved source URL cannot be safely included.")
-        if re.search(r"[\x00-\x20\x7f]", item.url) or any(
-            unicodedata.category(ch).startswith("C") for ch in item.url
-        ):
-            raise CompilationConflict("A saved source URL cannot be safely included.")
+        # A source missing from the registry at compilation time withholds
+        # only that URL; it must not KeyError the whole month.
+        source = sources.get(item.source_id)
+        safe = source is not None and _public_article_url(source, item.url)
         guard._check_text(
-            "\n".join([item.title, item.source_name, item.url, *[link.title for link in item.syllabus_links]])
+            "\n".join(
+                [
+                    item.title,
+                    item.source_name,
+                    *([item.url] if safe else []),
+                    *[link.title for link in item.syllabus_links],
+                ]
+            )
         )
-    # Reuse the exact single-line escaped text and literal-code source URL renderer.
-    text = review.markdown.replace("# Monthly headline review", "# Monthly headline compilation", 1)
-    text = text.replace(
-        f"Saved entries 1–{count} of {count}; page 1."
-        if count
-        else "No entries on page 1; 0 saved in this month.",
-        f"Complete saved-month metadata roster: {count} entries.",
-        1,
-    )
-    if count == 0:
-        text = text.replace(
-            "All currently saved entries for this month are included.",
-            "All currently saved entries are included (none).",
-            1,
-        )
+        items.append((item, safe))
+    urls_withheld = sum(1 for _item, safe in items if not safe)
+    text = _markdown(month, items, urls_withheld)
     encoded = text.encode("utf-8")
     if len(encoded) > MAX_MARKDOWN_BYTES:
         raise CompilationConflict("Complete compilation exceeds the byte limit. Use paged review.")
     guard._check_text(text)
     digest = hashlib.sha256(encoded).hexdigest()
     root, identity = _vault(conn)
-    return Snapshot(month, count, text, digest, f"JARVIS Monthly CA {month} {digest[:16]}.md", root, identity)
+    return Snapshot(
+        month,
+        count,
+        urls_withheld,
+        text,
+        digest,
+        f"JARVIS Monthly CA {month} {digest[:16]}.md",
+        root,
+        identity,
+    )
 
 
 class Compiler:
@@ -204,6 +306,7 @@ class Compiler:
         return CompilationOut(
             month=current.month,
             total=current.total,
+            urls_withheld=current.urls_withheld,
             markdown=current.markdown,
             digest=current.digest,
             filename=current.filename,

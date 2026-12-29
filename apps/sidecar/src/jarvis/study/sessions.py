@@ -148,6 +148,7 @@ def end_session(
     *,
     pauses: PauseLog | None = None,
     lock: AbstractContextManager | None = None,
+    auto_tag: bool = True,
 ) -> dict:
     """Save the end bookmark, then tag the range. `lock` is released while the model runs."""
     lock = lock or nullcontext()
@@ -176,6 +177,8 @@ def end_session(
                 elapsed = elapsed_seconds(row["started_at"], ended.isoformat())
                 save_pauses(conn, session_id, pauses, focused_seconds, elapsed)
             capture_end(conn, session_id)
+        if not auto_tag:
+            return session_view(conn, session_id)
         passage = _range_text(conn, row["document_id"], start, end)
         tags_before = _tags(conn, session_id)
 

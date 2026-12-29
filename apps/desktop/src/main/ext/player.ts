@@ -8,20 +8,34 @@ import {
   type PlayerState
 } from '@jarvis/shared'
 import type { MainExtension } from '../extensions'
-import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest'
+import { bounds, focusCSS, isolatedSession, onFocusKeys, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
 import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
+import { mayPlay, shortsTurnedOff } from '../shorts-check'
 
-type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'>
-type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate }
+type WindowPlayer = Omit<DesktopPlayerApi, 'shorts' | 'onEscape' | 'onFullscreenToggle'> & {
+  shortsOff(): Promise<void>
+}
+type Track = {
+  id: string
+  view: WebContentsView
+  source: PlayerSource
+  gate?: LectureGate
+  checked: boolean
+}
 type Pane = { source: PlayerSource; rect: Rectangle }
 
 function read<T>(view: WebContentsView, code: string): Promise<T> {
   return view.webContents.executeJavaScriptInIsolatedWorld(1002, [{ code }])
 }
 
-function create(window: BrowserWindow, session: () => Electron.Session): WindowPlayer {
+function create(
+  window: BrowserWindow,
+  session: () => Electron.Session,
+  escaped: () => void,
+  fullscreenToggle: () => void
+): WindowPlayer {
   let current: Track | undefined
   let pane: Pane | undefined
   let searching: WebContentsView | undefined
@@ -51,8 +65,8 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
 
   function show(): void {
     if (!current) return
-    const { view, gate, source } = current
-    const rect = pane?.source === source ? pane.rect : null
+    const { view, gate, source, checked } = current
+    const rect = checked && pane?.source === source ? pane.rect : null
     if (rect) view.setBounds(rect)
     if (gate) {
       if (rect) gates.set(window, gate)
@@ -61,7 +75,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     } else view.setVisible(!!rect)
   }
 
-  function guest(valid: (url: string) => boolean): WebContentsView {
+  /** `home` is where the page goes back to when it moves on by itself; without it the player closes. */
+  function guest(valid: (url: string) => boolean, home?: string): WebContentsView {
+    let returns = 0
     const view = new WebContentsView({
       webPreferences: { ...browserPreferences, session: session(), disableDialogs: true }
     })
@@ -75,7 +91,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
       if (e.isMainFrame && !valid(e.url)) e.preventDefault()
     })
     page.on('did-navigate-in-page', (_, url, main) => {
-      if (main && !valid(url) && view === current?.view) stop()
+      if (!main || valid(url) || view !== current?.view) return
+      if (home && returns++ < 3) void page.loadURL(home).catch(() => {})
+      else stop()
     })
     page.on('render-process-gone', () => {
       if (view === current?.view) stop()
@@ -99,10 +117,11 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
 
   async function control(action?: 'play' | 'pause' | 'next'): Promise<PlayerState | null> {
     const track = current
-    if (!track) return null
+    if (!track?.checked) return null
     const { view, gate, source } = track
     const videoId = watchId(source, view.webContents.getURL())
     if (!videoId) return null
+    if (action === 'next' && source === 'youtube') throw Error('A lecture has no next video')
     if (action && (!gate?.locked || action === 'pause')) await read(view, commands[action])
     if (current !== track) return null
     const state = await read<Pick<PlayerState, 'playing' | 'title'>>(view, commands.state)
@@ -111,6 +130,11 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     if (!id) return null
     const locked = gate?.locked ?? false
     return { ...state, playing: !locked && state.playing, locked, videoId: id, source }
+  }
+
+  /** The owner's Shorts setting holds for every way a video is opened. Unsure counts as a Short. */
+  function shortsAllow({ view, id }: Track): Promise<boolean> {
+    return mayPlay(view.webContents, id, shortsEnabled, () => current?.view === view)
   }
 
   return {
@@ -131,10 +155,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
             new URL(view.webContents.getURL()).origin !== new URL(url).origin
           )
             throw Error('Search unavailable')
-          const results = await read<Omit<PlayerResult, 'source'>[]>(
-            view,
-            resultScript(source === 'youtube' && shortsEnabled())
-          )
+          const shorts = source === 'youtube' && shortsEnabled()
+          const results = await read<Omit<PlayerResult, 'source'>[]>(view, resultScript(shorts))
+          if (shorts && !shortsEnabled()) continue // turned off meanwhile: read them again
           if (results.length) return results.map((item) => ({ ...item, source }))
           await delay(200)
         }
@@ -150,14 +173,28 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     async open(source, id) {
       const url = watchUrl(source, id)
       stop()
-      const view = guest((address) => !!watchId(source, address))
-      const gate = source === 'youtube' ? new LectureGate(view) : undefined
-      current = { source, view, gate }
+      // Music may go on to the next song. YouTube stays on the video that was chosen and checked.
+      const view =
+        source === 'music'
+          ? guest((address) => !!watchId(source, address))
+          : guest((address) => watchId(source, address) === id, url)
+      const gate = source === 'youtube' ? new LectureGate(view, shortsEnabled) : undefined
+      const track: Track = { id, source, view, gate, checked: source === 'music' }
+      current = track
+      onFocusKeys(view.webContents, escaped, () => {
+        if (current?.view === view && pane?.source === source) fullscreenToggle()
+      })
       window.contentView.addChildView(view)
       show()
       try {
         await view.webContents.loadURL(url)
-        if (current?.view !== view) return null
+        if (!track.checked && !(await shortsAllow(track))) {
+          if (current === track) stop()
+          return null
+        }
+        if (current !== track) return null
+        track.checked = true
+        show()
         return await control()
       } catch (error) {
         if (current?.view === view) stop()
@@ -175,11 +212,18 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     },
     async stop() {
       stop()
+    },
+    /** What is open was let in under the old setting, so it waits, hidden and silent, for a new check. */
+    async shortsOff() {
+      const track = current
+      if (!track?.gate || !track.checked) return // one that still opens is checked on its way in
+      const stays = await track.gate.hold(() => shortsAllow(track)).catch(() => false)
+      if (!stays && current === track) stop()
     }
   }
 }
 
-const start: MainExtension = ({ handle }) => {
+const start: MainExtension = ({ handle, send }) => {
   const players = new WeakMap<BrowserWindow, WindowPlayer>()
   let partition: Electron.Session | undefined
   function get(window: BrowserWindow): WindowPlayer {
@@ -187,16 +231,23 @@ const start: MainExtension = ({ handle }) => {
     if (!player) {
       player = create(
         window,
-        () => (partition ??= isolatedSession(new Set(), () => false, 'focus-player'))
+        () => (partition ??= isolatedSession(new Set(), () => false, 'focus-player')),
+        () => send(window, 'escape'),
+        () => send(window, 'fullscreen-toggle')
       )
       players.set(window, player)
     }
     return player
   }
   registerPlayer(get)
-  handle('shorts', (_window, value) =>
-    shortsEnabled(typeof value === 'boolean' ? value : undefined)
-  )
+  handle('shorts', (window, value) => {
+    const on = shortsEnabled(typeof value === 'boolean' ? value : undefined)
+    if (value === false) {
+      void get(window).shortsOff()
+      void shortsTurnedOff()
+    }
+    return on
+  })
   handle('search', (w, s, q) => get(w).search(s as PlayerSource, q as string))
   handle('open', (w, s, id) => get(w).open(s as PlayerSource, id as string))
   handle('display', (w, s, r) => get(w).display(s as PlayerSource, r as Rectangle | null))

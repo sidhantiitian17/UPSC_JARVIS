@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from jarvis.gate.evidence import SOURCE_CHECKED, SOURCE_TEXT_RESULT
 from jarvis.gate.scoring import restudy_items
 from jarvis.vault import names
+from jarvis.vault.dashboard import refresh_live_dashboard
 from jarvis.vault.managed import Note, save, set_property
 from jarvis.vault.writer import VaultError, VaultWriter, safe_filename
 
@@ -247,4 +248,10 @@ def mirror_after_gate(conn: sqlite3.Connection, w: VaultWriter, session_id: int)
     failed = refresh_due_dates(conn, w)[1] + library_notes.after_session(conn, w, session_id)
     if failed:
         warnings.append(f"{failed} other vault note(s) could not be updated. Settings shows why.")
+    try:
+        # Opt-in only: refreshes the live dashboard data note when the owner
+        # enabled it; an owner edit warns instead of being overwritten.
+        refresh_live_dashboard(conn, w)
+    except VaultError as error:
+        warnings.append(f"Your live dashboard was not refreshed. {error}")
     return " ".join(warnings) or None

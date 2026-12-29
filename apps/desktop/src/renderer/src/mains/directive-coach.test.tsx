@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { DirectiveCoach } from './directive-coach'
 import { detectDirective } from './directive-guide'
 
@@ -47,4 +48,38 @@ describe('offline Mains directive guide', () => {
     expect(screen.getByLabelText('Choose a directive guide')).toHaveValue('Discuss')
     expect(screen.queryByText(/evidence and explicit criteria/i)).not.toBeInTheDocument()
   })
+})
+
+it('keeps manually chosen directive and original guide across EN-HI-EN', () => {
+  const prompt = 'Discuss the proposal and evaluate its results.'
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <DirectiveCoach prompt={prompt} />
+    </LocaleProvider>
+  )
+  fireEvent.click(screen.getByText('Directive coach'))
+  fireEvent.change(screen.getByLabelText('Choose a directive guide'), {
+    target: { value: 'Evaluate' }
+  })
+  const guide = screen.getByText(
+    /Reach a reasoned judgement using evidence and explicit criteria/
+  ).textContent
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <DirectiveCoach prompt={prompt} />
+    </LocaleProvider>
+  )
+  expect(screen.getByText('निर्देश शब्द मार्गदर्शक')).toBeVisible()
+  expect(screen.getByLabelText('निर्देश शब्द की मार्गदर्शिका चुनें')).toHaveValue('Evaluate')
+  expect(screen.getByText(guide!)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('निर्देश शब्द की मार्गदर्शिका चुनें'), {
+    target: { value: 'Discuss' }
+  })
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <DirectiveCoach prompt={prompt} />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('Choose a directive guide')).toHaveValue('Discuss')
+  expect(screen.getByText(/Develop a rounded account/)).toBeVisible()
 })

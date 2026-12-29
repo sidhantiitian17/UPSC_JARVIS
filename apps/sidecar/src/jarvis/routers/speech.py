@@ -148,7 +148,8 @@ def build_router(state: AppState) -> APIRouter:
     def synthesize(body: SpeechIn) -> SpeechOut:
         if not body.approved:
             raise HTTPException(403, "Explicit speech consent required")
-        if reason := state.ai_policy.blocked():
+        # A speech router may forward requests even on loopback, so offline stops it too.
+        if reason := state.ai_policy.blocked() or state.ai_policy.network_blocked():
             raise HTTPException(503, REASONS[reason])
         if not state.ai_policy.within_limit(PROVIDER):
             raise HTTPException(503, REASONS["daily_limit"])

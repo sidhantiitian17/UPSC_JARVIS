@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -62,9 +63,11 @@ it('confirms and displays an exact dated microtheme budget only on explicit acti
       saved: { confirmed_at: '2027-01-04T12:00:00Z', draft }
     }
   })
-  render(
+  const view = render(
     <MemoryRouter>
-      <TopicCalendar />
+      <LocaleProvider locale="en">
+        <TopicCalendar />
+      </LocaleProvider>
     </MemoryRouter>
   )
   expect(getSyllabusTree).not.toHaveBeenCalled()
@@ -77,6 +80,32 @@ it('confirms and displays an exact dated microtheme budget only on explicit acti
   fireEvent.click(await screen.findByRole('button', { name: 'Preview topical budget' }))
   const confirm = await screen.findByRole('button', { name: 'Confirm topic schedule' })
   expect(call.mock.calls.some(([, path]) => path.endsWith('/confirm'))).toBe(false)
+  const count = call.mock.calls.length
+  view.rerender(
+    <MemoryRouter>
+      <LocaleProvider locale="hi">
+        <TopicCalendar />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  expect(screen.getByRole('button', { name: 'विषय अनुसूची की पुष्टि करें' })).toBeEnabled()
+  expect(screen.getByText('Future review eligibility is unknown.')).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('region', { name: 'टॉपिक बजट का मसौदा' })).getByText(
+      /Polity \/ Federalism · 150 मिनट/
+    )
+  ).toBeInTheDocument()
+  expect(screen.getByText(/लक्ष्य अज्ञात/)).toBeInTheDocument()
+  expect(call).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <MemoryRouter>
+      <LocaleProvider locale="en">
+        <TopicCalendar />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  expect(screen.getByRole('button', { name: 'Confirm topic schedule' })).toBeEnabled()
+
   fireEvent.click(confirm)
   expect(call).toHaveBeenLastCalledWith('POST', '/planner/topic-schedule/confirm', {
     day: draft.day,

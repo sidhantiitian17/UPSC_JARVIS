@@ -105,5 +105,97 @@ AI review separately. The shared answer review renders ContentScore v1 with evid
 independent of delivery. Editing or leaving detaches the review without deleting the saved copy.
 Verify with the interview profile and microphone Vitest suites.
 
+### WU-P09-480 — Panel room for a phone interview (ready-for-review)
+
+The owner's agent interviews by phone. Its server, built by others to docs/interview-room-protocol.md, tells the
+app who is asking and hands over the result. `interview/room.py` sends only the ticked profile lines, topics,
+choices, board and rubric, after a consent tied to the address, the lines and the data folder; it checks every
+answer against a schema and saves nothing without the owner's press. The room (`renderer interview/room`) is
+drawn in code on a canvas, needs no new package and no graphics card, and moves the lips to the words of the
+question, because the app never hears the call. A missing, unknown or late signal shows the panel listening.
+Spoken answers are rated with a note that a machine wrote them down, so a mishearing is not held against them.
+Migration 0049. Verify with `pytest tests/test_interview_room.py`, the Vitest
+suites under `interview/room`, and after `electron-vite build` with `e2e/interview-room-smoke.mjs`.
+Open: the real server, a real call, Windows, and the Hindi text of this screen.
+
+### WU-P09-481 — Lifelike people in the panel room (ready-for-review)
+
+Five invented, photo-like people in 3D (`interview/room/lifelike-stage.ts`, Three.js). Each head is a relief that
+turns on the neck, and over it a face that moves between photographed mouth shapes. The pictures were made for
+this app with an openly licensed picture model; `interview/room/lifelike/README.md` says how. The room says on
+screen that the people are made by AI. Three.js, the pictures and the clips of WU-P09-484 (7 MB together) are in one file that loads only
+when the room opens and need no network. Without 3D, or when the driver takes it away, the drawn panel of
+WU-P09-480 takes over. Verify with the Vitest suites under `interview/room` and `e2e/interview-room-smoke.mjs`,
+once as it is and once with `ROOM_3D=1`. Known limits: the lips follow the words
+and not the voice. Open: a real graphics card, Windows.
+
+### WU-P09-482 — The interviewer changes voice silently (ready-for-review)
+
+The rules sent with every setup now say: one voice per member, changed without a word; a turn begins with the
+question; no member number, name, role, voice or stage direction aloud; one short greeting by the chair. The owner
+heard such remarks on a real call. Verify with `pytest tests/test_interview_room.py`. Open: a call with these rules.
+
+### WU-P09-483 — A second "Prepare interview" keeps the last one (ready-for-review)
+
+A new setup removes the old interview on the server, so a second press could lose a result nobody had saved. The app
+now first asks the server for a result and for a begun interview, and refuses with a plain reason while one is there.
+A setup nobody used is replaced as before, and a result already saved here holds nothing back. The protocol stays.
+
+### WU-P09-484 — Small acts in the panel room (ready-for-review)
+
+Now and then a member who is not asking does something small: Member 2 writes a note, the Chairperson reads a page,
+others move a hand. One at a time, at uneven moments, mostly notes while the candidate answers, never the member who
+asks (they return at once when their turn comes), and none with reduced motion. Each act is a short clip that begins
+and ends with the room's own picture (`acts.ts`, `lifelike-act.ts`). The drawn panel has none. Verify with the Vitest
+suites `acts` and `lifelike-act`.
+
+### WU-P09-485 — A trial sends an invented candidate (ready-for-review)
+
+Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends the
+owner's name (`daf.name`, from the interview profile, so that the board can use it) with an invented profile marked
+fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
+needs a new yes to the notice. The choice cannot change while an interview is prepared, in either direction. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
+Open: the real server, and the Hindi text of the new tick box.
+
+### WU-P09-486 — DAF form and preparation level (ready-for-review)
+
+The interview profile grew into a DAF form (education, optional subject, achievements, attempts, motivation), saved
+on the PC only. `interview/readiness.py` counts the covered syllabus, the revision and the interview practice, and
+gives one of four levels by the formula in docs/interview-room-protocol.md; it counts the smallest
+parts of the syllabus in use, reviewed or not, so a finer syllabus needs no change here, and it shows no level at all
+while nothing is counted. The setup carries both after the owner's yes, with invented ones during a trial. The
+result may hold the agent's judgement, which is saved with the score and shown beside the level. No migration. Verify
+with `pytest tests/test_interview_readiness.py tests/test_interview_room.py tests/test_interview_profile.py`, the
+Vitest suites under `interview` and `e2e/interview-room-smoke.mjs`. Open: the real server, Windows, the Hindi text of
+the panel room.
+
+### WU-P09-487 — What the first call test would trip over (ready-for-review)
+
+The agent's connector and the app use one server, but the connector's address ends in `/mcp`; the app now drops that
+ending. The server may give a remark of the assessment as text or in parts, and the app shows both as one line. The
+level formula is unchanged. Verify with `pytest tests/test_interview_room.py`. Open: the real server, a real call and
+Windows.
+
+### WU-P09-488 — No result lost between server and app (ready-for-review)
+
+The app was run against the code of the interview server from PR 130, on one machine: a trial goes from the setup to
+the saved result, and the server refuses an own profile. Two results that the server takes were refused by the app: a
+score that is not whole, and an empty question. The app now rounds the one and names the other as not noted. Verify
+with `pytest tests/test_interview_room.py`. Open: the deployed server, a real call and Windows.
+
+### WU-P09-489 — Lips move for a short or late line (ready-for-review)
+
+On a phone call the chairperson's lips stayed still at the greeting. The room took the speaking time from the text of
+the question alone and subtracted the age of the signal, so a line like "Namaste." (0.5 seconds) was over before a poll
+could see it, and it was never tried again. A turn now lasts as long as its words, at least 4 seconds, plus 3 seconds
+for the voice to start; the lips stop at once when the candidate answers or the interview is over. One lost signal no
+longer ends the turn for good. Verify with `vitest run src/renderer/src/interview/room`. Open: a real call.
+
+### WU-P09-499 — Interview room Hindi catalogue parity (ready-for-review)
+
+Register the merged interview room catalogue with desktop EN/HI parity checks and use the Hindi
+Settings label in the optional scoring checkbox. The result, unattended save behavior and AI
+permission are unchanged. Verify with the desktop catalogue and interview room Vitest suites.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

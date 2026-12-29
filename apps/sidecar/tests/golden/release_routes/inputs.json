@@ -1,0 +1,216 @@
+{
+  "sources": {
+    "alder": {
+      "book": "Invented Alder Reader",
+      "headline": "Alder water board announces river irrigation metering",
+      "text": "The Alder irrigation board installed 26 water meters for farm canals in spring."
+    },
+    "birch": {
+      "book": "Invented Birch Reader",
+      "headline": "Birch dam authority upgrades agricultural distribution",
+      "text": "The Birch irrigation board installed 42 water meters after the reservoir repairs."
+    }
+  },
+  "quiz_only_sources": [
+    {
+      "headline": "Supreme Court hears fictional Cedar forest conservation petition",
+      "text": "The fictional Cedar forest authority will restore 61 hectares beside the reserve."
+    },
+    {
+      "headline": "Reserve Bank reviews fictional Rowan rural lending pilot",
+      "text": "The fictional Rowan credit committee funded 79 village savings groups during its pilot."
+    }
+  ],
+  "cases": [
+    {
+      "id": "release-oracle-ask-accepted",
+      "task": "ask",
+      "canned": {
+        "status": "answered",
+        "sentences": [
+          {
+            "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "source": "alder"
+          }
+        ]
+      },
+      "question": "How many water meters did the Alder irrigation board install?"
+    },
+    {
+      "id": "release-oracle-ask-wrong_fact",
+      "task": "ask",
+      "canned": {
+        "status": "answered",
+        "sentences": [
+          {
+            "text": "The Alder irrigation board installed 42 water meters for farm canals in spring.",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "source": "alder"
+          }
+        ]
+      },
+      "question": "How many water meters did the Alder irrigation board install?"
+    },
+    {
+      "id": "release-oracle-ask-wrong_source",
+      "task": "ask",
+      "canned": {
+        "status": "answered",
+        "sentences": [
+          {
+            "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "source": "birch"
+          }
+        ]
+      },
+      "question": "How many water meters did the Alder irrigation board install?"
+    },
+    {
+      "id": "release-oracle-ask-abstained",
+      "task": "ask",
+      "canned": {
+        "status": "not_found",
+        "sentences": []
+      },
+      "question": "Which company supplied the Alder irrigation board water meters?"
+    },
+    {
+      "id": "release-oracle-ca_digest-accepted",
+      "task": "ca_digest",
+      "canned": {
+        "stories": [
+          {
+            "id": "alder",
+            "relevance": 3,
+            "reason": "Irrigation coverage.",
+            "topics": [],
+            "lines": [
+              {
+                "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+                "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_digest-wrong_fact",
+      "task": "ca_digest",
+      "canned": {
+        "stories": [
+          {
+            "id": "alder",
+            "relevance": 3,
+            "reason": "Irrigation coverage.",
+            "topics": [],
+            "lines": [
+              {
+                "text": "The Alder irrigation board installed 42 water meters for farm canals in spring.",
+                "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_digest-wrong_source",
+      "task": "ca_digest",
+      "canned": {
+        "stories": [
+          {
+            "id": "birch",
+            "relevance": 3,
+            "reason": "Irrigation coverage.",
+            "topics": [],
+            "lines": [
+              {
+                "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+                "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_digest-abstained",
+      "task": "ca_digest",
+      "canned": {
+        "stories": [
+          {
+            "id": "alder",
+            "relevance": 3,
+            "reason": "Irrigation coverage.",
+            "topics": [],
+            "lines": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_quiz-accepted",
+      "task": "ca_quiz",
+      "canned": {
+        "questions": [
+          {
+            "id": "alder",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "answer": "26",
+            "wrong": [
+              "12",
+              "37",
+              "58"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_quiz-wrong_fact",
+      "task": "ca_quiz",
+      "canned": {
+        "questions": [
+          {
+            "id": "alder",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "answer": "42",
+            "wrong": [
+              "12",
+              "37",
+              "58"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_quiz-wrong_source",
+      "task": "ca_quiz",
+      "canned": {
+        "questions": [
+          {
+            "id": "birch",
+            "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+            "answer": "26",
+            "wrong": [
+              "12",
+              "37",
+              "58"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-oracle-ca_quiz-abstained",
+      "task": "ca_quiz",
+      "canned": {
+        "questions": []
+      }
+    }
+  ]
+}

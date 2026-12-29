@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from secrets import token_urlsafe
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from jarvis.db.migrate import transaction
 from jarvis.lecture_search import SECRET_NAME, Language, LectureHit, SearchUnavailable, search, valid_key
+from jarvis.llm import policy
 from jarvis.state import AppState
 
 DAILY_LIMIT = 10
@@ -98,6 +100,35 @@ class Claimed:
     nonce: str
 
 
+def used_searches(conn: sqlite3.Connection, today: str) -> int:
+    row = conn.execute("select value_json from setting where key=?", (_BUDGET,)).fetchone()
+    if not row:
+        return 0
+    try:
+        ledger = json.loads(row["value_json"])
+        day, count = ledger["day"], ledger["count"]
+        if not isinstance(day, str) or type(count) is not int or not 0 <= count <= DAILY_LIMIT:
+            return DAILY_LIMIT
+        if day > today:
+            return DAILY_LIMIT  # don't reopen a budget after a wall-clock rollback
+        return count if day == today else 0
+    except (ValueError, TypeError, KeyError):
+        return DAILY_LIMIT
+
+
+def take_search(conn: sqlite3.Connection, today: str) -> bool:
+    """Count one search against the daily limit, or say no. Caller holds the lock."""
+    with transaction(conn):
+        count = used_searches(conn, today)
+        if count >= DAILY_LIMIT:
+            return False
+        conn.execute(
+            "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
+            (_BUDGET, json.dumps({"day": today, "count": count + 1})),
+        )
+    return True
+
+
 class SearchHost:
     def __init__(self, state: AppState) -> None:
         self.state = state
@@ -119,21 +150,6 @@ class SearchHost:
             raise HTTPException(422, "This topic cannot be sent as a search query")
         return query
 
-    def budget(self, today: str) -> int:
-        row = self.state.conn.execute("select value_json from setting where key=?", (_BUDGET,)).fetchone()
-        if not row:
-            return 0
-        try:
-            ledger = json.loads(row["value_json"])
-            day, count = ledger["day"], ledger["count"]
-            if not isinstance(day, str) or type(count) is not int or not 0 <= count <= DAILY_LIMIT:
-                return DAILY_LIMIT
-            if day > today:
-                return DAILY_LIMIT  # don't reopen a budget after a wall-clock rollback
-            return count if day == today else 0
-        except (ValueError, TypeError, KeyError):
-            return DAILY_LIMIT
-
     def verified(self, draft: Draft) -> str:
         key = self.state.secrets.get(SECRET_NAME)
         if (
@@ -148,22 +164,16 @@ class SearchHost:
         return key
 
     def run(self, args: ToolArguments) -> dict:
+        if reason := self.state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         with self.state.lock:
             claim = self.approved
             if claim is None or claim.nonce != args.approval_id:
                 raise HTTPException(409, "No current single-use approval")
             self.approved = None
             key = self.verified(claim.draft)
-            today = utc_now().date().isoformat()
-            with transaction(self.state.conn):
-                count = self.budget(today)
-                if count >= DAILY_LIMIT:
-                    raise HTTPException(429, "Local YouTube search limit reached")
-                self.state.conn.execute(
-                    "insert into setting values (?,?) "
-                    "on conflict(key) do update set value_json=excluded.value_json",
-                    (_BUDGET, json.dumps({"day": today, "count": count + 1})),
-                )
+            if not take_search(self.state.conn, utc_now().date().isoformat()):
+                raise HTTPException(429, "Local YouTube search limit reached")
         preview = claim.draft.preview
         try:
             results = search(key, preview.query, preview.language)
@@ -196,7 +206,7 @@ def build_router(state: AppState) -> APIRouter:
         with state.lock:
             return Setup(
                 key_set=state.secrets.has(SECRET_NAME),
-                remaining_today=DAILY_LIMIT - host.budget(utc_now().date().isoformat()),
+                remaining_today=DAILY_LIMIT - used_searches(state.conn, utc_now().date().isoformat()),
             )
 
     @router.post("/preview", response_model=Preview)
@@ -220,7 +230,7 @@ def build_router(state: AppState) -> APIRouter:
             if draft is None or draft.preview.preview_id != body.preview_id:
                 raise HTTPException(409, "Preview is no longer current")
             host.verified(draft)
-            if host.budget(utc_now().date().isoformat()) >= DAILY_LIMIT:
+            if used_searches(state.conn, utc_now().date().isoformat()) >= DAILY_LIMIT:
                 raise HTTPException(429, "Local YouTube search limit reached")
             host.draft = None
             host.approved = Claimed(draft, token_urlsafe(24))

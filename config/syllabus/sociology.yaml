@@ -34,6 +34,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s1.a.capitalism-urban
+        title: Industrial capitalism, urban life and the question of social order
+        kind: microtheme
+        source: draft
+        reviewed: false
       - id: soc1.s1.a.modernity
         title: Modernity
         kind: concept
@@ -55,6 +60,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s1.b.micro-macro
+        title: Subject matter of sociology - micro and macro views
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s1.c
       title: Sociology and common sense.
       kind: topic
@@ -63,6 +73,11 @@ nodes:
       children:
       - id: soc1.s1.c.relation
         title: Relation between sociology and common sense
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s1.c.critique
+        title: Common sense as object and resource - positivist and interpretive views
         kind: microtheme
         source: draft
         reviewed: false
@@ -90,6 +105,11 @@ nodes:
       children:
       - id: soc1.s2.a.method
         title: Scientific method in sociology and its critique
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s2.a.limits
+        title: Can sociology be a science - arguments on both sides
         kind: microtheme
         source: draft
         reviewed: false
@@ -124,6 +144,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s2.b.feminist-postmodern
+        title: Feminist and postmodern approaches to research
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s2.c
       title: Positivism and its critique.
       kind: topic
@@ -140,6 +165,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s2.c.post-positivism
+        title: Post-positivism and critical theory
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s2.d
       title: Fact value and objectivity.
       kind: topic
@@ -148,17 +178,17 @@ nodes:
       children:
       - id: soc1.s2.d.value-neutrality
         title: Value neutrality
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s2.d.objectivity
-        title: Objectivity
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s2.d.value-relevance
         title: Value relevance
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s2.d.objectivity
+        title: Objectivity
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s2.e
@@ -230,6 +260,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s3.b.focus-digital
+        title: Focus groups, projective techniques and digital sources
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s3.c
       title: Variables, sampling, hypothesis, reliability and validity.
       kind: topic
@@ -238,27 +273,32 @@ nodes:
       children:
       - id: soc1.s3.c.variables
         title: Variables
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s3.c.sampling
         title: Sampling
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s3.c.hypothesis
         title: Hypothesis
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s3.c.reliability
         title: Reliability
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s3.c.validity
         title: Validity
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s3.c.sampling-types
+        title: Types of sampling and sampling error
+        kind: microtheme
         source: draft
         reviewed: false
   - id: soc1.s4
@@ -275,27 +315,32 @@ nodes:
       children:
       - id: soc1.s4.a.historical-materialism
         title: Historical materialism
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s4.a.mode-of-production
-        title: Mode of production
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s4.a.alienation
-        title: Alienation
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s4.a.class-struggle
-        title: Class struggle
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.a.base-superstructure
         title: Base and superstructure
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.a.mode-of-production
+        title: Mode of production
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.a.alienation
+        title: Alienation
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.a.class-struggle
+        title: Class struggle
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.a.marx-critique
+        title: Assessment and present relevance of Marx
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s4.b
@@ -306,31 +351,41 @@ nodes:
       children:
       - id: soc1.s4.b.division-of-labour
         title: Division of labour
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.b.solidarity
         title: Mechanical and organic solidarity
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.b.social-fact
         title: Social fact
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.b.suicide
         title: Suicide and anomie
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s4.b.collective-conscience
-        title: Collective conscience
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.b.sacred-profane
         title: Sacred and profane
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.b.religion-society
+        title: Durkheim on religion and society
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.b.durkheim-critique
+        title: Assessment of Durkheim
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.b.collective-conscience
+        title: Collective conscience
         kind: concept
         source: draft
         reviewed: false
@@ -343,32 +398,37 @@ nodes:
       children:
       - id: soc1.s4.c.social-action
         title: Social action
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.c.ideal-type
         title: Ideal types
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.c.authority
         title: Types of authority
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.c.bureaucracy
         title: Bureaucracy
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.c.protestant-ethic
         title: Protestant ethic and the spirit of capitalism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.c.rationalisation
         title: Rationalisation
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.c.weber-critique
+        title: Assessment of Weber
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s4.d
@@ -379,17 +439,22 @@ nodes:
       children:
       - id: soc1.s4.d.social-system
         title: Social system
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.d.agil
         title: Functional prerequisites (AGIL)
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.d.pattern-variables
         title: Pattern variables
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.d.parsons-critique
+        title: Structural functionalism of Parsons and its critics
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s4.e
@@ -398,24 +463,29 @@ nodes:
       source: owner
       reviewed: false
       children:
-      - id: soc1.s4.e.functions
-        title: Latent and manifest functions
-        kind: concept
-        source: draft
-        reviewed: false
       - id: soc1.s4.e.middle-range
         title: Theories of the middle range
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.e.functions
+        title: Latent and manifest functions
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.e.strain
         title: Conformity and deviance
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.e.reference-group
         title: Reference groups
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s4.e.dysfunction
+        title: Merton's revision of functional analysis - dysfunctions and alternatives
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s4.f
@@ -424,19 +494,24 @@ nodes:
       source: owner
       reviewed: false
       children:
+      - id: soc1.s4.f.stages
+        title: Play and game stages of the self
+        kind: microtheme
+        source: draft
+        reviewed: false
       - id: soc1.s4.f.i-and-me
         title: The I and the Me
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s4.f.generalised-other
         title: Generalised other
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
-      - id: soc1.s4.f.stages
-        title: Play and game stages of the self
-        kind: concept
+      - id: soc1.s4.f.mead-critique
+        title: Mead's influence on symbolic interactionism
+        kind: microtheme
         source: draft
         reviewed: false
   - id: soc1.s5
@@ -453,22 +528,22 @@ nodes:
       children:
       - id: soc1.s5.a.inequality
         title: Equality and inequality
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s5.a.hierarchy
         title: Hierarchy
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s5.a.exclusion
         title: Social exclusion
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s5.a.deprivation
         title: Poverty and relative deprivation
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s5.b
@@ -489,6 +564,11 @@ nodes:
         reviewed: false
       - id: soc1.s5.b.weberian
         title: Weberian theory of stratification
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s5.b.comparison
+        title: Marx and Weber on class compared
         kind: microtheme
         source: draft
         reviewed: false
@@ -518,6 +598,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s5.c.intersection
+        title: Overlap of class, gender, race and ethnicity
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s5.d
       title: Social mobility - open and closed systems, types of mobility, sources and causes of mobility.
       kind: topic
@@ -536,6 +621,11 @@ nodes:
         reviewed: false
       - id: soc1.s5.d.sources
         title: Sources and causes of mobility
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s5.d.consequences
+        title: Consequences of social mobility
         kind: microtheme
         source: draft
         reviewed: false
@@ -562,6 +652,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s6.a.post-industrial
+        title: Work in post-industrial and platform economies
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s6.b
       title: Formal and informal organization of work.
       kind: topic
@@ -575,6 +670,11 @@ nodes:
         reviewed: false
       - id: soc1.s6.b.informal
         title: Informal organisation of work and the informal sector
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s6.b.human-relations
+        title: Human relations approach to work
         kind: microtheme
         source: draft
         reviewed: false
@@ -596,6 +696,11 @@ nodes:
         reviewed: false
       - id: soc1.s6.c.precarious
         title: Flexible and precarious work
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s6.c.alienation-work
+        title: Alienation, leisure and gender at work
         kind: microtheme
         source: draft
         reviewed: false
@@ -642,6 +747,16 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s7.b.bureaucracy
+        title: Bureaucracy and political power
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s7.b.pressure-groups
+        title: Pressure groups and interest articulation
+        kind: microtheme
+        source: draft
+        reviewed: false
       - id: soc1.s7.b.mills
         title: C. Wright Mills
         kind: thinker
@@ -660,27 +775,27 @@ nodes:
       children:
       - id: soc1.s7.c.nation-state
         title: Nation and state
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s7.c.citizenship
         title: Citizenship
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s7.c.civil-society
-        title: Civil society
-        kind: concept
-        source: draft
-        reviewed: false
-      - id: soc1.s7.c.ideology
-        title: Ideology
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s7.c.democracy
         title: Democracy
-        kind: concept
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s7.c.civil-society
+        title: Civil society
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s7.c.ideology
+        title: Ideology
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s7.d
@@ -701,6 +816,11 @@ nodes:
         reviewed: false
       - id: soc1.s7.d.revolution
         title: Theories of revolution
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s7.d.new-movements
+        title: New social movements
         kind: microtheme
         source: draft
         reviewed: false
@@ -731,6 +851,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s8.a.comparison
+        title: Theories of religion compared and later approaches
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s8.b
       title: 'Types of religious practices: animism, monism, pluralism, sects, cults.'
       kind: topic
@@ -739,22 +864,22 @@ nodes:
       children:
       - id: soc1.s8.b.animism
         title: Animism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s8.b.monism
         title: Monism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s8.b.pluralism
         title: Religious pluralism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s8.b.sect-cult
         title: Sect and cult
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s8.c
@@ -763,23 +888,28 @@ nodes:
       source: owner
       reviewed: false
       children:
+      - id: soc1.s8.c.science
+        title: Religion and science
+        kind: microtheme
+        source: draft
+        reviewed: false
       - id: soc1.s8.c.secularisation
         title: Secularisation
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s8.c.revivalism
         title: Religious revivalism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s8.c.fundamentalism
         title: Fundamentalism
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
-      - id: soc1.s8.c.science
-        title: Religion and science
+      - id: soc1.s8.c.secularisation-debate
+        title: Debate on secularisation and religion in public life
         kind: microtheme
         source: draft
         reviewed: false
@@ -797,17 +927,17 @@ nodes:
       children:
       - id: soc1.s9.a.family
         title: Family
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s9.a.household
         title: Household
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s9.a.marriage
         title: Marriage
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s9.b
@@ -826,6 +956,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s9.b.theories
+        title: Functionalist, Marxist and feminist views of the family
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s9.c
       title: Lineage and descent.
       kind: topic
@@ -834,17 +969,17 @@ nodes:
       children:
       - id: soc1.s9.c.lineage
         title: Lineage and clan
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s9.c.descent
         title: Rules of descent
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
       - id: soc1.s9.c.alliance
         title: Descent and alliance
-        kind: concept
+        kind: microtheme
         source: draft
         reviewed: false
     - id: soc1.s9.d
@@ -853,13 +988,18 @@ nodes:
       source: owner
       reviewed: false
       children:
-      - id: soc1.s9.d.patriarchy
-        title: Patriarchy
-        kind: concept
-        source: draft
-        reviewed: false
       - id: soc1.s9.d.sexual-division
         title: Sexual division of labour and unpaid work
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s9.d.patriarchy
+        title: Patriarchy
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s9.d.forms
+        title: Forms and theories of patriarchy
         kind: microtheme
         source: draft
         reviewed: false
@@ -876,6 +1016,11 @@ nodes:
         reviewed: false
       - id: soc1.s9.e.technology
         title: Migration, reproductive technology and kinship
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s9.e.ageing-household
+        title: New household forms, care and ageing
         kind: microtheme
         source: draft
         reviewed: false
@@ -901,6 +1046,16 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s10.a.marxist-change
+        title: Marxist theory of social change
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s10.a.world-change
+        title: Neo-evolutionary and modern views of change
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s10.b
       title: Development and dependency.
       kind: topic
@@ -914,6 +1069,11 @@ nodes:
         reviewed: false
       - id: soc1.s10.b.dependency
         title: Dependency theory
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s10.b.underdevelopment
+        title: Development, underdevelopment and post-development
         kind: microtheme
         source: draft
         reviewed: false
@@ -933,6 +1093,11 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+      - id: soc1.s10.c.leaders-ideas
+        title: Leadership, ideas and demography as agents of change
+        kind: microtheme
+        source: draft
+        reviewed: false
     - id: soc1.s10.d
       title: Education and social change.
       kind: topic
@@ -941,6 +1106,11 @@ nodes:
       children:
       - id: soc1.s10.d.education
         title: Education, mobility and reproduction of inequality
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s10.d.curriculum
+        title: Schooling, curriculum and social change
         kind: microtheme
         source: draft
         reviewed: false
@@ -957,6 +1127,11 @@ nodes:
       children:
       - id: soc1.s10.e.technology
         title: Science, technology and society
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: soc1.s10.e.digital
+        title: Digital technology and network society
         kind: microtheme
         source: draft
         reviewed: false
@@ -990,14 +1165,19 @@ nodes:
         source: owner
         reviewed: false
         children:
-        - id: soc2.a.i.a.ghurye
-          title: G. S. Ghurye
-          kind: thinker
-          source: draft
-          reviewed: false
         - id: soc2.a.i.a.indology
           title: Indological or textual perspective
-          kind: concept
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.i.a.ghurye
+          title: G. S. Ghurye
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.i.a.assessment
+          title: Ghurye on caste, tribe and culture - assessment
+          kind: microtheme
           source: draft
           reviewed: false
       - id: soc2.a.i.b
@@ -1008,7 +1188,12 @@ nodes:
         children:
         - id: soc2.a.i.b.srinivas
           title: M. N. Srinivas
-          kind: thinker
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.i.b.assessment
+          title: Structural functionalism in Indian sociology - critique
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.a.i.b.sanskritisation
@@ -1039,7 +1224,12 @@ nodes:
         children:
         - id: soc2.a.i.c.desai
           title: A. R. Desai
-          kind: thinker
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.i.c.assessment
+          title: Desai's Marxist method - critique
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.a.i.c.nationalism-class
@@ -1058,21 +1248,70 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.a.ii.a.classes
+          title: Social classes behind Indian nationalism
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.ii.a.middle-class
+          title: Rise of the middle class, press and education
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.a.ii.b
         title: Modernization of Indian tradition.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.a.ii.b.yogendra-singh
+          title: Yogendra Singh on modernisation of tradition
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.ii.b.great-little
+          title: Great and little traditions and cultural change
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.a.ii.c
         title: Protests and movements during the colonial period.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.a.ii.c.peasant-tribal
+          title: Peasant and tribal protests in the colonial period
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.ii.c.caste-labour
+          title: Anti-caste and labour movements in the colonial period
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.a.ii.d
         title: Social reforms.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.a.ii.d.hindu-reform
+          title: Reform movements among Hindus
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.ii.d.other-reform
+          title: Reform among Muslims, Sikhs and lower castes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.a.ii.d.women-law
+          title: Social legislation and women in the colonial period
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: soc2.b
     title: Social Structure
     kind: subject
@@ -1091,6 +1330,16 @@ nodes:
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.i.a.village-studies
+          title: Village studies in India - major works and findings
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.i.a.critique
+          title: Myth of the self-sufficient village and later change
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.i.a.little-community
           title: Village as a little community
           kind: concept
@@ -1107,6 +1356,16 @@ nodes:
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.i.b.tenure-effects
+          title: Social effects of land tenure systems
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.i.b.reform-results
+          title: Results of land reform on agrarian structure
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.i.b.land-tenure
           title: Zamindari, ryotwari and mahalwari tenures
           kind: concept
@@ -1131,22 +1390,27 @@ nodes:
         children:
         - id: soc2.b.ii.a.ghurye
           title: G. S. Ghurye on caste
-          kind: thinker
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.b.ii.a.srinivas
           title: M. N. Srinivas on caste
-          kind: thinker
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.b.ii.a.dumont
           title: Louis Dumont
-          kind: thinker
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.b.ii.a.beteille
           title: Andre Beteille
-          kind: thinker
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.ii.a.comparison
+          title: Perspectives on caste compared
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.b.ii.a.purity-pollution
@@ -1165,6 +1429,16 @@ nodes:
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.ii.b.hierarchy
+          title: Hierarchy, occupation and commensality
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.ii.b.change
+          title: Changing features of caste
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.ii.b.endogamy
           title: Endogamy
           kind: concept
@@ -1181,6 +1455,21 @@ nodes:
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.ii.c.forms
+          title: Forms of untouchability, past and present
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.ii.c.perspectives
+          title: Gandhi, Ambedkar and sociologists on untouchability
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.ii.c.law
+          title: Legal abolition and its results
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.ii.c.ambedkar
           title: B. R. Ambedkar on untouchability
           kind: thinker
@@ -1197,22 +1486,65 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iii.a.criteria
+          title: Criteria for defining a tribe
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iii.a.tribe-caste
+          title: Tribe-caste continuum
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.iii.b
         title: Geographical spread.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iii.b.zones
+          title: Tribal zones and major tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iii.b.demography
+          title: Size, sex ratio and literacy of tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.iii.c
         title: Colonial policies and tribes.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iii.c.forest-land
+          title: Colonial forest and land policy and tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iii.c.administration
+          title: Excluded areas and criminal tribes law
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.iii.d
         title: Issues of integration and autonomy.
         kind: microtheme
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.iii.d.autonomy
+          title: Tribal autonomy movements and Sixth Schedule
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iii.d.policy
+          title: Integration policy, displacement and identity
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.iii.d.isolation-assimilation
           title: Isolation, assimilation and integration
           kind: concept
@@ -1234,16 +1566,49 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iv.a.classification
+          title: Agrarian classes - Thorner and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iv.a.change
+          title: Changing agrarian classes and rise of rich farmers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.iv.b
         title: Industrial class structure.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iv.b.capitalists
+          title: Industrial and business classes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iv.b.workers
+          title: Industrial working class
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.iv.c
         title: Middle classes in India.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.iv.c.growth
+          title: Growth of the middle classes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.iv.c.new-middle
+          title: New middle class and consumption
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.b.v
       title: Systems of Kinship in India
       kind: topic
@@ -1255,12 +1620,33 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.v.a.patriliny
+          title: Patrilineal descent and lineage
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.a.matriliny
+          title: Matrilineal descent among Khasi, Garo and Nayar
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.v.b
         title: Types of kinship systems.
         kind: microtheme
         source: owner
         reviewed: false
         children:
+        - id: soc2.b.v.b.north-south
+          title: Kinship in North and South India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.b.zones
+          title: Kinship in Central and Eastern India
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.b.v.b.karve
           title: Irawati Karve
           kind: thinker
@@ -1271,16 +1657,54 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.v.c.marriage
+          title: Marriage rules, dowry and bride price
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.c.change
+          title: Changing family and marriage
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.v.d
         title: Household dimensions of the family.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.v.d.joint
+          title: Joint household debate - A. M. Shah and others
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.d.cycle
+          title: Household composition and developmental cycle
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.v.e
         title: Patriarchy, entitlements and sexual division of labour.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.v.e.patriarchy
+          title: Patriarchy in Indian families
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.e.entitlements
+          title: Women's entitlements to property and resources
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.v.e.labour
+          title: Sexual division of labour in India
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.b.vi
       title: Religion and Society
       kind: topic
@@ -1292,11 +1716,33 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.vi.a.hindu-others
+          title: Hindu, Muslim, Christian and Sikh communities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.vi.a.smaller
+          title: Buddhist, Jain, Parsi and tribal religions
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.b.vi.b
         title: Problems of religious minorities.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.b.vi.b.security-identity
+          title: Security, identity and equity of minorities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.b.vi.b.reports
+          title: Sachar and other findings on minorities
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: soc2.c
     title: Social Changes in India
     kind: subject
@@ -1317,7 +1763,12 @@ nodes:
         children:
         - id: soc2.c.i.a.mixed-economy
           title: Mixed economy
-          kind: concept
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.i.a.planning-critique
+          title: Development planning - visions, results and critique
+          kind: microtheme
           source: draft
           reviewed: false
         - id: soc2.c.i.a.planning
@@ -1330,11 +1781,33 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.i.b.law-change
+          title: Law as an instrument of social change
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.i.b.limits
+          title: Limits of law and gap between law and practice
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.i.c
         title: Education and social change.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.i.c.mobility
+          title: Education and social mobility in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.i.c.weaker
+          title: Education of weaker sections and girls
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.c.ii
       title: Rural and Agrarian Transformation in India
       kind: topic
@@ -1347,17 +1820,49 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.ii.a.community-development
+          title: Community Development Programme and Panchayats
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.ii.a.cooperatives
+          title: Cooperatives
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.ii.a.poverty-schemes
+          title: Poverty alleviation schemes and rural employment
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.ii.b
         title: Green revolution and social change.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.ii.b.gains
+          title: Green revolution - spread and gains
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.ii.b.costs
+          title: Green revolution - inequality, conflict and farm distress
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.ii.c
         title: Changing modes of production in Indian agriculture.
         kind: microtheme
         source: owner
         reviewed: false
         children:
+        - id: soc2.c.ii.c.positions
+          title: Semi-feudal, capitalist and other positions in the debate
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.c.ii.c.mode-debate
           title: Mode of production debate in Indian agriculture
           kind: concept
@@ -1368,6 +1873,22 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.ii.d.labour
+          title: Agricultural labour - wages and conditions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.ii.d.bondage
+          title: Bonded labour
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.ii.d.migration
+          title: Rural migration
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.c.iii
       title: Industrialization and Urbanisation in India
       kind: topic
@@ -1379,26 +1900,81 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iii.a.colonial
+          title: Modern industry before independence
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iii.a.planned
+          title: Industry after independence and liberalisation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iii.b
         title: Growth of urban settlements in India.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iii.b.growth
+          title: Growth and types of urban settlements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iii.b.urbanism
+          title: Urban life, neighbourhood and rural-urban continuum
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iii.c
         title: 'Working class: structure, growth, class mobilization.'
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iii.c.structure
+          title: Structure and growth of the working class
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iii.c.mobilisation
+          title: Trade unions and class mobilisation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iii.d
         title: Informal sector, child labour.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iii.d.informal
+          title: Informal sector - size, features and women workers
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iii.d.child-labour
+          title: Child labour
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iii.e
         title: Slums and deprivation in urban areas.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iii.e.slums
+          title: Slums - growth and social life
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iii.e.deprivation
+          title: Deprivation and exclusion in cities
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.c.iv
       title: Politics and Society
       kind: topic
@@ -1410,22 +1986,70 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iv.a.nation
+          title: Nation and nation building in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iv.a.democracy
+          title: Social basis of democracy in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iv.a.citizenship
+          title: Citizenship and its debates
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iv.b
         title: Political parties, pressure groups, social and political elite.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iv.b.parties
+          title: Political parties and caste in politics
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iv.b.pressure-groups
+          title: Pressure groups in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iv.b.elite
+          title: Social and political elite
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iv.c
         title: Regionalism and decentralization of power.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.iv.c.regionalism
+          title: Regionalism in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.iv.c.decentralisation
+          title: Decentralisation of power and Panchayati Raj
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.iv.d
         title: Secularization.
         kind: microtheme
         source: owner
         reviewed: false
         children:
+        - id: soc2.c.iv.d.process
+          title: Secularisation in Indian society
+          kind: microtheme
+          source: draft
+          reviewed: false
         - id: soc2.c.iv.d.secularism
           title: Secularism in India
           kind: concept
@@ -1442,26 +2066,81 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.v.a.peasants
+          title: Peasant movements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.v.a.farmers
+          title: Farmers' movements after the Green revolution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.v.b
         title: Women’s movement.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.v.b.phases
+          title: Phases of the women's movement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.v.b.issues
+          title: Issues and organisations of the women's movement
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.v.c
         title: Backward classes & Dalit movements.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.v.c.backward
+          title: Backward classes movements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.v.c.dalit
+          title: Dalit movements
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.v.d
         title: Environmental movements.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.v.d.chipko-narmada
+          title: Chipko, Narmada and similar movements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.v.d.perspectives
+          title: Sociology of environmental movements
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.v.e
         title: Ethnicity and Identity movements.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.v.e.ethnic
+          title: Ethnic movements in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.v.e.identity
+          title: Identity politics and new identities
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.c.vi
       title: Population Dynamics
       kind: topic
@@ -1473,21 +2152,75 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vi.a.size-growth
+          title: Population size and growth
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.a.composition
+          title: Composition and distribution of population
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vi.b
         title: 'Components of population growth: birth, death, migration.'
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vi.b.birth-death
+          title: Birth and death rates and demographic transition
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.b.migration
+          title: Migration as a component of population change
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vi.c
         title: Population Policy and family planning.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vi.c.policy
+          title: Population policy - history and present
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.c.family-planning
+          title: Family planning programme and its critics
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vi.d
         title: 'Emerging issues: ageing, sex ratios, child and infant mortality, reproductive health.'
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vi.d.ageing
+          title: Ageing
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.d.sex-ratio
+          title: Sex ratios
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.d.mortality
+          title: Child and infant mortality
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vi.d.reproductive
+          title: Reproductive health
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: soc2.c.vii
       title: Challenges of Social Transformation
       kind: topic
@@ -1499,28 +2232,99 @@ nodes:
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.a.displacement
+          title: Development-induced displacement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.a.environment
+          title: Environmental problems and sustainability
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vii.b
         title: Poverty, deprivation and inequalities.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.b.poverty
+          title: Poverty and deprivation in India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.b.inequality
+          title: Inequalities of caste, class and region
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vii.c
         title: Violence against women.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.c.forms
+          title: Forms and extent of violence against women
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.c.causes
+          title: Patriarchy, law and response to violence against women
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vii.d
         title: Caste conflicts.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.d.causes
+          title: Caste conflicts - causes and pattern
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.d.atrocities
+          title: Atrocities against Dalits and response
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vii.e
         title: Ethnic conflicts, communalism, religious revivalism.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.e.ethnic
+          title: Ethnic conflicts
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.e.communalism
+          title: Communalism
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.e.revivalism
+          title: Religious revivalism in India
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: soc2.c.vii.f
         title: Illiteracy and disparities in education.
         kind: microtheme
         source: owner
         reviewed: false
+        children:
+        - id: soc2.c.vii.f.illiteracy
+          title: Illiteracy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: soc2.c.vii.f.disparities
+          title: Gender, caste and regional disparities in education
+          kind: microtheme
+          source: draft
+          reviewed: false

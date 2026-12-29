@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { INTERVIEW_MEDIA_MESSAGES } from '../i18n/screens/interview-media'
+import { screenText } from '../i18n/screens/types'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGate } from '../gate/gate-host'
 import { createMeter, type Estimate } from './vision'
@@ -14,10 +17,17 @@ export function InterviewCamera({
 }
 
 function Camera({ onFrames }: CameraProps): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (
+    key: keyof typeof INTERVIEW_MEDIA_MESSAGES.en,
+    vars?: Record<string, string | number>
+  ): string => screenText(INTERVIEW_MEDIA_MESSAGES, locale, key, vars)
   const frames = useRef<Frame[]>([])
   const [consent, setConsent] = useState(false)
   const [running, setRunning] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<
+    '' | 'cameraPreparing' | 'cameraUnavailable' | 'cameraView' | 'cameraCalibrating'
+  >('')
   const [estimate, setEstimate] = useState<Estimate | null>(null)
   const video = useRef<HTMLVideoElement>(null)
   const cleanup = useRef<() => void>(undefined)
@@ -45,7 +55,7 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
     onFrames([])
     setConsent(false)
     setRunning(true)
-    setStatus('Preparing local camera…')
+    setStatus('cameraPreparing')
     const id = crypto.randomUUID()
     let stream: MediaStream | undefined
     let detector: Awaited<ReturnType<typeof import('./vision-detector').createDetector>> | undefined
@@ -53,7 +63,7 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
     function fail(): void {
       if (!active) return
       stop()
-      setStatus('Camera unavailable. Check local models and camera permission, or continue typing.')
+      setStatus('cameraUnavailable')
     }
     let timer = setTimeout(fail, 20000)
     cleanup.current = () => {
@@ -105,13 +115,7 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
               frames.current.push({ ...value, seconds: last })
               if (frames.current.length > 240) frames.current.shift()
             }
-            setStatus(
-              !sample
-                ? 'Keep face and shoulders in view.'
-                : value
-                  ? ''
-                  : 'Calibrating — sit upright and look into the lens.'
-            )
+            setStatus(!sample ? 'cameraView' : value ? '' : 'cameraCalibrating')
           }
           timer = setTimeout(tick, 250)
         } catch {
@@ -126,13 +130,10 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
 
   return (
     <section
-      className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"
-      aria-label="Camera practice"
+      className="mt-4 min-w-0 space-y-2 [overflow-wrap:anywhere] rounded-lg border border-line p-3 text-sm"
+      aria-label={t('cameraRegion')}
     >
-      <p>
-        Sit upright and look into the lens to calibrate. Video stays on this device and is never
-        saved. Stop camera to review estimates for this question.
-      </p>
+      <p>{t('cameraIntro')}</p>
       <div className="flex flex-wrap items-center gap-3">
         {!running && (
           <label>
@@ -141,7 +142,7 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
               checked={consent}
               onChange={(event) => setConsent(event.target.checked)}
             />{' '}
-            Allow camera for this question
+            {t('cameraConsent')}
           </label>
         )}
         <button
@@ -157,24 +158,24 @@ function Camera({ onFrames }: CameraProps): React.JSX.Element {
               : () => void start()
           }
         >
-          {running ? 'Stop camera' : 'Calibrate camera'}
+          {running ? t('cameraStop') : t('cameraCalibrate')}
         </button>
       </div>
       <video hidden={!running} ref={video} muted playsInline className="max-h-40 rounded-lg" />
-      {status && <p role="status">{status}</p>}
+      {status && <p role="status">{t(status)}</p>}
       {estimate && (
-        <div aria-label="Camera estimates" role="group">
+        <div aria-label={t('cameraEstimates')} role="group">
           <p>
-            Eye contact: {estimate.contact}% · Posture: {estimate.upright}% upright · Hand fidget:{' '}
-            {estimate.fidget === null ? 'Show wrists' : estimate.fidget + '%'}
+            {t('cameraMetrics', {
+              contact: estimate.contact,
+              upright: estimate.upright,
+              fidget: estimate.fidget === null ? t('cameraWrists') : estimate.fidget + '%'
+            })}
           </p>
           <p>
-            Head pose: yaw {estimate.yaw}°, pitch {estimate.pitch}°, roll {estimate.roll}°
+            {t('cameraHead', { yaw: estimate.yaw, pitch: estimate.pitch, roll: estimate.roll })}
           </p>
-          <p className="text-muted">
-            Estimates over visible samples. Wrist movement includes gestures. Angles are relative to
-            calibration.
-          </p>
+          <p className="text-muted">{t('cameraDetails')}</p>
         </div>
       )}
     </section>

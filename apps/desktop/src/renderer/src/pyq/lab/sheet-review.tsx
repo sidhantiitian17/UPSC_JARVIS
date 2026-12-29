@@ -6,10 +6,12 @@ import { solutions } from './solutions'
 export function SheetReview({
   attempt,
   hindi,
+  solutionHindi,
   study = false
 }: {
   attempt: Attempt
   hindi: boolean
+  solutionHindi: boolean
   study?: boolean
 }): React.JSX.Element {
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
@@ -82,7 +84,7 @@ export function SheetReview({
                   <summary className="cursor-pointer text-muted">
                     {tr('Worked solution', 'विस्तृत हल')}
                   </summary>
-                  <p lang={hindi ? 'hi' : 'en'}>{solution[hindi ? 1 : 0]}</p>
+                  <p lang={solutionHindi ? 'hi' : 'en'}>{solution[solutionHindi ? 1 : 0]}</p>
                 </details>
               )}
             </li>

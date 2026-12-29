@@ -1,8 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { NodeCoverage, SyllabusNode } from '../api/client'
 import { heatStatus } from './heat-status'
+import { LocaleProvider } from '../i18n/locale-context'
 import { CheckedSyllabusHeatmap, SyllabusHeatmap } from './syllabus-heatmap'
 
 const node = (id: string, title: string, children: SyllabusNode[] = []): SyllabusNode => ({
@@ -111,4 +112,26 @@ it('ignores a late response from the earlier privacy epoch', async () => {
     gate.privacyRevision = 0
     gate.privacyPending = false
   }
+})
+
+it('localizes verified coverage labels without changing a selected cell or its counts', () => {
+  const tree = [node('p', 'Original GS', [node('a', 'मूल Topic')])]
+  const coverage = new Map([cov('p', 80), cov('a', 50)])
+  const app = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SyllabusHeatmap tree={tree} coverage={coverage} />
+    </LocaleProvider>
+  )
+  const view = render(app('en'))
+  fireEvent.click(screen.getByRole('button', { name: 'मूल Topic: Amber, 50% verified' }))
+  expect(screen.getByRole('status')).toHaveTextContent('6 pages verified · 50% of the target')
+  view.rerender(app('hi'))
+  const cell = screen.getByRole('button', { name: 'मूल Topic: पीला, 50% सत्यापित' })
+  expect(cell).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('status')).toHaveTextContent('6 पृष्ठ सत्यापित · लक्ष्य का 50%')
+  view.rerender(app('en'))
+  expect(screen.getByRole('button', { name: 'मूल Topic: Amber, 50% verified' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
 })

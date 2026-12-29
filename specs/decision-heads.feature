@@ -45,7 +45,20 @@ Feature: Decision heads with measured model selection
     Then the report includes teacher versus human agreement on the verified subset
 
   Scenario: Inspect study text offline
-    When I check a prompt against a syllabus topic and source
-    Then syllabus match, literal grounding, relevance, directive and trap each name their decision maker
-    And only explicit permission allows AI to advise on uncertain relevance
-    And invalid or unavailable AI falls back to labelled rules
+    Given no model is approved for these heads on independently reviewed held-out evidence
+    When I check a prompt against a syllabus topic and source in Insights
+    Then all five results name rules as their decision maker
+    And Insights explains why AI decisions are off
+    And a legacy request with ai set to true still makes no model call
+    And checking decisions does not save, grade or tag anything
+
+  Scenario: Grounded rule matches whole words only
+    Given an answer and a source quote checked by the rules fallback
+    Then a literal match needs the answer's whole words in order in the quote, ignoring case, spacing and punctuation
+    And a substring inside a longer word or number is no literal match
+    And with nothing word-like to compare the result is unsure
+
+  Scenario: Preserve distinctions when comparing literal evidence
+    Then vowel marks remain part of their word and a negated quote cannot support its positive fragment
+    And an explicitly matching negative phrase can still match
+    And a whole number alone does not match part of a signed, grouped or fractional amount

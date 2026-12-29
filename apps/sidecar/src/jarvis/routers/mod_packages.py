@@ -58,7 +58,9 @@ def build_router(state: AppState) -> APIRouter:
 
     def run(action, *args):
         try:
-            return action(*args)
+            # Serialize package mutations with owner-confirmed local mod proposal publication.
+            with state.lock:
+                return action(*args)
         except ModError as error:
             raise HTTPException(error.status, str(error)) from None
 

@@ -26,7 +26,7 @@ from jarvis.llm.local_setup import (
     persist,
     ping_routing,
 )
-from jarvis.llm.policy import GatewayPolicy, blocked_reason
+from jarvis.llm.policy import GatewayPolicy
 from jarvis.llm.policy import load as load_policy
 from jarvis.llm.providers import build_providers
 from jarvis.llm.secrets import SecretStore
@@ -131,23 +131,29 @@ class AppState:
         where = str(self.data_dir.resolve()) if self.data_dir else "memory"
         return hashlib.sha256(where.encode()).hexdigest()
 
-    def _saved_ai_setup(self) -> tuple[LocalSetupOut, SavedRoute | None, bool]:
+    def _saved_ai_setup(self) -> tuple[LocalSetupOut, SavedRoute | None, tuple[str, bool]]:
+        data = load_policy(self.conn)
         return (
             load_setup(self.conn, self.base_routing),
             load_saved_route(self.conn, self.secrets.values()),
-            blocked_reason(load_policy(self.conn)) is not None,
+            (data.mode, data.offline),
         )
 
-    def _apply(self, setup: LocalSetupOut, router: SavedRoute | None, blocked: bool) -> None:
+    def _apply(
+        self, setup: LocalSetupOut, router: SavedRoute | None, switch: tuple[str, bool]
+    ) -> None:
+        mode, offline = switch
         configured = with_owner_router(effective_routing(self.base_routing, setup), router)
         usable = configured
-        if blocked:
-            # Code that builds its own narrow client from the routing or local setup is stopped here too.
+        if mode == "off" or offline:
+            # Code that builds its own narrow client from the routing or local setup is stopped here
+            # too: off disables every provider, offline keeps only a literal-local model usable.
             usable = configured.model_copy(deep=True)
             for spec in usable.providers.values():
-                spec.enabled = False
+                if mode == "off" or not spec.allows_local_only:
+                    spec.enabled = False
         gateway = self._client(usable, self.secrets)
-        self._ai_setup = (setup, router, blocked)
+        self._ai_setup = (setup, router, switch)
         self._configured, self._routing, self._llm = configured, usable, gateway
 
     def _refresh_ai(self) -> None:
@@ -166,10 +172,10 @@ class AppState:
 
     @property
     def local_model(self) -> LocalSetupOut:
-        """What may be used now: study use reads as disabled while AI is off or offline."""
+        """What may be used now: study use reads as disabled while AI is off, not while offline."""
         self._refresh_ai()
-        setup, _, blocked = self._ai_setup
-        if blocked:
+        setup, _, (mode, _offline) = self._ai_setup
+        if mode == "off":
             return setup.model_copy(update={"study_enabled": False, "manual_local_active": False})
         return setup
 

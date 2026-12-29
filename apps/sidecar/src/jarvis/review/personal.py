@@ -8,7 +8,7 @@ from typing import Literal
 from fsrs import Scheduler
 from pydantic import BaseModel, ConfigDict
 
-from jarvis.review import calibration
+from jarvis.review import calibration, full_personal
 
 KEY = "review_personal_decay"
 MINIMUM = 1000
@@ -32,11 +32,15 @@ class PersonalSchedule(BaseModel):
     reason: str = "Default schedule"
 
 
-def current(conn: sqlite3.Connection) -> PersonalSchedule:
+def _raw(conn: sqlite3.Connection) -> str | None:
     row = conn.execute("select value_json from setting where key=?", (KEY,)).fetchone()
-    if row:
+    return row[0] if row else None
+
+
+def _legacy_saved(raw: str | None) -> PersonalSchedule:
+    if raw:
         try:
-            saved = PersonalSchedule.model_validate_json(row[0], strict=True)
+            saved = PersonalSchedule.model_validate_json(raw, strict=True)
             if (
                 saved.active
                 and saved.weights == calibration._WEIGHT_DIGEST
@@ -52,12 +56,31 @@ def current(conn: sqlite3.Connection) -> PersonalSchedule:
     return PersonalSchedule()
 
 
+def current(conn: sqlite3.Connection) -> PersonalSchedule:
+    raw = _raw(conn)
+    full = full_personal.read(raw)
+    if full:
+        return PersonalSchedule(
+            active=True,
+            decay=full.view.parameters[-1],
+            default_brier=full.view.default_brier,
+            personal_brier=full.view.candidate_brier,
+            cards=full.view.train_cards + full.view.heldout_cards,
+            reason="Full-weight replay applied; future reviews only",
+        )
+    return _legacy_saved(raw)
+
+
 def _curve(decay: float) -> Scheduler:
     return Scheduler(parameters=(*_DEFAULT.parameters[:-1], decay))
 
 
 def scheduler(conn: sqlite3.Connection) -> Scheduler:
-    saved = current(conn)
+    raw = _raw(conn)
+    full = full_personal.read(raw)
+    if full:
+        return Scheduler(parameters=tuple(full.view.parameters))
+    saved = _legacy_saved(raw)
     return _curve(saved.decay) if saved.active else _DEFAULT
 
 
@@ -75,7 +98,9 @@ def change(conn: sqlite3.Connection, action: PersonalAction, now: datetime) -> P
     if saved.active:
         return saved
     report, train, test = calibration.cohorts(conn, now)
-    result = PersonalSchedule(cards=report.distinct_cards)
+    # distinct_cards is None when the history scan hit its cap; that path
+    # must abstain with the reason below, not fail validation.
+    result = PersonalSchedule(cards=report.distinct_cards or 0)
     if report.metrics is None or len(train) < 700 or len(test) < 300:
         result.reason = (
             "History exceeds scan limit"
@@ -98,3 +123,51 @@ def change(conn: sqlite3.Connection, action: PersonalAction, now: datetime) -> P
         (KEY, result.model_dump_json()),
     )
     return result
+
+
+def full_status(conn: sqlite3.Connection) -> full_personal.FullView:
+    full = full_personal.read(_raw(conn))
+    return full.view if full else full_personal.FullView()
+
+
+def change_full(
+    conn: sqlite3.Connection, action: full_personal.FullAction, now: datetime, scope: str
+) -> full_personal.FullView:
+    raw = _raw(conn)
+    full = full_personal.read(raw)
+    if action.action == "rollback":
+        if full:
+            previous = full.previous
+            if _legacy_saved(previous).active:
+                conn.execute("update setting set value_json=? where key=?", (previous, KEY))
+            else:
+                conn.execute("delete from setting where key=?", (KEY,))
+        return full_personal.FullView(
+            reason="Previous schedule restored for future reviews" if full else "Full fit not active"
+        )
+    if full:
+        if action.action == "apply":
+            raise ValueError("Full fit is already active; rollback before fitting again")
+        return full.view
+    proposal = full_personal.preview(conn, now, tuple(scheduler(conn).parameters), scope)
+    if action.action == "preview":
+        return proposal
+    if not proposal.receipt or proposal.receipt != action.receipt:
+        raise ValueError("Full fit receipt changed or not eligible; preview again")
+    proposal.active = True
+    proposal.receipt = None
+    proposal.reason = "Full-weight replay applied to future reviews only"
+    stored = full_personal.Stored(
+        fsrs_version=calibration._FSRS_VERSION,
+        default_digest=calibration._WEIGHT_DIGEST,
+        view=proposal,
+        previous=raw if _legacy_saved(raw).active else None,
+    )
+    if not full_personal.read(stored.model_dump_json()):
+        raise ValueError("Invalid full fit; previous schedule retained")
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
+        (KEY, stored.model_dump_json()),
+    )
+    return proposal

@@ -49,9 +49,17 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     Given the PRS bill page is on
     When it is checked
     Then listed bills appear as suggestions and the tracker is unchanged
+    And words from the same list row, such as a house or status, appear only as unconfirmed candidates
     When I confirm one suggestion
     Then it is saved as my bill observation with house and stage unknown
     And a dismissed suggestion does not come back
+
+  Scenario: A changed bill status on the list is an unconfirmed notice
+    Given a bill from the PRS list is in my tracker
+    When a later check sees different status words in that bill's row
+    Then an unconfirmed status-change notice shows the old and new words
+    And my saved bill observation is not changed and the status is never called verified
+    And dismissing the notice hides it until the status words change again
 
   Scenario: Show UPSC notices as unconfirmed until opened
     Given the UPSC What's New page is on
@@ -86,3 +94,14 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     Then both are listed as sources to open myself, with the reason
     And they cannot be turned on
     And a saved feed of either paper is refused
+
+  Scenario: Official listing sources are headline-only and default off
+    Given NITI Aayog, ISRO, MoEFCC, DST, Law Commission, Supreme Court, Economic Survey and Union Budget
+    Then each is a slow listing-page check that starts off until the owner reads its terms and turns it on
+    And only the headline, the date shown on the official listing and the official link are saved
+    And no publisher summary or full text is saved, and no date is guessed for an undated item
+    And Economic Survey and Union Budget are checked at most yearly, keyed by edition year
+    And a 403, 429 or CAPTCHA answer stops the check with a wait; it is never worked around
+    And a robots.txt that is not served (404) states no restriction, while a disallowing or malformed one stops the check
+    And MEA is not checked automatically because no official feed could be confirmed; it stays a manual link
+    And the DST sitemap is never read while its addresses point at another ministry

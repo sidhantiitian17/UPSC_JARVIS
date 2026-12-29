@@ -15,9 +15,11 @@ from jarvis.llm.json_wire import load_wire_json
 SETTING = "local_model_setup"
 PROVIDER = "owner-local"
 # These never use an online provider, whatever the study AI mode.
-LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback"})
+LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback", "session_flashcard_select"})
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1"
 TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/.:@-]{0,127}")
+# Ollama forwards these to its own servers, although they are asked at the local address.
+HOSTED_TAG = re.compile(r":(?:[^:/]*-)?cloud$", re.IGNORECASE)
 
 
 class LocalSetupIn(BaseModel):
@@ -41,6 +43,8 @@ class LocalSetupIn(BaseModel):
     def verify_model(cls, value: str) -> str:
         if not TAG.fullmatch(value):
             raise ValueError("enter the installed model's exact tag")
+        if HOSTED_TAG.search(value):
+            raise ValueError("that is an Ollama cloud model, which does not run on this computer")
         return value
 
 
@@ -138,7 +142,8 @@ def effective_routing(base: RoutingConfig, setup: LocalSetupOut) -> RoutingConfi
         cfg["providers"][name] = _provider(setup)
         step = {"provider": name, "model": setup.model}
         for task in LOCAL_ONLY_TASKS:
-            cfg["tasks"][task] = {"ladder": [step]}
+            # Keep the task tier floor (tag_chunk is code-first) with the new ladder.
+            cfg["tasks"][task] = {**cfg["tasks"].get(task, {}), "ladder": [step]}
         # The other study tasks run only when a study feature is used; try this computer first.
         # The general ping stays separate: it has its own exact-target test.
         for task, spec in cfg["tasks"].items():

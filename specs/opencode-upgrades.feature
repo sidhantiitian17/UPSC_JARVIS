@@ -1,6 +1,7 @@
 Feature: Ask the bot for a feature and let OpenCode build it
   The owner tells the agent "I want feature X". OpenCode, a separate open-source tool the owner installs,
-  writes it in a throw-away workspace. By default the result is a mod that goes through the normal
+  would write it in an OS-isolated throw-away workspace. In this build verified isolation is unavailable,
+  so requests remain drafts. The future result may be a mod that goes through the normal
   permission flow. In developer mode it can be a change to the app's source that the owner reviews.
   The model may ask. Only the owner starts, checks, applies and rolls back.
 
@@ -15,6 +16,14 @@ Feature: Ask the bot for a feature and let OpenCode build it
     When none is chosen, its key is missing or study AI is off or offline
     Then a start is refused with that reason
 
+  Scenario: No verified operating-system isolation means no execution
+    Given the owner configured OpenCode, a model and developer mode
+    And a verified non-admin, no-network, workspace-constrained OS broker is unavailable
+    Then the request remains an inert draft with a reason and Start is unavailable
+    And an exact owner confirmation cannot launch a subprocess or retrieve a model key
+    And a legacy review or checked source job cannot run checks or apply to the live tree
+    And existing draft/diff review and explicit rollback remain available
+
   # --- starting --------------------------------------------------------------------------------
   Scenario: Every start needs the owner's tap on the exact plan
     Given a drafted request
@@ -26,7 +35,40 @@ Feature: Ask the bot for a feature and let OpenCode build it
     When the model asks for an app change, or claims the owner agreed
     Then only a waiting card appears and OpenCode does not run
     When the owner taps the card
-    Then that tap is the start of exactly the request on the card
+    Then that tap saves exactly the request on the card
+    And a start requires verified operating-system isolation separately
+
+  # --- OpenCode's own free models ----------------------------------------------------------------
+  Scenario: One of OpenCode's own free models writes the mod
+    Given the owner chose DeepSeek V4.1 Flash or Hy4.1 Flash under OpenCode's own free models
+    When the owner's bot or the owner writes a request
+    Then the plan says that OpenCode and the AI company behind the model get it, on which terms, and what is free
+    And nothing is started, asked or sent before the owner's tap on that plan
+    When the owner taps Start
+    Then OpenCode writes a mod with that model, without any saved key or the router's address
+    And the mod waits in Mods until the owner installs and allows it
+
+  Scenario: A free model never turns into a paid one or into another AI
+    When OpenCode says the free limit is used up, the model is gone or a request had a price
+    Then the run stops with that reason, nothing is changed and no other model is asked
+
+  Scenario: Free models write mods only
+    When a change to the app's own source is requested while a free model is chosen
+    Then it cannot be started
+
+  Scenario: OpenCode 1 and OpenCode 2 are both called opencode
+    Given the owner's router or local model is chosen
+    Then the run works with either version, with the settings that version understands
+    Given a free model is chosen and OpenCode 1 is installed
+    Then the run says that OpenCode 2 is needed, which version is there and that nothing was sent
+
+  Scenario: OpenCode 2 says first what it would do
+    When its settings come from another place too, a rule is wider than ours or the model is not on its list
+    Then the run is refused before any model is asked
+
+  Scenario: A forbidden try is refused, not the whole run
+    When the model asks for a shell, the web or a file outside the mod folder
+    Then OpenCode refuses that one step, the panel counts it, and the work goes on
 
   # --- containment -----------------------------------------------------------------------------
   Scenario: OpenCode gets a small world
@@ -80,9 +122,9 @@ Feature: Ask the bot for a feature and let OpenCode build it
     Then the request fails and names them
 
   Scenario: Checks run only after the diff was shown
-    Given checks run the changed code on this PC with the owner's own rights
+    Given the future exact native isolation gate passed
     When the owner taps Run checks for that exact diff
-    Then the repository's checks for the changed parts run in the copy without any saved key
+    Then the repository's checks for the changed parts run only within verified isolation without a saved key
     And applying stays refused until they all pass
 
   Scenario: Apply and one-step rollback

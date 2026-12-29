@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from secrets import randbits
@@ -13,6 +14,10 @@ from jarvis.csat.generator import CHOICES, Question, generate_set
 
 TTL_SECONDS = 45 * 60
 MAX_SESSIONS = 16
+HISTORY_NOTE = (
+    "Local session practice history only — kept in memory until the app restarts, "
+    "and never official UPSC marks."
+)
 
 
 @dataclass
@@ -39,6 +44,21 @@ class _Session:
                 }
                 for position, q in enumerate(self.questions, 1)
             ],
+        }
+
+    def summary(self) -> dict:
+        answered = len(self.receipts)
+        correct = sum(1 for r in self.receipts.values() if r["outcome"] == "correct")
+        incorrect = answered - correct
+        return {
+            "session_id": self.session_id,
+            "topic": self.topic,
+            "size": len(self.questions),
+            "answered": answered,
+            "correct": correct,
+            "incorrect": incorrect,
+            "accuracy_pct": round(100 * correct / answered) if answered else None,
+            "completed": answered == len(self.questions),
         }
 
 
@@ -113,3 +133,32 @@ class SessionStore:
         with self._lock:
             self._prune(self._clock())
             return dict(self._items[sid].receipts[position])
+
+    def history(self) -> dict:
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            entries = [item.summary() for item in reversed(self._items.values()) if item.receipts]
+            totals: dict[str, dict[str, int]] = defaultdict(lambda: {"sets": 0, "answered": 0, "correct": 0})
+            for entry in entries:
+                bucket = totals[entry["topic"]]
+                bucket["sets"] += 1
+                bucket["answered"] += entry["answered"]
+                bucket["correct"] += entry["correct"]
+            by_topic = [
+                {
+                    "topic": topic,
+                    "sets": agg["sets"],
+                    "answered": agg["answered"],
+                    "correct": agg["correct"],
+                    "accuracy_pct": (
+                        round(100 * agg["correct"] / agg["answered"]) if agg["answered"] else None
+                    ),
+                }
+                for topic, agg in sorted(totals.items())
+            ]
+            return {
+                "entries": entries,
+                "by_topic": by_topic,
+                "note": HISTORY_NOTE,
+            }

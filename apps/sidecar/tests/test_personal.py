@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import pytest
 from fsrs import Card, Rating, Scheduler
 
-from jarvis.llm.client import AllProvidersFailed
 from jarvis.review.fsrs_service import rate_card
 from tests.test_delayed_retrieval import fixture as _fixture
 from tests.test_fsrs_calibration import BASE, synthetic_receipt
@@ -15,47 +14,41 @@ profile = _fixture
 PATH = "/review/personal"
 
 
-def test_decisions(profile, monkeypatch):
-    client, _, _ = profile
+@pytest.mark.parametrize("legacy_request", [{}, {"ai": False}, {"ai": True}])
+def test_decisions_stay_rules_only_without_an_approved_winner(profile, monkeypatch, legacy_request):
+    client, db, _ = profile
     calls = []
 
-    def teacher(task, *args, **kwargs):
+    def unreviewed_teacher(task, *args, **kwargs):
         calls.append(task)
         return SimpleNamespace(data={"score": 3}, provider="ollama", model="local")
 
-    monkeypatch.setattr(client.app.state.jarvis, "study_llm", teacher)
-    body = dict(
-        prompt="Discuss why taxes always rise",
-        topic="taxes",
-        quote="taxes always rise",
-        answer="taxes always rise",
-    )
-
-    def decide():
-        res = client.post("/review/decisions", headers=H, json=body)
+    monkeypatch.setattr(client.app.state.jarvis, "study_llm", unreviewed_teacher)
+    body = {
+        "prompt": "Discuss why taxes always rise",
+        "topic": "constitution",
+        "quote": "taxes always rise",
+        "answer": "taxes always rise",
+        **legacy_request,
+    }
+    before = db.total_changes
+    for topic, node, score in [
+        ("constitution", "unsure", "0"),
+        ("taxes", "taxes", "4"),
+        ("", "unsure", "unsure"),
+    ]:
+        res = client.post("/review/decisions", headers=H, json={**body, "topic": topic})
         assert res.status_code == 200
-        return res.json()
-
-    out = decide()
-    assert not calls
-    assert all(d["by"] == "rules" for d in out.values())
-    assert [out[k]["value"] for k in ("directive", "trap_flag", "grounded", "syllabus_node")] == [
-        "discuss",
-        "always",
-        "literal match",
-        "taxes",
-    ]
-    body.update(topic="constitution", ai=True)
-    assert decide()["upsc_relevance"] == {"value": "3", "by": "AI: ollama/local"}
-    assert calls == ["decision_teacher"]
-    monkeypatch.setattr(client.app.state.jarvis, "study_llm", lambda *a, **kw: None)
-    assert decide()["upsc_relevance"]["by"] == "rules"
-
-    def unavailable(*args, **kwargs):
-        raise AllProvidersFailed("decision_teacher", [])
-
-    monkeypatch.setattr(client.app.state.jarvis, "study_llm", unavailable)
-    assert decide()["upsc_relevance"]["by"] == "rules"
+        assert res.headers["Cache-Control"] == "no-store"
+        assert not calls
+        assert res.json() == {
+            "syllabus_node": {"value": node, "by": "rules"},
+            "grounded": {"value": "literal match", "by": "rules"},
+            "directive": {"value": "discuss", "by": "rules"},
+            "trap_flag": {"value": "always", "by": "rules"},
+            "upsc_relevance": {"value": score, "by": "rules"},
+        }
+    assert db.total_changes == before
 
 
 @pytest.mark.parametrize("wins", [True, False])

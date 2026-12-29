@@ -18,7 +18,16 @@ it('only sends a question after explicit approval and never repeats automaticall
   }
   vi.mocked(api).mockImplementation(async (method, path) => {
     if (method === 'GET' && path === '/coach/setup') return setup as never
-    if (path === '/coach/ask') return { answer: 'Review first.' } as never
+    if (path === '/coach/ask')
+      return {
+        answer: 'Review first.',
+        grounding: {
+          verified_minutes_today: 25,
+          due_reviews: 3,
+          recall_waiting: false,
+          notice: 'Based only on today’s counts. Not grounded in your books; no book text was sent.'
+        }
+      } as never
     throw new Error('unexpected call')
   })
   const user = userEvent.setup()
@@ -32,6 +41,8 @@ it('only sends a question after explicit approval and never repeats automaticall
   await user.click(screen.getByRole('checkbox'))
   await user.click(ask)
   await waitFor(() => expect(screen.getByText('Review first.')).toBeInTheDocument())
+  expect(screen.getByText(/25 verified minutes today, 3 due reviews/)).toBeInTheDocument()
+  expect(screen.getByText(/Not grounded in your books/)).toBeInTheDocument()
   expect(api).toHaveBeenCalledWith('POST', '/coach/ask', {
     revision: 'rev',
     question: 'What now?',

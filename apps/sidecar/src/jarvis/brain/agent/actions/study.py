@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Literal
 
 from pydantic import Field, model_validator
 
-from jarvis.ask.service import ask as ask_books
+from jarvis.ask import search as book_search
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -22,8 +21,9 @@ from jarvis.brain.agent.registry import (
 )
 from jarvis.coverage.service import dashboard_today
 from jarvis.guards.service import status as guard_status
-from jarvis.library import annotations
+from jarvis.library import annotations, titles
 from jarvis.library.service import get_document, list_documents, page_chunks, search
+from jarvis.library.source_proof import local_source_path, verify_exact_chunks
 from jarvis.planner.service import planner_status
 from jarvis.review.fsrs_service import public_queue
 from jarvis.routers.settings import DEFAULT_BREAK_MINUTES, DEFAULT_FOCUS_MINUTES
@@ -90,12 +90,13 @@ def find_book(ctx: Context, args: Book) -> dict:
         if doc is None:
             raise ActionError("That book is not in your library.")
         return doc
-    words = re.findall(r"\w+", args.title.casefold())
-    found = [d for d in list_documents(ctx.conn) if words and all(w in d["title"].casefold() for w in words)]
+    found = titles.best(list_documents(ctx.conn), args.title)
     if not found:
         raise ActionError("No book in your library matches that title.")
     if len(found) > 1:
-        raise ActionError(f"{len(found)} books match that title. Say more of the name.")
+        # Numbers only: titles are outside text, and this message can reach a model.
+        numbers = ", ".join(f"#{d['id']}" for d in found[:5])
+        raise ActionError(f"{len(found)} books match that title ({numbers}). Say more of the name.")
     return found[0]
 
 
@@ -143,19 +144,45 @@ def _books(ctx: Context, _: Empty) -> Outcome:
 
 def _search(ctx: Context, args: Query) -> Outcome:
     hits = search(ctx.conn, args.query, 5)
-    lines = [f"Book #{h['document_id']} page {h['page']}: {' '.join(h['text'].split())[:300]}" for h in hits]
-    return Outcome(f"{len(hits)} passages found for your search", lines)
+    books = titles.best(list_documents(ctx.conn), args.query)[:3]
+    lines = [f"Book #{d['id']} by its title: {d['title'][:120]} ({d['page_count']} pages)" for d in books]
+    lines += [f"Book #{h['document_id']} page {h['page']}: {' '.join(h['text'].split())[:300]}" for h in hits]
+    by_title = f"{len(books)} {'book' if len(books) == 1 else 'books'} by title and " if books else ""
+    return Outcome(f"{by_title}{len(hits)} passages found for your search", lines)
 
 
 def _ask(ctx: Context, args: Query) -> Outcome:
-    turn = ask_books(ctx.state, args.query, save=False)
-    if turn.status == "answered":
-        where = {p.id: f"{p.title[:80]}, page {p.page}" for p in turn.passages}
-        return Outcome("Answer from your books", [f"{s.text} ({where[s.source]})" for s in turn.sentences])
-    lines = [f"{p.title[:80]}, page {p.page}: {' '.join(p.text.split())[:300]}" for p in turn.passages[:3]]
-    if turn.status == "not_in_books":
-        return Outcome("Not in your books" + ("; closest passages" if lines else ""), lines)
-    return Outcome("Best passages from your books", lines)
+    # Reuse the existing purely local question ranker rather than the generic
+    # keyword search (which also matches stop words). The agent must not call
+    # the independently configured Study AI. Normal Ask UI is unchanged.
+    found = book_search.find(ctx.conn, args.query, [])
+    prefix = "Local search only; no AI-generated answer. "
+    if found.strength < book_search.POSSIBLE or not found.passages:
+        return Outcome(prefix + "No sufficiently matching excerpts found.")
+    rows = []
+    unavailable = prefix + "The current PDF edition and indexed paragraph could not be verified."
+    try:
+        for row in found.passages[:3]:
+            document = get_document(ctx.conn, row["document_id"])
+            if not document or document["sha256"] != row["sha256"]:
+                return Outcome(unavailable)
+            # Refuse non-local/mapped/linked paths before the existing bounded
+            # verifier reads a PDF. Never include a path in the model result.
+            local_source_path(document["path"], canonical=True)
+            rows.append({**row, "path": document["path"]})
+    except (OSError, ValueError):
+        return Outcome(unavailable)
+    # One aggregate proof call retains the existing 32 MiB source-read bound.
+    # Do not release any stale or partly verified passage to an agent/model.
+    if not verify_exact_chunks(rows):
+        return Outcome(unavailable)
+    lines = [
+        f"Book #{row['document_id']} {row['title'][:80]}, page {row['page']} "
+        f"(edition sha256 {row['sha256']}): {' '.join(row['text'].split())[:300]}"
+        for row in rows
+    ]
+    label = "Matching" if found.strength >= book_search.STRONG else "Closest"
+    return Outcome(prefix + f"{label} verified excerpts ({len(lines)}).", lines)
 
 
 def _open_book(ctx: Context, args: Book) -> Outcome:
@@ -229,8 +256,8 @@ def _describe_end(ctx: Context, args: EndSession) -> str:
         raise ActionError("No study session is running.")
     return (
         f"End study session {session['id']} in “{session['document_title']}” at page {args.page} and open "
-        "its recall gate. A session cannot be reopened. If you turned on a local model for study tags, "
-        "it reads the passage."
+        "its recall gate. A session cannot be reopened. This agent action does not send text for automatic "
+        "tags; you may set the tags in the study screen."
     )
 
 
@@ -243,7 +270,9 @@ def _end(ctx: Context, args: EndSession) -> Outcome:
     if not chunks:
         raise ActionError("That page has no readable text to bookmark.")
     # No focus seconds are claimed here: the agent never credits study time.
-    end_session(ctx.conn, ctx.state.llm, session["id"], chunks[-1]["id"], None, lock=ctx.state.lock)
+    end_session(
+        ctx.conn, ctx.state.llm, session["id"], chunks[-1]["id"], None, lock=ctx.state.lock, auto_tag=False
+    )
     return Outcome(
         "Study session ended. Its recall gate is waiting on Today.",
         effects=[Effect(type="navigate", screen="today")],
@@ -336,12 +365,11 @@ def register(registry: Registry) -> None:
         Action(
             "library.ask",
             "Ask your books",
-            "Answer a study question from the owner's books, with book and page.",
+            "Find local matching excerpts from the owner's books, with book and page. No separate AI call.",
             Risk.READ,
             Query,
             _ask,
             untrusted=True,
-            takes_lock=True,
         ),
         Action(
             "library.open",
@@ -391,7 +419,6 @@ def register(registry: Registry) -> None:
             EndSession,
             _end,
             describe=_describe_end,
-            takes_lock=True,
         ),
         Action(
             "session.cancel",

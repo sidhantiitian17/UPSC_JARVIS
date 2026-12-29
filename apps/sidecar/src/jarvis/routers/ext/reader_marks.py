@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.library import annotations, highlights, page_time, pyq_relevance
 from jarvis.library.service import LibraryError, get_document
 from jarvis.state import AppState
-from jarvis.study.session_range import MAX_PAGES, RangeUnavailable
+from jarvis.study.session_range import READER_MAX_PAGES, RangeUnavailable
 from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import authority_write
 from jarvis.vault import highlights as vault_highlights
@@ -205,7 +205,7 @@ def build_router(state: AppState) -> APIRouter:
         response.headers["Cache-Control"] = "no-store"
         if not body.confirmed:
             raise HTTPException(422, "Confirm the loaded edition range before checking.")
-        if not 0 <= body.end_page - body.start_page < MAX_PAGES:
+        if not 0 <= body.end_page - body.start_page < READER_MAX_PAGES:
             raise HTTPException(422, "Choose at most 12 consecutive pages in order.")
 
         def summary(roster) -> pyq_relevance.RangeOut:

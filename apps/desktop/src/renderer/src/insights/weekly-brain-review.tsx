@@ -1,3 +1,4 @@
+import { useBrainText, type BrainKey } from '../i18n/screens/insights-brain'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -51,28 +52,37 @@ function Facts({
 }
 
 function FinishRange({ finish }: { finish: Finish }): React.JSX.Element {
+  const t = useBrainText()
   return (
-    <section aria-label="Finish date" className="flex flex-col gap-1">
-      <h3 className="font-semibold">Finish date at your real speed</h3>
+    <section aria-label={t('finishDate')} className="flex flex-col gap-1">
+      <h3 className="font-semibold">{t('finishTitle')}</h3>
       {finish.state === 'ready' && (
         <>
           <p>
             {finish.earliest && finish.latest && finish.earliest === finish.latest
-              ? `Around ${longFormat.format(local(finish.earliest))}`
+              ? t('finishAround', { date: longFormat.format(local(finish.earliest)) })
               : finish.earliest && finish.latest
-                ? `Between ${longFormat.format(local(finish.earliest))} and ${longFormat.format(local(finish.latest))}`
+                ? t('finishBetween', {
+                    early: longFormat.format(local(finish.earliest)),
+                    late: longFormat.format(local(finish.latest))
+                  })
                 : finish.earliest
-                  ? `From ${longFormat.format(local(finish.earliest))}, with no clear end: some weeks had little or no progress`
-                  : 'More than ten years away at this speed'}
+                  ? t('finishOpen', { date: longFormat.format(local(finish.earliest)) })
+                  : t('finishFar')}
           </p>
           <p className="text-sm text-muted">
-            {finish.remaining_pages} of {finish.target_pages} target pages left, about{' '}
-            {finish.pages_per_week} verified pages a week (mostly {finish.slow_pages_per_week} to{' '}
-            {finish.fast_pages_per_week}).
+            {t('finishPages', {
+              remaining: finish.remaining_pages ?? '',
+              target: finish.target_pages ?? '',
+              rate: finish.pages_per_week ?? '',
+              slow: finish.slow_pages_per_week ?? '',
+              fast: finish.fast_pages_per_week ?? ''
+            })}
           </p>
           <p className="text-sm text-muted">
-            Covers only the {finish.targeted_nodes} syllabus{' '}
-            {finish.targeted_nodes === 1 ? 'entry' : 'entries'} with a page target.
+            {t(finish.targeted_nodes === 1 ? 'finishEntry' : 'finishEntries', {
+              count: finish.targeted_nodes
+            })}
           </p>
         </>
       )}
@@ -85,9 +95,10 @@ const itemName = (i: Item): string =>
   i.subject && i.subject !== i.title ? `${i.subject}, ${i.title}` : i.title
 
 export function WeeklyBrainReview(): React.JSX.Element {
+  const t = useBrainText()
   const [week, setWeek] = useState<Week | null>(null)
   const [minutes, setMinutes] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<BrainKey | null>(null)
   const [busy, setBusy] = useState(false)
   const [wording, setWording] = useState<Wording | null>(null)
   const alive = useRef(true)
@@ -106,7 +117,7 @@ export function WeeklyBrainReview(): React.JSX.Element {
     [show]
   )
 
-  const run = useCallback(async (work: () => Promise<void>, failed: string): Promise<void> => {
+  const run = useCallback(async (work: () => Promise<void>, failed: BrainKey): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
@@ -120,7 +131,7 @@ export function WeeklyBrainReview(): React.JSX.Element {
 
   useEffect(() => {
     alive.current = true
-    load().catch(() => alive.current && setError('Could not load your weekly review.'))
+    load().catch(() => alive.current && setError('weekLoadError'))
     return () => {
       alive.current = false
     }
@@ -138,10 +149,9 @@ export function WeeklyBrainReview(): React.JSX.Element {
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 409) throw e
         await load(plan.daily_minutes)
-        if (alive.current)
-          setError('Your study records changed, so the plan was made again. Check it, then accept.')
+        if (alive.current) setError('weekChanged')
       }
-    }, 'Could not save the plan.')
+    }, 'weekSaveError')
 
   const accepted = week?.accepted
   const isAccepted = !!accepted && accepted.digest === week.plan.digest
@@ -151,31 +161,31 @@ export function WeeklyBrainReview(): React.JSX.Element {
       <section aria-labelledby="weekly-brain-review-title" className="flex flex-col gap-5">
         <header>
           <h2 id="weekly-brain-review-title" className="text-xl font-semibold">
-            Your week
+            {t('weekTitle')}
           </h2>
           <p className="mt-1 text-sm text-muted">
             {week
-              ? `${dayFormat.format(local(week.first_date))} to ${dayFormat.format(local(week.last_date))}. Every number is counted from your study records.`
-              : 'What went well, what did not, and a plan for next week.'}
+              ? t('weekRange', {
+                  first: dayFormat.format(local(week.first_date)),
+                  last: dayFormat.format(local(week.last_date))
+                })
+              : t('weekIntro')}
           </p>
         </header>
 
         {error && (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
-            <span>{error}</span>
+            <span>{t(error)}</span>
             {!week && (
-              <Button
-                disabled={busy}
-                onClick={() => run(() => load(), 'Could not load your weekly review.')}
-              >
-                Try again
+              <Button disabled={busy} onClick={() => run(() => load(), 'weekLoadError')}>
+                {t('weekRetry')}
               </Button>
             )}
           </div>
         )}
         {!week && !error && (
           <p role="status" className="text-sm text-muted">
-            Loading your week…
+            {t('weekLoading')}
           </p>
         )}
 
@@ -183,23 +193,15 @@ export function WeeklyBrainReview(): React.JSX.Element {
           <>
             {week.has_data ? (
               <div className="flex flex-wrap gap-6">
-                <Facts
-                  title="What went well"
-                  facts={week.went_well}
-                  empty="Nothing to list here yet."
-                />
-                <Facts
-                  title="What did not go well"
-                  facts={week.did_not}
-                  empty="Nothing stood out."
-                />
+                <Facts title={t('weekWell')} facts={week.went_well} empty={t('weekNothingWell')} />
+                <Facts title={t('weekNotWell')} facts={week.did_not} empty={t('weekNothingBad')} />
               </div>
             ) : (
               <p>{week.message}</p>
             )}
 
             {week.has_data && (
-              <section aria-label="Summary in other words" className="flex flex-col gap-2">
+              <section aria-label={t('weekSummary')} className="flex flex-col gap-2">
                 <div>
                   <Button
                     disabled={busy}
@@ -207,10 +209,10 @@ export function WeeklyBrainReview(): React.JSX.Element {
                       run(async () => {
                         const next = await api<Wording>('POST', '/insights/week/wording')
                         if (alive.current) setWording(next)
-                      }, 'Could not reword the summary.')
+                      }, 'weekWordingError')
                     }
                   >
-                    Reword with AI
+                    {t('weekReword')}
                   </Button>
                 </div>
                 {wording?.lines.map((l) => (
@@ -225,8 +227,8 @@ export function WeeklyBrainReview(): React.JSX.Element {
                 )}
                 {!!wording?.lines.length && (
                   <p className="text-xs text-muted">
-                    Written by AI. Numbers were checked against the facts above
-                    {wording.dropped > 0 && `, and ${wording.dropped} that did not fit left out`}.
+                    {t('weekAiClaim')}
+                    {wording.dropped > 0 && t('weekAiDropped', { count: wording.dropped })}.
                   </p>
                 )}
               </section>
@@ -235,42 +237,43 @@ export function WeeklyBrainReview(): React.JSX.Element {
             <FinishRange finish={week.finish} />
 
             {week.topics_due.length > 0 && (
-              <section aria-label="Topic recalls due" className="flex flex-col gap-1">
-                <h3 className="font-semibold">Topic recalls due</h3>
+              <section aria-label={t('weekDue')} className="flex flex-col gap-1">
+                <h3 className="font-semibold">{t('weekDue')}</h3>
                 <ul className="flex flex-col gap-1 text-sm">
-                  {week.topics_due.slice(0, 8).map((t) => (
-                    <li key={t.node_id}>
-                      {t.next_recall} {t.subject ? `${t.subject}, ` : ''}
-                      {t.title}{' '}
+                  {week.topics_due.slice(0, 8).map((topic) => (
+                    <li key={topic.node_id}>
+                      {topic.next_recall} {topic.subject ? `${topic.subject}, ` : ''}
+                      {topic.title}{' '}
                       <span className="text-muted">
-                        {t.days_overdue
-                          ? `${t.days_overdue} ${t.days_overdue === 1 ? 'day' : 'days'} late`
-                          : 'due today'}
+                        {topic.days_overdue
+                          ? t(topic.days_overdue === 1 ? 'weekDayLate' : 'weekDaysLate', {
+                              count: topic.days_overdue
+                            })
+                          : t('weekDueToday')}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {week.topics_due.length > 8 && (
-                  <p className="text-sm text-muted">And {week.topics_due.length - 8} more.</p>
+                  <p className="text-sm text-muted">
+                    {t('weekMore', { count: week.topics_due.length - 8 })}
+                  </p>
                 )}
-                <p className="text-xs text-muted">
-                  R1 to R4 come 1, 3, 7 and 14 days after the recall before them. A passed recall
-                  check or enough remembered cards of the topic completes one.
-                </p>
+                <p className="text-xs text-muted">{t('weekRitual')}</p>
               </section>
             )}
 
-            <section aria-label="Plan for next week" className="flex flex-col gap-3">
-              <h3 className="font-semibold">Plan for next week</h3>
+            <section aria-label={t('weekPlan')} className="flex flex-col gap-3">
+              <h3 className="font-semibold">{t('weekPlan')}</h3>
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (valid) void run(() => load(wanted), 'Could not make the plan again.')
+                  if (valid) void run(() => load(wanted), 'weekReplanError')
                 }}
               >
                 <label className="flex flex-col gap-1 text-sm">
-                  Study minutes a day
+                  {t('weekDaily')}
                   <input
                     type="number"
                     min={MIN}
@@ -284,20 +287,16 @@ export function WeeklyBrainReview(): React.JSX.Element {
                 </label>
                 {!shown && (
                   <Button type="submit" disabled={busy || !valid}>
-                    Update plan
+                    {t('weekUpdate')}
                   </Button>
                 )}
                 {!valid && (
                   <p className="text-sm text-danger">
-                    Enter {MIN} to {MAX} minutes.
+                    {t('weekRangeMinutes', { min: MIN, max: MAX })}
                   </p>
                 )}
               </form>
-              {week.plan.from_real_speed && (
-                <p className="text-sm text-muted">
-                  Sized by your usual verified study day of the last four weeks.
-                </p>
-              )}
+              {week.plan.from_real_speed && <p className="text-sm text-muted">{t('weekSized')}</p>}
               <ol className="flex flex-col divide-y divide-line">
                 {week.plan.days.map((d) => (
                   <li key={d.day} className="flex flex-wrap gap-x-4 gap-y-1 py-2 text-sm">
@@ -311,12 +310,14 @@ export function WeeklyBrainReview(): React.JSX.Element {
                             <span className="min-w-0">
                               {itemName(i)} <span className="text-muted">{i.reason}</span>
                             </span>
-                            <span className="shrink-0 tabular-nums">{i.minutes} min</span>
+                            <span className="shrink-0 tabular-nums">
+                              {t('weekDuration', { minutes: i.minutes })}
+                            </span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <span className="text-muted">Revision and tests only</span>
+                      <span className="text-muted">{t('weekRevisionOnly')}</span>
                     )}
                   </li>
                 ))}
@@ -328,14 +329,16 @@ export function WeeklyBrainReview(): React.JSX.Element {
                     disabled={busy || !shown}
                     onClick={() => accept(week.plan)}
                   >
-                    {accepted ? 'Replace accepted plan' : 'Accept this plan'}
+                    {accepted ? t('weekReplace') : t('weekAccept')}
                   </Button>
                 )}
                 {accepted && (
                   <>
                     <p role="status" className="text-sm">
-                      Plan accepted for {dayFormat.format(local(accepted.first_day))} to{' '}
-                      {dayFormat.format(local(accepted.last_day))}.
+                      {t('weekAccepted', {
+                        first: dayFormat.format(local(accepted.first_day)),
+                        last: dayFormat.format(local(accepted.last_day))
+                      })}
                     </p>
                     <Button
                       disabled={busy}
@@ -343,18 +346,15 @@ export function WeeklyBrainReview(): React.JSX.Element {
                         run(async () => {
                           await api('DELETE', '/insights/week/plan')
                           await load(week.plan.daily_minutes)
-                        }, 'Could not remove the plan.')
+                        }, 'weekRemoveError')
                       }
                     >
-                      Remove accepted plan
+                      {t('weekRemove')}
                     </Button>
                   </>
                 )}
               </div>
-              <p className="text-xs text-muted">
-                Accepted topics appear when you make that day&apos;s plan in Today. You still commit
-                each day yourself.
-              </p>
+              <p className="text-xs text-muted">{t('weekPlanCaution')}</p>
             </section>
           </>
         )}

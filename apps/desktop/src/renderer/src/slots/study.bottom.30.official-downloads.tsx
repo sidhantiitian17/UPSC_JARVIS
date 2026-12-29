@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { addDocument, api, ApiError } from '../api/client'
+import { dispatchBackgroundTask } from '../background-progress/progress-context'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -13,18 +14,65 @@ export default function OfficialDownloads(): React.JSX.Element {
 
   async function download(): Promise<void> {
     if (busy || !url.trim()) return
+    const targetUrl = url.trim()
+    const fileName = targetUrl.split('/').pop() || 'Official PDF'
+    const taskId = `official:${targetUrl}`
+    const startedAt = Date.now()
     setBusy(true)
     setError('')
     setAdded('')
     setReceipt(undefined)
+    dispatchBackgroundTask({
+      id: taskId,
+      kind: 'official-download',
+      title: `Downloading ${fileName}`,
+      state: 'running',
+      startedAt,
+      updatedAt: startedAt,
+      current: 0,
+      total: null,
+      unit: 'files',
+      phase: 'Downloading PDF',
+      closeBehavior: 'stops'
+    })
     try {
-      setReceipt(await api('POST', '/library/official-downloads', { url: url.trim() }))
+      const result = await api<components['schemas']['OfficialReceipt']>(
+        'POST',
+        '/library/official-downloads',
+        { url: targetUrl }
+      )
+      setReceipt(result)
+      dispatchBackgroundTask({
+        id: taskId,
+        kind: 'official-download',
+        title: `Downloading ${fileName}`,
+        state: 'completed',
+        startedAt,
+        updatedAt: Date.now(),
+        current: 1,
+        total: 1,
+        unit: 'files',
+        closeBehavior: 'stops'
+      })
     } catch (e) {
-      setError(
+      const msg =
         e instanceof ApiError && e.status === 422
           ? 'Use an approved HTTPS directory and direct PDF link without a query or fragment.'
           : 'Download failed. Check the direct PDF link, size and connection.'
-      )
+      setError(msg)
+      dispatchBackgroundTask({
+        id: taskId,
+        kind: 'official-download',
+        title: `Downloading ${fileName}`,
+        state: 'failed',
+        startedAt,
+        updatedAt: Date.now(),
+        current: 0,
+        total: null,
+        unit: 'files',
+        closeBehavior: 'stops',
+        error: msg
+      })
     } finally {
       setBusy(false)
     }

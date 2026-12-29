@@ -13,6 +13,7 @@ import {
   type GateResult
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { useLocale } from '../i18n/locale-context'
 import { GATE_MESSAGES, type GateMessageKey } from '../i18n/screens/gate'
 import { screenText } from '../i18n/screens/types'
@@ -43,8 +44,18 @@ const CONFIDENCE: {
   hintKey: GateMessageKey
   tone: string
 }[] = [
-  { key: 'G', labelKey: 'confGreen', hintKey: 'confGreenHint', tone: 'border-success text-success' },
-  { key: 'A', labelKey: 'confAmber', hintKey: 'confAmberHint', tone: 'border-warning text-warning' },
+  {
+    key: 'G',
+    labelKey: 'confGreen',
+    hintKey: 'confGreenHint',
+    tone: 'border-success text-success'
+  },
+  {
+    key: 'A',
+    labelKey: 'confAmber',
+    hintKey: 'confAmberHint',
+    tone: 'border-warning text-warning'
+  },
   { key: 'R', labelKey: 'confRed', hintKey: 'confRedHint', tone: 'border-danger text-danger' }
 ]
 
@@ -83,9 +94,36 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
   const [applicationSeen, setApplicationSeen] = useState(false)
 
   const current = questions[index]
+  // Spread optional review slots over the original scored roster. Resume and
+  // reports must not move a slot or replay it before a newly submitted answer.
+  const scoredQuestions = gate?.questions.filter((q) => !q.interleaved) ?? []
+  const scoredIndex = scoredQuestions.findIndex((q) => q.id === current?.id)
+  const dueTarget = gate?.mix?.due_target ?? 0
+  const dueSlots =
+    gate?.composition_version === 'current-source-v2' &&
+    Number.isSafeInteger(dueTarget) &&
+    dueTarget > 0 &&
+    dueTarget <= 9
+      ? Math.min(dueTarget, scoredQuestions.length)
+      : 0
+  const completedSlots =
+    dueSlots > 0 && scoredIndex >= 0
+      ? Math.floor(((scoredIndex + 1) * dueSlots) / scoredQuestions.length)
+      : 0
+  const previousSlots =
+    dueSlots > 0 && scoredIndex >= 0
+      ? Math.floor((scoredIndex * dueSlots) / scoredQuestions.length)
+      : 0
+  const dueSlot = completedSlots > previousSlots ? completedSlots : 0
   // Legacy local services may omit document_id. Never substitute this session's book.
   const restudy =
     result?.restudy.filter((r) => Number.isSafeInteger(r.document_id) && r.document_id > 0) ?? []
+
+  // The check is loaded once per session: a language change must not request it again.
+  const loadText = useRef(tg)
+  useLayoutEffect(() => {
+    loadText.current = tg
+  }, [tg])
 
   useEffect(() => {
     let alive = true
@@ -110,19 +148,19 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         } else if (g.questions.length || g.practice_only_reason === 'changed_evidence') {
           setPhase('ready-to-score')
         } else {
-          setError(tg('noQuestionsLeft'))
+          setError(loadText.current('noQuestionsLeft'))
           setPhase('error')
         }
       })
       .catch((e) => {
         if (!alive) return
-        setError(errorText(e, tg('genericError')))
+        setError(errorText(e, loadText.current('genericError')))
         setPhase('error')
       })
     return () => {
       alive = false
     }
-  }, [sessionId, tg])
+  }, [sessionId])
 
   const pick = useCallback((i: number) => {
     setChosen(i)
@@ -455,9 +493,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         {answering && current && (
           <section aria-label={tg('questionAria')} className="flex flex-col gap-4">
             <p className="text-xl">{current.stem}</p>
-            {current.interleaved && (
-              <p className="text-xs text-muted">{tg('interleavedLabel')}</p>
-            )}
+            {current.interleaved && <p className="text-xs text-muted">{tg('interleavedLabel')}</p>}
             <div role="radiogroup" aria-label={tg('optionsAria')} className="flex flex-col gap-2">
               {current.options.map((opt, i) => (
                 <label
@@ -517,8 +553,13 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 ) : (
                   <p className="text-sm text-muted">{tg('sourceUnavailable')}</p>
                 )}
-                {gate?.composition_version === 'current-source-v2' && !current.interleaved && (
-                  <DueSupplementsPanel key={`${sessionId}:${current.id}`} sessionId={sessionId} />
+                {dueSlot > 0 && (
+                  <DueSupplementsPanel
+                    key={`${sessionId}:${current.id}`}
+                    sessionId={sessionId}
+                    slot={dueSlot}
+                    slots={dueSlots}
+                  />
                 )}
                 <Button variant="primary" onClick={next}>
                   {index + 1 >= questions.length ? tg('seeResult') : tg('nextQuestion')}
@@ -664,6 +705,15 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            {!historicalResult &&
+              result.evidence_status !== 'practice_legacy' &&
+              result.correct < result.total && (
+                <WeakFoundation
+                  source="gate"
+                  id={sessionId}
+                  onOpenPage={(openPage) => onClose({ openPage })}
+                />
+              )}
             {application && !applicationSeen && <ApplicationPanel part={application} />}
             <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>

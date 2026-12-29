@@ -1,9 +1,16 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool
 
-from jarvis.guards.service import break_reminders, set_bad_day, set_break_reminders, status
+from jarvis.guards.rest_day import RestDayNotSuggested
+from jarvis.guards.service import (
+    acknowledge_rest_day,
+    break_reminders,
+    set_bad_day,
+    set_break_reminders,
+    status,
+)
 from jarvis.state import AppState
 
 
@@ -28,9 +35,19 @@ class BadDayOut(BaseModel):
     cards_done: int = 0
 
 
+class RestDayOut(BaseModel):
+    suggested: bool
+    reason: str | None
+    suggested_for: str | None
+    acknowledged: bool
+    today_is_rest_day: bool
+    note: str
+
+
 class GuardOut(BaseModel):
     sleep: SleepOut
     burnout: BurnoutOut
+    rest_day: RestDayOut
     bad_day: BadDayOut
     messages: list[str]
 
@@ -53,6 +70,14 @@ def build_router(state: AppState) -> APIRouter:
     def get_status() -> dict:
         with state.lock:
             return status(state.conn)
+
+    @router.post("/rest-day/ack", response_model=GuardOut)
+    def post_rest_day_ack() -> dict:
+        with state.lock:
+            try:
+                return acknowledge_rest_day(state.conn)
+            except RestDayNotSuggested as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.put("/bad-day", response_model=GuardOut)
     def put_bad_day(body: BadDayIn) -> dict:

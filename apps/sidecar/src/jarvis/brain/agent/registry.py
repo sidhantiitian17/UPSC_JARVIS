@@ -12,7 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from jarvis.state import AppState
 
@@ -51,18 +51,27 @@ class UiState(Closed):
     screen: Screen | None = None
     timer: TimerStatus = "idle"
     timer_kind: Literal["focus", "break"] | None = None
+    timer_ended_at: AwareDatetime | None = None
 
 
 class Effect(Closed):
     """Something the desktop window does after the engine accepted the action."""
 
-    type: Literal["navigate", "open_book", "timer", "open_question"]
+    type: Literal["navigate", "open_book", "timer", "open_question", "player"]
     screen: Screen | None = None
     document_id: int | None = None
     page: int | None = None
-    op: Literal["start_focus", "start_break", "pause", "resume", "stop"] | None = None
+    op: (
+        Literal["start_focus", "start_break", "pause", "resume", "stop"]
+        | Literal["search", "start", "music", "open", "play", "next", "now"]
+        | None
+    ) = Field(default=None, description="For the timer, or for the player (pause is both)")
     minutes: int | None = Field(default=None, description="Length of a started timer block")
     question_id: str | None = None
+    source: Literal["youtube", "music"] | None = None
+    query: str | None = None
+    video_id: str | None = None
+    pick: int | None = Field(default=None, description="Place in the last player search, from 1")
 
 
 @dataclass(frozen=True)
@@ -100,7 +109,7 @@ class Action:
     undo: Callable[[Context, dict], Outcome] | None = None
     asks: Callable[[Context, Any], bool] | None = None  # needs the owner's tap as things are now
     ui_only: bool = False  # only moves the window or its timer; saves nothing
-    only_opens: bool = False  # only shows a screen, book or question: never needs a tap
+    only_opens: bool = False  # window-only; foreign-text steering still needs a tap
     untrusted: bool = False  # returns text written by someone else (books, feeds, papers)
     private_args: frozenset[str] = frozenset()  # logged as a length only
     takes_lock: bool = False  # handler manages state.lock itself (it may call a model)
@@ -128,6 +137,8 @@ class Registry:
             raise ValueError(f"{action.name}: only a window step can be marked as opening something")
         if action.untrusted and action.risk is not Risk.READ:
             raise ValueError(f"{action.name}: only reads may return outside text")
+        if action.takes_lock and action.risk is not Risk.READ:
+            raise ValueError(f"{action.name}: state changes must use atomic authority")
         self._actions[action.name] = action
 
     def get(self, name: str) -> Action | None:

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -149,3 +150,106 @@ it.each([undefined, null, 42, { directive: 'Discuss' }])(
     expect(append).toHaveBeenCalledExactlyOnceWith('Concept\nOwner concept')
   }
 )
+
+it('loads titles-only thinker templates with a practice-rubric snapshot and heads owner notes', async () => {
+  const api = vi.fn().mockResolvedValue({
+    status: 200,
+    body: {
+      templates: [
+        {
+          node_id: 'soc1.s4.f',
+          paper: 'I',
+          title: 'Mead - Self and identity.',
+          source: 'owner-syllabus',
+          reviewed: false,
+          sections: ['Concept: define the terms you need, in your own words.']
+        }
+      ],
+      rubric_snapshot: {
+        label: 'Practice rubric snapshot',
+        revision: 3,
+        late_penalty_pct: 0,
+        criteria: [
+          {
+            id: 'evidence',
+            title: 'Evidence and accuracy',
+            guide: 'Support claims.',
+            weight: 20,
+            self_check: 'Can every thinker attribution be supported from your own source notes?'
+          }
+        ]
+      },
+      note: 'Titles only from the owner-supplied syllabus; unreviewed. Write the content from your own sources.'
+    }
+  })
+  vi.stubGlobal('jarvis', { api })
+  const append = vi.fn()
+  render(
+    <SociologyAnswerScaffold
+      prompt="Discuss identity."
+      disabled={false}
+      remaining={16000}
+      onAppend={append}
+    />
+  )
+  await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+  expect(api).not.toHaveBeenCalled()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Load thinker templates and rubric snapshot' })
+  )
+  expect(api).toHaveBeenCalledWith({
+    method: 'GET',
+    path: '/mains/sociology/templates?paper=I',
+    body: undefined
+  })
+  expect(await screen.findByText(/Practice rubric snapshot · revision 3/)).toBeInTheDocument()
+  expect(screen.getByText(/Evidence and accuracy · 20/)).toBeInTheDocument()
+  expect(screen.getByText(/unreviewed/i)).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
+  await userEvent.selectOptions(screen.getByLabelText('Thinker template (title only)'), 'soc1.s4.f')
+  fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner definition' } })
+  await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' }))
+  expect(append).toHaveBeenCalledExactlyOnceWith(
+    'Mead - Self and identity.\n\nConcept\nOwner definition'
+  )
+  vi.unstubAllGlobals()
+})
+
+it('switches the scaffold chrome EN–HI–EN without changing or appending the exact owner preview', async () => {
+  const append = vi.fn()
+  const api = vi.fn()
+  vi.stubGlobal('jarvis', { api })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SociologyAnswerScaffold
+        prompt="Compare two approaches."
+        remaining={16000}
+        disabled={false}
+        onAppend={append}
+      />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+  await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Compare')
+  fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Private own words' } })
+  const preview = 'Concept\nPrivate own words'
+  expect(screen.getByLabelText('Owner notes preview').textContent).toBe(preview)
+  rerender(view('hi'))
+  expect(screen.getByText('Sociology I/II उत्तर की रूपरेखा')).toBeInTheDocument()
+  expect(screen.getByLabelText('निर्देश शब्द')).toHaveValue('Compare')
+  expect(screen.getByLabelText('अवधारणा')).toHaveValue('Private own words')
+  expect(screen.getByLabelText('अपने नोट्स का पूर्वावलोकन').textContent).toBe(preview)
+  expect(append).not.toHaveBeenCalled()
+  expect(api).not.toHaveBeenCalled()
+  rerender(view('en'))
+  expect(screen.getByLabelText('Owner notes preview').textContent).toBe(preview)
+  expect(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' })).toBeDisabled()
+  rerender(view('hi'))
+  await userEvent.click(screen.getByRole('checkbox', { name: /इस पूर्वावलोकन को/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'रूपरेखा बिना सहेजे उत्तर में जोड़ें' }))
+  expect(append).toHaveBeenCalledExactlyOnceWith(preview)
+  expect(api).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+})

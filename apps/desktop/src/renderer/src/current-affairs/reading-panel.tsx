@@ -4,6 +4,7 @@ import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { formatClock } from '../timer/timer-machine'
+import { caNotice, caNoticeText, useCaText, type CaNotice } from '../i18n/screens/ca-core'
 
 type ReadingWindow = components['schemas']['ReadingOut']
 type Item = components['schemas']['ReadingItem']
@@ -18,12 +19,15 @@ const indiaDate = new Intl.DateTimeFormat('en-IN', {
 function ReviewEntry({
   item,
   busy,
+  frozen,
   onSave
 }: {
   item: Item
   busy: boolean
+  frozen: boolean
   onSave: (item: Item, review: Review) => void
 }): React.JSX.Element {
+  const t = useCaText()
   const [note, setNote] = useState(item.note)
   const [reviewed, setReviewed] = useState(item.reviewed)
 
@@ -40,68 +44,73 @@ function ReviewEntry({
       <p className="mt-1 text-xs text-muted">
         {item.source_name} ·{' '}
         <time dateTime={item.published_at}>{indiaDate.format(new Date(item.published_at))}</time>
-        {item.reviewed ? ' · Reviewed by you' : ''}
+        {item.reviewed ? ` · ${t('reviewedByYou')}` : ''}
       </p>
       {item.reason && (
         <p className="mt-1 break-words text-xs text-muted">
-          Relevance {item.relevance} of 4 · {item.reason}
+          {t('relevance', { score: item.relevance })} · {item.reason}
         </p>
       )}
-      <details className="mt-2">
-        <summary className="cursor-pointer text-sm">Review this item</summary>
-        <form
-          className="mt-2 space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!busy) onSave(item, { reviewed, note })
-          }}
-        >
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={reviewed}
-              onChange={(event) => setReviewed(event.currentTarget.checked)}
-            />
-            Mark reviewed by me
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Private note (optional)
-            <textarea
-              rows={2}
-              className="rounded-lg border border-line bg-app-bg p-2"
-              maxLength={1000}
-              value={note}
-              onChange={(event) => setNote(event.currentTarget.value)}
-            />
-          </label>
-          <p className="text-xs text-muted">
-            Marking a headline reviewed records its currently reconfirmed syllabus topic links for
-            private interview preparation, when all are eligible. It does not verify article
-            accuracy, reading duration or quiz performance.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              variant="secondary"
-              disabled={busy || (reviewed === item.reviewed && note.trim() === item.note)}
-            >
-              Save private review
-            </Button>
-            {item.reviewed && (
+      {item.snapshot && (
+        <p className="mt-1 break-words text-xs text-muted">
+          {item.snapshot.topic}
+          {item.snapshot.keywords.length > 0 &&
+            ` · ${item.snapshot.keywords.map((keyword) => keyword.text).join(' · ')}`}
+        </p>
+      )}
+      {!frozen && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm">{t('reviewThis')}</summary>
+          <form
+            className="mt-2 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!busy) onSave(item, { reviewed, note })
+            }}
+          >
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(event) => setReviewed(event.currentTarget.checked)}
+              />
+              {t('markReviewed')}
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('privateNote')}
+              <textarea
+                rows={2}
+                className="rounded-lg border border-line bg-app-bg p-2"
+                maxLength={1000}
+                value={note}
+                onChange={(event) => setNote(event.currentTarget.value)}
+              />
+            </label>
+            <p className="text-xs text-muted">{t('reviewHint')}</p>
+            <div className="flex flex-wrap gap-2">
               <Button
-                type="button"
+                type="submit"
                 variant="secondary"
-                disabled={busy || !reviewed || note.trim() !== item.note}
-                onClick={() =>
-                  onSave(item, { reviewed: true, note: item.note, reconfirm_edition: true })
-                }
+                disabled={busy || (reviewed === item.reviewed && note.trim() === item.note)}
               >
-                Reconfirm reviewed topic links
+                {t('saveReview')}
               </Button>
-            )}
-          </div>
-        </form>
-      </details>
+              {item.reviewed && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy || !reviewed || note.trim() !== item.note}
+                  onClick={() =>
+                    onSave(item, { reviewed: true, note: item.note, reconfirm_edition: true })
+                  }
+                >
+                  {t('reconfirm')}
+                </Button>
+              )}
+            </div>
+          </form>
+        </details>
+      )}
     </li>
   )
 }
@@ -113,11 +122,12 @@ export function ReadingPanel({
   day: string
   hasItems: boolean
 }): React.JSX.Element {
+  const t = useCaText()
   const [snapshot, setSnapshot] = useState<ReadingWindow | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(Date.now)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CaNotice>('')
   const [showAll, setShowAll] = useState(false)
   const [confirmation, setConfirmation] = useState<'replace' | 'discard' | null>(null)
   const status = snapshot?.status
@@ -132,7 +142,7 @@ export function ReadingPanel({
         }
       })
       .catch(() => {
-        if (current) setError('Your local reading window could not load.')
+        if (current) setError(caNotice('readingLoadError'))
       })
     return () => {
       current = false
@@ -156,7 +166,7 @@ export function ReadingPanel({
     } catch (failure) {
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-      setError(typeof detail === 'string' ? detail : 'The reading window could not be changed.')
+      setError(typeof detail === 'string' ? detail : caNotice('readingUpdateError'))
     } finally {
       setBusy(false)
     }
@@ -166,6 +176,7 @@ export function ReadingPanel({
     void update(() =>
       api<ReadingWindow>('POST', READING, {
         day: day || null,
+        newspaper_mode: true,
         ...(snapshot
           ? { replace_session_id: snapshot.id, replace_revision: snapshot.revision }
           : {})
@@ -196,52 +207,48 @@ export function ReadingPanel({
   const running = status === 'active' && timeLeft > 0
 
   return (
-    <Card role="region" aria-label="Local reading window">
+    <Card role="region" aria-label={t('readingRegion')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">35-minute reading window</h2>
-          <p className="mt-1 text-sm text-muted">
-            Read selected saved headlines yourself. The clock keeps running after you close the app.
-            Opening an item uses its publisher link; nothing is fetched automatically.
-          </p>
+          <h2 className="text-lg font-semibold">{t('readingTitle')}</h2>
+          <p className="mt-1 text-sm text-muted">{t('readingHelp')}</p>
         </div>
         {ready && !snapshot && (
           <Button type="button" disabled={busy || !hasItems} onClick={start}>
-            Start 35-minute reading
+            {t('readingStart')}
           </Button>
         )}
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
+          {caNoticeText(t, error)}
         </p>
       )}
       {snapshot && (
         <>
           <p className="mt-3 text-sm font-medium">
             {snapshot.reading_day} IST ·{' '}
-            {snapshot.day ? `Digest ${snapshot.day}` : 'Latest saved digest'}
+            {snapshot.day ? t('digestDay', { day: snapshot.day }) : t('latestSaved')}
           </p>
           {running ? (
             <p
               className="mt-1 font-mono text-xl tabular-nums"
               role="timer"
-              aria-label="Reading time remaining"
+              aria-label={t('timeRemaining')}
             >
               {formatClock(timeLeft)}
             </p>
           ) : (
             <p className="mt-1 text-sm text-muted">
-              {status === 'ended' ? 'Finished by you.' : 'The 35-minute window has elapsed.'}
+              {status === 'ended' ? t('finished') : t('elapsed')}
             </p>
           )}
           <p className="mt-1 text-sm text-muted">
-            {snapshot.reviewed_count} of {snapshot.item_count} explicitly reviewed
+            {t('reviewedCount', { reviewed: snapshot.reviewed_count, total: snapshot.item_count })}
+            {!running &&
+              ` · ${t('skippedFrozen', { skipped: snapshot.item_count - snapshot.reviewed_count })}`}
           </p>
-          <p className="mt-1 text-xs text-muted">
-            Your private review checkmarks, notes and eligible current topic receipts are saved. The
-            timer earns no credit.
-          </p>
+          <p className="mt-1 text-xs text-muted">{t('readingCredit')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {running ? (
               <Button
@@ -257,7 +264,7 @@ export function ReadingPanel({
                   )
                 }
               >
-                Finish reading window
+                {t('finishReading')}
               </Button>
             ) : (
               <Button
@@ -266,7 +273,7 @@ export function ReadingPanel({
                 disabled={busy || !hasItems}
                 onClick={() => setConfirmation('replace')}
               >
-                Choose a new reading window
+                {t('newReading')}
               </Button>
             )}
             <Button
@@ -275,14 +282,12 @@ export function ReadingPanel({
               disabled={busy}
               onClick={() => setConfirmation('discard')}
             >
-              Discard reading window
+              {t('discardReading')}
             </Button>
           </div>
           {confirmation && (
             <div className="mt-3 rounded-lg border border-line p-3">
-              <p className="text-sm">
-                This removes your current window and private notes, not the saved headlines.
-              </p>
+              <p className="text-sm">{t('removeWarning')}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -301,9 +306,7 @@ export function ReadingPanel({
                       })
                   }}
                 >
-                  {confirmation === 'replace'
-                    ? 'Replace window and notes'
-                    : 'Delete window and notes'}
+                  {confirmation === 'replace' ? t('replaceWindow') : t('deleteWindow')}
                 </Button>
                 <Button
                   type="button"
@@ -311,7 +314,7 @@ export function ReadingPanel({
                   disabled={busy}
                   onClick={() => setConfirmation(null)}
                 >
-                  Cancel
+                  {t('cancel')}
                 </Button>
               </div>
             </div>
@@ -322,15 +325,14 @@ export function ReadingPanel({
                 key={`${snapshot.id}-${item.source_id}-${item.url}`}
                 item={item}
                 busy={busy}
+                frozen={!running}
                 onSave={reviewed}
               />
             ))}
           </ol>
           {first.length < items.length && (
             <Button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-              {showAll
-                ? 'Show relevant items only'
-                : `Show all (${items.length - first.length} less relevant)`}
+              {showAll ? t('showRelevant') : t('showAll', { count: items.length - first.length })}
             </Button>
           )}
         </>

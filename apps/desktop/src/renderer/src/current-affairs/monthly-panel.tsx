@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { monthlyNotice, useMonthlyText, type MonthlyNotice } from '../i18n/screens/ca-monthly'
 import { MonthlyCompilation } from './monthly-compilation'
 
 type MonthlyReview = components['schemas']['MonthlyOut']
@@ -18,11 +19,12 @@ function currentMonth(): string {
 }
 
 export function MonthlyPanel(): React.JSX.Element {
+  const t = useMonthlyText()
   const [month, setMonth] = useState(currentMonth)
   const [review, setReview] = useState<MonthlyReview | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [copyStatus, setCopyStatus] = useState('')
+  const [error, setError] = useState<MonthlyNotice | null>(null)
+  const [copyStatus, setCopyStatus] = useState<MonthlyNotice | null>(null)
   const request = useRef(0)
 
   useEffect(
@@ -36,8 +38,8 @@ export function MonthlyPanel(): React.JSX.Element {
     const selected = ++request.current
     setBusy(true)
     setReview(null)
-    setCopyStatus('')
-    setError('')
+    setCopyStatus(null)
+    setError(null)
     try {
       const result = await api<MonthlyReview>(
         'GET',
@@ -45,7 +47,7 @@ export function MonthlyPanel(): React.JSX.Element {
       )
       if (request.current === selected) setReview(result)
     } catch {
-      if (request.current === selected) setError('Could not load this month from saved headlines.')
+      if (request.current === selected) setError(monthlyNotice('loadError'))
     } finally {
       if (request.current === selected) setBusy(false)
     }
@@ -56,20 +58,16 @@ export function MonthlyPanel(): React.JSX.Element {
     const selected = request.current
     try {
       await navigator.clipboard.writeText(review.markdown)
-      if (request.current === selected) setCopyStatus('Copied this page to your clipboard.')
+      if (request.current === selected) setCopyStatus(monthlyNotice('copyOk'))
     } catch {
-      if (request.current === selected)
-        setCopyStatus('Clipboard unavailable. Select the preview text to copy it manually.')
+      if (request.current === selected) setCopyStatus(monthlyNotice('copyError'))
     }
   }
 
   return (
-    <Card role="region" aria-label="Monthly headline review" className="min-w-0">
-      <h2 className="text-lg font-semibold">Monthly headline review</h2>
-      <p className="mt-1 text-sm text-muted">
-        Group saved headline metadata by your own tracker categories. This is not an article summary
-        or a verified monthly news record; no private notes or passage excerpts are included.
-      </p>
+    <Card role="region" aria-label={t('review')} className="min-w-0">
+      <h2 className="text-lg font-semibold">{t('review')}</h2>
+      <p className="mt-1 text-sm text-muted">{t('reviewHelp')}</p>
       <form
         className="mt-4 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -78,7 +76,7 @@ export function MonthlyPanel(): React.JSX.Element {
         }}
       >
         <label className="flex flex-col gap-1 text-sm">
-          Publication month (IST)
+          {t('month')}
           <input
             className="min-h-10 rounded-lg border border-line bg-app-bg px-3"
             type="month"
@@ -91,19 +89,19 @@ export function MonthlyPanel(): React.JSX.Element {
               setMonth(event.currentTarget.value)
               setReview(null)
               setBusy(false)
-              setError('')
-              setCopyStatus('')
+              setError(null)
+              setCopyStatus(null)
             }}
           />
         </label>
         <Button type="submit" disabled={!month || busy}>
-          {busy ? 'Loading month…' : 'Load monthly review'}
+          {t(busy ? 'loading' : 'load')}
         </Button>
       </form>
       <MonthlyCompilation key={month} month={month} />
       {error && (
         <p className="mt-3 text-sm text-danger" role="alert">
-          {error}
+          {t(error.key, error.vars)}
         </p>
       )}
       {review && (
@@ -112,14 +110,15 @@ export function MonthlyPanel(): React.JSX.Element {
             <div>
               <p className="font-medium">
                 {review.items.length
-                  ? `Saved entries ${review.position_start}–${review.position_end} of ${review.total}`
-                  : `No entries on this page; ${review.total} saved in this month.`}
+                  ? t('entries', {
+                      start: review.position_start,
+                      end: review.position_end,
+                      count: review.total
+                    })
+                  : t('pageEmpty', { count: review.total })}
               </p>
               <p className="text-xs text-muted">
-                {review.items.length < review.total
-                  ? 'Partial month view · '
-                  : 'All currently saved entries · '}
-                Page {review.page}. Reload after tracker, link or source changes.
+                {t(review.items.length < review.total ? 'partial' : 'all', { page: review.page })}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -128,17 +127,17 @@ export function MonthlyPanel(): React.JSX.Element {
                 disabled={review.page <= 1}
                 onClick={() => void loadPage(review.page - 1)}
               >
-                Previous page
+                {t('previous')}
               </Button>
               <Button
                 type="button"
                 disabled={!review.has_more}
                 onClick={() => void loadPage(review.page + 1)}
               >
-                Next page
+                {t('next')}
               </Button>
               <Button type="button" variant="ghost" onClick={() => void loadPage(review.page)}>
-                Reload this page
+                {t('reload')}
               </Button>
             </div>
           </div>
@@ -147,7 +146,7 @@ export function MonthlyPanel(): React.JSX.Element {
             return items.length ? (
               <section key={category ?? 'unclassified'} className="space-y-2">
                 <h3 className="text-sm font-semibold">
-                  {category ? `Owner category: ${category}` : 'Unclassified'}
+                  {category ? t('category', { category: t(category) }) : t('unclassified')}
                 </h3>
                 <ul className="space-y-2">
                   {items.map((item) => (
@@ -162,10 +161,7 @@ export function MonthlyPanel(): React.JSX.Element {
                       </p>
                       <p className="mt-1 break-all text-xs text-muted">{item.url}</p>
                       {!!item.syllabus_links.length && (
-                        <ul
-                          className="mt-2 flex flex-wrap gap-2"
-                          aria-label="Owner-confirmed syllabus links"
-                        >
+                        <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('links')}>
                           {item.syllabus_links.map((link) => (
                             <li
                               className="rounded-md border border-line px-2 py-1 text-xs"
@@ -184,7 +180,7 @@ export function MonthlyPanel(): React.JSX.Element {
           })}
           <div className="border-t border-line pt-3">
             <label className="block text-sm font-medium">
-              Markdown preview for this page
+              {t('previewPage')}
               <textarea
                 readOnly
                 rows={8}
@@ -194,15 +190,13 @@ export function MonthlyPanel(): React.JSX.Element {
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <Button type="button" variant="secondary" onClick={() => void copyPage()}>
-                Copy this page
+                {t('copyPage')}
               </Button>
-              <p className="text-xs text-muted">
-                Local clipboard only. Nothing is saved to a vault or published automatically.
-              </p>
+              <p className="text-xs text-muted">{t('localOnly')}</p>
             </div>
             {copyStatus && (
               <p className="mt-2 text-sm text-muted" role="status">
-                {copyStatus}
+                {t(copyStatus.key, copyStatus.vars)}
               </p>
             )}
           </div>

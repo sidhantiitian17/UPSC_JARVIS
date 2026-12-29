@@ -6,8 +6,9 @@ import { useGate } from '../gate/gate-host'
 import { useLocale } from '../i18n/locale-context'
 import { STUDY_LOG_MESSAGES, type StudyLogMessageKey } from '../i18n/screens/study-log'
 import { screenText } from '../i18n/screens/types'
+import { SessionFlashcardsPanel } from '../gate/session-flashcards-panel'
 import { qualityLabel, qualityReason } from './quality-text'
-import { problem, type LogEntry, type StudyLog, type StudyLogCsv } from './session-api'
+import { problemDetail, type LogEntry, type StudyLog, type StudyLogCsv } from './session-api'
 import { TopicPicker } from './topic-picker'
 
 const PAGE = 25
@@ -82,10 +83,11 @@ function Log(): React.JSX.Element {
   const [filter, setFilter] = useState(EVERYTHING)
   const [offset, setOffset] = useState(0)
   const [log, setLog] = useState<StudyLog | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ detail?: string } | null>(null)
   const [noteCount, setNoteCount] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
   const [retagging, setRetagging] = useState<number | null>(null)
+  const [flashcards, setFlashcards] = useState<number | null>(null)
   const latest = useRef(0)
 
   const pages = (s: LogEntry): string => {
@@ -108,7 +110,7 @@ function Log(): React.JSX.Element {
       setLog(found)
       setError(null)
     } catch (e) {
-      if (mine === latest.current) setError(problem(e))
+      if (mine === latest.current) setError({ detail: problemDetail(e) })
     }
   }, [filter, offset])
   useEffect(() => {
@@ -123,6 +125,7 @@ function Log(): React.JSX.Element {
     setOffset(0)
     setNoteCount(null)
     setRetagging(null)
+    setFlashcards(null)
   }
   const exportCsv = async (): Promise<void> => {
     setExporting(true)
@@ -133,7 +136,7 @@ function Log(): React.JSX.Element {
       setNoteCount(file.sessions)
       setError(null)
     } catch (e) {
-      setError(problem(e))
+      setError({ detail: problemDetail(e) })
     } finally {
       setExporting(false)
     }
@@ -176,12 +179,12 @@ function Log(): React.JSX.Element {
   const formula = log?.sessions[0]?.quality.formula
   return (
     <>
-      <div
-        role="group"
-        aria-label={ts('filterAria')}
-        className="flex flex-wrap items-end gap-3"
-      >
-        {select(ts('filterBook'), 'document_id', log?.books.map((b) => [String(b.id), b.title]) ?? [])}
+      <div role="group" aria-label={ts('filterAria')} className="flex flex-wrap items-end gap-3">
+        {select(
+          ts('filterBook'),
+          'document_id',
+          log?.books.map((b) => [String(b.id), b.title]) ?? []
+        )}
         {select(ts('filterTopic'), 'node_id', log?.topics.map((t) => [t.id, t.title]) ?? [])}
         {select(
           ts('filterResult'),
@@ -202,7 +205,7 @@ function Log(): React.JSX.Element {
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {error.detail ?? ts('problemFallback')}
           </p>
           <Button onClick={() => void load()}>{ts('tryAgain')}</Button>
         </div>
@@ -216,9 +219,7 @@ function Log(): React.JSX.Element {
       )}
       {!log && !error && <p role="status">{ts('loading')}</p>}
       {log && log.total === 0 && (
-        <p className="text-sm text-muted">
-          {filtered ? ts('emptyFiltered') : ts('emptyAll')}
-        </p>
+        <p className="text-sm text-muted">{filtered ? ts('emptyFiltered') : ts('emptyAll')}</p>
       )}
       {log && log.sessions.length > 0 && (
         <div className="overflow-x-auto">
@@ -267,14 +268,34 @@ function Log(): React.JSX.Element {
                       )}
                     </td>
                     <td className="p-2 tabular-nums">{Math.round(s.focused_seconds / 60)}</td>
-                    <td className="p-2">{result(s)}</td>
+                    <td className="p-2">
+                      {result(s)}
+                      {['passed', 'not_passed', 'practice_only'].includes(s.result) && (
+                        <button
+                          type="button"
+                          className="block min-h-6 text-accent underline"
+                          aria-expanded={flashcards === s.id}
+                          aria-label={`Flashcards of ${s.document_title}, ${when.format(new Date(s.started_at))}`}
+                          onClick={() => setFlashcards(flashcards === s.id ? null : s.id)}
+                        >
+                          Flashcards
+                        </button>
+                      )}
+                    </td>
                     <td className="min-w-48 p-2">
-                      {qualityLabel(s.quality)}
+                      {qualityLabel(s.quality, locale)}
                       {s.quality.status !== 'not_recorded' && (
-                        <p className="text-muted">{qualityReason(s.quality)}</p>
+                        <p className="text-muted">{qualityReason(s.quality, locale)}</p>
                       )}
                     </td>
                   </tr>
+                  {flashcards === s.id && (
+                    <tr>
+                      <td colSpan={7} className="p-2">
+                        <SessionFlashcardsPanel sessionId={s.id} />
+                      </td>
+                    </tr>
+                  )}
                   {retagging === s.id && (
                     <tr>
                       <td colSpan={7} className="p-2">
@@ -301,6 +322,7 @@ function Log(): React.JSX.Element {
             disabled={offset === 0}
             onClick={() => {
               setRetagging(null)
+              setFlashcards(null)
               setOffset(Math.max(0, offset - PAGE))
             }}
           >
@@ -319,6 +341,7 @@ function Log(): React.JSX.Element {
             disabled={offset + PAGE >= log.total}
             onClick={() => {
               setRetagging(null)
+              setFlashcards(null)
               setOffset(offset + PAGE)
             }}
           >
@@ -326,9 +349,7 @@ function Log(): React.JSX.Element {
           </Button>
         </div>
       )}
-      {formula && (
-        <p className="text-sm text-muted">{ts('formulaNote', { formula })}</p>
-      )}
+      {formula && <p className="text-sm text-muted">{ts('formulaNote', { formula })}</p>}
     </>
   )
 }

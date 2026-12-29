@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
 // The daily digest, quiz and reading window in the built app: invented headlines, no publisher, no model.
-const root = fileURLToPath(new URL('../', import.meta.url))
+// No trailing separator: on Windows "…\\desktop\\" would escape the closing quote in the spawned command line.
+const root = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/, '')
 const executablePath = createRequire(import.meta.url)('electron')
 const scratch = await mkdtemp(path.join(tmpdir(), 'jarvis-ca-daily-'))
 const titles = [

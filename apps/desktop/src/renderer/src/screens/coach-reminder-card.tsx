@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -6,10 +12,13 @@ import type { CoachReminderApi } from '@jarvis/shared'
 type Status = Awaited<ReturnType<CoachReminderApi['status']>>
 
 export function CoachReminderCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [status, setStatus] = useState<Status | null>(null)
   const [time, setTime] = useState('19:00')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<SettingsResidualKey | null>(null)
   const bridge = window.jarvis?.coachReminder
   useEffect(() => {
     if (!bridge) return
@@ -35,18 +44,18 @@ export function CoachReminderCard(): React.JSX.Element {
   async function change(start: boolean, persistent = false): Promise<void> {
     if (!bridge || busy) return
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     try {
       if (start) {
         const started = persistent ? await bridge.start(time, true) : await bridge.start(time)
-        setMessage(started ? 'Local reminder started.' : 'No reminder was started.')
+        setMessage(started ? 'reminderStarted' : 'reminderNotStarted')
       } else {
         await bridge.stop()
-        setMessage('Local reminder stopped.')
+        setMessage('reminderStopped')
       }
       setStatus(await bridge.status())
     } catch {
-      setMessage('Could not confirm reminder status. Reopen Settings to check.')
+      setMessage('reminderStatusUnknown')
       setStatus(null)
     } finally {
       setBusy(false)
@@ -55,24 +64,19 @@ export function CoachReminderCard(): React.JSX.Element {
 
   return (
     <Card className="space-y-3">
-      <h3 className="text-xl font-semibold">Daily study reminder</h3>
-      <p className="text-sm text-muted">
-        Optional Windows tray reminder, with separate startup consent in packaged Windows builds.
-        Closing the window keeps JARVIS running only after you start it. The reminder is generic,
-        local, and does not send model calls. Quit from the tray to stop JARVIS. No reminders while
-        the PC is off, and no missed-day catch-up.
-      </p>
+      <h3 className="text-xl font-semibold">{copy('reminderHeading')}</h3>
+      <p className="text-sm text-muted">{copy('reminderBody')}</p>
       <p className="text-sm">
         {status?.active
-          ? `Active · ${status.time} IST`
+          ? copy('reminderActive', { time: String(status.time) })
           : status?.available
-            ? 'Off'
-            : 'Unavailable on this desktop'}
+            ? copy('reminderOff')
+            : copy('reminderUnavailable')}
       </p>
       {status?.available && !status.active && (
         <>
           <label className="block text-sm">
-            Daily reminder time (IST)
+            {copy('reminderTime')}
             <input
               className="ml-2 rounded border border-line bg-surface-2 p-2"
               type="time"
@@ -82,36 +86,38 @@ export function CoachReminderCard(): React.JSX.Element {
             />
           </label>
           <Button disabled={busy || !time} onClick={() => void change(true)}>
-            Start local reminder
+            {copy('reminderStart')}
           </Button>
         </>
       )}
       {status?.available && status.login?.supported && !status.active && (
         <Button disabled={busy || !time} onClick={() => void change(true, true)}>
-          Start reminder and enable Windows startup
+          {copy('reminderStartStartup')}
         </Button>
       )}
       {status?.login?.enabled && (
-        <p className="text-sm">Windows startup enabled · {status.login.savedTime} IST</p>
+        <p className="text-sm">
+          {copy('reminderStartupEnabled', { time: status.login.savedTime ?? '' })}
+        </p>
       )}
       {status?.login?.cleanupNeeded && (
         <p role="alert" className="text-sm text-danger">
-          Windows startup state could not be confirmed. Disable it before retrying.
+          {copy('reminderStartupUnknown')}
         </p>
       )}
       {(status?.login?.savedTime || status?.login?.cleanupNeeded) && !status.active && (
         <Button disabled={busy} onClick={() => void change(false)}>
-          Disable Windows startup
+          {copy('reminderDisableStartup')}
         </Button>
       )}
       {status?.active && (
         <Button disabled={busy} onClick={() => void change(false)}>
-          {status.login?.savedTime ? 'Stop reminder and disable startup' : 'Stop local reminder'}
+          {status.login?.savedTime ? copy('reminderStopStartup') : copy('reminderStop')}
         </Button>
       )}
       {message && (
         <p role="status" className="text-sm text-muted">
-          {message}
+          {copy(message)}
         </p>
       )}
     </Card>

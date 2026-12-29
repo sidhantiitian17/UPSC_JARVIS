@@ -1,7 +1,12 @@
-"""Private reusable local paragraph citations; never fact/attribution validation."""
+"""Owner-curated local value bank (M7.10): metadata catalogue, tags, owner attestation.
+
+Nothing is seeded and nothing is labelled owner-attested unless the owner explicitly
+attests the exact saved passage; saving labels alone never attests a fact or attribution.
+"""
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -16,6 +21,18 @@ from jarvis.syllabus.active_ontology import authority_write
 MAX_BANK = 256
 MAX_VERSION = 2**63 - 2
 Category = Literal["judgment", "report", "committee", "quote", "stat"]
+Attestation = Literal["unattested", "owner-attested"]
+MAX_TAGS = 8
+_TAG = re.compile(r"^[a-z0-9][a-z0-9 -]{0,39}$")
+
+
+def normalize_tag(value: str) -> str:
+    tag = " ".join(value.strip().lower().split())
+    if not _TAG.match(tag):
+        raise ValueError("Tags use lowercase letters, digits, spaces and hyphens (max 40).")
+    return tag
+
+
 EntryId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 Version = Annotated[int, Field(strict=True, ge=1, le=MAX_VERSION)]
 
@@ -36,6 +53,12 @@ class Select(Closed):
 class Note(Closed):
     category: Category
     owner_note: str = Field(min_length=1, max_length=1000)
+    tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS)
+
+    @field_validator("tags")
+    @classmethod
+    def readable_tags(cls, value: list[str]) -> list[str]:
+        return sorted({normalize_tag(tag) for tag in value})
 
     @field_validator("owner_note")
     @classmethod
@@ -63,6 +86,14 @@ class Edit(Use, Note):
     pass
 
 
+class Attest(Closed):
+    # Distinct from save-confirmation: True means the owner personally checked the
+    # fact/attribution against the exact passage; False withdraws attestation.
+    version: Version
+    source_digest: Digest
+    attested: bool
+
+
 class Inventory(BaseModel):
     id: EntryId
     category: Category
@@ -70,6 +101,8 @@ class Inventory(BaseModel):
     document_title: str
     page: int
     version: Version
+    tags: list[str] = Field(default_factory=list)
+    attestation: Attestation = "unattested"
     status: Literal["needs-check"] = "needs-check"
 
 
@@ -80,6 +113,10 @@ class Reviewed(BaseModel):
     version: Version
     document_title: str
     passage: ComparedPassage
+    tags: list[str] = Field(default_factory=list)
+    attestation: Attestation = "unattested"
+    attested_at: str | None = None
+    # Exact local edition only; fact/attribution standing is `attestation` above.
     status: Literal["verified-local-edition"] = "verified-local-edition"
 
 
@@ -88,16 +125,75 @@ def _require_confirmation(value: bool) -> None:
         raise ValueError("Explicit owner confirmation required.")
 
 
-def inventory(conn: sqlite3.Connection) -> list[Inventory]:
+def _tags(conn: sqlite3.Connection, entry_id: str) -> list[str]:
+    return [
+        row[0]
+        for row in conn.execute(
+            "select tag from mains_value_addition_tag where entry_id=? order by tag", (entry_id,)
+        )
+    ]
+
+
+def _attestation(row: dict) -> Attestation:
+    if row.get("attested_at") and row.get("attested_source_digest") == row.get("source_digest"):
+        return "owner-attested"
+    return "unattested"
+
+
+def inventory(
+    conn: sqlite3.Connection,
+    q: str = "",
+    category: Category | None = None,
+    tag: str = "",
+    attestation: Attestation | None = None,
+) -> list[Inventory]:
+    """Metadata-only catalogue search: category, document title and tags.
+
+    The private owner note and passage text are never searched or returned here.
+    """
+    clauses: list[str] = []
+    params: list[object] = []
+    if category is not None:
+        clauses.append("v.category=?")
+        params.append(category)
+    if tag:
+        clauses.append("exists (select 1 from mains_value_addition_tag t where t.entry_id=v.id and t.tag=?)")
+        params.append(normalize_tag(tag))
+    if attestation is not None:
+        attested = "v.attested_at is not null and v.attested_source_digest=v.source_digest"
+        clauses.append(f"({attested})" if attestation == "owner-attested" else f"not ({attested})")
+    if q.strip():
+        needle = "%" + q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        clauses.append(
+            "(lower(v.category) like ? escape '\\' or lower(d.title) like ? escape '\\' "
+            "or exists (select 1 from mains_value_addition_tag t where t.entry_id=v.id "
+            "and t.tag like ? escape '\\'))"
+        )
+        params += [needle, needle, needle]
+    where = (" where " + " and ".join(clauses)) if clauses else ""
     rows = conn.execute(
-        "select v.id,v.category,v.version,d.id as document_id,d.title as document_title,c.page "
-        "from mains_value_addition v join chunk c on c.id=v.chunk_id join document d on d.id=c.document_id "
-        "order by v.updated_at desc,v.id limit ?",
-        (MAX_BANK + 1,),
+        "select v.id,v.category,v.version,v.source_digest,v.attested_at,v.attested_source_digest,"
+        "d.id as document_id,d.title as document_title,c.page "
+        "from mains_value_addition v join chunk c on c.id=v.chunk_id join document d on d.id=c.document_id"
+        + where
+        + " order by v.updated_at desc,v.id limit ?",
+        (*params, MAX_BANK + 1),
     ).fetchall()
     if len(rows) > MAX_BANK:
         raise Conflict("Value bank exceeds the supported local inventory.")
-    return [Inventory(**dict(row)) for row in rows]
+    return [
+        Inventory(
+            id=row["id"],
+            category=row["category"],
+            document_id=row["document_id"],
+            document_title=row["document_title"],
+            page=row["page"],
+            version=row["version"],
+            tags=_tags(conn, row["id"]),
+            attestation=_attestation(dict(row)),
+        )
+        for row in rows
+    ]
 
 
 def preview(conn: sqlite3.Connection, body: Select) -> ComparedPassage:
@@ -125,6 +221,7 @@ def _exact(conn: sqlite3.Connection, row: dict) -> ComparedPassage:
 def _reviewed(conn: sqlite3.Connection, row: dict) -> Reviewed:
     passage = _exact(conn, row)
     private_note = Note.model_validate({"category": row["category"], "owner_note": row["owner_note"]})
+    attestation = _attestation(row)
     return Reviewed(
         id=row["id"],
         category=private_note.category,
@@ -132,6 +229,9 @@ def _reviewed(conn: sqlite3.Connection, row: dict) -> Reviewed:
         version=row["version"],
         document_title=row["document_title"],
         passage=passage,
+        tags=_tags(conn, row["id"]),
+        attestation=attestation,
+        attested_at=row.get("attested_at") if attestation == "owner-attested" else None,
     )
 
 
@@ -160,6 +260,10 @@ def create(conn: sqlite3.Connection, body: Create) -> Reviewed:
             "values (?,?,?,?,?,?,?)",
             (identifier, body.chunk_id, body.source_digest, body.category, body.owner_note, now, now),
         )
+        conn.executemany(
+            "insert into mains_value_addition_tag(entry_id,tag) values (?,?)",
+            [(identifier, tag) for tag in body.tags],
+        )
         row = _row(conn, identifier)
         return Reviewed(
             id=identifier,
@@ -168,6 +272,7 @@ def create(conn: sqlite3.Connection, body: Create) -> Reviewed:
             version=1,
             document_title=row["document_title"],
             passage=source,
+            tags=body.tags,
         )
 
 
@@ -188,7 +293,8 @@ def checked_use(conn: sqlite3.Connection, entry_id: str, body: Use) -> Reviewed:
 def edit(conn: sqlite3.Connection, entry_id: str, body: Edit) -> Reviewed:
     with authority_write(conn):
         row = _row(conn, entry_id)
-        _check(row, body)
+        if row["version"] != body.version or row["source_digest"] != body.source_digest:
+            raise Conflict("Value bank entry changed; review again.")
         source = _exact(conn, row)
         if row["version"] >= MAX_VERSION:
             raise Conflict("Revision limit reached; remove and recreate this entry.")
@@ -199,8 +305,13 @@ def edit(conn: sqlite3.Connection, entry_id: str, body: Edit) -> Reviewed:
             raise Conflict("This paragraph already has an entry in that category.")
         conn.execute(
             "update mains_value_addition set category=?,owner_note=?,version=version+1,"
-            "updated_at=? where id=?",
+            "attested_at=null,attested_source_digest=null,updated_at=? where id=?",
             (body.category, body.owner_note, datetime.now(UTC).isoformat(), entry_id),
+        )
+        conn.execute("delete from mains_value_addition_tag where entry_id=?", (entry_id,))
+        conn.executemany(
+            "insert into mains_value_addition_tag(entry_id,tag) values (?,?)",
+            [(entry_id, tag) for tag in body.tags],
         )
         return Reviewed(
             id=entry_id,
@@ -209,6 +320,43 @@ def edit(conn: sqlite3.Connection, entry_id: str, body: Edit) -> Reviewed:
             version=row["version"] + 1,
             document_title=row["document_title"],
             passage=source,
+            tags=body.tags,
+        )
+
+
+def attest(conn: sqlite3.Connection, entry_id: str, body: Attest) -> Reviewed:
+    """Record or withdraw owner attestation for the exact current passage.
+
+    Attesting rechecks the exact local edition first; a stale source, wrong
+    version or wrong digest is refused and leaves attestation unchanged.
+    """
+    with authority_write(conn):
+        row = _row(conn, entry_id)
+        if row["version"] != body.version or row["source_digest"] != body.source_digest:
+            raise Conflict("Value bank entry changed; review again.")
+        source = _exact(conn, row)
+        if body.attested and _attestation(row) == "owner-attested":
+            return _reviewed(conn, row)
+        if not body.attested and _attestation(row) == "unattested":
+            return _reviewed(conn, row)
+        if row["version"] >= MAX_VERSION:
+            raise Conflict("Revision limit reached; remove and recreate this entry.")
+        now = datetime.now(UTC).isoformat()
+        conn.execute(
+            "update mains_value_addition set attested_at=?,attested_source_digest=?,"
+            "version=version+1,updated_at=? where id=?",
+            (now if body.attested else None, row["source_digest"] if body.attested else None, now, entry_id),
+        )
+        return Reviewed(
+            id=entry_id,
+            category=row["category"],
+            owner_note=row["owner_note"],
+            version=row["version"] + 1,
+            document_title=row["document_title"],
+            passage=source,
+            tags=_tags(conn, entry_id),
+            attestation="owner-attested" if body.attested else "unattested",
+            attested_at=now if body.attested else None,
         )
 
 

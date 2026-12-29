@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTodayText } from '../i18n/screens/today'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -17,6 +18,7 @@ export function StartRitual(): React.JSX.Element | null {
 }
 
 function RitualCountdown(): React.JSX.Element {
+  const tx = useTodayText()
   const navigate = useNavigate()
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const deadline = phase.kind === 'running' ? phase.deadline : null
@@ -33,12 +35,9 @@ function RitualCountdown(): React.JSX.Element {
   }, [deadline])
 
   return (
-    <Card className="space-y-3" role="region" aria-label="Two-minute start ritual">
-      <h2 className="text-xl font-semibold">Two-minute start ritual</h2>
-      <p className="text-sm text-muted">
-        Too tired to start? Open the material you want to study, pick one small task, and take a
-        breath. This optional warm-up creates no study session, verified minutes, XP or recall gate.
-      </p>
+    <Card className="space-y-3" role="region" aria-label={tx('warmupAria')}>
+      <h2 className="text-xl font-semibold">{tx('warmupHeading')}</h2>
+      <p className="text-sm text-muted">{tx('warmupDescription')}</p>
       {phase.kind === 'idle' && (
         <Button
           onClick={() =>
@@ -53,35 +52,32 @@ function RitualCountdown(): React.JSX.Element {
             )
           }
         >
-          Start 2-minute warm-up
+          {tx('warmupStart')}
         </Button>
       )}
       {phase.kind === 'running' && (
         <>
           <p
             role="timer"
-            aria-label="Warm-up time remaining"
+            aria-label={tx('warmupRemaining')}
             aria-live="off"
             className="text-3xl font-semibold tabular-nums"
           >
             {formatClock(phase.remaining)}
           </p>
-          <p className="text-sm text-muted">
-            Choose one page or topic to begin with. Nothing has to be finished during this warm-up.
-          </p>
+          <p className="text-sm text-muted">{tx('warmupHint')}</p>
         </>
       )}
       {phase.kind === 'finished' && (
         <p role="status" className="text-sm">
-          Warm-up finished. This time is not counted as study. Start a regular configured session
-          whenever you’re ready.
+          {tx('warmupFinished')}
         </p>
       )}
       {phase.kind !== 'idle' && (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => navigate('/study')}>Open Study</Button>
+          <Button onClick={() => navigate('/study')}>{tx('openStudy')}</Button>
           <Button variant="ghost" onClick={() => setPhase({ kind: 'idle' })}>
-            Cancel warm-up
+            {tx('warmupCancel')}
           </Button>
         </div>
       )}

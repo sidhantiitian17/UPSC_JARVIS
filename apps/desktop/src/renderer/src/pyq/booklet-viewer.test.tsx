@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import BookletViewer from './booklet-viewer'
 
 const pdf = vi.hoisted(() => ({
@@ -39,7 +40,8 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
   const user = userEvent.setup()
   const { getPage, draw, destroy } = fixture()
   const bytes = Uint8Array.from([1, 2, 3]).buffer
-  const view = render(<BookletViewer bytes={bytes} />)
+  const painted = vi.fn()
+  const view = render(<BookletViewer bytes={bytes} onPageRendered={painted} />)
   const first = (await screen.findByRole('img', {
     name: 'Original booklet page 1'
   })) as HTMLCanvasElement
@@ -71,6 +73,7 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
   expect(first.width).toBe(0)
   expect(screen.getAllByRole('img')).toHaveLength(1)
   expect(getPage.mock.calls).toEqual([[1], [2]])
+  expect(painted.mock.calls).toEqual([[1], [2]])
   expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
   view.unmount()
   expect(second.width).toBe(0)
@@ -87,9 +90,11 @@ it('refuses over-cap page counts without requesting any pages', async () => {
 
 it('refuses invalid geometry without requesting a render', async () => {
   const { draw } = fixture(1, Infinity)
-  render(<BookletViewer bytes={new ArrayBuffer(1)} />)
+  const painted = vi.fn()
+  render(<BookletViewer bytes={new ArrayBuffer(1)} onPageRendered={painted} />)
   expect(await screen.findByText(/could not render/i)).toBeVisible()
   expect(draw).not.toHaveBeenCalled()
+  expect(painted).not.toHaveBeenCalled()
   expect(screen.queryByRole('img')).toBeNull()
 })
 
@@ -114,7 +119,8 @@ it('cancels a pending render and never publishes its stale canvas', async () => 
 it('caps aggregate PDF.js scratch canvases and reclaims their budget', async () => {
   const context = vi
     .spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue({} as CanvasRenderingContext2D)
+    // getContext has several overloads and their order differs between machines, so name none.
+    .mockReturnValue({} as never)
   fixture(1)
   try {
     render(<BookletViewer bytes={new ArrayBuffer(1)} />)
@@ -192,4 +198,29 @@ it('unverified private PDF uses accurate labels, without claiming historical ori
     screen.queryByRole('region', { name: 'Checked original PDF preview' })
   ).not.toBeInTheDocument()
   expect(screen.queryByRole('img', { name: 'Original booklet page 1' })).not.toBeInTheDocument()
+})
+
+it('updates current canvas label, controls and page status EN-HI-EN without reloading or redrawing on locale change', async () => {
+  const { getPage, draw, destroy } = fixture()
+  const bytes = Uint8Array.from([1, 2, 3]).buffer
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BookletViewer bytes={bytes} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  const first = await screen.findByRole('img', { name: 'Original booklet page 1' })
+  rerender(view('hi'))
+  expect(screen.getByRole('img', { name: 'मूल प्रश्नपत्र पृष्ठ 1' })).toBe(first)
+  expect(screen.getByText('पृष्ठ 1 / 2')).toBeVisible()
+  expect(draw).toHaveBeenCalledTimes(1)
+  expect(pdf.getDocument).toHaveBeenCalledTimes(1)
+  expect(destroy).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'अगला पृष्ठ' }))
+  const second = await screen.findByRole('img', { name: 'मूल प्रश्नपत्र पृष्ठ 2' })
+  rerender(view('en'))
+  expect(screen.getByRole('img', { name: 'Original booklet page 2' })).toBe(second)
+  expect(getPage.mock.calls).toEqual([[1], [2]])
+  expect(draw).toHaveBeenCalledTimes(2)
+  expect(pdf.getDocument).toHaveBeenCalledTimes(1)
 })

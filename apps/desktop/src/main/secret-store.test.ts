@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'fs'
+import { mkdtempSync, readdirSync, readFileSync, existsSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
@@ -60,10 +60,37 @@ describe('secret store (Electron safeStorage; never plaintext)', () => {
     expect(() => s.set('gemini_key', 'x'.repeat(4097))).toThrow(/invalid secret value/)
   })
 
+  it('a corrupt non-object items value does not silently swallow a saved secret', () => {
+    const dir = newDir()
+    writeFileSync(join(dir, 'secrets.json'), JSON.stringify({ version: 1, items: [] }))
+    createSecretStore({ dir, safeStorage: fakeSafeStorage() }).set('gemini_key', 'v')
+    expect(createSecretStore({ dir, safeStorage: fakeSafeStorage() }).getAll()).toEqual({
+      gemini_key: 'v'
+    })
+  })
+
   it('treats a corrupt file as empty instead of crashing', () => {
     const dir = newDir()
     createSecretStore({ dir, safeStorage: fakeSafeStorage() }).set('gemini_key', 'v')
     writeFileSync(join(dir, 'secrets.json'), '{not json')
     expect(createSecretStore({ dir, safeStorage: fakeSafeStorage() }).names()).toEqual([])
+  })
+})
+
+describe('unreadable secret store', () => {
+  it.each([
+    '{"version":1,"items":{"fixture":"partial',
+    JSON.stringify({ version: 1, items: ['partial'] }),
+    JSON.stringify({ version: 1, items: { fixture: null } }),
+    JSON.stringify({ version: 2, items: { fixture: 'opaque' } })
+  ])('rejects mutation without overwriting or copying the file, case %#', (raw) => {
+    const dir = newDir()
+    const file = join(dir, 'secrets.json')
+    writeFileSync(file, raw)
+    const store = createSecretStore({ dir, safeStorage: fakeSafeStorage() })
+    expect(() => store.delete('fixture')).toThrow(/^secret-store-unreadable$/)
+    expect(() => store.set('other', 'synthetic')).toThrow(/^secret-store-unreadable$/)
+    expect(readdirSync(dir)).toEqual(['secrets.json'])
+    expect(readFileSync(file, 'utf-8')).toBe(raw)
   })
 })

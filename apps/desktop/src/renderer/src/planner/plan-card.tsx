@@ -12,6 +12,8 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { TodayIntention } from '../today/intention-handoff'
 import { useLocale } from '../i18n/locale-context'
+import { PLANNER_MESSAGES, type PlannerMessageKey } from '../i18n/screens/planner'
+import { screenText } from '../i18n/screens/types'
 import { CatchUpGate } from './catch-up-gate'
 import { StudyWindows } from './study-windows'
 
@@ -37,13 +39,51 @@ async function readStatus(): Promise<PlannerStatus> {
   }
 }
 
-const LABEL: Record<string, string> = {
-  review: 'Review',
-  study: 'Study',
-  revision: 'Revision',
-  test: 'Practice test',
-  break: 'Break',
-  catch_up: 'Catch-up gate'
+const LABEL_KEYS: Record<string, PlannerMessageKey> = {
+  review: 'kindReview',
+  study: 'kindStudy',
+  revision: 'kindRevision',
+  test: 'kindTest',
+  break: 'kindBreak',
+  catch_up: 'kindCatchUp'
+}
+
+/** The blocks of a plan, in order. The reasons belong to the preview, where the owner still decides. */
+function PlanBlocks({
+  blocks,
+  reasons = false
+}: {
+  blocks: DayPlan['blocks']
+  reasons?: boolean
+}): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
+  return (
+    <ol aria-label={msg('todaysPlanAria')} className="flex flex-col gap-1">
+      {blocks.map((b, i) => (
+        <li
+          key={i}
+          className="flex items-baseline justify-between gap-4 border-b border-line py-1 text-sm last:border-0"
+        >
+          <span>
+            {b.starts && b.ends && (
+              <span className="mr-2 tabular-nums">
+                {msg('timeSpan', { starts: b.starts, ends: b.ends })}
+              </span>
+            )}
+            <span className="font-semibold">
+              {LABEL_KEYS[b.kind] ? msg(LABEL_KEYS[b.kind]) : b.kind}
+            </span>
+            {b.subject && <span>: {b.subject}</span>}
+            {b.topic && <span>, {b.topic}</span>}
+            {reasons && <span className="ml-2 text-muted">{b.reason}</span>}
+          </span>
+          <span className="shrink-0">{msg('minutesShort', { minutes: b.minutes })}</span>
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 export function PlanCard({
@@ -54,6 +94,8 @@ export function PlanCard({
   onRead?: () => void
 } = {}): React.JSX.Element {
   const { locale, t } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
   const [hours, setHours] = useState('4')
   const [weak, setWeak] = useState('')
   const [plan, setPlan] = useState<DayPlan | null>(null)
@@ -77,7 +119,7 @@ export function PlanCard({
   const valid = (): number | null => {
     const n = Number(hours)
     if (!Number.isFinite(n) || n < 1 || n > 16) {
-      setError('Free hours must be between 1 and 16.')
+      setError(msg('errFreeHours'))
       return null
     }
     setError(null)
@@ -95,7 +137,7 @@ export function PlanCard({
       setPlan(await makePlan(n, weak))
       setCommitted(false)
     } catch {
-      setError('Could not build a plan. Is the local service running?')
+      setError(msg('errBuildPlan'))
     } finally {
       lock.current = false
       setBusy(false)
@@ -123,8 +165,8 @@ export function PlanCard({
       setCommitted(false)
       setError(
         err instanceof ApiError && err.status === 409
-          ? 'The preview changed. Make a new plan before committing.'
-          : 'Could not save the plan. Make a new preview and review before retrying.'
+          ? msg('errPreviewChanged')
+          : msg('errSavePlan')
       )
     } finally {
       lock.current = false
@@ -151,7 +193,7 @@ export function PlanCard({
       })
       setStatus((previous) => previous && { ...previous, last_60 })
     } catch {
-      setError('Could not change today’s plan mode. Reload this screen and try again.')
+      setError(msg('errPlanMode'))
     } finally {
       lock.current = false
       setBusy(false)
@@ -159,6 +201,7 @@ export function PlanCard({
   }
 
   const last60 = status?.last_60
+  const committedPlan = status?.committed_today
   const prepareIntention = (): ((minutes: number) => boolean) => {
     const before = edit.current
     return (minutes) => {
@@ -172,66 +215,10 @@ export function PlanCard({
     }
   }
 
-  return (
-    <Card className="flex flex-col gap-3">
-      <h2 lang={locale} className="text-xl font-semibold">
-        {t('planDay')}
-      </h2>
-
-      {status?.yesterday && (
-        <p className="text-sm text-muted">
-          Yesterday: {status.yesterday.verified_minutes} of {status.yesterday.committed_minutes} min
-          verified.
-        </p>
-      )}
-      {status?.committed_today && (
-        <p className="text-sm">
-          You committed to {status.committed_today.study_minutes} min of study today.
-        </p>
-      )}
-
-      {status?.committed_today?.source === 'topic_calendar' && (
-        <p className="text-sm text-muted">
-          From your topic calendar:{' '}
-          {status.committed_today.blocks
-            .filter((b) => b.topic)
-            .map((b) => `${b.topic} (${b.minutes} min)`)
-            .join(', ')}
-          .
-        </p>
-      )}
-      {status?.catch_up && (
-        <CatchUpGate
-          gate={status.catch_up}
-          onReview={onReview}
-          onRead={onRead}
-          onChange={(gate) => {
-            setStatus(
-              (previous) =>
-                previous && {
-                  ...previous,
-                  catch_up: gate,
-                  catch_up_due: previous.catch_up_due && gate.status !== 'done'
-                }
-            )
-            if (gate.status === 'done') stale()
-          }}
-        />
-      )}
-      {last60?.in_last_60 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3 text-sm">
-          <p>
-            {last60.days_left} days to your exam.{' '}
-            {last60.active
-              ? 'Today’s plan has revision and tests only.'
-              : 'You chose a normal plan for today.'}
-          </p>
-          <Button disabled={busy} onClick={() => void setNormalPlan(last60.active)}>
-            {last60.active ? 'Use a normal plan today' : 'Back to revision and tests'}
-          </Button>
-        </div>
-      )}
-
+  // With today's plan in place the form steps back; until then it is what the card is for.
+  const planned = committedPlan?.source === 'daily' && !plan
+  const maker = (
+    <>
       <TodayIntention disabled={busy} prepareApply={prepareIntention} />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -257,7 +244,7 @@ export function PlanCard({
         </label>
         {!!status?.subjects?.length && (
           <label className="flex min-w-0 flex-col gap-1 text-sm">
-            Weak subject (optional)
+            {msg('weakSubject')}
             <select
               value={weak}
               disabled={busy}
@@ -267,7 +254,7 @@ export function PlanCard({
               }}
               className="min-h-10 w-64 max-w-full rounded-lg border border-line bg-app-bg px-3"
             >
-              <option value="">Use my recall results</option>
+              <option value="">{msg('useRecallResults')}</option>
               {status.subjects.map((subject) => (
                 <option key={subject.id} value={subject.id}>
                   {subject.title}
@@ -282,6 +269,80 @@ export function PlanCard({
       </div>
 
       <StudyWindows disabled={busy} onSaved={stale} />
+    </>
+  )
+
+  return (
+    <Card className="today-plan flex flex-col gap-3" lang={locale}>
+      <h2 lang={locale} className="text-xl font-semibold">
+        {t('planDay')}
+      </h2>
+
+      {status?.yesterday && (
+        <p className="text-sm text-muted">
+          {msg('yesterdaySummary', {
+            verified: status.yesterday.verified_minutes,
+            committed: status.yesterday.committed_minutes
+          })}
+        </p>
+      )}
+      {status?.committed_today && (
+        <p className="text-sm">
+          {msg('committedToday', { minutes: status.committed_today.study_minutes })}
+        </p>
+      )}
+
+      {planned && <PlanBlocks blocks={committedPlan.blocks} />}
+      {status?.committed_today?.source === 'topic_calendar' && (
+        <p className="text-sm text-muted">
+          {msg('fromTopicCalendar', {
+            items: status.committed_today.blocks
+              .filter((b) => b.topic)
+              .map((b) => `${b.topic} (${msg('minutesShort', { minutes: b.minutes })})`)
+              .join(', ')
+          })}
+        </p>
+      )}
+      {status?.catch_up && (
+        <CatchUpGate
+          gate={status.catch_up}
+          onReview={onReview}
+          onRead={onRead}
+          onChange={(gate) => {
+            setStatus(
+              (previous) =>
+                previous && {
+                  ...previous,
+                  catch_up: gate,
+                  catch_up_due: previous.catch_up_due && gate.status !== 'done'
+                }
+            )
+            if (gate.status === 'done') stale()
+          }}
+        />
+      )}
+      {last60?.in_last_60 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3 text-sm">
+          <p>
+            {last60.days_left == null
+              ? msg('last60DaysUnknown')
+              : msg('last60DaysLeft', { days: last60.days_left })}{' '}
+            {last60.active ? msg('last60Active') : msg('last60Normal')}
+          </p>
+          <Button disabled={busy} onClick={() => void setNormalPlan(last60.active)}>
+            {last60.active ? msg('useNormalPlan') : msg('backToRevisionTests')}
+          </Button>
+        </div>
+      )}
+
+      {planned ? (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted">{msg('changePlan')}</summary>
+          <div className="mt-3 flex flex-col gap-3">{maker}</div>
+        </details>
+      ) : (
+        maker
+      )}
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
@@ -296,29 +357,9 @@ export function PlanCard({
               {n}
             </p>
           ))}
-          <ol aria-label="Today's plan" className="flex flex-col gap-1">
-            {plan.blocks.map((b, i) => (
-              <li
-                key={i}
-                className="flex items-baseline justify-between gap-4 border-b border-line py-1 text-sm last:border-0"
-              >
-                <span>
-                  {b.starts && b.ends && (
-                    <span className="mr-2 tabular-nums">
-                      {b.starts} to {b.ends}
-                    </span>
-                  )}
-                  <span className="font-semibold">{LABEL[b.kind] ?? b.kind}</span>
-                  {b.subject && <span>: {b.subject}</span>}
-                  {b.topic && <span>, {b.topic}</span>}
-                  <span className="ml-2 text-muted">{b.reason}</span>
-                </span>
-                <span className="shrink-0">{b.minutes} min</span>
-              </li>
-            ))}
-          </ol>
+          <PlanBlocks blocks={plan.blocks} reasons />
           <p className="text-xs text-muted">
-            {plan.planned_minutes} of {plan.free_minutes} min planned
+            {msg('plannedOfFree', { planned: plan.planned_minutes, free: plan.free_minutes })}
           </p>
           {committed ? (
             <p role="status" lang={locale}>

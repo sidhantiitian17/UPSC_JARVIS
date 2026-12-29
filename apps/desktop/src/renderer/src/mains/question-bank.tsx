@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_MESSAGES, type MainsMessageKey } from '../i18n/screens/mains'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -9,7 +12,6 @@ import { CaSavedSources } from './ca-saved-sources'
 import { QuestionGenerator } from './question-generator'
 import {
   onBankChange,
-  ORIGIN_NAMES,
   PAPER_NAMES,
   PAPERS,
   printedWords,
@@ -31,6 +33,11 @@ type Filters = {
   marks: '' | '10' | '15'
   origin: BankOrigin | ''
 }
+const ORIGIN_KEYS: Record<BankOrigin, MainsMessageKey> = {
+  owner: 'bankOriginOwner',
+  'official-pdf': 'bankOriginOfficial',
+  generated: 'bankOriginGenerated'
+}
 const ALL: Filters = { topic: '', paper: '', year: '', marks: '', origin: '' }
 
 function questionPath(filters: Filters, beforeId?: number): string {
@@ -51,6 +58,9 @@ function QuestionEditor({
   onSave: (entry: Entry) => void
   onCancel: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_MESSAGES, locale, key, vars)
   const [prompt, setPrompt] = useState(question?.prompt ?? '')
   const [topic, setTopic] = useState(question?.topic ?? '')
   const [marks, setMarks] = useState<10 | 15>(question?.marks ?? 10)
@@ -87,7 +97,7 @@ function QuestionEditor({
       }}
     >
       <label className="block text-sm font-medium">
-        Bank question
+        {m('bankQuestion')}
         <textarea
           className={fieldClass}
           rows={3}
@@ -99,7 +109,7 @@ function QuestionEditor({
       </label>
       <div className="grid gap-3 min-[610px]:grid-cols-2">
         <label className="block text-sm font-medium">
-          Study topic
+          {m('bankTopic')}
           <input
             className={fieldClass}
             maxLength={80}
@@ -109,27 +119,27 @@ function QuestionEditor({
           />
         </label>
         <label className="block text-sm font-medium">
-          Question format
+          {m('bankFormat')}
           <select
             className={fieldClass}
             value={marks}
             onChange={(event) => setMarks(event.target.value === '15' ? 15 : 10)}
           >
-            <option value="10">10 marks · 7 minutes</option>
-            <option value="15">15 marks · 11 minutes</option>
+            <option value="10">{m('bankTen')}</option>
+            <option value="15">{m('bankFifteen')}</option>
           </select>
         </label>
       </div>
       <div className="grid gap-3 min-[610px]:grid-cols-3">
         <label className="block text-sm font-medium">
-          Paper (optional)
+          {m('bankPaper')}
           <select
             className={fieldClass}
             value={paper}
             disabled={origin === 'official-pdf'}
             onChange={(event) => setPaper(event.target.value as BankPaper | '')}
           >
-            <option value="">Not set</option>
+            <option value="">{m('bankUnset')}</option>
             {PAPERS.map((id) => (
               <option key={id} value={id}>
                 {PAPER_NAMES[id]}
@@ -138,7 +148,7 @@ function QuestionEditor({
           </select>
         </label>
         <label className="block text-sm font-medium">
-          Year (optional)
+          {m('bankYear')}
           <input
             className={fieldClass}
             type="number"
@@ -150,7 +160,7 @@ function QuestionEditor({
           />
         </label>
         <label className="block text-sm font-medium">
-          Printed word limit (optional)
+          {m('bankWordLimit')}
           <input
             className={fieldClass}
             type="number"
@@ -164,11 +174,11 @@ function QuestionEditor({
       </div>
       {origin !== 'owner' && (
         <p className="text-sm text-muted">
-          {ORIGIN_NAMES[origin]}: this stays on the question whatever you change.
+          {m('bankOriginNote', { origin: m(ORIGIN_KEYS[origin]) })}
         </p>
       )}
       <label className="block text-sm font-medium" hidden={origin !== 'owner'}>
-        Where did this question come from?
+        {m('bankProvenance')}
         <select
           className={fieldClass}
           value={provenance}
@@ -179,8 +189,8 @@ function QuestionEditor({
             setPermission(false)
           }}
         >
-          <option value="manual-authored">I wrote it</option>
-          <option value="manual-supplied">I supplied it from another source</option>
+          <option value="manual-authored">{m('bankAuthored')}</option>
+          <option value="manual-supplied">{m('bankSupplied')}</option>
         </select>
       </label>
       {supplied && (
@@ -190,11 +200,11 @@ function QuestionEditor({
             checked={permission}
             onChange={(event) => setPermission(event.target.checked)}
           />
-          I have permission to use this question privately.
+          {m('bankPermission')}
         </label>
       )}
       <label className="block text-sm font-medium">
-        Attribution note (optional)
+        {m('bankAttributionNote')}
         <input
           className={fieldClass}
           maxLength={300}
@@ -204,10 +214,10 @@ function QuestionEditor({
       </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!allowed}>
-          Save question
+          {m('bankSave')}
         </Button>
         <Button type="button" variant="ghost" disabled={disabled} onClick={onCancel}>
-          Cancel
+          {m('bankCancel')}
         </Button>
       </div>
     </form>
@@ -221,6 +231,9 @@ export function QuestionBank({
   practiceDisabled: boolean
   onPractice: (question: Question) => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_MESSAGES, locale, key, vars)
   const [editor, setEditor] = useState<{ question: Question | null } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Question | null>(null)
   const [items, setItems] = useState<Question[]>([])
@@ -230,7 +243,7 @@ export function QuestionBank({
   const [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<MainsMessageKey | ''>('')
 
   useEffect(() => {
     let current = true
@@ -243,7 +256,7 @@ export function QuestionBank({
         }
       })
       .catch(() => {
-        if (current) setError('The question bank could not load.')
+        if (current) setError('bankLoadError')
       })
       .finally(() => {
         if (current) setLoading(false)
@@ -260,17 +273,13 @@ export function QuestionBank({
     setReload((value) => value + 1)
   }
 
-  const action = async (work: () => Promise<void>, fallback: string): Promise<void> => {
+  const action = async (work: () => Promise<void>, fallback: MainsMessageKey): Promise<void> => {
     setBusy(true)
     setError('')
     try {
       await work()
     } catch (failure) {
-      setError(
-        failure instanceof ApiError && failure.status === 409
-          ? 'That question changed. Filter again before editing or removing it.'
-          : fallback
-      )
+      setError(failure instanceof ApiError && failure.status === 409 ? 'bankChanged' : fallback)
     } finally {
       setBusy(false)
     }
@@ -296,7 +305,7 @@ export function QuestionBank({
       }
       setEditor(null)
       refresh()
-    }, 'The question could not be saved. Your text is still here.')
+    }, 'bankSaveError')
   }
 
   const remove = (): void => {
@@ -306,7 +315,7 @@ export function QuestionBank({
       await api<null>('DELETE', `${QUESTIONS}/${id}?confirm=yes&revision=${revision}`)
       setConfirmDelete(null)
       refresh()
-    }, 'The question could not be removed.')
+    }, 'bankRemoveError')
   }
 
   const more = (): void => {
@@ -315,16 +324,13 @@ export function QuestionBank({
       const page = await api<QuestionPage>('GET', questionPath(filter, next))
       setItems((previous) => [...previous, ...page.items])
       setNext(page.next_before_id)
-    }, 'Older questions could not load.')
+    }, 'bankOlderError')
   }
 
   return (
     <Card>
-      <h2 className="text-xl font-semibold">Private question bank</h2>
-      <p className="mt-1 text-sm text-muted">
-        Your own questions, official ones you confirmed from a downloaded paper, and generated ones.
-        Each entry says which it is.
-      </p>
+      <h2 className="text-xl font-semibold">{m('bankHeading')}</h2>
+      <p className="mt-1 text-sm text-muted">{m('bankIntro')}</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -336,17 +342,17 @@ export function QuestionBank({
           }}
         >
           <label className="block text-sm font-medium">
-            Filter by study topic
+            {m('bankFilterTopic')}
             <input
               className={fieldClass}
               value={draft.topic}
               onChange={(event) => setDraft({ ...draft, topic: event.target.value })}
-              placeholder="All topics"
+              placeholder={m('bankAllTopics')}
               maxLength={80}
             />
           </label>
           <label className="block text-sm font-medium">
-            Filter by paper
+            {m('bankFilterPaper')}
             <select
               className={fieldClass}
               value={draft.paper}
@@ -354,7 +360,7 @@ export function QuestionBank({
                 setDraft({ ...draft, paper: event.target.value as Filters['paper'] })
               }
             >
-              <option value="">All papers</option>
+              <option value="">{m('bankAllPapers')}</option>
               {PAPERS.map((id) => (
                 <option key={id} value={id}>
                   {PAPER_NAMES[id]}
@@ -363,19 +369,19 @@ export function QuestionBank({
             </select>
           </label>
           <label className="block text-sm font-medium">
-            Filter by year
+            {m('bankFilterYear')}
             <input
               className={fieldClass}
               type="number"
               min={1979}
               max={2100}
-              placeholder="All years"
+              placeholder={m('bankAllYears')}
               value={draft.year}
               onChange={(event) => setDraft({ ...draft, year: event.target.value })}
             />
           </label>
           <label className="block text-sm font-medium">
-            Filter by marks
+            {m('bankFilterMarks')}
             <select
               className={fieldClass}
               value={draft.marks}
@@ -383,13 +389,13 @@ export function QuestionBank({
                 setDraft({ ...draft, marks: event.target.value as Filters['marks'] })
               }
             >
-              <option value="">10 and 15</option>
-              <option value="10">10 marks only</option>
-              <option value="15">15 marks only</option>
+              <option value="">{m('bankBoth')}</option>
+              <option value="10">{m('bankOnlyTen')}</option>
+              <option value="15">{m('bankOnlyFifteen')}</option>
             </select>
           </label>
           <label className="block text-sm font-medium">
-            Filter by origin
+            {m('bankFilterOrigin')}
             <select
               className={fieldClass}
               value={draft.origin}
@@ -397,16 +403,16 @@ export function QuestionBank({
                 setDraft({ ...draft, origin: event.target.value as Filters['origin'] })
               }
             >
-              <option value="">Any origin</option>
-              {Object.entries(ORIGIN_NAMES).map(([id, name]) => (
+              <option value="">{m('bankAnyOrigin')}</option>
+              {Object.entries(ORIGIN_KEYS).map(([id, key]) => (
                 <option key={id} value={id}>
-                  {name}
+                  {m(key)}
                 </option>
               ))}
             </select>
           </label>
           <Button type="submit" variant="secondary" disabled={busy}>
-            Filter questions
+            {m('bankFilter')}
           </Button>
         </form>
         <Button
@@ -417,7 +423,7 @@ export function QuestionBank({
             setEditor({ question: null })
           }}
         >
-          Add a question
+          {m('bankAdd')}
         </Button>
       </div>
       <QuestionGenerator
@@ -445,14 +451,12 @@ export function QuestionBank({
       )}
       {error && (
         <p role="alert" className="mt-3 text-sm">
-          {error}
+          {m(error)}
         </p>
       )}
-      {loading && <p className="mt-3 text-sm text-muted">Loading saved questions…</p>}
+      {loading && <p className="mt-3 text-sm text-muted">{m('bankLoading')}</p>}
       {!loading && items.length === 0 && !error && (
-        <p className="mt-3 text-sm text-muted">
-          No questions match. Add one or change the filters.
-        </p>
+        <p className="mt-3 text-sm text-muted">{m('bankEmpty')}</p>
       )}
       {!loading && items.length > 0 && (
         <ul className="mt-3 space-y-2">
@@ -463,13 +467,13 @@ export function QuestionBank({
                   question.paper && PAPER_NAMES[question.paper],
                   question.year,
                   question.topic_title ?? question.topic,
-                  `${question.marks} marks`,
-                  `${question.word_limit ?? printedWords(question.marks)} words`,
+                  m('bankMarks', { marks: question.marks }),
+                  m('bankWords', { count: question.word_limit ?? printedWords(question.marks) }),
                   question.origin && question.origin !== 'owner'
-                    ? ORIGIN_NAMES[question.origin]
+                    ? m(ORIGIN_KEYS[question.origin])
                     : question.provenance === 'manual-authored'
-                      ? 'User-authored'
-                      : 'Manually supplied'
+                      ? m('bankUserAuthored')
+                      : m('bankManualSupplied')
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -477,7 +481,7 @@ export function QuestionBank({
               <p className="my-2 whitespace-pre-wrap break-words text-sm">{question.prompt}</p>
               {question.attribution && (
                 <p className="mb-2 whitespace-pre-wrap text-xs text-muted [overflow-wrap:anywhere]">
-                  Attribution: {question.attribution}
+                  {m('bankAttribution', { text: question.attribution })}
                 </p>
               )}
               {question.source_url && (
@@ -488,18 +492,16 @@ export function QuestionBank({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Official PDF address
+                    {m('bankOfficialURL')}
                   </a>{' '}
-                  · your file: SHA-256 {question.source_sha256}
+                  {m('bankFileSHA', { digest: question.source_sha256 ?? '' })}
                 </p>
               )}
               {confirmDelete?.id === question.id ? (
                 <div>
-                  <p className="mb-2 text-sm">
-                    Remove from the bank? Saved attempts keep their own copy.
-                  </p>
+                  <p className="mb-2 text-sm">{m('bankRemoveWarning')}</p>
                   <Button type="button" variant="danger" disabled={busy} onClick={remove}>
-                    Confirm removal from bank
+                    {m('bankConfirmRemove')}
                   </Button>
                   <Button
                     type="button"
@@ -507,7 +509,7 @@ export function QuestionBank({
                     disabled={busy}
                     onClick={() => setConfirmDelete(null)}
                   >
-                    Keep question
+                    {m('bankKeep')}
                   </Button>
                 </div>
               ) : (
@@ -518,7 +520,7 @@ export function QuestionBank({
                     disabled={practiceDisabled || busy}
                     onClick={() => onPractice(question)}
                   >
-                    Start timed practice
+                    {m('bankPractise')}
                   </Button>
                   <Button
                     type="button"
@@ -529,7 +531,7 @@ export function QuestionBank({
                       setEditor({ question })
                     }}
                   >
-                    Edit question
+                    {m('bankEdit')}
                   </Button>
                   <Button
                     type="button"
@@ -537,7 +539,7 @@ export function QuestionBank({
                     disabled={busy || !!editor}
                     onClick={() => setConfirmDelete(question)}
                   >
-                    Remove question
+                    {m('bankRemove')}
                   </Button>
                 </div>
               )}
@@ -563,7 +565,7 @@ export function QuestionBank({
       )}
       {!loading && next !== null && (
         <Button type="button" variant="secondary" disabled={busy} className="mt-3" onClick={more}>
-          Older questions
+          {m('bankOlder')}
         </Button>
       )}
     </Card>

@@ -142,7 +142,9 @@ def test_drafts_only_add_nodes_and_are_never_reviewed(roots):
     for node_id, n in official.items():
         assert (shipped[node_id].title, shipped[node_id].kind) == (n["title"], n["kind"])
     added = [n for i, n in shipped.items() if i not in official]
-    assert added and all(n.source == "draft" and not n.reviewed and n.target_pages is None for n in added)
+    assert added and all(not n.reviewed and n.target_pages is None for n in added)
+    # Only the headings of Prelims, CSAT and Essay are UPSC's own words (tests/test_syllabus_official.py).
+    assert all(n.source == "draft" for n in added if n.kind != "subject")
     assert not any(n.reviewed for n in shipped.values())
 
 
@@ -179,3 +181,23 @@ def test_ids_that_existed_before_the_drafts_are_still_there():
 def test_bad_drafts_are_refused_by_name(drafts, named):
     with pytest.raises(ValueError, match=named):
         add_drafts(build_ontology(MD.read_text(encoding="utf-8")), {"version": 1, "drafts": drafts})
+
+
+def test_a_truncated_document_is_rejected_not_written_as_empty_papers():
+    with pytest.raises(ValueError, match="expected GS and Sociology"):
+        build_ontology("GS-I — x\nArt & Culture\n1. One\n")
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        None,
+        {"version": 1, "drafts": {"gs1.culture": ["microtheme"]}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": ["a"]}}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": {"Bad Id!": "T"}}}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": {1: "T"}}}},
+    ],
+)
+def test_malformed_drafts_raise_value_error_not_attribute_error(doc):
+    with pytest.raises(ValueError, match="draft-microthemes"):
+        add_drafts(build_ontology(MD.read_text(encoding="utf-8")), doc)

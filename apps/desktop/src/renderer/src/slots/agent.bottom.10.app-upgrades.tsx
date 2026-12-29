@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ApiMethod, components } from '@jarvis/shared'
 import { useAgent } from '../agent/agent-context'
+import { ownPlans } from '../agent/engines'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -10,7 +11,11 @@ import { useModHost } from '../mods/mod-host-context'
 type Schemas = components['schemas']
 type View = Schemas['UpgradesView']
 type Job = Schemas['JobView']
-type Config = Required<Schemas['Config']>
+type Config = Required<Omit<Schemas['Config'], 'native_model'>> & {
+  native_model?: Schemas['Config']['native_model']
+  allow_local_mods?: boolean
+  allow_router_mods?: boolean
+}
 type Act = (method: ApiMethod, path: string, body?: unknown) => Promise<boolean>
 
 const POLL_MS = 1500
@@ -23,7 +28,7 @@ const ENGINES: [Config['engine'], string][] = [
 ]
 const STATE_WORDS: Record<Job['state'], string> = {
   draft: 'Not started',
-  running: 'OpenCode is working',
+  running: 'Being built',
   ready: 'Ready in Mods',
   review: 'Read the diff',
   checking: 'Checks are running',
@@ -72,11 +77,23 @@ function Diff({ job }: { job: Job }): React.JSX.Element {
   )
 }
 
-function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): React.JSX.Element {
+function Request({
+  job,
+  busy,
+  act,
+  builder,
+  sourceBlocked
+}: {
+  job: Job
+  busy: boolean
+  act: Act
+  builder: string
+  sourceBlocked: boolean
+}): React.JSX.Element {
   const navigate = useNavigate()
   const { refresh } = useModHost()
   const [open, setOpen] = useState<string | null>(null)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<Job['plan'] | null>(null)
   const shown = open !== null && open === job.diff_digest
   const working = job.state === 'running' || job.state === 'checking'
   const path = `/upgrades/${job.id}`
@@ -99,9 +116,14 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
             : job.mod_id
               ? `Change to the mod ${job.mod_id}`
               : 'New mod'}
-          {job.steps > 0 && ` · ${job.steps} file steps`}
           {job.refused > 0 && ` · ${job.refused} attempts outside its folder or tools refused`}
         </p>
+        {job.steps > 0 && (
+          <div className="flex flex-col gap-1">
+            <progress aria-label="Steps used" className="h-2 w-full" />
+            <p className="text-xs text-muted">{`Step ${job.steps} (limit ${job.max_steps})`}</p>
+          </div>
+        )}
         {job.message && (
           <p role={working ? 'status' : undefined} className="text-sm wrap-anywhere">
             {job.message}
@@ -129,7 +151,7 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
           </ul>
         )}
         {shown && <Diff job={job} />}
-        {shown && ['review', 'checks_failed'].includes(job.state) && (
+        {shown && !sourceBlocked && ['review', 'checks_failed'].includes(job.state) && (
           <p className="text-sm text-muted">
             Run checks runs this changed code on your PC with your own rights, not in a sandbox.
             Read the diff first.
@@ -137,23 +159,23 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
         )}
         {asking && (
           <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface-2 p-3">
-            <p className="text-sm wrap-anywhere">{job.plan.text}</p>
+            <p className="text-sm wrap-anywhere">{asking.text}</p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
                 disabled={busy}
                 onClick={() => {
-                  setAsking(false)
-                  tap('start', job.plan.digest)
+                  setAsking(null)
+                  tap('start', asking.digest)
                 }}
               >
-                Yes, start OpenCode
+                Yes, start {builder}
               </Button>
-              <Button onClick={() => setAsking(false)}>Not now</Button>
+              <Button onClick={() => setAsking(null)}>Not now</Button>
             </div>
           </div>
         )}
-        {job.startable && job.plan.problem && (
+        {job.plan.problem && (
           <p className="text-sm text-muted">Cannot start yet: {job.plan.problem}</p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -172,12 +194,15 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
               {shown ? 'Hide diff' : 'Show diff'}
             </Button>
           )}
-          {shown && job.diff_digest && ['review', 'checks_failed'].includes(job.state) && (
-            <Button disabled={busy} onClick={() => tap('checks', job.diff_digest as string)}>
-              Run checks
-            </Button>
-          )}
-          {shown && job.diff_digest && job.state === 'checked' && (
+          {shown &&
+            !sourceBlocked &&
+            job.diff_digest &&
+            ['review', 'checks_failed'].includes(job.state) && (
+              <Button disabled={busy} onClick={() => tap('checks', job.diff_digest as string)}>
+                Run checks
+              </Button>
+            )}
+          {shown && !sourceBlocked && job.diff_digest && job.state === 'checked' && (
             <Button
               variant="primary"
               disabled={busy}
@@ -186,7 +211,7 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
               Apply to the app
             </Button>
           )}
-          {job.state === 'applied' && job.diff_digest && (
+          {!sourceBlocked && job.state === 'applied' && job.diff_digest && (
             <Button
               variant="danger"
               disabled={busy}
@@ -198,7 +223,7 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
           {job.startable && !asking && (
             <Button
               disabled={busy || job.plan.problem !== null}
-              onClick={() => setAsking(true)}
+              onClick={() => setAsking(job.plan)}
               variant={job.state === 'draft' ? 'primary' : 'secondary'}
             >
               {job.state === 'draft' ? 'Start…' : 'Build again…'}
@@ -268,43 +293,115 @@ export default function AppUpgrades(): React.JSX.Element | null {
   if (!view) return error ? <p role="alert">{error}</p> : null
   const config = view.config as Config
   const locked = busy || running
-  const choice = target === 'source' && !config.developer_mode ? 'new' : target
+  const withPlan = view.builder !== 'OpenCode'
+  const native = view.native_models.find((model) => model.id === config.native_model)
+  const choice =
+    target === 'source' && (native || !config.developer_mode || view.source_problem !== null)
+      ? 'new'
+      : target
 
   return (
     <Card className="flex max-w-3xl flex-col gap-4">
       <h2 className="text-xl font-semibold">App upgrades</h2>
       <p className="text-sm text-muted">
-        Ask for a feature here or in the chat. OpenCode, a separate tool on your PC, builds it.
+        Ask for a feature here or in the chat.{' '}
+        {withPlan
+          ? `Your ${view.builder} plan writes it as a mod.`
+          : 'OpenCode, a separate tool on your PC, builds it.'}{' '}
         Nothing starts and nothing changes in the app without your tap.
       </p>
-      <p className="text-sm wrap-anywhere">
-        {view.installed ? `OpenCode found: ${view.program}` : view.install_hint}{' '}
-        {!view.installed && (
-          <Button className="mt-2" onClick={() => void load()}>
-            Check again
-          </Button>
-        )}
-      </p>
+      {!withPlan && (
+        <p className="text-sm wrap-anywhere">
+          {view.installed ? `OpenCode found: ${view.program}` : view.install_hint}{' '}
+          {!view.installed && (
+            <Button className="mt-2" onClick={() => void load()}>
+              Check again
+            </Button>
+          )}
+        </p>
+      )}
       <label className="text-sm">
-        AI for OpenCode
+        AI that builds it
         <select
           className={field}
-          value={config.engine}
+          value={native?.id ?? config.engine}
           disabled={locked}
-          onChange={(e) =>
-            void act('PUT', '/upgrades/config', { ...config, engine: e.target.value })
-          }
+          onChange={(e) => {
+            const free = view.native_models.find((model) => model.id === e.target.value)
+            void act('PUT', '/upgrades/config', {
+              ...config,
+              native_model: free?.id ?? null,
+              engine: free ? config.engine : e.target.value
+            })
+          }}
         >
-          {ENGINES.map(([id, label]) => (
+          {[...ENGINES, ...ownPlans(agent)].map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>
           ))}
+          <optgroup label="OpenCode’s own free models">
+            {view.native_models.map(({ id, title }) => (
+              <option key={id} value={id}>
+                {title} (free, no key)
+              </option>
+            ))}
+          </optgroup>
         </select>
       </label>
       <p className="text-sm text-muted">
-        {view.destination ? `Requests go to ${view.destination}.` : view.engine_problem}
+        {view.engine_problem ?? (view.destination ? `Selected model: ${view.destination}.` : null)}
       </p>
+      {native && (
+        <p className="text-sm">
+          Your bot or you write the request, and OpenCode’s model writes the mod. It needs OpenCode
+          2 and no account. The request goes to OpenCode and the AI company that runs the model, so
+          keep private details out of it. When OpenCode’s free limit is used up, it stops; no paid
+          model takes over.
+        </p>
+      )}
+      {!withPlan && !native && (
+        <>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={config.allow_local_mods === true}
+              disabled={locked || (config.engine !== 'local' && config.allow_local_mods !== true)}
+              onChange={(e) =>
+                void act('PUT', '/upgrades/config', {
+                  ...config,
+                  allow_local_mods: e.target.checked
+                })
+              }
+            />
+            <span>
+              Allow local mod generation using my installed OpenCode and exact local model. This is
+              not an operating-system sandbox. Each request still needs a separate confirmation.
+              Generated mods remain unexecuted until you install and Allow them.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={config.allow_router_mods === true}
+              disabled={locked || (config.engine !== 'router' && config.allow_router_mods !== true)}
+              onChange={(e) =>
+                void act('PUT', '/upgrades/config', {
+                  ...config,
+                  allow_router_mods: e.target.checked
+                })
+              }
+            />
+            <span>
+              Allow my explicitly configured router for mod generation. Requests may be sent onward
+              to other AI providers. Each run needs its own confirmation; the installed CLI is not
+              an operating-system sandbox. Only the selected router key is provided to the run.
+            </span>
+          </label>
+        </>
+      )}
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -350,7 +447,9 @@ export default function AppUpgrades(): React.JSX.Element | null {
                 A change to {mod.manifest?.name ?? mod.id}
               </option>
             ))}
-            {config.developer_mode && <option value="source">A change to the app’s source</option>}
+            {!native && config.developer_mode && view.source_problem === null && (
+              <option value="source">A change to the app’s source</option>
+            )}
           </select>
         </label>
         <Button type="submit" className="self-start" disabled={busy || text.trim().length < 5}>
@@ -365,14 +464,21 @@ export default function AppUpgrades(): React.JSX.Element | null {
       {view.jobs.length > 0 && (
         <ul className="flex flex-col gap-3" aria-label="App change requests">
           {view.jobs.map((job) => (
-            <Request key={job.id} job={job} busy={locked} act={act} />
+            <Request
+              key={job.id}
+              job={job}
+              busy={locked}
+              act={act}
+              builder={view.builder}
+              sourceBlocked={view.source_problem !== null}
+            />
           ))}
         </ul>
       )}
       <p className="text-xs text-muted">
-        OpenCode runs as a normal program under your account. The app gives it an empty folder, one
-        AI key and no shell or web tools, but there is no operating-system sandbox around it and its
-        own network use is not filtered.
+        {withPlan
+          ? 'The company’s program runs as a normal program under your account, with its own tools off. It only returns text; this app writes and checks the files of the mod.'
+          : 'OpenCode runs as a normal program under your account. The app supplies a temporary mod room, file-only tool policy and, only for your own router, its key. There is no operating-system sandbox around it and its own network use is not filtered.'}
       </p>
     </Card>
   )

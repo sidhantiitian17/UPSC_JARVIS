@@ -14,6 +14,13 @@ Feature: Read one study page inside Focus Browser
     Then no Shorts page remains open
     And YouTube Shorts links, home feeds and related videos are hidden but lectures remain visible
 
+  Scenario: Refuse a Short that hides behind a watch address
+    Given Shorts are off and no free break is running
+    When I open a YouTube video by /watch, or the page moves to one, and check its relevance
+    Then its length is read from the page, which is loaded once in full if it describes another video
+    And a video of three minutes or less, marked as a Short or of unknown length stays locked
+    And nothing about it is sent to the AI, and the app says why
+
   Scenario: Block ads without weakening isolation
     When a page requests an ad from DoubleClick
     Then Ghostery blocks it even if list refresh fails
@@ -24,6 +31,7 @@ Feature: Read one study page inside Focus Browser
     Then I can open Shorts but not local addresses
     And the page closes after five minutes
     And I cannot spend another break for 25 minutes even if I quit and reopen the app
+    And a study page I open just after the break ends stays open
 
   Scenario: Find and control a study video or song
     When I search YouTube or YouTube Music and open a result by video ID
@@ -43,9 +51,28 @@ Feature: Read one study page inside Focus Browser
     Then the same switch above the player is on and search can return Shorts
     And turning it off there hides Shorts in Settings and search again
     And opening a Short still requires lecture approval
+    And Shorts stay off if the saved setting cannot be read
 
   Scenario: Stop at the end of a lecture
     When a YouTube lecture ends
     Then autoplay cannot advance to the next video
+    And if the page still moves to another video, the player goes back to the chosen one, locked
+    And Next works for music only, which may go on to the next song
     And the home feed, sidebar and end suggestions remain hidden
     But Music may advance to another song
+
+  Scenario: Turning Shorts off reaches a study page that is already open
+    Given I approved a Short in the Study web page while Shorts were on
+    When I turn Shorts off
+    Then the page closes
+    And an approved long lecture stays open
+    And a free break is left alone
+
+  Scenario: Read or watch in full screen
+    Given a study page, a lecture or a song is open
+    When I choose Full screen
+    Then the page fills the screen below one line with its name, my study timer and the way back
+    And the page is not reloaded
+    And Escape brings the app back, also when I last clicked inside the page
+    And closing the page, the end of a break and going to another screen leave full screen
+    And a recall gate still covers the page, and a lecture still needs its approval first

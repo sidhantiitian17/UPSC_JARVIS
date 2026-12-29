@@ -9,6 +9,7 @@ import {
   Tray,
   Menu,
   Notification,
+  screen,
   session,
   protocol,
   type WebContents,
@@ -16,7 +17,7 @@ import {
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
-import { isAbsolute, join, relative } from 'path'
+import { join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -42,6 +43,7 @@ import {
   createBackupDialogLock,
   createRestoreClient,
   createRestoreFlow,
+  isInsideFolder,
   restoreConfirmation,
   RESTORE_OPEN,
   RESTORE_SAVE
@@ -62,7 +64,7 @@ import {
   writeNewRevisionFile
 } from './phone-revision-export'
 import { readPickedMainsOcrFiles } from './mains-ocr-pdf'
-import { createFocusGuard } from './focus/focus-guard'
+import { createFocusGuard, type DoomscrollConfig } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
 import { createOpenPetsTransport } from './pet/openpets-transport'
@@ -78,7 +80,7 @@ import { isTrustedSender } from './trusted-sender'
 import { startMainExtensions } from './extensions'
 import { createPermissionGrants } from './permission-grants'
 import { exactOwner, existingPermissionAllowed, sameAppDocument } from './microphone-permission'
-import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
+import { isAllowedExternalUrl, secureWebPreferences, windowSize } from './window-options'
 import {
   createModHandler,
   guardModFrames,
@@ -96,6 +98,8 @@ let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
+// For extensions only: it may call what the page may not. `api:request` must never use it.
+let mainProxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
 let fullCopy: FullCopyClient | null = null
 // Set once the app is ready and owns the single instance lock.
@@ -170,26 +174,50 @@ const agyBrain = createAgyBrain({
 })
 
 async function pushSecretsToSidecar(): Promise<void> {
-  if (!proxy || !secretStore) return
+  if (!mainProxy || !secretStore) return
   for (const [name, value] of Object.entries(secretStore.getAll())) {
     try {
-      await proxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
+      await mainProxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
     } catch {
       /* a stale or rejected secret must not stop the app */
     }
   }
 }
 
-/** Focus Guard is opt-in: it only turns on if the saved setting says so. */
+/** Focus Guard and the doomscroll detector are separate opt-ins: each only turns
+ * on if its saved setting says so. The sidecar reports the planned window and the
+ * owner's app rules; the renderer never supplies them. */
 async function syncFocusGuardSetting(): Promise<void> {
   if (!proxy || !focusGuardRef) return
   try {
     const res = await proxy({ method: 'GET', path: '/settings' })
     const body = res.body as { focus_guard_enabled?: boolean } | null
     focusGuardRef.setEnabled(res.status === 200 && body?.focus_guard_enabled === true)
+    const doom = await proxy({ method: 'GET', path: '/focus/doomscroll' })
+    const config = doom.body as {
+      enabled?: boolean
+      app_rules?: DoomscrollConfig['appRules']
+      planned_window?: DoomscrollConfig['plannedWindow']
+    } | null
+    focusGuardRef.setDoomscroll(
+      doom.status === 200 && config
+        ? {
+            enabled: config.enabled === true,
+            appRules: Array.isArray(config.app_rules) ? config.app_rules : [],
+            plannedWindow: config.planned_window ?? null
+          }
+        : { enabled: false, appRules: [], plannedWindow: null }
+    )
   } catch {
     /* keep it off */
   }
+}
+
+let focusSyncTimer: ReturnType<typeof setInterval> | null = null
+/** The planned window changes with the day's plan, so re-sync it about once a minute. */
+function startFocusSync(): void {
+  if (focusSyncTimer) return
+  focusSyncTimer = setInterval(() => void syncFocusGuardSetting(), 60_000)
 }
 
 async function launchSidecar(backupToken: string, dataDir: string): Promise<RunningSidecar> {
@@ -234,7 +262,9 @@ function bootSidecar(): void {
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
       sidecar = running
-      proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
+      const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
+      proxy = createApiProxy(proxyOptions)
+      mainProxy = createApiProxy({ ...proxyOptions, mainProcess: true })
       const backupOptions = {
         baseUrl: running.baseUrl,
         token: running.token,
@@ -252,6 +282,7 @@ function bootSidecar(): void {
       }
       await pushSecretsToSidecar()
       await syncFocusGuardSetting()
+      startFocusSync()
       sidecarState = { ready: true }
       for (const window of BrowserWindow.getAllWindows())
         if (!window.webContents.isLoading()) void studySwitch?.applyLectures(window.webContents)
@@ -259,6 +290,7 @@ function bootSidecar(): void {
     onDown: (error) => {
       sidecar = null
       proxy = null
+      mainProxy = null
       backupWriter = null
       restoreClient = null
       fullCopy = null
@@ -282,11 +314,11 @@ function assertTrusted(frameUrl: string | undefined): void {
 function createWindow(): void {
   focusGuardRef?.start()
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 1100,
-    minHeight: 700,
+    ...windowSize(screen.getPrimaryDisplay().workAreaSize),
     show: false,
+    // The app draws its own window buttons (renderer look/window-buttons.tsx).
+    titleBarStyle: 'hidden',
+    backgroundColor: '#1d1e21',
     title: 'UPSC JARVIS',
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -722,6 +754,8 @@ app.whenReady().then(() => {
         : await dialog.showSaveDialog(RESTORE_SAVE)
       return res.canceled ? null : (res.filePath ?? null)
     },
+    // The app's own folder also holds the databases that are not in use.
+    validateOutput: (output) => !isInsideFolder(app.getPath('userData'), output),
     confirm: async (win, archive, output, preview) => {
       const options = restoreConfirmation(archive, output, preview)
       const res = win
@@ -730,9 +764,7 @@ app.whenReady().then(() => {
       return res.response === 1
     },
     restore: async (archive, output, preview) => {
-      // The app's own folder also holds the databases that are not in use.
-      const inApp = relative(app.getPath('userData'), output)
-      if (!inApp.startsWith('..') && !isAbsolute(inApp)) return 'invalid'
+      if (isInsideFolder(app.getPath('userData'), output)) return 'invalid'
       if (!restoreClient || !fullCopy) return 'unavailable'
       const result = await ('manifest_sha256' in preview
         ? fullCopy.restore(archive, output, preview)
@@ -754,8 +786,8 @@ app.whenReady().then(() => {
     assertTrusted(event.senderFrame?.url)
     if (!secretStore) throw new Error('secret store not ready')
     secretStore.set(name, value)
-    if (proxy) {
-      const res = await proxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
+    if (mainProxy) {
+      const res = await mainProxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
       if (res.status >= 400) {
         secretStore.delete(name)
         throw new Error(`sidecar rejected the secret (HTTP ${res.status})`)
@@ -765,7 +797,7 @@ app.whenReady().then(() => {
   ipcMain.handle('secrets:delete', async (event, name: string) => {
     assertTrusted(event.senderFrame?.url)
     secretStore?.delete(name)
-    if (proxy) await proxy({ method: 'DELETE', path: `/secrets/${name}` })
+    if (mainProxy) await mainProxy({ method: 'DELETE', path: `/secrets/${name}` })
   })
   ipcMain.handle('secrets:names', (event) => {
     assertTrusted(event.senderFrame?.url)
@@ -885,6 +917,10 @@ app.whenReady().then(() => {
     assertTrusted(event.senderFrame?.url)
     focus.setSessionActive(on === true)
   })
+  ipcMain.handle('focus:sync', async (event) => {
+    assertTrusted(event.senderFrame?.url)
+    await syncFocusGuardSetting()
+  })
   ipcMain.handle('system:idleSeconds', (event) => {
     assertTrusted(event.senderFrame?.url)
     return powerMonitor.getSystemIdleTime()
@@ -953,8 +989,8 @@ app.whenReady().then(() => {
       isOwn: (window) => !window.isDestroyed() && ownWindow(window.webContents) === window,
       grants: permissionGrants,
       api: async (request) =>
-        proxy && sidecarState.ready
-          ? proxy(request)
+        mainProxy && sidecarState.ready
+          ? mainProxy(request)
           : { status: 503, body: { error: 'sidecar-not-ready' } },
       onError: (path, error) => console.error(`Extension ${path} was not started:`, error)
     }

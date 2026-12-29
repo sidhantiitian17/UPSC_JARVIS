@@ -1,200 +1,212 @@
 import { useEffect, useRef, useState } from 'react'
+import { Maximize2, Minimize2, PanelLeft, SquarePen } from 'lucide-react'
 import { Button } from '../components/ui/button'
-import { Card } from '../components/ui/card'
-import { SCREEN_META } from '../screens'
+import { useLocale } from '../i18n/locale-context'
+import type { AgentChatKey } from '../i18n/screens/agent-chat'
+import { useFrame } from '../timer/distraction-free'
 import { useAgent } from './agent-context'
-import { AgentSettings } from './agent-settings'
-import { AgentSteps } from './agent-steps'
-import { ConfirmCards } from './confirm-cards'
-import { STATUS_WORDS } from './status-words'
+import { ChatList } from './chat-list'
+import { useChatText } from './chat-text'
+import { ChatView } from './chat-view'
+import { useChatList } from './use-chat-list'
 
-const ORIGIN = { owner: 'You', agent: 'Agent, for you', proactive: 'Agent, by itself' } as const
+const ORIGIN = { owner: 'byOwner', agent: 'byAgent', proactive: 'byItself' } as const
+const PAGES = ['chat', 'upgrades', 'log'] as const
+type Page = (typeof PAGES)[number]
+const PAGE_WORDS: Record<Page, AgentChatKey> = { chat: 'chat', upgrades: 'upgrades', log: 'log' }
+
 const time = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
-function Chat(): React.JSX.Element {
-  const { state, lines, busy, send, clearChat } = useAgent()
-  const [draft, setDraft] = useState('')
-  const end = useRef<HTMLDivElement>(null)
-  const meta = SCREEN_META.agent
-  const stopped = state?.running === false
-
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [lines, busy])
-
-  const submit = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault()
-    const message = draft.trim()
-    if (!message) return
-    setDraft('')
-    if (!(await send(message))) setDraft((now) => now || message)
-  }
-
-  return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Chat</h2>
-        {lines.length > 0 && (
-          <Button variant="ghost" disabled={busy} onClick={() => void clearChat()}>
-            Clear chat
-          </Button>
-        )}
-      </div>
-      <div
-        role="log"
-        aria-label="Chat with the agent"
-        tabIndex={0}
-        className="flex max-h-[28rem] flex-col gap-3 overflow-auto"
-      >
-        {lines.length === 0 && (
-          <div>
-            <p className="font-semibold">{meta.emptyTitle}</p>
-            <p className="text-sm text-muted">{meta.emptyBody}</p>
-          </div>
-        )}
-        {lines.map((line) =>
-          line.from === 'owner' ? (
-            <p key={line.id} className="self-end rounded-lg bg-surface-2 p-3 whitespace-pre-wrap">
-              <span className="sr-only">You: </span>
-              {line.text}
-            </p>
-          ) : (
-            <div key={line.id} className="flex flex-col gap-2">
-              {line.turn.notice && <p className="text-sm text-muted">{line.turn.notice}</p>}
-              <p className="whitespace-pre-wrap">
-                <span className="sr-only">Agent: </span>
-                {line.turn.reply}
-              </p>
-              <AgentSteps steps={line.turn.steps ?? []} />
-              <p className="text-xs text-muted">
-                {line.turn.source === 'ai' ? 'Answered with AI' : 'Answered without AI'}
-              </p>
-            </div>
-          )
-        )}
-        {busy && (
-          <p role="status" className="text-sm text-muted">
-            Working…
-          </p>
-        )}
-        <div ref={end} />
-      </div>
-      <ConfirmCards />
-      <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
-          Message to the agent
-          <input
-            value={draft}
-            maxLength={2000}
-            autoComplete="off"
-            disabled={stopped}
-            onChange={(event) => setDraft(event.target.value)}
-            className="min-h-10 rounded-lg border border-line bg-app-bg px-3"
-          />
-        </label>
-        <Button type="submit" variant="primary" disabled={busy || stopped || !draft.trim()}>
-          {meta.primaryAction}
-        </Button>
-      </form>
-    </Card>
-  )
-}
-
 function ActivityLog(): React.JSX.Element {
   const { state, busy, undo } = useAgent()
+  const say = useChatText()
   const log = state?.log ?? []
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Activity log</h2>
-      <p className="text-sm text-muted">
-        Every step on this PC, newest first. Delete it in Settings with “AI cache and usage log”.
-      </p>
+    <div className="mx-auto w-full max-w-3xl pt-4">
+      <h2 className="text-lg font-semibold">{say('log')}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted">{say('logHint')}</p>
       {log.length === 0 ? (
-        <p className="text-sm">No steps yet.</p>
+        <p className="text-sm">{say('logEmpty')}</p>
       ) : (
-        <ul className="flex max-h-96 flex-col gap-2 overflow-auto" aria-label="Agent activity">
+        <ul className="chat-log-list" aria-label={say('logList')}>
           {log.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="break-words">
+            <li key={entry.id}>
+              <div className="min-w-0 flex-1">
+                <p className="wrap-anywhere">
                   <span className="font-semibold">
-                    {entry.status === 'waiting' ? 'Asked' : STATUS_WORDS[entry.status]}
+                    {say(entry.status === 'waiting' ? 'asked' : entry.status)}
                   </span>{' '}
-                  · {entry.summary}
+                  {entry.summary}
                 </p>
                 <p className="text-xs text-muted">
-                  {entry.title} · {ORIGIN[entry.origin]} · {time(entry.at)}
+                  {entry.title}, {say(ORIGIN[entry.origin])}, {time(entry.at)}
                 </p>
               </div>
               {entry.undoable && (
-                <Button
+                <button
+                  type="button"
+                  className="chat-text-button"
                   disabled={busy}
-                  aria-label={`Undo from log: ${entry.summary}`}
+                  aria-label={say('undoLog', { step: entry.summary })}
                   onClick={() => void undo(entry.id)}
                 >
-                  Undo
-                </Button>
+                  {say('undo')}
+                </button>
               )}
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </div>
   )
 }
 
 export function AgentScreen(): React.JSX.Element {
-  const { state, error, refresh, control } = useAgent()
-  const meta = SCREEN_META.agent
+  const { state, lines, busy, error, refresh, control, newChat } = useAgent()
+  const say = useChatText()
+  const { t } = useLocale()
+  const list = useChatList()
+  const frame = useFrame()
+  const FrameIcon = frame?.active ? Minimize2 : Maximize2
+  const [page, setPage] = useState<Page>('chat')
+  const inChat = page === 'chat'
+  const toggle = useRef<HTMLButtonElement>(null)
+  const overOpen = list.open && list.over
+  const wasOverOpen = useRef(false)
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
+  // When the saved chats close from over the chat, whatever held the keyboard is gone
+  // with the list; put it back on the button that opens them.
+  useEffect(() => {
+    if (wasOverOpen.current && !overOpen && document.activeElement === document.body)
+      toggle.current?.focus()
+    wasOverOpen.current = overOpen
+  }, [overOpen])
+
   const status = !state
-    ? 'Loading…'
+    ? say('loading')
     : !state.running
-      ? 'Stopped. Nothing runs until you start it.'
+      ? say('stopped')
       : state.paused_until
-        ? `Suggestions paused until ${time(state.paused_until)}. Chat still works.`
+        ? say('paused', { time: time(state.paused_until) })
         : state.ai_ready
-          ? `Ready, using ${state.destination}.`
-          : `Ready with fixed rules, no AI.${state.ai_problem ? ` ${state.ai_problem}` : ''}`
+          ? say('ready', { ai: state.destination ?? 'AI' })
+          : [say('readyPlain'), state.ai_problem].filter(Boolean).join(' ')
+  // While the message box holds Stop or Start, this one would only be a second copy.
+  const inBox = inChat && (busy || !state?.running)
+
+  // While the saved chats lie over the chat, Tab stays with them and their button:
+  // the covered chat is inert, and this keeps the cycle closed around the overlay.
+  const keepTab = (event: React.KeyboardEvent): void => {
+    if (!overOpen || event.key !== 'Tab') return
+    const nav = document.getElementById('agent-chats')
+    const stops = [
+      toggle.current,
+      ...(nav?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      ) ?? [])
+    ].filter((stop): stop is HTMLButtonElement => Boolean(stop))
+    if (!stops.length) return
+    const at = stops.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.shiftKey
+      ? stops[at <= 0 ? stops.length - 1 : at - 1]
+      : stops[at === stops.length - 1 || at < 0 ? 0 : at + 1]
+    event.preventDefault()
+    next.focus()
+  }
 
   return (
-    <section className="flex max-w-3xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{meta.label}</h1>
-          <p className="mt-1 text-muted">{meta.description}</p>
-          <p role="status" className="mt-2 text-sm">
-            {status}
-          </p>
+    <section
+      className="chat-page"
+      data-page={page}
+      data-talk={lines.length > 0 || undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') list.picked()
+        keepTab(event)
+      }}
+    >
+      <header className="chat-head">
+        {inChat && (
+          <>
+            <button
+              ref={toggle}
+              type="button"
+              aria-label={say(list.open ? 'hideChats' : 'showChats')}
+              title={say(list.open ? 'hideChats' : 'showChats')}
+              aria-expanded={list.open}
+              aria-controls={list.open ? 'agent-chats' : undefined}
+              onClick={list.toggle}
+              className="chat-icon"
+            >
+              <PanelLeft aria-hidden size={18} />
+            </button>
+            {!list.open && (
+              <button
+                type="button"
+                aria-label={say('newChat')}
+                title={say('newChat')}
+                onClick={newChat}
+                className="chat-icon"
+              >
+                <SquarePen aria-hidden size={17} />
+              </button>
+            )}
+          </>
+        )}
+        <h1 className="mr-2 text-base font-semibold">{t('navAgent')}</h1>
+        <div role="group" aria-label={say('pages')} className="chat-pages">
+          {PAGES.map((id) => (
+            <button key={id} type="button" aria-pressed={id === page} onClick={() => setPage(id)}>
+              {say(PAGE_WORDS[id])}
+            </button>
+          ))}
         </div>
-        {state && (
+        <span className="ml-auto" />
+        {state && !inBox && (
           <Button
-            variant={state.running ? 'danger' : 'secondary'}
+            variant={state.running ? 'ghost' : 'secondary'}
+            className="min-h-9 px-3"
             onClick={() => void control('PUT', '/agent/running', { running: !state.running })}
           >
-            {state.running ? 'Stop agent' : 'Start agent'}
+            {say(state.running ? 'stop' : 'start')}
           </Button>
+        )}
+        {frame && (
+          <button
+            type="button"
+            aria-label={say(frame.active ? 'leaveFullScreen' : 'fullScreen')}
+            title={say(frame.active ? 'leaveFullScreen' : 'fullScreen')}
+            onClick={frame.active ? frame.leave : frame.enter}
+            className="chat-icon"
+          >
+            <FrameIcon aria-hidden size={17} />
+          </button>
         )}
       </header>
       {error && (
-        <p
-          role="alert"
-          className="sticky top-0 z-10 rounded-lg border border-line bg-surface p-3 text-sm text-danger"
-        >
+        <p role="alert" className="chat-error sticky top-0 z-10 text-sm text-danger">
           {error}
         </p>
       )}
-      <Chat />
-      <ActivityLog />
-      {state && <AgentSettings key={state.revision} state={state} />}
+      {/* Kept while another page is open, so a half-written message is still there afterwards. */}
+      <div className="chat-body" hidden={!inChat}>
+        {list.open && <ChatList onPick={list.picked} />}
+        {list.open && list.over && (
+          <button
+            type="button"
+            aria-hidden
+            tabIndex={-1}
+            onClick={list.picked}
+            className="chat-veil"
+          />
+        )}
+        <ChatView status={status} covered={overOpen} />
+      </div>
+      {page === 'log' && <ActivityLog />}
     </section>
   )
 }

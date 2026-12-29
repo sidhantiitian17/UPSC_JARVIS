@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
@@ -26,6 +28,32 @@ _KEY_PATTERNS = [
 ]
 MIN_SECRET_LEN = 8
 _STAGING_WARNING = "A temporary staging file may remain in the original vault."
+# Managed-file protocol: a JARVIS-owned note carries a marker line plus the
+# sha256 of its own bytes with the digest field zeroed. Refresh may replace a
+# note only while that seal still verifies, so any owner edit (or an unrelated
+# file at the same name) stops the refresh instead of being overwritten.
+MANAGED_PLACEHOLDER = "0" * 64
+_MANAGED_HASH = re.compile(r"^jarvis_content_sha256: ([0-9a-f]{64})$", re.MULTILINE)
+
+
+def seal_managed(text: str) -> str:
+    """Fill the placeholder digest field with the sha256 of the sealed bytes."""
+    if text.count(MANAGED_PLACEHOLDER) != 1:
+        raise VaultError("Refusing to seal a managed note without one digest placeholder.")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return text.replace(MANAGED_PLACEHOLDER, digest)
+
+
+def managed_state(text: str, marker: str) -> str:
+    """Classify note bytes: 'sealed' (unedited JARVIS note), 'edited', or 'unmanaged'."""
+    if f"jarvis_managed: {marker}" not in text.splitlines():
+        return "unmanaged"
+    match = _MANAGED_HASH.search(text)
+    if match is None:
+        return "edited"
+    zeroed = text[: match.start(1)] + MANAGED_PLACEHOLDER + text[match.end(1) :]
+    digest = hashlib.sha256(zeroed.encode("utf-8")).hexdigest()
+    return "sealed" if digest == match.group(1) else "edited"
 
 
 class VaultError(Exception):
@@ -42,6 +70,13 @@ def safe_filename(name: str) -> str:
     return out
 
 
+# Windows: Obsidian/OneDrive briefly holding the target makes os.replace
+# raise PermissionError. A short bounded retry rides out that lock; a file
+# held longer still fails honestly instead of hanging the request.
+_REPLACE_ATTEMPTS = 5
+_REPLACE_DELAYS = (0.05, 0.1, 0.2, 0.4)
+
+
 def write_atomic(path: Path, text: str) -> None:
     """Write via a temp file in the same folder and rename into place; always LF line endings."""
     path = Path(path)
@@ -51,7 +86,14 @@ def write_atomic(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(data)
-        os.replace(tmp, path)
+        for attempt in range(_REPLACE_ATTEMPTS):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if attempt == _REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(_REPLACE_DELAYS[attempt])
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -84,6 +126,69 @@ class VaultWriter:
         if self.root.resolve() not in target.parents:
             raise VaultError("Refusing to write outside the vault folder.")
         self._check_text(text)
+        try:
+            write_atomic(target, text)
+        except OSError as e:
+            raise VaultError(f"Could not write to the vault ({e.strerror or e}).") from e
+        return target
+
+    def _managed_target(self, rel: str) -> Path:
+        if not self.root.is_dir():
+            raise VaultError("The vault folder does not exist.")
+        target = self.root / rel
+        # Refuse a linked folder on the way in: managed notes only ever land in
+        # a real folder inside the configured vault.
+        parent = target.parent
+        if parent != self.root and os.path.lexists(parent):
+            try:
+                status = parent.lstat()
+            except FileNotFoundError:
+                return target  # parent vanished mid-check: the note is absent
+            except OSError as error:
+                raise VaultError("Refusing to write a managed note through a linked folder.") from error
+            if (
+                not stat.S_ISDIR(status.st_mode)
+                or getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or parent.resolve(strict=True) != parent
+            ):
+                raise VaultError("Refusing to write a managed note through a linked folder.")
+        if self.root.resolve() not in target.resolve().parents:
+            raise VaultError("Refusing to write outside the vault folder.")
+        return target
+
+    def managed_file_state(self, rel: str, marker: str) -> str:
+        """'absent', 'sealed', 'edited' or 'unmanaged' for a managed note name."""
+        target = self._managed_target(rel)
+        if not os.path.lexists(target):
+            return "absent"
+        try:
+            status = target.lstat()
+        except FileNotFoundError:
+            return "absent"  # vanished between the check and the stat (race)
+        if (
+            not stat.S_ISREG(status.st_mode)
+            or getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise VaultError("A linked or non-file item sits at the managed note name. It was not replaced.")
+        try:
+            text = target.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise VaultError("Could not read the existing managed note. It was not replaced.") from error
+        return managed_state(text, marker)
+
+    def check_managed(self, rel: str, marker: str) -> None:
+        """Preflight: only an absent name or an unedited sealed note may be written."""
+        if self.managed_file_state(rel, marker) not in ("absent", "sealed"):
+            raise VaultError(
+                "An owner-edited or unrelated file sits at the managed note name. It was not replaced."
+            )
+
+    def write_managed(self, rel: str, text: str, marker: str) -> Path:
+        self._check_text(text)
+        if managed_state(text, marker) != "sealed":
+            raise VaultError("Refusing to write an unsealed managed note.")
+        self.check_managed(rel, marker)
+        target = self._managed_target(rel)
         try:
             write_atomic(target, text)
         except OSError as e:

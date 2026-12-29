@@ -3,6 +3,7 @@ import {
   bounds,
   focusCSS,
   isolatedSession,
+  onFocusKeys,
   shorts,
   shortsEnabled,
   youtube
@@ -12,16 +13,19 @@ import { DatabaseSync } from 'node:sqlite'
 import { app, WebContentsView, type BrowserWindow } from 'electron'
 import { browserPreferences } from '@jarvis/shared'
 import { LectureGate, gates } from '../lecture-gate'
+import { onShortsOff } from '../shorts-check'
 import type { MainExtension } from '../extensions'
 
 const start: MainExtension = ({ handle, send }) => {
   const paused = new Set<number>()
   let partition: Electron.Session | undefined
   const views = new WeakMap<BrowserWindow, WebContentsView>()
+  const showing = new Set<BrowserWindow>()
   function close(window: BrowserWindow): void {
     const view = views.get(window)
     if (!view) return
     views.delete(window)
+    showing.delete(window)
     gates.delete(window)
     if (!window.isDestroyed()) window.contentView.removeChildView(view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
@@ -51,8 +55,16 @@ const start: MainExtension = ({ handle, send }) => {
   function finish(): void {
     if (!owner) return
     clearInterval(timer)
-    close(owner)
+    const window = owner
+    close(window)
     owner = undefined
+    // Tell the renderer at once: polling for remaining to reach zero would
+    // also reset a page the user reopened just after the break ended.
+    try {
+      send(window, 'break-ended')
+    } catch {
+      // The window may no longer show the app page; the break is still over.
+    }
     if (Date.now() < deadline) {
       // Early return shortens the reservation. A failed write keeps the full cost.
       try {
@@ -75,6 +87,27 @@ const start: MainExtension = ({ handle, send }) => {
       views.get(owner)?.webContents.id === id
     )
   }
+  /** A page let in while Shorts were on closes if it may no longer play. */
+  async function shortsOff(window: BrowserWindow): Promise<void> {
+    const view = views.get(window)
+    if (!view) return
+    const page = view.webContents
+    if (free(page.id)) return // the free break is the owner's deliberate exception
+    const url = page.getURL()
+    const stays =
+      !(url && shorts(url)) &&
+      (await gates
+        .get(window)
+        ?.shortsOff()
+        .catch(() => false)) !== false
+    if (!stays && views.get(window) === view) {
+      close(window)
+      send(window, 'shorts')
+    }
+  }
+  onShortsOff(async () => {
+    await Promise.all([...showing].map(shortsOff))
+  })
   handle('break-time', (window, action) => {
     expire()
     const db = breakStore()
@@ -123,14 +156,22 @@ const start: MainExtension = ({ handle, send }) => {
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
       views.set(window, view)
-      gates.set(window, new LectureGate(view))
+      showing.add(window)
       const page = view.webContents
+      gates.set(window, new LectureGate(view, () => free(page.id) || shortsEnabled()))
       if (pauseAds === true) {
         const id = page.id
         paused.add(id)
         page.once('destroyed', () => paused.delete(id))
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
+      onFocusKeys(
+        page,
+        () => send(window, 'escape'),
+        () => {
+          if (views.get(window) === view) send(window, 'fullscreen-toggle')
+        }
+      )
       page.on('will-frame-navigate', (event) => {
         if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
           event.preventDefault()

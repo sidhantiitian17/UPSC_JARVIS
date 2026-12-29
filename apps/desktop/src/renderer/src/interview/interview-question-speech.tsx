@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { INTERVIEW_MEDIA_MESSAGES } from '../i18n/screens/interview-media'
+import { screenText } from '../i18n/screens/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -34,6 +37,11 @@ function configured(value: unknown): Route | null {
 }
 
 function SpeechForTurn({ text }: { text: string }): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (
+    key: keyof typeof INTERVIEW_MEDIA_MESSAGES.en,
+    vars?: Record<string, string | number>
+  ): string => screenText(INTERVIEW_MEDIA_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [route, setRoute] = useState<Route | null>(null)
   const [approved, setApproved] = useState(false)
@@ -133,36 +141,26 @@ function SpeechForTurn({ text }: { text: string }): React.JSX.Element {
   }
   return (
     <section
-      aria-label="Interview question speech"
-      className="min-w-0 space-y-2 border-t border-line pt-3"
+      aria-label={t('speechRegion')}
+      className="min-w-0 space-y-2 [overflow-wrap:anywhere] border-t border-line pt-3"
     >
       {!open ? (
-        <Button onClick={load} disabled={!fits}>
-          Read this interview question aloud
+        <Button
+          className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          onClick={load}
+          disabled={!fits}
+        >
+          {t('speechOpen')}
         </Button>
       ) : (
         <>
-          <p className="text-xs text-muted">
-            Uses only the separately configured speech route. Nothing is sent until you approve and
-            generate this exact question. No answer, interview history or microphone audio is
-            included.
-          </p>
+          <p className="text-xs text-muted">{t('speechIntro')}</p>
           <blockquote className="whitespace-pre-wrap rounded border border-line p-2 text-sm [overflow-wrap:anywhere]">
             {text}
           </blockquote>
-          {busy && <p role="status">Checking speech route or generating audio…</p>}
-          {error && (
-            <p role="alert">
-              Speech unavailable. Check the saved speech route or provider quota; no fallback was
-              used.
-            </p>
-          )}
-          {!busy && !route && (
-            <p className="text-sm">
-              No supported configured speech route with a key is available. Configure speech
-              separately; text practice remains available.
-            </p>
-          )}
+          {busy && <p role="status">{t('speechBusy')}</p>}
+          {error && <p role="alert">{t('speechError')}</p>}
+          {!busy && !route && <p className="text-sm">{t('speechNoRoute')}</p>}
           {route && (
             <>
               <label className="flex gap-2 items-start text-sm [overflow-wrap:anywhere]">
@@ -172,18 +170,25 @@ function SpeechForTurn({ text }: { text: string }): React.JSX.Element {
                   disabled={busy}
                   onChange={(e) => setApproved(e.target.checked)}
                 />
-                Send only this exact question to {route.base_url} ({route.model}, {route.voice},{' '}
-                {route.response_format.toUpperCase()}); I authorize this request and any provider
-                credits it uses.
+                {t('speechConsent', {
+                  url: route.base_url,
+                  model: route.model,
+                  voice: route.voice,
+                  format: route.response_format.toUpperCase()
+                })}
               </label>
-              <Button disabled={!approved || busy || !fits} onClick={generate}>
-                Generate approved question speech
+              <Button
+                className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                disabled={!approved || busy || !fits}
+                onClick={generate}
+              >
+                {t('speechGenerate')}
               </Button>
             </>
           )}
           {audio && (
             <audio
-              aria-label="Generated interview question speech"
+              aria-label={t('speechAudio')}
               ref={attachMedia}
               controls
               preload="none"
@@ -191,18 +196,13 @@ function SpeechForTurn({ text }: { text: string }): React.JSX.Element {
               className="w-full max-w-full"
             />
           )}
-          <Button onClick={close}>Close and discard question speech</Button>
-          <p className="text-xs text-muted">
-            No autoplay. Closing or moving on stops and discards local playback; an already approved
-            provider request cannot be recalled.
-          </p>
+          <Button className="max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={close}>
+            {t('speechClose')}
+          </Button>
+          <p className="text-xs text-muted">{t('speechNoAutoplay')}</p>
         </>
       )}
-      {!fits && (
-        <p className="text-xs text-muted">
-          Question exceeds supported speech length; no text is truncated or sent.
-        </p>
-      )}
+      {!fits && <p className="text-xs text-muted">{t('speechLong')}</p>}
     </section>
   )
 }
@@ -216,11 +216,12 @@ export function InterviewQuestionSpeech({
   turnId: string
 }): React.JSX.Element {
   const gate = useGate()
+  const { locale } = useLocale()
+  const t = (
+    key: keyof typeof INTERVIEW_MEDIA_MESSAGES.en,
+    vars?: Record<string, string | number>
+  ): string => screenText(INTERVIEW_MEDIA_MESSAGES, locale, key, vars)
   if (gate.annotationsLocked || gate.privacyPending || gate.privacyUncertain)
-    return (
-      <p className="text-sm text-muted">
-        Question speech paused while local privacy or recall protection is active.
-      </p>
-    )
+    return <p className="text-sm text-muted">{t('speechPaused')}</p>
   return <SpeechForTurn key={JSON.stringify([turnId, text, gate.privacyRevision])} text={text} />
 }

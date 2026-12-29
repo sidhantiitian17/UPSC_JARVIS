@@ -120,6 +120,7 @@ it('shows a lapsed choice with old and new wording until the owner removes it', 
     roster_sha256: ROSTER,
     total_nodes: 9,
     reviewed_nodes: 0,
+    sociology_papers: [],
     damaged: 0
   }
   const api = vi.fn(async () => ({ status: 200, body: { ...base, lapsed: [] } }))
@@ -153,4 +154,71 @@ it('shows a lapsed choice with old and new wording until the owner removes it', 
     body: undefined
   })
   expect(onStatus).toHaveBeenCalledWith({ ...base, lapsed: [] })
+})
+
+it('shows Sociology progress per paper and opens the next subject chunk without writing', async () => {
+  const api = vi.fn(async () => ({ status: 200, body: {} }))
+  vi.stubGlobal('jarvis', { api })
+  const onReview = vi.fn()
+  render(
+    <OwnerStatusCard
+      status={{
+        available: true,
+        roster_sha256: ROSTER,
+        total_nodes: 286,
+        reviewed_nodes: 3,
+        damaged: 0,
+        lapsed: [],
+        sociology_papers: [
+          {
+            paper: 'SOC1',
+            title: 'Sociology Paper I: Fundamentals of Sociology',
+            total_nodes: 181,
+            reviewed_nodes: 3,
+            unreviewed_nodes: 178,
+            percent_reviewed: 2,
+            subjects_total: 10,
+            subjects_fully_reviewed: 0,
+            next_subject: {
+              id: 'soc1.s1',
+              title: 'Sociology - The Discipline',
+              total_nodes: 12,
+              reviewed_nodes: 3,
+              unreviewed_nodes: 9
+            }
+          },
+          {
+            paper: 'SOC2',
+            title: 'Sociology Paper II: Indian Society: Structure and Change',
+            total_nodes: 105,
+            reviewed_nodes: 0,
+            unreviewed_nodes: 105,
+            percent_reviewed: 0,
+            subjects_total: 3,
+            subjects_fully_reviewed: 0,
+            next_subject: {
+              id: 'soc2.a',
+              title: 'Introducing Indian Society',
+              total_nodes: 19,
+              reviewed_nodes: 0,
+              unreviewed_nodes: 19
+            }
+          }
+        ]
+      }}
+      onStatus={vi.fn()}
+      onReview={onReview}
+    />
+  )
+  const section = screen.getByRole('region', { name: 'Sociology review progress' })
+  expect(within(section).getByText('3 of 181 reviewed')).toBeVisible()
+  expect(within(section).getByText('0 of 105 reviewed')).toBeVisible()
+  expect(within(section).getByText(/nothing is marked for you/i)).toBeVisible()
+  await userEvent.click(
+    within(section).getByRole('button', {
+      name: 'Review next subject: Sociology - The Discipline'
+    })
+  )
+  expect(onReview).toHaveBeenCalledExactlyOnceWith('soc1.s1', expect.anything())
+  expect(api).not.toHaveBeenCalled()
 })

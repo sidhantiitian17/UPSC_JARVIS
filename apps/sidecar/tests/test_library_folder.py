@@ -252,6 +252,57 @@ def test_topics_are_suggested_from_words_and_wait_for_the_owner(app):
     assert app.post(route, json={"node_id": "n0", "action": "accept"}).status_code == 409
 
 
+def test_budget_uses_distinct_owner_accepted_editions_offline(app, tmp_path):
+    nodes(app, "Fundamental Rights")
+    assert app.put("/study-ai", json={"mode": "off", "offline": True}).status_code == 200
+    paths = [
+        write(
+            tmp_path / str(i) / "Fundamental Rights.pdf",
+            [f"Edition {i} of Fundamental Rights. Fundamental Rights protect individual freedoms."],
+        )
+        for i in range(4)
+    ]
+    ids = [app.post("/library/documents", json={"path": str(path)}).json()["id"] for path in paths]
+    assert len(set(ids)) == 4  # same title; different bytes remain distinct editions
+    copied = shutil.copyfile(paths[0], tmp_path / "Same book.pdf")
+    duplicate = app.post("/library/documents", json={"path": str(copied)}).json()
+    assert duplicate["duplicate"] and duplicate["id"] == ids[0]
+    assert len(docs(app)) == 4
+
+    def decided(doc_id, action):
+        return app.post(f"/library/documents/{doc_id}/topics", json={"node_id": "n0", "action": action})
+
+    def budget():
+        response = app.get("/planner/next-study")
+        assert response.status_code == 200
+        return [s for s in response.json()["suggestions"] if s["kind"] == "source_budget"]
+
+    suggestions = [t["state"] for t in app.get("/library/topics").json() if t["node_id"] == "n0"]
+    assert suggestions == ["suggested"] * 4
+    for doc_id in ids[:3]:
+        assert decided(doc_id, "accept").status_code == 200
+    assert decided(ids[0], "accept").status_code == 409  # no second link for the same edition
+    assert budget() == []  # the fourth suggestion is still pending
+    assert decided(ids[3], "accept").status_code == 200
+    before = app.state.conn.total_changes
+    [warning] = budget()
+    assert (warning["node_id"], warning["action"], warning["data"]) == (
+        "n0",
+        "consolidate_sources",
+        {"sources": 4, "budget": 3},
+    )
+    assert app.state.conn.total_changes == before
+    assert [doc["id"] for doc in docs(app)] == ids
+    assert one(app, "select count(*) from study_session") == 0
+
+    revision = app.get(f"/library/documents/{ids[3]}/removal").json()["revision"]
+    removed = app.request(
+        "DELETE", f"/library/documents/{ids[3]}", json={"revision": revision, "confirmed": True}
+    )
+    assert removed.status_code == 200
+    assert paths[3].exists() and budget() == []
+
+
 class Model:
     kind, needs_key = "local", False
 
@@ -352,6 +403,9 @@ def test_removal_lists_everything_and_leaves_other_books_alone(app):
     a, b = two_books(app)
     study(app, b)
     before = {t: [tuple(r) for r in app.state.conn.execute(f"select * from {t}")] for t in SNAPSHOT}
+    removed = dict(app.state.conn.execute(
+        "select sha256,title,path,page_count from document where id=?", (a,)
+    ).fetchone())
     study(app, a)
     preview = app.get(f"/library/documents/{a}/removal").json()
     goes = {i["label"]: i["count"] for i in preview["goes"]}
@@ -370,8 +424,12 @@ def test_removal_lists_everything_and_leaves_other_books_alone(app):
     assert remove(revision=preview["revision"], confirmed=True).json() == {"removed": True}
 
     after = {t: [tuple(r) for r in app.state.conn.execute(f"select * from {t}")] for t in SNAPSHOT}
+    saved = [json.loads(r[1]) for r in after["setting"] if r[0] == "recently_removed_books_v1"]
+    assert len(saved) == 1 and len(saved[0]) == 1
+    assert saved[0][0].pop("removed_at")
+    assert saved[0][0] == removed
     epoch = "ca_mixed_link_epoch_v1"
-    after["setting"] = [r for r in after["setting"] if r[0] != epoch]
+    after["setting"] = [r for r in after["setting"] if r[0] not in (epoch, "recently_removed_books_v1")]
     before["document"] = [r for r in before["document"] if r[0] != a]
     before["chunk"] = [r for r in before["chunk"] if r[1] != a]
     assert {t: sorted(map(repr, r)) for t, r in after.items()} == {
@@ -411,3 +469,103 @@ def test_a_book_in_use_is_not_removed(app):
     )
     assert "recall check" in app.get(f"/library/documents/{a}/removal").json()["blocked"]
     assert app.get("/library/documents/999/removal").status_code == 404
+
+
+def remove_book(app, doc_id):
+    revision = app.get(f"/library/documents/{doc_id}/removal").json()["revision"]
+    body = {"revision": revision, "confirmed": True}
+    out = app.request("DELETE", f"/library/documents/{doc_id}", json=body)
+    assert out.status_code == 200
+
+
+def test_recently_removed_lists_restores_and_clears_the_entry(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    doc = docs(app)[0]
+    remove_book(app, doc["id"])
+    assert docs(app) == []
+
+    listed = app.get("/library/recently-removed").json()
+    assert len(listed) == 1
+    entry = listed[0]
+    assert entry["title"] == doc["title"] and entry["path"] == doc["path"]
+    assert entry["page_count"] == doc["page_count"] and entry["file_present"] is True
+    assert entry["removed_at"] and len(entry["sha256"]) == 64
+
+    restore = f"/library/recently-removed/{entry['sha256']}/restore"
+    assert app.post(restore, json={"confirmed": False}).status_code == 422
+    assert docs(app) == []
+    out = app.post(restore, json={"confirmed": True})
+    assert out.status_code == 200 and out.json()["title"] == doc["title"]
+    assert len(docs(app)) == 1
+    assert app.get("/library/search", params={"q": "equality"}).json()
+    assert app.get("/library/recently-removed").json() == []
+    app.look()
+    assert len(docs(app)) == 1  # the folder does not import it twice
+
+
+def test_recently_removed_refuses_changed_or_missing_file_and_forget_keeps_it_out(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    doc = docs(app)[0]
+    remove_book(app, doc["id"])
+    entry = app.get("/library/recently-removed").json()[0]
+    restore = f"/library/recently-removed/{entry['sha256']}/restore"
+    forget = f"/library/recently-removed/{entry['sha256']}"
+
+    write(app.folder / "a.pdf", ["A different book about rivers and mountains and plains."])
+    out = app.post(restore, json={"confirmed": True})
+    assert out.status_code == 409 and "changed" in out.json()["detail"]
+    assert docs(app) == [] and len(app.get("/library/recently-removed").json()) == 1
+
+    os.remove(app.folder / "a.pdf")
+    assert app.get("/library/recently-removed").json()[0]["file_present"] is False
+    assert app.post(restore, json={"confirmed": True}).status_code == 409
+    assert len(app.get("/library/recently-removed").json()) == 1
+
+    assert app.request("DELETE", forget, json={"confirmed": False}).status_code == 422
+    assert app.request("DELETE", forget, json={"confirmed": True}).status_code == 200
+    assert app.get("/library/recently-removed").json() == []
+    # Forgetting the entry is not permission to re-import: the removed marker stays.
+    write(app.folder / "a.pdf")
+    app.look()
+    assert docs(app) == [] and files(app)["a.pdf"]["status"] == "removed"
+    assert app.request("DELETE", forget, json={"confirmed": True}).status_code == 404
+
+
+def test_deleting_library_text_clears_recently_removed(app):
+    write(app.folder / "a.pdf")
+    app.look()
+    remove_book(app, docs(app)[0]["id"])
+    assert len(app.get("/library/recently-removed").json()) == 1
+    from jarvis.privacy.service import delete_category
+
+    delete_category(app.state.conn, "library")
+    assert app.get("/library/recently-removed").json() == []
+
+
+def test_restore_never_indexes_replacement_bytes_after_validation(app, monkeypatch):
+    from pathlib import Path
+
+    path = app.folder / "a.pdf"
+    write(path)
+    app.look()
+    remove_book(app, docs(app)[0]["id"])
+    entry = app.get("/library/recently-removed").json()[0]
+    original = Path.read_bytes
+    reads = []
+
+    def swap_after_read(self):
+        raw = original(self)
+        if self == path and not reads:
+            reads.append(self)
+            write(path, ["An entirely different replacement file must not enter the index."])
+        return raw
+
+    monkeypatch.setattr(Path, "read_bytes", swap_after_read)
+    out = app.post(f"/library/recently-removed/{entry['sha256']}/restore", json={"confirmed": True})
+    assert reads
+    assert out.status_code == 409
+    rows = app.state.conn.execute("select sha256 from document").fetchall()
+    assert rows == []
+    assert app.get("/library/recently-removed").json()[0]["sha256"] == entry["sha256"]

@@ -41,7 +41,8 @@ const pet: PetApi = {
 
 const focus: FocusApi = {
   setEnabled: (on) => ipcRenderer.invoke('focus:setEnabled', on),
-  setSession: (on) => ipcRenderer.invoke('focus:setSession', on)
+  setSession: (on) => ipcRenderer.invoke('focus:setSession', on),
+  sync: () => ipcRenderer.invoke('focus:sync')
 }
 
 const coachReminder: CoachReminderApi = {

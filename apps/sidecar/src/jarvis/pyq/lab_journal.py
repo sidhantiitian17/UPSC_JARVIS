@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 MAX_BYTES = 8 << 20
 MAX_VERSION = 2**53 - 1  # exact in the renderer's JSON numbers
@@ -42,6 +42,11 @@ class LabAttempt(BaseModel):
     keys: dict[ItemId, Choice] = Field(max_length=200)
     mock: MockInfo | None = None
 
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: list[str]) -> list[str]:
+        return list(dict.fromkeys(ids))  # a repeated question would be scored twice
+
 
 class LabJournal(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -52,6 +57,16 @@ class LabJournal(BaseModel):
     notes: dict[ItemId, Annotated[str, Field(max_length=4000)]] = Field(max_length=5000)
     history: list[LabAttempt] = Field(max_length=500)
     hindi: bool
+
+    @field_validator("saved")
+    @classmethod
+    def _unique_saved(cls, saved: list[str]) -> list[str]:
+        return list(dict.fromkeys(saved))
+
+    @field_validator("notes")
+    @classmethod
+    def _drop_blank_notes(cls, notes: dict[str, str]) -> dict[str, str]:
+        return {qid: note for qid, note in notes.items() if note.strip()}
 
 
 EMPTY = LabJournal(version=0, saved=[], answers={}, notes={}, history=[], hindi=False)

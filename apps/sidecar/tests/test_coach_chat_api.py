@@ -25,7 +25,14 @@ def test_route_binding_consent_and_stale_revision(tmp_path, monkeypatch):
     ask = {"revision": rev, "question": "What should I do next?", "approved": False}
     assert client.post("/coach/ask", headers=h, json=ask).status_code == 403
     ask["approved"] = True
-    assert client.post("/coach/ask", headers=h, json=ask).json()["answer"] == "Review your next topic."
+    reply = client.post("/coach/ask", headers=h, json=ask).json()
+    assert reply["answer"] == "Review your next topic."
+    # M1.6: the coach cites the counts it used and says it is not book-grounded.
+    assert reply["grounding"]["verified_minutes_today"] == 0
+    assert reply["grounding"]["due_reviews"] == 0
+    assert reply["grounding"]["recall_waiting"] is False
+    assert "not grounded in your books" in reply["grounding"]["notice"]
+    assert "no book text was sent" in reply["grounding"]["notice"]
     changed = client.put("/coach/setup", headers=h, json={**route, "model": "model-b"}).json()
     assert changed["secret_name"] != key and changed["key_set"] is False
     assert client.post("/coach/ask", headers=h, json=ask).status_code == 409

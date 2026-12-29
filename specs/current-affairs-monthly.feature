@@ -18,3 +18,17 @@ Feature: Review saved headline metadata by publication month
     When the owner reloads the monthly page
     Then the old classification, link or headline is absent
     And no new private archive, model call, publication or publisher fetch was made
+
+  Scenario: One unsafe source URL does not reject the whole monthly compilation
+    Given a saved month has one headline whose URL fails its source's public URL grammar
+    And other headlines whose URLs pass their own source's grammar
+    When the owner previews the complete monthly Obsidian compilation
+    Then every saved headline is still included with frontmatter and syllabus wikilinks
+    And only the unsafe URL is withheld, counted in urls_withheld, and never written to the vault
+
+  Scenario: Over-limit query fields or an unknown source withhold only that URL
+    Given a saved month has headlines whose URLs carry more query fields than their source's grammar allows
+    And a headline whose source is no longer in the registry at compilation time
+    When the owner previews the complete monthly Obsidian compilation
+    Then the preview succeeds with every headline included
+    And only those URLs are withheld and counted in urls_withheld

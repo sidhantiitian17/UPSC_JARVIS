@@ -53,6 +53,11 @@ type Bounds = { x: number; y: number; width: number; height: number }
 export type FocusBrowserApi = {
   breakTime: (action?: 'start' | 'end') => Promise<{ remaining: number; cooldown: number }>
   onShorts: (listener: () => void) => () => void
+  onBreakEnded: (listener: () => void) => () => void
+  /** Escape pressed inside the open page, which the app's own window cannot see. */
+  onEscape: (listener: () => void) => () => void
+  /** F11 pressed inside the current study page. */
+  onFullscreenToggle: (listener: () => void) => () => void
   open: (
     url: string,
     bounds: Bounds,
@@ -79,12 +84,16 @@ export type PlayerSource = 'youtube' | 'music'
 export type PlayerResult = { source: PlayerSource; videoId: string; title: string }
 export type PlayerState = PlayerResult & { playing: boolean; locked: boolean }
 
-/** Commands reject on invalid input or failure. No active player returns null. */
+/**
+ * Commands reject on invalid input or failure. No active player returns null, and so does opening a
+ * video that is a Short, or may be one, while the owner's Shorts setting is off.
+ */
 export type PlayerApi = {
   search(source: PlayerSource, query: string): Promise<PlayerResult[]>
   open(source: PlayerSource, videoId: string): Promise<PlayerState | null>
   play(): Promise<PlayerState | null>
   pause(): Promise<PlayerState | null>
+  /** Music only: a lecture stays on the chosen video, so this rejects. */
   next(): Promise<PlayerState | null>
   nowPlaying(): Promise<PlayerState | null>
 }
@@ -93,6 +102,10 @@ export type DesktopPlayerApi = PlayerApi & {
   shorts(enabled?: boolean): Promise<boolean>
   display(source: PlayerSource, bounds: Bounds | null): Promise<void>
   stop(): Promise<void>
+  /** Escape pressed inside the open video. */
+  onEscape(listener: () => void): () => void
+  /** F11 pressed inside the displayed video. */
+  onFullscreenToggle(listener: () => void): () => void
 }
 
 declare module './ipc-ext/index' {

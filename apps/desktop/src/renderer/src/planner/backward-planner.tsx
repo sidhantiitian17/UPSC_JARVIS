@@ -3,13 +3,37 @@ import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { localStudyDay } from '../today/daily-coach'
+import { useLocale } from '../i18n/locale-context'
+import {
+  BACKWARD_PLANNER_MESSAGES,
+  type BackwardPlannerKey
+} from '../i18n/screens/planner-backward'
+import { screenText } from '../i18n/screens/types'
+
+type CopyVars = Record<string, string | number>
+type CopyReceipt = { key: BackwardPlannerKey; vars?: CopyVars }
+function usePlannerCopy(): {
+  locale: 'en' | 'hi'
+  msg: (key: BackwardPlannerKey, vars?: CopyVars) => string
+} {
+  const { locale } = useLocale()
+  return { locale, msg: (key, vars) => screenText(BACKWARD_PLANNER_MESSAGES, locale, key, vars) }
+}
 
 type SavedView = components['schemas']['BackwardPlanView']
 type Estimates = components['schemas']['Estimates']
 const SAVED = '/planner/backward-plan'
 const PATH = '/planner/long-range'
 const DAY = 86_400_000
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const WEEKDAYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+] as const
 const FIELD = 'mt-1 w-full rounded border border-line bg-app-bg p-2 text-sm'
 const digest = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
@@ -184,64 +208,66 @@ function validRange(
   )
 }
 function CompletionResult({ range }: { range: CompletionRange }): React.JSX.Element {
+  const { locale, msg } = usePlannerCopy()
   const o = range.observation
   return (
     <section
+      lang={locale}
       className="space-y-2 rounded border border-line p-3"
-      aria-label="Conditional completion range"
+      aria-label={msg('completionHeading')}
     >
-      <h3 className="font-semibold">Conditional completion range</h3>
+      <h3 className="font-semibold">{msg('completionHeading')}</h3>
       <p className="text-sm">
-        Selected workload only: {range.requested_minutes} owner-estimated minutes. Snapshot{' '}
-        {range.as_of}.
+        {msg('workloadSnapshot', { minutes: range.requested_minutes, day: range.as_of })}
       </p>
       {range.conditional_range ? (
         <p>
-          Estimated workload fits the entered capacity scenarios between{' '}
-          {range.conditional_range[0]} and {range.conditional_range[1]}.
+          {msg('dateRange', { from: range.conditional_range[0], to: range.conditional_range[1] })}
         </p>
       ) : (
-        <p>
-          No conditional date range: one or both capacity scenarios are unknown or insufficient
-          before the exam.
-        </p>
+        <p>{msg('noRange')}</p>
       )}
       {[
-        { name: 'Entered capacity', scenario: range.higher },
-        { name: 'Reduced capacity', scenario: range.conservative }
-      ].map(({ name, scenario: s }) => (
-        <div key={name} className="rounded border border-line p-2 text-sm">
+        { key: 'entered', name: msg('enteredCapacity'), scenario: range.higher },
+        { key: 'reduced', name: msg('reducedCapacity'), scenario: range.conservative }
+      ].map(({ key, name, scenario: s }) => (
+        <div key={key} className="rounded border border-line p-2 text-sm">
           <p className="font-medium">
             {name}: {s.status}
           </p>
           <p>
-            {s.known_available_minutes} known net minutes; {s.known_shortfall_minutes} min not
-            covered by known capacity.
+            {msg('netMinutes', {
+              known: s.known_available_minutes,
+              shortfall: s.known_shortfall_minutes
+            })}
           </p>
           <p>
-            {s.unknown_learning_days} unknown learning days; {s.overbooked_learning_days} overbooked
-            days.
+            {msg('scenarioDays', {
+              unknown: s.unknown_learning_days,
+              overbooked: s.overbooked_learning_days
+            })}
           </p>
-          {s.completion_day && <p>Conditional earliest fit: {s.completion_day}.</p>}
+          {s.completion_day && <p>{msg('earliestFit', { day: s.completion_day })}</p>}
         </div>
       ))}
-      <h4 className="font-medium">Recorded source-checked receipt history</h4>
+      <h4 className="font-medium">{msg('receiptHistory')}</h4>
       <p className="text-sm">
-        {o.start_day} to {o.end_day}: {o.known_days} readable days, {o.unknown_days} unknown,{' '}
-        {o.zero_days} with no qualifying receipt, {o.nonzero_days} with recorded receipts.
+        {msg('receiptDays', {
+          from: o.start_day,
+          to: o.end_day,
+          known: o.known_days,
+          unknown: o.unknown_days,
+          zero: o.zero_days,
+          nonzero: o.nonzero_days
+        })}
       </p>
       <p className="text-sm">
-        {o.recorded_verified_seconds} recorded receipt seconds.{' '}
+        {msg('receiptSeconds', { seconds: o.recorded_verified_seconds })}{' '}
         {o.recorded_average_seconds === null
-          ? 'No descriptive daily average: insufficient or unreadable evidence.'
-          : `Descriptive mean: ${o.recorded_average_seconds} recorded seconds per calendar day.`}
+          ? msg('noAverage')
+          : msg('mean', { seconds: o.recorded_average_seconds })}
       </p>
-      <p className="text-xs text-muted">
-        Receipt history is not time spent on these selected topics or evidence of mastery. Zeros
-        mean no qualifying receipt recorded, not no study. Dates are conditional arithmetic from
-        your estimates, not a prediction, guarantee or plan commitment. Refresh when evidence or
-        assumptions change.
-      </p>
+      <p className="text-xs text-muted">{msg('receiptDisclaimer')}</p>
     </section>
   )
 }
@@ -409,8 +435,9 @@ function weekStart(day: string): string {
   const offset = (new Date(start).getUTCDay() + 6) % 7
   return iso(start - offset * DAY)
 }
-const minLabel = (value: number | null): string => (value === null ? 'Unknown' : `${value}m`)
 function Result({ plan }: { plan: Plan }): React.JSX.Element {
+  const { locale, msg } = usePlannerCopy()
+  const minLabel = (value: number | null): string => (value === null ? msg('unknown') : `${value}m`)
   const [expanded, setExpanded] = useState<string | null>(null)
   const weeks = new Map<string, PlanDay[]>()
   for (const day of plan.days) {
@@ -420,51 +447,49 @@ function Result({ plan }: { plan: Plan }): React.JSX.Element {
   const conflicts = plan.days.filter((day) => day.status === 'overbooked').length
   return (
     <section
-      aria-label="Backward plan result"
+      lang={locale}
+      aria-label={msg('resultAria')}
       className="space-y-3 rounded border border-line p-3 text-sm"
     >
-      <h3 className="font-semibold">Read-only plan preview</h3>
+      <h3 className="font-semibold">{msg('readOnly')}</h3>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <div className="rounded border border-line p-2">
-          <p className="text-muted">Requested</p>
+          <p className="text-muted">{msg('requested')}</p>
           <p className="font-semibold tabular-nums">{plan.total_requested_minutes} min</p>
         </div>
         <div className="rounded border border-line p-2">
-          <p className="text-muted">Allocated</p>
+          <p className="text-muted">{msg('allocated')}</p>
           <p className="font-semibold tabular-nums">{plan.total_allocated_minutes} min</p>
         </div>
         <div className="rounded border border-line p-2">
-          <p className="text-muted">Unallocated workload</p>
+          <p className="text-muted">{msg('unallocated')}</p>
           <p className="font-semibold tabular-nums">{plan.total_shortfall_minutes} min</p>
         </div>
       </div>
       <p role="status">
         {plan.total_shortfall_minutes > 0
-          ? 'Not enough known study capacity to allocate all requested minutes.'
+          ? msg('notEnough')
           : plan.unknown_days || conflicts
-            ? 'All entered minutes allocated, but unknown or overbooked dates require review.'
-            : 'All entered minutes allocated within the supplied known capacity.'}{' '}
-        {plan.unknown_days} unknown days · {conflicts} overbooked days.
+            ? msg('uncertainAllocation')
+            : msg('allAllocated')}{' '}
+        {msg('dayCounts', { unknown: plan.unknown_days, overbooked: conflicts })}
       </p>
-      <p className="text-xs text-muted">
-        Exam day {plan.deadline_day} excluded. Final revision buffer reserves time, not new topic
-        allocation. Feasibility is arithmetic for owner estimates, not proof of completion, future
-        review demand or exam results.
-      </p>
-      <h4 className="font-semibold">Remaining workload by selected microtheme</h4>
+      <p className="text-xs text-muted">{msg('examDisclaimer', { day: plan.deadline_day })}</p>
+      <h4 className="font-semibold">{msg('remainingByTheme')}</h4>
       <ul className="space-y-1">
         {plan.targets.map((target) => (
           <li key={target.node_id}>
-            {target.title}: {target.allocated_minutes}/{target.requested_minutes} min allocated ·{' '}
-            {target.shortfall_minutes} min unallocated
+            {msg('targetAllocation', {
+              title: target.title,
+              allocated: target.allocated_minutes,
+              requested: target.requested_minutes,
+              shortfall: target.shortfall_minutes
+            })}
           </li>
         ))}
       </ul>
-      <h4 className="font-semibold">Weekly allocation</h4>
-      <p className="text-xs text-muted">
-        Open one week to review exact day reservations and conflicts. Weeks containing unknown
-        capacity are never counted as zero capacity.
-      </p>
+      <h4 className="font-semibold">{msg('weeklyAllocation')}</h4>
+      <p className="text-xs text-muted">{msg('weekHelp')}</p>
       <div className="max-h-96 overflow-auto space-y-1">
         {Array.from(weeks.entries()).map(([key, days]) => {
           const unknown = days.filter((day) => day.status === 'unknown').length
@@ -480,8 +505,7 @@ function Result({ plan }: { plan: Plan }): React.JSX.Element {
                 aria-expanded={expanded === key}
                 onClick={() => setExpanded(expanded === key ? null : key)}
               >
-                Week of {key} · {allocated}m allocated · {unknown} unknown · {overbooked} overbooked
-                · {revision} revision days
+                {msg('weekSummary', { day: key, allocated, unknown, overbooked, revision })}
               </Button>
               {expanded === key && (
                 <ul className="space-y-2">
@@ -491,17 +515,22 @@ function Result({ plan }: { plan: Plan }): React.JSX.Element {
                         {day.day} · {day.status}
                       </p>
                       <p>
-                        Capacity {minLabel(day.capacity_minutes)} · Allocated{' '}
-                        {day.allocated_minutes}m · Unused study {minLabel(day.unallocated_minutes)}{' '}
-                        · Overbooked {minLabel(day.overbooked_minutes)}
+                        {msg('dayCapacity', {
+                          capacity: minLabel(day.capacity_minutes),
+                          allocated: day.allocated_minutes,
+                          unused: minLabel(day.unallocated_minutes),
+                          overbooked: minLabel(day.overbooked_minutes)
+                        })}
                       </p>
                       <p className="text-xs text-muted">
-                        Mock {minLabel(day.mock_reserved_minutes)} · Existing commitment{' '}
-                        {minLabel(day.commitment_reserved_minutes)} · Recorded time{' '}
-                        {minLabel(day.elapsed_reserved_minutes)} · Review{' '}
-                        {minLabel(day.review_reserved_minutes)} · Revision{' '}
-                        {minLabel(day.revision_reserved_minutes)} · Study available{' '}
-                        {minLabel(day.study_available_minutes)}
+                        {msg('reservation', {
+                          mock: minLabel(day.mock_reserved_minutes),
+                          commitment: minLabel(day.commitment_reserved_minutes),
+                          elapsed: minLabel(day.elapsed_reserved_minutes),
+                          review: minLabel(day.review_reserved_minutes),
+                          revision: minLabel(day.revision_reserved_minutes),
+                          available: minLabel(day.study_available_minutes)
+                        })}
                       </p>
                       {day.allocations.map((allocation, i) => (
                         <p key={`${allocation.node_id}-${i}`} className="text-xs">
@@ -525,14 +554,13 @@ function Result({ plan }: { plan: Plan }): React.JSX.Element {
           {note}
         </p>
       ))}
-      <p className="text-xs text-muted">
-        This preview changes no saved plan, coverage, review count or study credit.
-      </p>
+      <p className="text-xs text-muted">{msg('readOnlyFooter')}</p>
     </section>
   )
 }
 
 export function BackwardPlanner(): React.JSX.Element {
+  const { locale, msg } = usePlannerCopy()
   const [open, setOpen] = useState(false)
   const [eligible, setEligible] = useState<Eligible | null>(null)
   const [start, setStart] = useState(() => localStudyDay(new Date()))
@@ -547,7 +575,7 @@ export function BackwardPlanner(): React.JSX.Element {
   const [requested, setRequested] = useState<Request | null>(null)
   const [saved, setSaved] = useState<SavedView | null>(null)
   const [replacing, setReplacing] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<CopyReceipt | null>(null)
   const [range, setRange] = useState<CompletionRange | null>(null)
   const [percent, setPercent] = useState('60')
   const [history, setHistory] = useState('14')
@@ -562,7 +590,7 @@ export function BackwardPlanner(): React.JSX.Element {
     }
   }, [])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CopyReceipt | null>(null)
   const lock = useRef(false)
   const sequence = useRef(0)
   useEffect(
@@ -574,8 +602,8 @@ export function BackwardPlanner(): React.JSX.Element {
   const clear = (): void => {
     setResult(null)
     setRange(null)
-    setError('')
-    setNotice('')
+    setError(null)
+    setNotice(null)
     setReplacing(false)
   }
   const run = async (work: (current: () => boolean) => Promise<void>): Promise<void> => {
@@ -592,13 +620,8 @@ export function BackwardPlanner(): React.JSX.Element {
         if (err instanceof ApiError && err.status === 409) {
           setEligible(null)
           setSelected([])
-          setError(
-            'The active local ontology changed or is unavailable. Reload eligible microthemes and select your workload again.'
-          )
-        } else
-          setError(
-            'Could not verify this preview. Check owner dates, capacities and workload, then try again.'
-          )
+          setError({ key: 'ontologyChanged' })
+        } else setError({ key: 'previewFailed' })
       }
     } finally {
       lock.current = false
@@ -616,21 +639,20 @@ export function BackwardPlanner(): React.JSX.Element {
     })
   }
   /** Saved-plan steps keep the visible preview, so they do not go through run(). */
-  const savedStep = async (work: () => Promise<void>, changed: string): Promise<void> => {
+  const savedStep = async (
+    work: () => Promise<void>,
+    changed: BackwardPlannerKey
+  ): Promise<void> => {
     if (lock.current) return
     lock.current = true
     setBusy(true)
-    setError('')
-    setNotice('')
+    setError(null)
+    setNotice(null)
     try {
       await work()
     } catch (err) {
       setReplacing(false)
-      setError(
-        err instanceof ApiError && err.status === 409
-          ? changed
-          : 'The local service did not answer as expected. Try again.'
-      )
+      setError({ key: err instanceof ApiError && err.status === 409 ? changed : 'serviceFailed' })
     } finally {
       lock.current = false
       setBusy(false)
@@ -655,8 +677,8 @@ export function BackwardPlanner(): React.JSX.Element {
         })
       )
       setReplacing(false)
-      setNotice('Exam plan saved. Your daily plan now starts with its topics for the day.')
-    }, 'This preview or your saved plan changed. Preview again, then save.')
+      setNotice({ key: 'saved' })
+    }, 'saveChanged')
   }
   const withdrawPlan = (): void => {
     const revision = saved?.plan?.revision
@@ -669,15 +691,15 @@ export function BackwardPlanner(): React.JSX.Element {
         })
       )
       setReplacing(false)
-      setNotice('Exam plan removed. Daily plans you already committed stay as they are.')
-    }, 'Your saved plan changed. Open it again before removing it.')
+      setNotice({ key: 'withdrawn' })
+    }, 'withdrawChanged')
   }
   const openSaved = (): void => {
     void savedStep(async () => {
       const view = await api<SavedView>('GET', SAVED)
       setSaved(view)
       if (!view.plan) {
-        setNotice('No exam plan is saved yet. Preview one below, then save it.')
+        setNotice({ key: 'noSaved' })
         return
       }
       const roster = await api<Eligible>('GET', `${PATH}/eligible`)
@@ -710,20 +732,14 @@ export function BackwardPlanner(): React.JSX.Element {
       setRange(null)
       setReplacing(false)
       const dropped = r.targets.length - kept.length
-      setNotice(
-        `Saved plan loaded. Update the minutes still left, preview, then save.${
-          dropped ? ` ${dropped} changed topics were left out; select them again.` : ''
-        }`
-      )
-    }, 'Your saved plan or the syllabus list could not be read. Reload and try again.')
+      setNotice(dropped ? { key: 'loadedDropped', vars: { dropped } } : { key: 'loaded' })
+    }, 'openChanged')
   }
   const suggestMinutes = (): void => {
     void savedStep(async () => {
       const got = await api<Estimates>('GET', `${SAVED}/estimates`)
       if (got.minutes_per_page === null) {
-        setNotice(
-          `Not enough reading evidence yet: ${got.sessions} source-checked sessions over ${got.pages} pages. It needs 3 sessions and 10 pages.`
-        )
+        setNotice({ key: 'thinEvidence', vars: { sessions: got.sessions, pages: got.pages } })
         return
       }
       const minutes = new Map(got.items.map((item) => [item.node_id, item.minutes]))
@@ -738,10 +754,11 @@ export function BackwardPlanner(): React.JSX.Element {
         setResult(null)
         setRange(null)
       }
-      setNotice(
-        `${fills.length} of ${selected.length} topics filled at your measured ${got.minutes_per_page} min per page. Topics you filled in, or without pages left to a target, were not changed.`
-      )
-    }, 'The syllabus list changed. Reload eligible microthemes and try again.')
+      setNotice({
+        key: 'filled',
+        vars: { filled: fills.length, total: selected.length, speed: got.minutes_per_page }
+      })
+    }, 'estimateChanged')
   }
   const startMs = instant(start),
     examMs = instant(exam)
@@ -818,8 +835,9 @@ export function BackwardPlanner(): React.JSX.Element {
     ) ?? []
   return (
     <section
-      className="space-y-3 rounded border border-line p-3"
-      aria-label="Backward exam-date planner"
+      lang={locale}
+      className="space-y-3 rounded border border-line p-3 [&_button]:min-w-0 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:break-words"
+      aria-label={msg('plannerAria')}
     >
       <Button
         type="button"
@@ -832,46 +850,44 @@ export function BackwardPlanner(): React.JSX.Element {
           if (!open) load()
         }}
       >
-        {open ? 'Close backward planner' : 'Plan backward from exam date'}
+        {open ? msg('close') : msg('open')}
       </Button>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Allocate your remaining minutes to active, reviewed microthemes before an exam date. The
-            preview reserves commitments, mocks, recorded study, review time and final revision
-            buffer. Nothing changes until you save it as your exam plan.
-          </p>
+          <p className="text-sm text-muted">{msg('intro')}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy} onClick={openSaved}>
-              Open my exam plan
+              {msg('openSaved')}
             </Button>
             {saved?.plan && (
               <Button type="button" variant="danger" disabled={busy} onClick={withdrawPlan}>
-                Remove my exam plan
+                {msg('removeSaved')}
               </Button>
             )}
           </div>
           {saved?.plan && (
             <div className="text-sm">
               <p>
-                Saved exam plan up to {saved.plan.request.deadline_day}:{' '}
-                {saved.plan.total_allocated_minutes} min on {saved.plan.targets.length} topics.
-                {saved.state === 'needs_revision' &&
-                  ' Some topics changed in the syllabus, so revise it.'}
-                {saved.state === 'ended' && ' Its exam date has passed.'}
+                {msg('savedSummary', {
+                  day: saved.plan.request.deadline_day,
+                  minutes: saved.plan.total_allocated_minutes,
+                  count: saved.plan.targets.length
+                })}
+                {saved.state === 'needs_revision' && msg('savedNeedsRevision')}
+                {saved.state === 'ended' && msg('savedEnded')}
               </p>
               <p className="text-muted">
-                Today:{' '}
-                {saved.today.length
-                  ? saved.today.map((t) => `${t.title} (${t.minutes} min)`).join(', ')
-                  : 'no minutes set for today; work is placed as close to the exam as your hours allow'}
-                .
+                {msg('today', {
+                  topics: saved.today.length
+                    ? saved.today.map((t) => `${t.title} (${t.minutes} min)`).join(', ')
+                    : msg('noneToday')
+                })}
               </p>
             </div>
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="text-sm">
-              Study start date
+              {msg('studyStart')}
               <input
                 className={FIELD}
                 type="date"
@@ -885,7 +901,7 @@ export function BackwardPlanner(): React.JSX.Element {
               />
             </label>
             <label className="text-sm">
-              Exam deadline date (excluded)
+              {msg('deadline')}
               <input
                 className={FIELD}
                 type="date"
@@ -898,7 +914,7 @@ export function BackwardPlanner(): React.JSX.Element {
               />
             </label>
             <label className="text-sm">
-              Final revision buffer days
+              {msg('finalBuffer')}
               <input
                 className={FIELD}
                 type="number"
@@ -914,7 +930,7 @@ export function BackwardPlanner(): React.JSX.Element {
               />
             </label>
             <label className="text-sm">
-              Review reserve per available day (minutes)
+              {msg('reviewReserve')}
               <input
                 className={FIELD}
                 type="number"
@@ -931,22 +947,19 @@ export function BackwardPlanner(): React.JSX.Element {
             </label>
           </div>
           <fieldset disabled={busy} className="space-y-2">
-            <legend className="font-medium text-sm">Owner capacity by weekday (minutes)</legend>
-            <p className="text-xs text-muted">
-              Blank = unknown, 0 = day off. Whole minutes, 0–960. Do not assume unknown dates have
-              study capacity.
-            </p>
+            <legend className="font-medium text-sm">{msg('weekdayCapacity')}</legend>
+            <p className="text-xs text-muted">{msg('capacityHelp')}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {WEEKDAYS.map((day, i) => (
                 <label className="text-xs" key={day}>
-                  {day} minutes
+                  {msg('weekdayMinutes', { day: msg(day) })}
                   <input
                     className={FIELD}
                     type="number"
                     min={0}
                     max={960}
                     step={1}
-                    placeholder="Unknown"
+                    placeholder={msg('unknown')}
                     value={weekday[i]}
                     onChange={(event) => {
                       setWeekday((previous) =>
@@ -960,11 +973,11 @@ export function BackwardPlanner(): React.JSX.Element {
             </div>
           </fieldset>
           <details className="text-sm">
-            <summary>Optional one-day capacity overrides</summary>
+            <summary>{msg('overridesHeading')}</summary>
             {overrides.map((item, i) => (
               <div key={i} className="mt-2 flex flex-wrap items-end gap-2">
                 <label>
-                  Override date {i + 1}
+                  {msg('overrideDate', { index: i + 1 })}
                   <input
                     className={FIELD}
                     type="date"
@@ -981,14 +994,14 @@ export function BackwardPlanner(): React.JSX.Element {
                   />
                 </label>
                 <label>
-                  Override minutes {i + 1}
+                  {msg('overrideMinutes', { index: i + 1 })}
                   <input
                     className={FIELD}
                     type="number"
                     min={0}
                     max={960}
                     step={1}
-                    placeholder="Unknown"
+                    placeholder={msg('unknown')}
                     value={item.minutes}
                     disabled={busy}
                     onChange={(event) => {
@@ -1009,7 +1022,7 @@ export function BackwardPlanner(): React.JSX.Element {
                     clear()
                   }}
                 >
-                  Remove override {i + 1}
+                  {msg('removeOverride', { index: i + 1 })}
                 </Button>
               </div>
             ))}
@@ -1022,18 +1035,18 @@ export function BackwardPlanner(): React.JSX.Element {
                 clear()
               }}
             >
-              Add capacity override
+              {msg('addOverride')}
             </Button>
           </details>
           <div className="space-y-2">
-            <h3 className="font-medium">Select active reviewed microthemes</h3>
+            <h3 className="font-medium">{msg('selectMicrothemes')}</h3>
             <Button type="button" disabled={busy} onClick={load}>
-              {eligible ? 'Reload eligible microthemes' : 'Load eligible microthemes'}
+              {eligible ? msg('reloadEligible') : msg('loadEligible')}
             </Button>
             {eligible && (
               <>
                 <label className="block text-sm">
-                  Find eligible microtheme
+                  {msg('findMicrotheme')}
                   <input
                     className={FIELD}
                     value={query}
@@ -1042,8 +1055,7 @@ export function BackwardPlanner(): React.JSX.Element {
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  {eligible.nodes.length} locally reviewed active microthemes. Select up to 64.
-                  Minutes stay blank until you enter them or ask for a suggestion.
+                  {msg('rosterCount', { count: eligible.nodes.length })}
                 </p>
                 <div className="max-h-48 overflow-auto border border-line rounded p-2 space-y-1">
                   {visible.slice(0, 100).map((node) => (
@@ -1068,26 +1080,24 @@ export function BackwardPlanner(): React.JSX.Element {
                       {node.path.map((part) => part.title).join(' / ')}
                     </label>
                   ))}
-                  {visible.length > 100 && (
-                    <p className="text-xs">Showing first 100 matches. Search to narrow.</p>
-                  )}
+                  {visible.length > 100 && <p className="text-xs">{msg('first100')}</p>}
                 </div>
               </>
             )}
             {selected.length > 0 && (
               <Button type="button" disabled={busy} onClick={suggestMinutes}>
-                Suggest minutes from my reading speed
+                {msg('suggest')}
               </Button>
             )}
             {selected.length > 0 && (
-              <ol className="space-y-2" aria-label="Owner estimated remaining workload">
+              <ol className="space-y-2" aria-label={msg('ownerWorkload')}>
                 {selected.map((item, i) => (
                   <li key={item.node.node_id} className="rounded border border-line p-2">
                     <p className="text-sm">
-                      Priority {i + 1}: {item.node.title}
+                      {msg('priority', { index: i + 1, title: item.node.title })}
                     </p>
                     <label className="text-sm">
-                      Remaining minutes for {item.node.title}
+                      {msg('remaining', { title: item.node.title })}
                       <input
                         className={FIELD}
                         type="number"
@@ -1119,7 +1129,7 @@ export function BackwardPlanner(): React.JSX.Element {
                           clear()
                         }}
                       >
-                        Move {item.node.title} earlier
+                        {msg('move', { title: item.node.title })}
                       </Button>
                       <Button
                         type="button"
@@ -1129,7 +1139,7 @@ export function BackwardPlanner(): React.JSX.Element {
                           clear()
                         }}
                       >
-                        Remove {item.node.title}
+                        {msg('removeTarget', { title: item.node.title })}
                       </Button>
                     </div>
                   </li>
@@ -1138,19 +1148,13 @@ export function BackwardPlanner(): React.JSX.Element {
             )}
           </div>
           <Button type="button" disabled={busy || !valid} onClick={() => preview()}>
-            Preview backward study plan
+            {msg('preview')}
           </Button>
           <details className="space-y-2 rounded border border-line p-2">
-            <summary className="cursor-pointer font-medium">
-              Compare conditional completion capacity
-            </summary>
-            <p className="text-sm text-muted">
-              Use the same selected workload, entered daily capacity, reservations and exam buffer.
-              Compare the entered capacity with a lower-capacity scenario; recorded history is shown
-              separately.
-            </p>
+            <summary className="cursor-pointer font-medium">{msg('compareHeading')}</summary>
+            <p className="text-sm text-muted">{msg('compareIntro')}</p>
             <label className="text-sm">
-              Reduced capacity (% of entered)
+              {msg('reducedField')}
               <input
                 className={FIELD}
                 type="number"
@@ -1165,7 +1169,7 @@ export function BackwardPlanner(): React.JSX.Element {
               />
             </label>
             <label className="text-sm">
-              Completed history days
+              {msg('historyDays')}
               <input
                 className={FIELD}
                 type="number"
@@ -1189,37 +1193,33 @@ export function BackwardPlanner(): React.JSX.Element {
               }
               onClick={() => preview('range')}
             >
-              Compare capacity scenarios
+              {msg('compare')}
             </Button>
           </details>
           {range && range.as_of === localDay && <CompletionResult range={range} />}
-          {range && range.as_of !== localDay && (
-            <p role="status">
-              The local day changed. Compare capacity scenarios again for a current snapshot.
-            </p>
-          )}
-          {busy && <p role="status">Reading the current local planner evidence…</p>}
+          {range && range.as_of !== localDay && <p role="status">{msg('dayChanged')}</p>}
+          {busy && <p role="status">{msg('busy')}</p>}
           {error && (
             <p role="alert" className="text-sm">
-              {error}
+              {msg(error.key, error.vars)}
             </p>
           )}
           {notice && (
             <p role="status" className="text-sm">
-              {notice}
+              {msg(notice.key, notice.vars)}
             </p>
           )}
           {result && <Result key={result.preview_digest} plan={result} />}
           {result && !replacing && (
             <Button type="button" variant="primary" disabled={busy} onClick={() => savePlan(false)}>
-              Save this exam plan
+              {msg('save')}
             </Button>
           )}
           {result && replacing && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <p>You already have a saved exam plan. Replace it with this one?</p>
+              <p>{msg('replaceQuestion')}</p>
               <Button type="button" disabled={busy} onClick={() => savePlan(true)}>
-                Replace saved plan
+                {msg('replace')}
               </Button>
               <Button
                 type="button"
@@ -1227,7 +1227,7 @@ export function BackwardPlanner(): React.JSX.Element {
                 disabled={busy}
                 onClick={() => setReplacing(false)}
               >
-                Keep the old one
+                {msg('keep')}
               </Button>
             </div>
           )}

@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
+from jarvis.interview.room import SECRET as INTERVIEW_ROOM_CODE
 from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
 from jarvis.lecture_search import valid_key as valid_youtube_key
+from jarvis.library.ocr_book import clear_watched_ocr, watched_folder
 from jarvis.llm.client import AIUnavailable, AllProvidersFailed
 from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
@@ -32,6 +34,23 @@ class ProviderInfo(BaseModel):
     secret_name: str | None = None
 
 
+class FocusAppRule(BaseModel):
+    """One owner-defined app classification for Focus Guard / doomscroll (M13.3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    app: str = Field(min_length=1, max_length=80)
+    category: Literal["study", "neutral", "distraction"]
+
+    @field_validator("app")
+    @classmethod
+    def _trimmed(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("app must not be blank")
+        return v
+
+
 class SettingsOut(BaseModel):
     library_path: str | None
     vault_path: str | None
@@ -47,6 +66,8 @@ class SettingsOut(BaseModel):
     exam_date: str | None
     pet_mode: str
     focus_guard_enabled: bool
+    doomscroll_enabled: bool
+    focus_app_rules: list[FocusAppRule]
     providers: list[ProviderInfo]
     db_version: int
 
@@ -62,10 +83,21 @@ class SettingsIn(BaseModel):
     bad_day_goal_minutes: int | None = Field(default=None, ge=5, le=300)
     sleep_guard_enabled: bool | None = None
     focus_guard_enabled: bool | None = None
+    doomscroll_enabled: bool | None = None
+    focus_app_rules: list[FocusAppRule] | None = Field(default=None, max_length=50)
     pet_mode: Literal["coach", "strict", "silent"] | None = None
     exam_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sleep_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     sleep_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+    @field_validator("exam_target")
+    @classmethod
+    def _trimmed_target(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("exam target must not be blank")
+        return v
 
     @field_validator("exam_date")
     @classmethod
@@ -97,6 +129,8 @@ TELEGRAM_SECRETS = {
     "telegram_api_id": r"[1-9][0-9]{0,11}",
     "telegram_api_hash": r"[0-9a-f]{32}",
     "telegram_bot_token": r"[0-9]{6,12}:[A-Za-z0-9_-]{30,64}",
+    # Written by the main process after sign-in, and only there: jarvis/telegram never stores it.
+    "telegram_session": r"1[A-Za-z0-9_=-]{300,500}",
 }
 FOLDER_KEYS = ("library_path", "vault_path")
 DEFAULT_FOCUS_MINUTES = 50
@@ -109,7 +143,7 @@ def _get(state: AppState, key: str):  # noqa: ANN202 - JSON value (str or int)
     return json.loads(row["value_json"]) if row else None
 
 
-def _put(state: AppState, key: str, value: str | int) -> None:
+def _put(state: AppState, key: str, value: object) -> None:
     state.conn.execute(
         "insert into setting(key,value_json) values (?,?) "
         "on conflict(key) do update set value_json = excluded.value_json",
@@ -146,6 +180,8 @@ def build_router(state: AppState) -> APIRouter:
             exam_date=_get(state, "exam_date"),
             pet_mode=_get(state, "pet_mode") or "coach",
             focus_guard_enabled=bool(_get(state, "focus_guard_enabled")),
+            doomscroll_enabled=bool(_get(state, "doomscroll_enabled")),
+            focus_app_rules=_get(state, "focus_app_rules") or [],
             sleep_guard_enabled=sleep_cfg["enabled"],
             sleep_start=sleep_cfg["start"],
             sleep_end=sleep_cfg["end"],
@@ -157,6 +193,7 @@ def build_router(state: AppState) -> APIRouter:
         return {s.api_key_secret for s in state.configured_routing.providers.values() if s.api_key_secret} | {
             YOUTUBE_SEARCH_KEY,
             *TELEGRAM_SECRETS,
+            INTERVIEW_ROOM_CODE,
         }
 
     @router.get("/settings", response_model=SettingsOut)
@@ -167,16 +204,30 @@ def build_router(state: AppState) -> APIRouter:
     @router.put("/settings", response_model=SettingsOut)
     def put_settings(body: SettingsIn) -> SettingsOut:
         with state.lock:
+            # Validate every folder before writing any: the connection autocommits, so
+            # writing the first folder and then rejecting the second would persist half
+            # of a rejected update.
+            folders: dict[str, str] = {}
             for key in FOLDER_KEYS:
                 if key not in body.model_fields_set:
                     continue
                 value = getattr(body, key)
                 if value is None:
                     continue
+                if not value.strip():
+                    # Path("") is ".", so a blank value would silently save the working directory.
+                    raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
                 folder = Path(value).expanduser()
                 if not folder.is_dir():
                     raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
-                _put(state, key, str(folder.resolve()))
+                folders[key] = str(folder.resolve())
+            for key, resolved in folders.items():
+                if key == "library_path" and resolved != watched_folder(state.conn):
+                    clear_watched_ocr(state.conn)
+                _put(state, key, resolved)
+            if "exam_date" in body.model_fields_set and body.exam_date is None:
+                # An explicit null clears a saved date; leaving it out keeps it.
+                state.conn.execute("delete from setting where key = 'exam_date'")
             for key in (
                 "focus_minutes",
                 "break_minutes",
@@ -188,11 +239,17 @@ def build_router(state: AppState) -> APIRouter:
                 "exam_date",
                 "pet_mode",
                 "focus_guard_enabled",
+                "doomscroll_enabled",
                 "sleep_start",
                 "sleep_end",
             ):
                 if getattr(body, key) is not None:
                     _put(state, key, getattr(body, key))
+            if body.focus_app_rules is not None:
+                rules: dict[str, dict] = {}
+                for rule in body.focus_app_rules:  # a repeated app keeps only its last rule
+                    rules[rule.app.lower()] = rule.model_dump()
+                _put(state, "focus_app_rules", list(rules.values()))
             return snapshot()
 
     @router.put("/secrets/{name}", response_model=SecretOut)

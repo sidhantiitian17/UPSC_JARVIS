@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TodayScreen } from './today-screen'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const heat = (last = 0): object[] =>
   Array.from({ length: 84 }, (_, i) => ({
@@ -60,7 +61,11 @@ function setup(
       }
     if (req.path === '/gamification/progress')
       return progress ? { status: 200, body: progress } : { status: 404, body: null }
-    if (req.path === '/guard/status' || req.path === '/guard/bad-day')
+    if (
+      req.path === '/guard/status' ||
+      req.path === '/guard/bad-day' ||
+      req.path === '/guard/rest-day/ack'
+    )
       return guard ? { status: 200, body: guard } : { status: 404, body: null }
     if (req.path.endsWith('/rate'))
       return { status: 200, body: { card_id: 1, due: 'x', interval_days: 1 } }
@@ -96,6 +101,14 @@ const guardOf = (over: object = {}): object => ({
   bad_day: {
     today_active: false,
     note: 'Bad-day mode keeps your streak safe with a smaller goal.'
+  },
+  rest_day: {
+    suggested: false,
+    reason: null,
+    suggested_for: null,
+    acknowledged: false,
+    today_is_rest_day: false,
+    note: 'A rest day tomorrow can help you come back fresh. Rest is part of the plan.'
   },
   messages: [],
   ...over
@@ -301,6 +314,59 @@ describe('Today screen', () => {
     })
   })
 
+  it('shows a rest-day suggestion and acknowledges it', async () => {
+    const api = setup(
+      dash(),
+      [],
+      prog(),
+      guardOf({
+        rest_day: {
+          suggested: true,
+          reason: 'heavy_stretch',
+          suggested_for: '2026-11-06',
+          acknowledged: false,
+          today_is_rest_day: false,
+          note: 'Several long days in a row. A rest day tomorrow can help you come back fresh.'
+        }
+      })
+    )
+    renderToday()
+    expect(await screen.findByText(/come back fresh/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /plan a rest day/i }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/guard/rest-day/ack',
+      body: undefined
+    })
+  })
+
+  it('surfaces a rest-day acknowledgement failure instead of staying silent', async () => {
+    const api = setup(
+      dash(),
+      [],
+      prog(),
+      guardOf({
+        rest_day: {
+          suggested: true,
+          reason: 'heavy_stretch',
+          suggested_for: '2026-11-06',
+          acknowledged: false,
+          today_is_rest_day: false,
+          note: 'Several long days in a row. A rest day tomorrow can help you come back fresh.'
+        }
+      })
+    )
+    const original = api.getMockImplementation()
+    api.mockImplementation(async (req: { path: string }) =>
+      req.path === '/guard/rest-day/ack' ? { status: 500, body: null } : original?.(req)
+    )
+    renderToday()
+    await userEvent.click(await screen.findByRole('button', { name: /plan a rest day/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/rest day.*not saved|not saved/i)
+    // The suggestion is still there to retry.
+    expect(screen.getByRole('button', { name: /plan a rest day/i })).toBeVisible()
+  })
+
   it('never makes guard buttons primary', async () => {
     setup(dash(), [], prog(), guardOf())
     renderToday()
@@ -423,4 +489,49 @@ it('refreshes approved card priority without remounting or losing the owner plan
     'data-variant',
     'primary'
   )
+})
+
+it('switches Today chrome in place without changing the next source or warm-up', async () => {
+  const title = 'Original मूल PDF'
+  const api = setup(
+    dash({ next_block: { title, document_id: 7, page: 2 }, verified_minutes_today: 15 }),
+    [],
+    prog(),
+    guardOf()
+  )
+  const app = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <TodayScreen />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const view = render(app('en'))
+  await screen.findByText('15 min verified today')
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2-minute warm-up' }))
+  })
+  expect(screen.getByRole('timer', { name: 'Warm-up time remaining' })).toBeVisible()
+  const before = api.mock.calls.length
+  view.rerender(app('hi'))
+  expect(screen.getByText('आज 15 मिनट सत्यापित')).toBeVisible()
+  expect(screen.getByText(/Original मूल PDF/)).toBeVisible()
+  expect(screen.getByRole('timer', { name: 'वार्म-अप का शेष समय' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'स्तर 2' })).toBeVisible()
+  view.rerender(app('en'))
+  expect(screen.getByRole('timer', { name: 'Warm-up time remaining' })).toBeVisible()
+  expect(screen.getByText('15 min verified today')).toBeVisible()
+  expect(api.mock.calls).toHaveLength(before)
+})
+
+it('starts with the next step and the plan, and keeps the rest below them', async () => {
+  setup(dash({ due_cards: 2 }), [], prog())
+  renderToday()
+  const review = await screen.findByRole('heading', { name: 'Review' })
+  const first = document.querySelector('.today-first')!
+  for (const name of ['Review', 'Plan my day', 'Verified retained minutes', 'Level 2'])
+    expect(first).toContainElement(await screen.findByRole('heading', { name }))
+  const desk = screen.getByRole('heading', { name: 'Your study desk' })
+  expect(first).not.toContainElement(desk)
+  expect(review.compareDocumentPosition(desk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })

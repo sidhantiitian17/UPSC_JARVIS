@@ -193,3 +193,84 @@ def test_shipped_declarations_count_and_clear_on_an_empty_database():
             assert ext.count(conn) == 0
             ext.clear(conn)
             assert not conn.in_transaction
+
+
+def test_weekly_tests_and_value_tags_backup_and_erase(tmp_path):
+    """Durable study records are backed up; selective erasure keeps independent PYQ receipts."""
+    source, archive, output = tmp_path / "source.db", tmp_path / "study.zip", tmp_path / "copy.db"
+    with closing(connect(source)) as conn:
+        migrate(conn)
+        doc = conn.execute(
+            "insert into document(sha256,path,title,page_count,added_at) "
+            "values('fictional','local','Fictional',1,'x')"
+        ).lastrowid
+        chunk = conn.execute(
+            "insert into chunk(document_id,page,ordinal,text,char_start,char_end) "
+            "values (?,1,0,'fictional text',0,14)",
+            (doc,),
+        ).lastrowid
+        conn.execute(
+            "insert into mains_value_addition("
+            "id,chunk_id,source_digest,category,owner_note,created_at,updated_at) "
+            "values(?,?,?,'quote','fictional note','x','x')",
+            ("c" * 32, chunk, "a" * 64),
+        )
+        conn.execute("insert into mains_value_addition_tag values (?,'private tag')", ("c" * 32,))
+        # One pure independent PYQ weekly test and one generated-source weekly test.
+        for week, origin in [(1, "pyq"), (2, "generated")]:
+            question_id = conn.execute(
+                "insert into question(kind,source,stem,options_json,answer_index,created_at) values "
+                "('mcq',?,'fictional question','[\"a\",\"b\"]',0,'x')",
+                (origin,),
+            ).lastrowid
+            test_id = conn.execute(
+                "insert into weekly_test(iso_year,iso_week,week_start,item_count,"
+                "due_count,verified_count,created_at) "
+                "values(2026,?,'2026-01-01',1,0,1,'x')",
+                (week,),
+            ).lastrowid
+            conn.execute(
+                "insert into weekly_test_item(test_id,position,question_id,pool,source,"
+                "subject,stem,options_json,"
+                "answer_index,snapshot_hash) values(?,0,?,'verified',?,'topic',"
+                "'fictional snapshot','[\"a\",\"b\"]',0,?)",
+                (test_id, question_id, origin, "a" * 64),
+            )
+            conn.execute(
+                "insert into setting(key,value_json) values(?,?)",
+                (f"weekly_test_draft:2026-W{week:02}", f'[{{"question_id":{question_id},"chosen_index":0}}]'),
+            )
+        conn.execute("update weekly_test set item_count=2,verified_count=2 where iso_week=2")
+        conn.execute(
+            "insert into weekly_test_item(test_id,position,question_id,pool,source,subject,"
+            "stem,options_json,answer_index,snapshot_hash) "
+            "select ?,1,question_id,pool,source,subject,stem,options_json,answer_index,snapshot_hash "
+            "from weekly_test_item where test_id=(select id from weekly_test where iso_week=1)",
+            (test_id,),
+        )
+        assert category(conn, "review")["count"] == 2
+        assert category(conn, "library")["count"] == 2  # book + value entry, not its tags
+        create_backup(source, archive)
+        restore_backup(archive, output)
+        with closing(connect(output)) as copy:
+            assert one(copy, "select count(*) from weekly_test") == 2
+            assert one(copy, "select count(*) from weekly_test_item") == 3
+            assert one(copy, "select count(*) from mains_value_addition_tag") == 1
+            assert one(copy, "select count(*) from setting where key glob 'weekly_test_draft:*'") == 2
+            service.delete_category(copy, "review")
+            assert one(copy, "select count(*) from weekly_test") == 0
+            assert one(copy, "select count(*) from mains_value_addition_tag") == 1
+        service.delete_category(conn, "library")
+        assert one(conn, "select count(*) from mains_value_addition_tag") == 0
+        assert one(conn, "select count(*) from mains_value_addition") == 0
+        assert [r[0] for r in conn.execute("select iso_week from weekly_test")] == [1]
+        assert [r[0] for r in conn.execute("select source from weekly_test_item")] == ["pyq"]
+        assert [
+            r[0] for r in conn.execute("select key from setting where key glob 'weekly_test_draft:*'")
+        ] == ["weekly_test_draft:2026-W01"]
+        service.delete_category(conn, "review")
+        assert one(conn, "select count(*) from weekly_test") == 0
+        assert one(conn, "select count(*) from weekly_test_item") == 0
+        assert one(conn, "select count(*) from setting where key glob 'weekly_test_draft:*'") == 0
+        assert one(conn, "select count(*) from question where source='pyq'") == 1
+        assert not list(conn.execute("pragma foreign_key_check"))

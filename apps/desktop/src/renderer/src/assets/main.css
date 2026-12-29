@@ -3,38 +3,82 @@
 @import '@fontsource/noto-sans-devanagari/400.css';
 @import '@fontsource/noto-sans-devanagari/600.css';
 @import '@fontsource-variable/source-serif-4';
+@import './looks.css';
+@import './agent-chat.css';
 
-/* Dark is the default theme; light via <html data-theme="light"> (values mirror design/tokens.ts). */
+/* The owner's three looks (specs/premium-looks.feature). Graphite is the app's own look; the others come
+   with <html data-look>. design/tokens.ts and the service's ui_theme.py hold the same values.
+   Own colours (data-look='own') set the first twelve and lend them to the rest. */
 :root {
-  --app-bg: #0f1220;
+  color-scheme: dark;
   --app-font: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
   --app-serif-font: 'Source Serif 4 Variable', Georgia, serif;
-  --app-surface: #171b2e;
-  --app-surface-2: #1f2440;
-  --app-fg: #e8eaf2;
-  --app-muted: #9aa1bd;
-  --app-accent: #f4a340;
-  --app-accent-fg: #0f1220;
-  --app-info: #6c7cff;
-  --app-success: #3fb68b;
-  --app-warning: #e5b13a;
-  --app-danger: #e5645b;
-  --app-line: rgb(255 255 255 / 0.08);
+  --app-bg: #1d1e21;
+  --app-surface: #27292d;
+  --app-surface-2: #303338;
+  --app-fg: #eceef0;
+  --app-muted: #a9aeb5;
+  --app-accent: #f0a544;
+  --app-accent-fg: #17181a;
+  --app-info: #8ab9ff;
+  --app-success: #6cc79a;
+  --app-warning: #e8c25a;
+  --app-danger: #ff9c94;
+  --app-line: #3c3f45;
+  --app-primary: #eceef0;
+  --app-primary-fg: #17181a;
+  --app-side: #17181a;
+  --app-control: #33363b;
+  --app-emblem: #eceef0;
+  --app-paper: #26282c;
 }
 
-:root[data-theme='light'] {
-  --app-bg: #faf7f2;
-  --app-surface: #ffffff;
-  --app-surface-2: #f1ece3;
-  --app-fg: #1b1e2b;
-  --app-muted: #5b6178;
-  --app-accent: #c97a12;
-  --app-accent-fg: #1b1e2b;
-  --app-info: #4553d6;
-  --app-success: #1f8a64;
-  --app-warning: #a87a0e;
-  --app-danger: #c23a31;
-  --app-line: rgb(0 0 0 / 0.1);
+:root[data-look='black'] {
+  --app-bg: #000000;
+  --app-surface: #141517;
+  --app-surface-2: #1e2023;
+  --app-fg: #eceef0;
+  --app-muted: #9a9fa6;
+  --app-accent: #f0a544;
+  --app-accent-fg: #17181a;
+  --app-info: #8ab9ff;
+  --app-success: #6cc79a;
+  --app-warning: #e8c25a;
+  --app-danger: #ff9c94;
+  --app-line: #2c2e32;
+  --app-side: #0b0b0c;
+  --app-control: #212327;
+  --app-paper: #101113;
+}
+
+:root[data-look='kaanch'] {
+  --app-bg: #dfe8ef;
+  --app-surface: #f8fbfc;
+  --app-surface-2: #d3dee6;
+  --app-fg: #10232e;
+  --app-muted: #3d5361;
+  --app-accent: #1a6447;
+  --app-accent-fg: #ffffff;
+  --app-info: #1d5591;
+  --app-success: #17613f;
+  --app-warning: #6f4a08;
+  --app-danger: #a3262c;
+  --app-line: #b9c8d2;
+  --app-primary: #175c41;
+  --app-primary-fg: #ffffff;
+  --app-side: rgb(243 247 250 / 0.82);
+  --app-control: #dbe4ea;
+  --app-emblem: #123247;
+  --app-paper: #1b2b35;
+}
+
+:root[data-look='own'] {
+  --app-primary: var(--app-accent);
+  --app-primary-fg: var(--app-accent-fg);
+  --app-side: var(--app-surface);
+  --app-control: var(--app-surface-2);
+  --app-emblem: var(--app-fg);
+  --app-paper: #000000;
 }
 
 @theme inline {
@@ -52,6 +96,10 @@
   --color-warning: var(--app-warning);
   --color-danger: var(--app-danger);
   --color-line: var(--app-line);
+  --color-primary: var(--app-primary);
+  --color-primary-fg: var(--app-primary-fg);
+  --color-side: var(--app-side);
+  --color-control: var(--app-control);
   --radius-card: 12px;
 }
 
@@ -73,6 +121,14 @@ body {
 :focus-visible {
   outline: 2px solid var(--app-info);
   outline-offset: 2px;
+}
+
+/* A long option must not make its list wider than the page. In the base layer, so a narrower
+   width set on one list still wins. */
+@layer base {
+  select {
+    max-width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -122,13 +178,41 @@ body {
   background: rgb(108 124 255 / 0.35);
 }
 
+/* A list that opens from a button. The browser puts it on whichever side of the button has room,
+   and no scrolling box can cut it off. */
+.button-menu-scope {
+  anchor-scope: --button-menu;
+}
+.button-menu-button {
+  anchor-name: --button-menu;
+}
+.button-menu {
+  position: fixed;
+  position-anchor: --button-menu;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
+  margin-block: 0.25rem;
+  min-height: 12rem; /* with less room than this below the button, it opens above */
+  max-height: 100%;
+}
+
+/* A short window, or a running timer, must not push the last entries out of reach. */
+.shell-nav-rail {
+  overflow-y: auto;
+}
+
 /* Minimum desktop window: keep the 18px icons and a 44px+ target instead
    of shrinking a padded wide navigation item into the 64px rail. */
 @media (width < 1200px) {
+  /* Rail content was 671px tall, but a 700px window has 663px of content on Windows, so the
+     timer chip ended below the viewport. Tighten the vertical rhythm to keep it inside. */
   .shell-nav-rail {
     width: 4rem;
-    padding: 0.5rem;
-    gap: 0.5rem;
+    padding: 0.25rem; /* leaves 44px targets beside a thin scrollbar */
+    gap: 0;
   }
 
   /* Twelve 44px targets plus the timer must fit a 700px-tall window. */
@@ -145,13 +229,18 @@ body {
     gap: 0;
   }
 
+  /* Fixed to its link, so the scrolling rail cannot cut it off. */
+  .shell-nav-link {
+    anchor-name: --nav-link;
+    anchor-scope: --nav-link;
+  }
+
   .shell-nav-label {
     display: none;
-    position: absolute;
+    position: fixed;
     z-index: 30;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
+    position-anchor: --nav-link;
+    position-area: inline-end center;
     white-space: nowrap;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--app-line);
@@ -216,12 +305,7 @@ body {
 }
 
 /* At larger requested text sizes, all links remain reachable in a scrolling
-   rail. In compact windows, keep labels in the normal flow rather than
-   clipping hover/focus flyouts inside that scroll container. */
-:root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
-  overflow-y: auto;
-}
-
+   rail. In compact windows, keep labels in the normal flow. */
 @media (width < 1200px) {
   :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
     width: min(10rem, 32vw);
@@ -269,6 +353,11 @@ body {
   .shell-main,
   .study-gate-overlay {
     padding: clamp(16px, 2vw, 32px);
+  }
+
+  /* Room for the side panel's button. */
+  .shell-main {
+    padding-left: 32px;
   }
 
   .study-gate-overlay > div {

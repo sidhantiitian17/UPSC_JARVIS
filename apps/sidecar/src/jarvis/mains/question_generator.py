@@ -206,7 +206,7 @@ def draft(state: AppState, body: DraftIn) -> DraftOut:
             [Message("system", _SYSTEM), Message("user", given)],
             json_schema=SCHEMA,
             prompt_version=PROMPT_VERSION,
-            context_pack=False,  # the question does not need the study profile
+            context_pack=True,  # M1.1: the question fits the student's exam, plan and weak nodes
         )
     except AIUnavailable as error:
         return plain.model_copy(update={"notice": error.message})

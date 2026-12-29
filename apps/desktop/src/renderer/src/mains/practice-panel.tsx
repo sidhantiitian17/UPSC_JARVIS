@@ -12,6 +12,7 @@ import { DailyAnswer } from './daily-answer'
 import { ORIGIN_NAMES, PAPER_NAMES } from './bank-meta'
 import { QuestionBank } from './question-bank'
 import { ReferenceComparison } from './reference-comparison'
+import { TopperDiff } from './topper-diff'
 import { ValueBank } from './value-bank'
 import { TimedSetPanel } from './timed-set-panel'
 
@@ -283,6 +284,7 @@ export function PracticePanel(): React.JSX.Element {
                   key={`comparison-${current.id}-${current.revision}`}
                   attempt={current}
                 />
+                <TopperDiff key={`topper-${current.id}-${current.revision}`} attempt={current} />
               </>
             )}
             <div className="mt-4 flex flex-wrap gap-2">

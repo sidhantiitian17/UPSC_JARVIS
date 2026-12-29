@@ -140,7 +140,7 @@ def _finish_locked(
     return _result(_attempt(conn, aid))
 
 
-def _review_question(conn: sqlite3.Connection, q: dict, revision: str, at: datetime) -> int:
+def review_question(conn: sqlite3.Connection, q: dict, revision: str, at: datetime) -> int:
     current = conn.execute(
         "select * from pyq_practice_review where pyq_id=? and retired=0", (q["id"],)
     ).fetchone()
@@ -182,7 +182,7 @@ def autopsy(conn: sqlite3.Connection, aid: str, mistake: str) -> dict:
                 raise PyqError("A mistake type has already been recorded for this attempt.")
             return _handoff(row)
         at = datetime.now(UTC)
-        question_id = _review_question(conn, q, row["revision"], at)
+        question_id = review_question(conn, q, row["revision"], at)
         tag = next((t["node_id"] for t in q["tags"] if t["status"] == "accepted"), None)
         subject = subject_of_node(conn, tag) if tag else None
         card_id = create_or_lapse_card(conn, question_id, subject[0] if subject else None, at)

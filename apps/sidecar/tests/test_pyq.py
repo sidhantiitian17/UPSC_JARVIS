@@ -232,3 +232,41 @@ def test_api_import_browse_edit_verify(client):
     ok = c.post("/pyq/questions/PRE-2023-GS1-001/verify", headers=H)
     assert ok.status_code == 200 and ok.json()["status"] == "verified"
     assert c.post("/pyq/import", headers=H, json={"root": str(md / "missing")}).status_code == 422
+
+
+def test_empty_or_overlong_edits_are_refused_without_touching_the_question(imported):
+    before = get_question(imported, "PRE-2023-GS1-001")
+    for changes in (
+        {"stem": "   ", "options": None, "answer": None},
+        {"stem": "x" * 20_001, "options": None, "answer": None},
+        {"stem": None, "options": ["a", "b", "c", "x" * 20_001], "answer": None},
+    ):
+        with pytest.raises(PyqError):
+            update_question(imported, "PRE-2023-GS1-001", **changes)
+    after = get_question(imported, "PRE-2023-GS1-001")
+    assert (after["stem"], after["options"], after["status"]) == (
+        before["stem"],
+        before["options"],
+        before["status"],
+    )
+
+
+def test_parse_paper_accepts_crlf_and_refuses_malformed_or_relabelled_questions():
+    text = (
+        "---\r\nyear: 2023\r\n---\r\n## Q1\r\n```yaml\r\nid: X\r\n```\r\n"
+        "**Question.** Stem?\r\n- (a) one\r\n- (b) two\r\n- (c) three\r\n- (d) four\r\n"
+    )
+    _, questions = parse_paper(text)
+    assert questions[0]["options"] == ["one", "two", "three", "four"]
+    for bad in (
+        "---\nyear: 2023\n",  # frontmatter never closed
+        "---\n- a\n---\n",  # frontmatter is not a mapping
+        "---\nyear: 2023\n---\n## Q1\n```yaml\n- a\n```\n**Question.** Stem?\n- (a) one\n",
+        # Out-of-order labels would silently remap options against the answer letter.
+        "---\nyear: 2023\n---\n## Q1\n```yaml\nid: X\n```\n**Question.** Stem?\n"
+        "- (b) two\n- (a) one\n- (c) three\n- (d) four\n",
+        "---\nyear: 2023\n---\n## Q1\n```yaml\nid: X\n```\n**Question.** Stem?\n"
+        "- (a) one\n- (a) uno\n- (b) two\n- (c) three\n",
+    ):
+        with pytest.raises(PyqError):
+            parse_paper(bad)

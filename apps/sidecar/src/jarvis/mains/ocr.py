@@ -16,7 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -178,15 +179,22 @@ def _engine_args() -> list[str]:
     return [] if engine is None else ["--engine", str(engine.path)]
 
 
-def preview(raw: bytes, *, selected_page: int | None = None) -> OcrPreview:
-    # Lease is owned by the actual synchronous worker, not the async request.
-    # Cancelling a request cannot release it while the worker is still alive.
+@contextmanager
+def preview_lease() -> Iterator[None]:
+    """The one local-OCR lease: preview and single-image reads share it."""
     if not _PREVIEW_LEASE.acquire(blocking=False):
         raise OcrBusy("Local OCR preview already running.")
     try:
-        return _preview(raw, selected_page=selected_page)
+        yield
     finally:
         _PREVIEW_LEASE.release()
+
+
+def preview(raw: bytes, *, selected_page: int | None = None) -> OcrPreview:
+    # Lease is owned by the actual synchronous worker, not the async request.
+    # Cancelling a request cannot release it while the worker is still alive.
+    with preview_lease():
+        return _preview(raw, selected_page=selected_page)
 
 
 def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
@@ -264,6 +272,33 @@ def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
         return result
 
 
+def pdf_page_count(raw: bytes) -> int:
+    """Count source pages in the disposable native parser, without OCR or rendering."""
+    if len(raw) > MAX_PDF or not raw.startswith(b"%PDF-"):
+        raise ValueError("Unsupported or oversized PDF.")
+    # The count-only worker emits only a decimal integer and starts no descendants.
+    # Keep untrusted PDFs and native parsing out of the app process.
+    try:
+        result = subprocess.run(
+            [*worker_command(), "--page-count"],
+            input=raw,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=child_env(),
+            timeout=8,
+            check=False,
+            **child_options(),
+        )
+        if result.returncode != 0 or not result.stdout.isdigit() or len(result.stdout) > 10:
+            raise ValueError
+        count = int(result.stdout)
+        if count < 1:
+            raise ValueError
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        raise ValueError("Could not check the PDF page count.") from None
+    return count
+
+
 def recognise(
     source: Path,
     *,
@@ -297,6 +332,8 @@ def recognise(
             command = [*worker_command(), "--engine", str(engine.path), "--read", str(source)]
             command += ["--page", str(page), "--languages", languages]
             command += ["--single-block"] if single_block else []
+            if stop():
+                raise OcrStopped("OCR was stopped.")
             try:
                 proc = subprocess.Popen(
                     command,

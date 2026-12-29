@@ -58,9 +58,10 @@ describe('Focus Guard', () => {
     expect(posted[0][0]).toEqual({
       ts: '2026-11-05T10:00:00.000Z',
       category: 'study',
-      app: 'Adobe Acrobat'
+      app: 'Adobe Acrobat',
+      context: 'session'
     })
-    expect(Object.keys(posted[0][0]).sort()).toEqual(['app', 'category', 'ts'])
+    expect(Object.keys(posted[0][0]).sort()).toEqual(['app', 'category', 'context', 'ts'])
   })
 
   it('never includes window titles in what it posts', async () => {
@@ -161,4 +162,63 @@ it('discards an in-flight sample after session revocation even if a new session 
   await pending
   await guard.flush()
   expect(posted).toEqual([])
+})
+
+describe('doomscroll detector: planned-window sampling (M13.3)', () => {
+  const window = { start: '2026-11-05T09:30:00.000Z', end: '2026-11-05T10:20:00.000Z' }
+
+  it('samples the planned window only with the second opt-in, tagging context planned', async () => {
+    const { guard, posted, setWindow } = setup()
+    setWindow({ app: 'Steam' })
+    guard.setEnabled(true) // Focus Guard alone: no session, no sampling
+    guard.setDoomscroll({ enabled: false, appRules: [], plannedWindow: window })
+    await ticks(guard, 3)
+    await guard.flush()
+    expect(posted).toEqual([])
+    guard.setDoomscroll({ enabled: true, appRules: [], plannedWindow: window })
+    await ticks(guard, 2)
+    await guard.flush()
+    expect(posted.flat()).toEqual([
+      { ts: '2026-11-05T10:00:00.000Z', category: 'distraction', app: 'Steam', context: 'planned' },
+      { ts: '2026-11-05T10:00:00.000Z', category: 'distraction', app: 'Steam', context: 'planned' }
+    ])
+  })
+
+  it('does not sample outside the planned window or without one', async () => {
+    const { guard, posted } = setup()
+    guard.setDoomscroll({
+      enabled: true,
+      appRules: [],
+      plannedWindow: { start: '2026-11-05T11:00:00.000Z', end: '2026-11-05T11:50:00.000Z' }
+    })
+    await ticks(guard, 3)
+    guard.setDoomscroll({ enabled: true, appRules: [], plannedWindow: null })
+    await ticks(guard, 3)
+    await guard.flush()
+    expect(posted).toEqual([])
+  })
+
+  it('a running focus block wins over the planned window, and custom rules apply', async () => {
+    const { guard, posted, setWindow } = setup()
+    setWindow({ app: 'My Game' })
+    guard.setEnabled(true)
+    guard.setSessionActive(true)
+    guard.setDoomscroll({
+      enabled: true,
+      appRules: [{ app: 'My Game', category: 'distraction' }],
+      plannedWindow: window
+    })
+    await ticks(guard, 1)
+    await guard.flush()
+    expect(posted.flat()[0]).toMatchObject({ category: 'distraction', context: 'session' })
+  })
+
+  it('turning the detector off clears unsent planned samples', async () => {
+    const { guard, posted } = setup()
+    guard.setDoomscroll({ enabled: true, appRules: [], plannedWindow: window })
+    await ticks(guard, 2)
+    guard.setDoomscroll({ enabled: false, appRules: [], plannedWindow: null })
+    await guard.flush()
+    expect(posted).toEqual([])
+  })
 })

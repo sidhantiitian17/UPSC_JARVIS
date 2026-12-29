@@ -137,6 +137,16 @@ describe('owner-confirmed packaged-only login schedule', () => {
   })
 })
 
+it('clears the uncertain-write flag once no owned item exists, so stop can succeed again', () => {
+  const h = harness()
+  h.update.mockImplementation(() => undefined) // registration silently does nothing
+  expect(h.controller.enable('19:00')).toBe(false)
+  expect(h.preference()).toBeNull()
+  expect(h.items()).toEqual([other])
+  expect(h.controller.status().cleanupNeeded).toBe(false)
+  expect(h.controller.disable()).toBe(true)
+})
+
 it('revokes saved consent before a failed OS deletion; restart then refuses stale startup', () => {
   const h = harness()
   expect(h.controller.enable('19:00')).toBe(true)

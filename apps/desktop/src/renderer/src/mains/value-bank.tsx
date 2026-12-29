@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  MAINS_VALUE_BANK_MESSAGES,
+  type MainsValueBankMessageKey
+} from '../i18n/screens/mains-value-bank'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, listChunks, listDocuments, type ChunkInfo, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -6,6 +12,7 @@ import type { CheckedPassage } from '../reader/checked-source'
 const path = '/mains/value-bank'
 const categories = ['judgment', 'report', 'committee', 'quote', 'stat'] as const
 type Category = (typeof categories)[number]
+type Attestation = 'unattested' | 'owner-attested'
 type Metadata = {
   id: string
   category: Category
@@ -13,6 +20,8 @@ type Metadata = {
   document_title: string
   page: number
   version: number
+  tags: string[]
+  attestation: Attestation
   status: 'needs-check'
 }
 type Reviewed = {
@@ -22,8 +31,15 @@ type Reviewed = {
   version: number
   document_title: string
   passage: CheckedPassage
+  tags: string[]
+  attestation: Attestation
+  attested_at: string | null
   status: 'verified-local-edition'
 }
+const validTags = (tags: unknown): tags is string[] =>
+  Array.isArray(tags) &&
+  tags.length <= 8 &&
+  tags.every((t) => typeof t === 'string' && /^[a-z0-9][a-z0-9 -]{0,39}$/.test(t))
 const field = 'mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm'
 const sha = /^[a-f0-9]{64}$/
 const positive = (n: number): boolean => Number.isSafeInteger(n) && n > 0
@@ -69,6 +85,9 @@ export function ValueBank({
   disabled?: boolean
   remaining?: number
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsValueBankMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_VALUE_BANK_MESSAGES, locale, key, vars)
   const labelId = useId()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Metadata[]>([])
@@ -80,11 +99,14 @@ export function ValueBank({
   const [review, setReview] = useState<Reviewed | null>(null)
   const [category, setCategory] = useState<Category>('quote')
   const [note, setNote] = useState('')
+  const [tagsText, setTagsText] = useState('')
+  const [query, setQuery] = useState('')
+  const [attestCheck, setAttestCheck] = useState(false)
   const [confirmation, setConfirmation] = useState(false)
   const [remove, setRemove] = useState<Metadata | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
+  const [error, setError] = useState<MainsValueBankMessageKey | ''>('')
+  const [status, setStatus] = useState<MainsValueBankMessageKey | ''>('')
   const lock = useRef(false)
   const alive = useRef(true)
   const draftCapacity = useRef({ disabled, remaining })
@@ -111,9 +133,7 @@ export function ValueBank({
         setPreview(null)
         setReview(null)
         setConfirmation(false)
-        setError(
-          'Could not verify or change this local source. Reload the bank; stale entries can still be deleted.'
-        )
+        setError('error')
       }
     } finally {
       lock.current = false
@@ -126,9 +146,14 @@ export function ValueBank({
     setConfirmation(false)
     setRemove(null)
     setNote('')
+    setTagsText('')
+    setAttestCheck(false)
   }
-  async function reload(): Promise<void> {
-    const data = await api<Metadata[]>('GET', path)
+  async function reload(search = query): Promise<void> {
+    const data = await api<Metadata[]>(
+      'GET',
+      search.trim() ? `${path}?q=${encodeURIComponent(search.trim())}` : path
+    )
     if (
       !Array.isArray(data) ||
       data.length > 256 ||
@@ -140,6 +165,8 @@ export function ValueBank({
           !Number.isSafeInteger(x.version) ||
           x.version < 1 ||
           !categories.includes(x.category) ||
+          !validTags(x.tags) ||
+          (x.attestation !== 'unattested' && x.attestation !== 'owner-attested') ||
           x.status !== 'needs-check' ||
           typeof x.document_title !== 'string'
       )
@@ -156,6 +183,9 @@ export function ValueBank({
       !positive(r.passage.chunk_id) ||
       r.document_title !== item.document_title ||
       typeof r.owner_note !== 'string' ||
+      !validTags(r.tags) ||
+      r.attestation !== item.attestation ||
+      (r.attestation === 'owner-attested') !== (typeof r.attested_at === 'string') ||
       !r.owner_note.trim() ||
       r.owner_note.length > 1000 ||
       !validPassage(r.passage, item.document_id, r.passage.chunk_id) ||
@@ -171,7 +201,7 @@ export function ValueBank({
     ? `\n\n${review.passage.quote}\n[Source: ${review.document_title}, p. ${review.passage.page}]`
     : ''
   return (
-    <section aria-label="Value-addition bank" className="mt-3 border-t border-line pt-3">
+    <section aria-label={m('region')} className="mt-3 border-t border-line pt-3">
       <Button
         type="button"
         variant="secondary"
@@ -190,24 +220,40 @@ export function ValueBank({
             })
         }}
       >
-        {open ? 'Close value-addition bank' : 'Open value-addition bank'}
+        {open ? m('close') : m('open')}
       </Button>
       {open && (
         <fieldset className="mt-3 space-y-3 min-w-0" disabled={busy || disabled}>
-          <legend className="font-semibold">Local value-addition bank</legend>
-          <p className="text-sm text-muted">
-            Keep authorized PDF paragraphs for your own Mains practice. Categories and notes are
-            owner labels, not verification of facts or attribution. Nothing is saved or inserted
-            without your action.
-          </p>
+          <legend className="font-semibold">{m('title')}</legend>
+          <p className="text-sm text-muted">{m('intro')}</p>
           <Button
             type="button"
             onClick={() => {
               clearSelection()
-              void run(reload)
+              void run(() => reload())
             }}
           >
-            Reload bank
+            {m('reload')}
+          </Button>
+          <label className="block text-sm">
+            {m('searchMeta')}
+            <input
+              aria-label={m('searchMetaAria')}
+              className={field}
+              maxLength={80}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              clearSelection()
+              void run(() => reload(query))
+            }}
+          >
+            {m('search')}
           </Button>
           <ul className="space-y-2">
             {items.map((item, index) => (
@@ -218,12 +264,25 @@ export function ValueBank({
                   data-value-entry-id={item.id}
                 >
                   <p id={`${labelId}-${item.id}`} className="text-sm [overflow-wrap:anywhere]">
-                    Entry {index + 1} · {item.category} · {item.document_title} · page {item.page} ·
-                    needs source check
+                    {m('entryMeta', {
+                      index: index + 1,
+                      category: m(item.category),
+                      document: item.document_title,
+                      page: item.page,
+                      attestation: m(
+                        item.attestation === 'owner-attested' ? 'ownerAttested' : 'notOwnerAttested'
+                      )
+                    })}
+                    {item.tags.length > 0 ? m('entryTags', { tags: item.tags.join(', ') }) : ''}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      aria-label={m('reviewLabel', {
+                        index: index + 1,
+                        document: item.document_title,
+                        page: item.page
+                      })}
                       onClick={() => {
                         clearSelection()
                         void run(async () => {
@@ -232,20 +291,26 @@ export function ValueBank({
                           setReview(r)
                           setCategory(r.category)
                           setNote(r.owner_note)
+                          setTagsText(r.tags.join(', '))
                         })
                       }}
                     >
-                      Review source
+                      {m('reviewSource')}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
+                      aria-label={m('deleteLabel', {
+                        index: index + 1,
+                        document: item.document_title,
+                        page: item.page
+                      })}
                       onClick={() => {
                         clearSelection()
                         setRemove(item)
                       }}
                     >
-                      Delete entry
+                      {m('deleteEntry')}
                     </Button>
                   </div>
                 </div>
@@ -255,9 +320,12 @@ export function ValueBank({
           {remove && (
             <div className="min-w-0 rounded-lg border border-line p-3 text-sm [overflow-wrap:anywhere]">
               <p>
-                Delete saved entry {items.findIndex((item) => item.id === remove.id) + 1} ·{' '}
-                {remove.category} · {remove.document_title} · page {remove.page}? This does not
-                delete the PDF or edit your answer.
+                {m('deleteConfirmation', {
+                  index: items.findIndex((item) => item.id === remove.id) + 1,
+                  category: m(remove.category),
+                  document: remove.document_title,
+                  page: remove.page
+                })}
               </p>
               <Button
                 type="button"
@@ -270,23 +338,23 @@ export function ValueBank({
                     })
                     clearSelection()
                     await reload()
-                    setStatus('Entry deleted.')
+                    setStatus('deleted')
                   })
                 }
               >
-                Confirm delete bank entry
+                {m('confirmDelete')}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setRemove(null)}>
-                Cancel deletion
+                {m('cancelDelete')}
               </Button>
             </div>
           )}
           <div className="min-w-0 space-y-2 rounded-lg border border-line p-3 [overflow-wrap:anywhere]">
-            <h4 className="font-semibold">Add a PDF paragraph</h4>
+            <h4 className="font-semibold">{m('addPDF')}</h4>
             <label className="block text-sm">
-              Authorized local PDF
+              {m('pdfLabel')}
               <select
-                aria-label="Authorized local PDF"
+                aria-label={m('pdfLabel')}
                 className={field}
                 value={docId}
                 onChange={(e) => {
@@ -296,7 +364,7 @@ export function ValueBank({
                   setPage('1')
                 }}
               >
-                <option value={0}>Choose from Library</option>
+                <option value={0}>{m('chooseLibrary')}</option>
                 {docs.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.title}
@@ -305,7 +373,7 @@ export function ValueBank({
               </select>
             </label>
             <label className="block text-sm">
-              PDF page
+              {m('pdfPage')}
               <input
                 className={field}
                 type="number"
@@ -327,7 +395,7 @@ export function ValueBank({
                 void run(async () => setChunks(await listChunks(docId, pageNumber)))
               }}
             >
-              Choose paragraph
+              {m('chooseParagraph')}
             </Button>
             {chunks.map((chunk) => (
               <div className="rounded border border-line p-2 text-sm" key={chunk.id}>
@@ -351,25 +419,25 @@ export function ValueBank({
                     })
                   }}
                 >
-                  Preview paragraph {chunk.ordinal + 1}
+                  {m('previewParagraph', { index: chunk.ordinal + 1 })}
                 </Button>
               </div>
             ))}
           </div>
           {(preview || review) && (
             <div className="min-w-0 space-y-3 rounded-lg border border-line p-3 [overflow-wrap:anywhere]">
-              <h4 className="font-semibold">
-                {review ? 'Current local source review' : 'Exact source preview'}
-              </h4>
+              <h4 className="font-semibold">{review ? m('currentReview') : m('exactPreview')}</h4>
               <p className="text-sm">
-                {review?.document_title ?? selectedDoc?.title} · page{' '}
-                {(review?.passage ?? preview)?.page}
+                {m('previewMeta', {
+                  document: review?.document_title ?? selectedDoc?.title ?? '',
+                  page: (review?.passage ?? preview)?.page ?? ''
+                })}
               </p>
               <blockquote className="whitespace-pre-wrap break-words text-sm">
                 {(review?.passage ?? preview)?.quote}
               </blockquote>
               <label className="block text-sm">
-                Category
+                {m('category')}
                 <select
                   className={field}
                   value={category}
@@ -379,14 +447,16 @@ export function ValueBank({
                   }}
                 >
                   {categories.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {m(c)}
+                    </option>
                   ))}
                 </select>
               </label>
               <label className="block text-sm">
-                Private owner note
+                {m('privateNote')}
                 <textarea
-                  aria-label="Private owner note"
+                  aria-label={m('privateNote')}
                   className={field}
                   rows={3}
                   maxLength={1000}
@@ -397,13 +467,26 @@ export function ValueBank({
                   }}
                 />
               </label>
+              <label className="block text-sm">
+                {m('tagsLabel')}
+                <input
+                  aria-label={m('tagsAria')}
+                  className={field}
+                  maxLength={200}
+                  value={tagsText}
+                  onChange={(e) => {
+                    setTagsText(e.target.value)
+                    setConfirmation(false)
+                  }}
+                />
+              </label>
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={confirmation}
                   onChange={(e) => setConfirmation(e.target.checked)}
                 />
-                I have reviewed this exact authorized passage and want to save these labels.
+                {m('saveConsent')}
               </label>
               <Button
                 type="button"
@@ -415,6 +498,10 @@ export function ValueBank({
                       source_digest: expected.source_digest,
                       category,
                       owner_note: note.trim(),
+                      tags: tagsText
+                        .split(',')
+                        .map((t) => t.trim().toLowerCase())
+                        .filter(Boolean),
                       confirmed: true
                     }
                     const result = review
@@ -431,6 +518,8 @@ export function ValueBank({
                       !samePassage(result.passage, expected) ||
                       result.category !== category ||
                       result.owner_note !== note.trim() ||
+                      !validTags(result.tags) ||
+                      result.attestation !== 'unattested' ||
                       result.status !== 'verified-local-edition' ||
                       !/^[a-f0-9]{32}$/.test(result.id) ||
                       !Number.isSafeInteger(result.version) ||
@@ -441,18 +530,81 @@ export function ValueBank({
                       throw new Error('Save mismatch')
                     clearSelection()
                     await reload()
-                    setStatus('Saved owner labels. Source must be checked again before use.')
+                    setStatus('saved')
                   })
                 }
               >
-                {review ? 'Confirm label update' : 'Confirm save entry'}
+                {review ? m('confirmUpdate') : m('confirmSave')}
               </Button>
+              {review && (
+                <div className="space-y-2 rounded-lg border border-line p-3">
+                  {review.attestation === 'owner-attested' ? (
+                    <>
+                      <p className="text-sm">{m('ownerAttest')}</p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await api<Reviewed>('POST', `${path}/${review.id}/attest`, {
+                              version: review.version,
+                              source_digest: review.passage.source_digest,
+                              attested: false
+                            })
+                            if (r.attestation !== 'unattested' || r.version !== review.version + 1)
+                              throw new Error('Withdraw mismatch')
+                            clearSelection()
+                            await reload()
+                            setStatus('withdrawn')
+                          })
+                        }
+                      >
+                        {m('withdrawAttest')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted">{m('notAttest')}</p>
+                      <label className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={attestCheck}
+                          onChange={(e) => setAttestCheck(e.target.checked)}
+                        />
+                        {m('attestConsent')}
+                      </label>
+                      <Button
+                        type="button"
+                        disabled={!attestCheck}
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await api<Reviewed>('POST', `${path}/${review.id}/attest`, {
+                              version: review.version,
+                              source_digest: review.passage.source_digest,
+                              attested: true
+                            })
+                            if (
+                              r.attestation !== 'owner-attested' ||
+                              typeof r.attested_at !== 'string' ||
+                              r.version !== review.version + 1 ||
+                              !samePassage(r.passage, review.passage)
+                            )
+                              throw new Error('Attest mismatch')
+                            clearSelection()
+                            await reload()
+                            setStatus('attested')
+                          })
+                        }
+                      >
+                        {m('attest')}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
               {review && onInsert && (
                 <>
-                  <p className="text-sm text-muted">
-                    Append the exact passage and local source to your unsaved draft. This will not
-                    save, submit or grade it.
-                  </p>
+                  <p className="text-sm text-muted">{m('appendDisclaimer')}</p>
                   <Button
                     type="button"
                     disabled={insertion.length > remaining}
@@ -476,24 +628,22 @@ export function ValueBank({
                           draftCapacity.current.disabled ||
                           insertion.length > draftCapacity.current.remaining
                         ) {
-                          setStatus(
-                            'Draft changed while checking the source. Nothing was inserted; review the entry again.'
-                          )
+                          setStatus('draftChanged')
                           clearSelection()
                           return
                         }
                         onInsert(insertion)
                         clearSelection()
-                        setStatus('Appended to unsaved answer. Save draft when ready.')
+                        setStatus('appended')
                       })
                     }
                   >
-                    Recheck and append to draft
+                    {m('append')}
                   </Button>
                 </>
               )}
               <Button type="button" variant="ghost" onClick={clearSelection}>
-                Cancel source review
+                {m('cancelReview')}
               </Button>
             </div>
           )}
@@ -501,17 +651,17 @@ export function ValueBank({
       )}
       {busy && (
         <p role="status" className="text-sm">
-          Checking local source…
+          {m('checking')}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm">
-          {error}
+          {m(error)}
         </p>
       )}
       {status && (
         <p role="status" className="text-sm">
-          {status}
+          {m(status)}
         </p>
       )}
     </section>

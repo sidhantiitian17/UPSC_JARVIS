@@ -7,7 +7,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
+// No trailing separator: on Windows "…\\desktop\\" would escape the closing quote in the spawned command line.
+const root = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/, '')
 const executablePath = createRequire(import.meta.url)('electron')
 const scratch = await mkdtemp(path.join(tmpdir(), 'jarvis-mock-smoke-'))
 const profile = path.join(scratch, 'disposable-profile')

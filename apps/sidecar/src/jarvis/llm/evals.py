@@ -18,7 +18,7 @@ from jarvis.llm.client import AllProvidersFailed, LLMClient
 from jarvis.llm.config import load_routing
 from jarvis.llm.providers import build_providers
 from jarvis.llm.secrets import SecretStore
-from jarvis.llm.tasks import TASKS
+from jarvis.llm.tasks import TASKS, prompt_manifest
 
 
 @dataclass
@@ -61,6 +61,17 @@ def run_cases(client: LLMClient, cases: list[GoldenCase], *, local_only: bool = 
     report = Report()
     for c in cases:
         task = TASKS[c.task]
+        if c.prompt_version != task.prompt_version:
+            report.results.append(
+                CaseResult(
+                    c.id,
+                    c.task,
+                    False,
+                    f"prompt_version mismatch: case names {c.prompt_version!r}, "
+                    f"task sends {task.prompt_version!r}",
+                )
+            )
+            continue
         try:
             result = client.complete(
                 c.task,
@@ -105,13 +116,19 @@ def _live_client(routing_path: Path) -> LLMClient:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run golden LLM evals against live providers.")
-    ap.add_argument(
-        "--live", action="store_true", required=True, help="required: offline replay runs under pytest"
-    )
+    ap.add_argument("--live", action="store_true", help="live providers (scheduled workflow only)")
+    ap.add_argument("--write-manifest", type=Path, help="write the prompt manifest JSON and exit")
     ap.add_argument("--golden", type=Path, default=Path("tests/golden"))
     ap.add_argument("--routing", type=Path, default=Path("../../config/routing.yaml"))
     ap.add_argument("--local-only", action="store_true")
     args = ap.parse_args(argv)
+    if args.write_manifest:
+        args.write_manifest.write_text(
+            json.dumps(prompt_manifest(), indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
+        return 0
+    if not args.live:
+        ap.error("--live is required: offline replay runs under pytest")
     report = run_cases(_live_client(args.routing), load_cases(args.golden), local_only=args.local_only)
     print(render_report(report))
     return 0 if report.results and all(r.passed or False for r in report.results) else 1

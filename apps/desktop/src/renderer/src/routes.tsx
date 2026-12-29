@@ -1,7 +1,16 @@
-import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { SCREENS } from '@jarvis/shared'
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams
+} from 'react-router-dom'
+import { SCREENS, type PlayerSource } from '@jarvis/shared'
 import { Shell } from './Shell'
 import { ScreenSlots } from './screen-slots'
+import { ErrorBoundary } from './components/error-boundary'
 import { buildSlots, type SlotLoader } from './slot-files'
 import { NotFound } from './screens/not-found'
 import { ScreenView } from './screens/screen-view'
@@ -20,6 +29,12 @@ import { TodayScreen } from './screens/today-screen'
 import { SyllabusHeadlinesScreen } from './screens/syllabus-headlines-screen'
 import { SyllabusScreen } from './screens/syllabus-screen'
 
+/** The agent opens a lecture on its own tab, where the lecture desk can approve it. */
+function Browser(): React.JSX.Element {
+  const start = (useLocation().state as { player?: PlayerSource } | null)?.player
+  return <BrowserScreen key={start ?? 'web'} start={start} />
+}
+
 const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element>> = {
   today: (
     <>
@@ -32,7 +47,7 @@ const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element
   ca: <CurrentAffairsScreen />,
   pyq: <PyqScreen />,
   mains: <MainsScreen />,
-  browser: <BrowserScreen />,
+  browser: <Browser />,
   interview: <InterviewScreen />,
   study: <LibraryScreen />,
   agent: <AgentScreen />,
@@ -76,14 +91,37 @@ export function AppRoutes(): React.JSX.Element {
             path={id}
             element={
               <ScreenSlots slots={SLOTS} screen={id}>
-                {SCREEN_ELEMENT[id] ?? <ScreenView id={id} />}
+                <ErrorBoundary scope="screen" name={id} resetKey={id}>
+                  {SCREEN_ELEMENT[id] ?? <ScreenView id={id} />}
+                </ErrorBoundary>
               </ScreenSlots>
             }
           />
         ))}
-        <Route path="pyq/question/:questionId" element={<OriginalPyq />} />
-        <Route path="ca/topic/:nodeId" element={<TopicHeadlines />} />
-        <Route path="*" element={<NotFound />} />
+        <Route
+          path="pyq/question/:questionId"
+          element={
+            <ErrorBoundary scope="screen" name="pyq-question">
+              <OriginalPyq />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="ca/topic/:nodeId"
+          element={
+            <ErrorBoundary scope="screen" name="ca-topic">
+              <TopicHeadlines />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <ErrorBoundary scope="screen" name="not-found">
+              <NotFound />
+            </ErrorBoundary>
+          }
+        />
       </Route>
     </Routes>
   )

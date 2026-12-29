@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, time
 
 from jarvis.gamification.service import BAD_DAY_CARDS, bad_day_cards, reviewed_cards_on
+from jarvis.guards import rest_day
 from jarvis.guards.rules import burnout_status, in_sleep_window, minutes_until_end
 from jarvis.review.fsrs_service import stats as review_stats
 
@@ -22,7 +23,14 @@ BAD_DAY_TEXT = (
     "Bad-day mode keeps your streak safe with one short focus block and a few review cards. "
     "Showing up a little still counts."
 )
-SUPPORTIVE_TEXTS = [SLEEP_TEXT, BURNOUT_TEXT, HEAVY_TEXT, BAD_DAY_TEXT]
+SUPPORTIVE_TEXTS = [
+    SLEEP_TEXT,
+    BURNOUT_TEXT,
+    HEAVY_TEXT,
+    BAD_DAY_TEXT,
+    rest_day.REST_DAY_TEXT,
+    rest_day.LONG_DAY_REST_TEXT,
+]
 
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
@@ -99,6 +107,7 @@ def status(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
             "minutes_until_end": minutes_until_end(at.time(), _hhmm(cfg["end"])) if inside else None,
         },
         "burnout": burn,
+        "rest_day": rest_day.suggestion(burn, at.date(), rest_day.acknowledged_days(conn)),
         "bad_day": {
             "today_active": at.date().isoformat() in _bad_days(conn),
             "note": BAD_DAY_TEXT,
@@ -124,4 +133,12 @@ def set_bad_day(conn: sqlite3.Connection, active: bool, now: datetime | None = N
         cards.pop(today, None)
     _save(conn, "bad_days", sorted(days)[-MAX_BAD_DAYS:])
     _save(conn, "bad_day_cards", {d: cards[d] for d in sorted(cards)[-MAX_BAD_DAYS:]})
+    return status(conn, now)
+
+
+def acknowledge_rest_day(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
+    """Record tomorrow as a rest day (M13.7); raises when none is suggested."""
+    at = _local(now)
+    burn = burnout_status(_hours_by_day(conn), at.date())
+    rest_day.acknowledge(conn, burn, at.date())
     return status(conn, now)

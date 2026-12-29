@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, type ChunkInfo } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useReaderToolsText } from '../i18n/screens/reader-tools'
 import type { CheckedPassage } from './checked-source'
 
 type Question = {
@@ -24,13 +25,6 @@ type Relevance = {
   questions: Question[]
 }
 
-const messages = {
-  'no-mapping': 'No owner-reviewed syllabus source mapping for this exact paragraph.',
-  'unverified-mapping': 'The saved topic mapping no longer matches the current source.',
-  ambiguous:
-    'More than one topic is mapped to this paragraph. Review the mappings before using a topic match.'
-}
-
 export function PyqRelevancePanel({
   documentId,
   chunk,
@@ -42,8 +36,9 @@ export function PyqRelevancePanel({
   loadedBookSha256: string
   onClose: () => void
 }): React.JSX.Element {
+  const text = useReaderToolsText()
   const [result, setResult] = useState<Relevance | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<'relatedFailed' | 'relatedStale' | null>(null)
   const [busy, setBusy] = useState(false)
   const generation = useRef(0)
   const navigate = useNavigate()
@@ -68,8 +63,7 @@ export function PyqRelevancePanel({
         setResult(data)
       })
       .catch(() => {
-        if (current === generation.current)
-          setError('This exact passage could not be rechecked against the loaded PDF edition.')
+        if (current === generation.current) setError('relatedFailed')
       })
     return () => {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- invalidate every pending request, not a DOM ref
@@ -82,7 +76,7 @@ export function PyqRelevancePanel({
     if (!result || busy) return
     const current = ++generation.current
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       const data = await api<Relevance>('GET', route)
       if (current !== generation.current) return
@@ -102,7 +96,7 @@ export function PyqRelevancePanel({
     } catch {
       if (current === generation.current) {
         setResult(null)
-        setError('The source, topic mapping or PYQ revision changed. Reopen the panel.')
+        setError('relatedStale')
       }
     } finally {
       if (current === generation.current) setBusy(false)
@@ -111,47 +105,45 @@ export function PyqRelevancePanel({
 
   return (
     <section
-      aria-label="Related PYQs"
+      aria-label={text('relatedTitle')}
       className="mt-2 flex flex-col gap-3 rounded-lg border border-line bg-surface p-3"
     >
       <header className="flex items-center justify-between">
-        <h3 className="font-semibold">Related PYQs</h3>
+        <h3 className="font-semibold">{text('relatedTitle')}</h3>
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {text('close')}
         </Button>
       </header>
-      <p className="text-xs text-muted">
-        Link-based topic matches from the local owner-confirmed GS-I bank, not semantic or official
-        validation.
-      </p>
+      <p className="text-xs text-muted">{text('relatedIntro')}</p>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {text(error)}
         </p>
       )}
-      {!result && !error && <p role="status">Checking the current source…</p>}
-      {result && result.status !== 'linked' && <p>{messages[result.status]}</p>}
+      {!result && !error && <p role="status">{text('relatedChecking')}</p>}
+      {result && result.status !== 'linked' && <p>{text(result.status)}</p>}
       {result?.status === 'linked' && (
         <>
           <p className="text-sm font-semibold">{result.node_title}</p>
           <p className="text-xs text-muted">
-            Exact PDF passage: page {result.source.page}, paragraph {result.source.ordinal + 1}.
-            Topic ID: {result.node_id}.
+            {text('relatedSource', {
+              page: result.source.page,
+              paragraph: result.source.ordinal + 1,
+              node: result.node_id ?? ''
+            })}
           </p>
-          {result.questions.length === 0 && (
-            <p>No eligible owner-confirmed PYQs linked to this topic.</p>
-          )}
+          {result.questions.length === 0 && <p>{text('relatedEmpty')}</p>}
           {result.questions.map((q) => (
             <div key={q.id} className="flex flex-col gap-2 border-t border-line pt-2">
               <p className="text-xs text-muted">
-                {q.year} · {q.paper} · Q{q.number} · recorded paper page {q.page}
+                {text('pyqReference', { year: q.year, paper: q.paper, n: q.number, page: q.page })}
               </p>
               <p className="whitespace-pre-wrap break-words">{q.stem}</p>
               <p className="break-all text-xs text-muted">
-                PYQ ID: {q.id} · recorded source: {q.source_url}
+                {text('pyqRecorded', { id: q.id, url: q.source_url })}
               </p>
               <Button disabled={busy} onClick={() => void open(q)}>
-                Recheck and open PYQ {q.number}
+                {text('pyqReopen', { n: q.number })}
               </Button>
             </div>
           ))}

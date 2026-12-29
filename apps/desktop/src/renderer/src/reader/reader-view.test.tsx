@@ -290,7 +290,7 @@ describe('ReaderView', () => {
       </TimerContext.Provider>
     )
     expect(await screen.findByRole('alertdialog', { name: /time is up/i })).toBeInTheDocument()
-    expect(screen.getByText(/set your end bookmark/i)).toBeInTheDocument()
+    expect(screen.getByText(/highlighted finish card/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled()
     expect(screen.getByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
   })
@@ -591,16 +591,18 @@ it('opens a verified cited page, highlights only measured text, and clears on na
       resume: () => {},
       stop: () => {}
     }
-    const layout = (state: TimerApi['state']): React.JSX.Element => (
-      <TimerContext.Provider value={{ ...timer, state }}>
-        <ReaderView
-          documentId={7}
-          engine={engine}
-          onBack={() => {}}
-          initialPage={2}
-          initialCitation={citation}
-        />
-      </TimerContext.Provider>
+    const layout = (state: TimerApi['state'], locale: 'en' | 'hi' = 'en'): React.JSX.Element => (
+      <LocaleProvider locale={locale}>
+        <TimerContext.Provider value={{ ...timer, state }}>
+          <ReaderView
+            documentId={7}
+            engine={engine}
+            onBack={() => {}}
+            initialPage={2}
+            initialCitation={citation}
+          />
+        </TimerContext.Provider>
+      </LocaleProvider>
     )
     const view = render(layout(IDLE))
     expect(
@@ -613,6 +615,16 @@ it('opens a verified cited page, highlights only measured text, and clears on na
       width: '80px',
       height: '10px'
     })
+    const beforeLocaleSwitch = api.mock.calls.length
+    view.rerender(layout(IDLE, 'hi'))
+    expect(screen.getByRole('region', { name: 'सत्यापित चयनित स्रोत' })).toHaveTextContent(quote)
+    expect(screen.getByTestId('citation-highlight-rect')).toHaveStyle({ left: '10px' })
+    expect(api).toHaveBeenCalledTimes(beforeLocaleSwitch)
+    view.rerender(layout(IDLE))
+    expect(screen.getByRole('region', { name: 'Verified selected source' })).toHaveTextContent(
+      quote
+    )
+    expect(api).toHaveBeenCalledTimes(beforeLocaleSwitch)
     view.rerender(
       layout({ status: 'expired', kind: 'focus', totalMs: 3_000_000, focusedMs: 3_000_000 })
     )
@@ -708,4 +720,194 @@ it('Hindi reader controls preserve loaded title and navigate the same numeric pa
   await userEvent.click(screen.getByRole('button', { name: 'अगला पृष्ठ' }))
   await waitFor(() => expect(lastPage(renders)).toBe(5))
   expect(screen.getByRole('spinbutton', { name: 'पृष्ठ संख्या' })).toHaveValue(5)
+})
+
+it('measures only the re-proved NCERT subspan, not its containing chunk', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const revision = 'd'.repeat(64)
+  const citation = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 31,
+    quote: 'Before target passage after',
+    ncert_receipt_reference: {
+      request: { document_id: 7, expected_app_revision: revision },
+      selected_quote: 'target passage',
+      privacy_revision: 0,
+      app_question_revision: revision
+    }
+  }
+  api.mockImplementation((req) => {
+    if (req.path === '/ncert-tags/receipt-preview')
+      return Promise.resolve({
+        status: 200,
+        body: {
+          classification: 'uncertain_candidate',
+          passage: citation,
+          selected_quote: 'target passage',
+          app_question_revision: revision
+        }
+      })
+    if (req.path === '/library/compare/recheck')
+      return Promise.resolve({ status: 200, body: citation })
+    return original(req)
+  })
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(10, 20, 300, 400)
+  )
+  const previous = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: function (this: Range) {
+      return [new DOMRect(20, 40, this.toString() === 'target passage' ? 50 : 130, 10)]
+    }
+  })
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async () => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          text.textContent = 'Before target passage after'
+        }
+      })
+    })
+  })
+  try {
+    render(
+      <ReaderView
+        documentId={7}
+        engine={engine}
+        onBack={() => {}}
+        initialPage={2}
+        initialCitation={citation}
+      />
+    )
+    expect(await screen.findByText(/Tentative NCERT candidate/)).toBeInTheDocument()
+    expect(await screen.findByTestId('citation-highlight-rect')).toHaveStyle({ width: '50px' })
+    expect(
+      api.mock.calls.filter(([req]) => req.path === '/ncert-tags/receipt-preview')
+    ).toHaveLength(2)
+  } finally {
+    if (previous) Object.defineProperty(Range.prototype, 'getClientRects', previous)
+    else delete (Range.prototype as unknown as { getClientRects?: unknown }).getClientRects
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('opens a re-proved multi-chunk NCERT span but measures only the exact local selected quote', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const revision = 'd'.repeat(64)
+  const first = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 13,
+    quote: 'Before target'
+  }
+  const second = {
+    ...first,
+    chunk_id: 4,
+    ordinal: 1,
+    char_start: 14,
+    char_end: 27,
+    quote: 'passage after',
+    source_digest: 'b'.repeat(64)
+  }
+  const span = {
+    document_id: 7,
+    book_sha256: first.book_sha256,
+    page: 2,
+    char_start: 7,
+    char_end: 21,
+    quote: 'target passage',
+    members: [first, second],
+    span_digest: 'e'.repeat(64)
+  }
+  const citation = {
+    ...first,
+    ncert_receipt_reference: {
+      request: { document_id: 7, expected_app_revision: revision },
+      selected_quote: span.quote,
+      privacy_revision: 0,
+      app_question_revision: revision,
+      checked_span: span
+    }
+  }
+  api.mockImplementation((req) => {
+    if (req.path === '/ncert-tags/receipt-preview')
+      return Promise.resolve({
+        status: 200,
+        body: {
+          classification: 'uncertain_candidate',
+          passage: first,
+          selected_quote: span.quote,
+          app_question_revision: revision,
+          checked_span: span
+        }
+      })
+    if (req.path === '/library/compare/recheck')
+      return Promise.resolve({ status: 200, body: first })
+    return original(req)
+  })
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(10, 20, 300, 400)
+  )
+  const previous = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: function (this: Range) {
+      return [new DOMRect(20, 40, this.toString() === span.quote ? 50 : 130, 10)]
+    }
+  })
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async () => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          text.textContent = 'Before target passage after'
+        }
+      })
+    })
+  })
+  try {
+    render(
+      <ReaderView
+        documentId={7}
+        engine={engine}
+        onBack={() => {}}
+        initialPage={2}
+        initialCitation={citation}
+      />
+    )
+    expect(await screen.findByText(/2 checked paragraphs/)).toBeInTheDocument()
+    expect(await screen.findByTestId('citation-highlight-rect')).toHaveStyle({ width: '50px' })
+    expect(
+      api.mock.calls.filter(([req]) => req.path === '/ncert-tags/receipt-preview')
+    ).toHaveLength(2)
+  } finally {
+    if (previous) Object.defineProperty(Range.prototype, 'getClientRects', previous)
+    else delete (Range.prototype as unknown as { getClientRects?: unknown }).getClientRects
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
 })

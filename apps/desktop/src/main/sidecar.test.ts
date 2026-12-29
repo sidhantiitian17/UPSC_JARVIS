@@ -64,6 +64,13 @@ describe('startSidecar', () => {
     expect(opts.env.JARVIS_TOKEN).toBe(s.token)
   })
 
+  it('tells the sidecar which app process started it, so it can stop when that process is force-killed', async () => {
+    const { d, spawn } = deps()
+    await startSidecar(cfg, d)
+    const [, , opts] = spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }]
+    expect(opts.env.JARVIS_PARENT_PID).toBe(String(process.pid))
+  })
+
   it('waits for health with retries before resolving', async () => {
     let calls = 0
     const { d } = deps({ fetchHealth: async () => ++calls >= 4 })

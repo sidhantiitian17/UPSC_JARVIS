@@ -2,6 +2,9 @@ import { useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { PLANNER_MESSAGES, type PlannerMessageKey } from '../i18n/screens/planner'
+import { screenText } from '../i18n/screens/types'
 
 type Windows = components['schemas']['Windows']
 type StudyWindow = Windows['windows'][number]
@@ -18,6 +21,9 @@ export function StudyWindows({
   disabled: boolean
   onSaved: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<StudyWindow[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,11 +40,7 @@ export function StudyWindows({
     try {
       await work()
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.status === 422
-          ? 'Not saved. Each window needs a day, must end after it starts, and must not overlap another one that day.'
-          : failed
-      )
+      setError(err instanceof ApiError && err.status === 422 ? msg('studyHoursInvalid') : failed)
     } finally {
       lock.current = false
       setBusy(false)
@@ -47,26 +49,22 @@ export function StudyWindows({
   const load = (): Promise<void> =>
     run(
       async () => setRows((await api<Windows>('GET', '/planner/windows')).windows),
-      'Could not load your study hours. Close and open this again to retry.'
+      msg('studyHoursLoadError')
     )
   const save = (): Promise<void> =>
     run(async () => {
       const saved = await api<Windows>('PUT', '/planner/windows', { windows: rows ?? [] })
       setRows(saved.windows)
-      setNotice(
-        saved.windows.length
-          ? 'Study hours saved. Make a plan to see clock times.'
-          : 'Study hours removed. Plans show durations only.'
-      )
+      setNotice(saved.windows.length ? msg('studyHoursSaved') : msg('studyHoursRemoved'))
       onSaved()
-    }, 'Could not save your study hours. Try again.')
+    }, msg('studyHoursSaveError'))
   const change = (index: number, patch: Partial<StudyWindow>): void => {
     setNotice('')
     setRows((all) => (all ?? []).map((row, i) => (i === index ? { ...row, ...patch } : row)))
   }
 
   return (
-    <section aria-label="Study hours" className="flex flex-col gap-2">
+    <section aria-label={msg('studyHoursAria')} lang={locale} className="flex flex-col gap-2">
       <Button
         variant="ghost"
         className="self-start"
@@ -80,22 +78,20 @@ export function StudyWindows({
           }
         }}
       >
-        My study hours
+        {msg('myStudyHours')}
       </Button>
       {open && rows && (
         <>
-          <p className="text-sm text-muted">
-            Blocks and breaks get clock times inside these hours. An end of 00:00 means midnight.
-          </p>
+          <p className="text-sm text-muted">{msg('studyHoursIntro')}</p>
           {rows.map((row, index) => (
             <fieldset
               key={index}
               disabled={busy || disabled}
               className="flex flex-wrap items-end gap-3 rounded-lg border border-line p-2"
             >
-              <legend className="text-sm">Window {index + 1}</legend>
+              <legend className="text-sm">{msg('windowLegend', { index: index + 1 })}</legend>
               <label className="flex flex-col gap-1 text-sm">
-                From
+                {msg('windowFrom')}
                 <input
                   type="time"
                   className={FIELD}
@@ -104,7 +100,7 @@ export function StudyWindows({
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                To
+                {msg('windowTo')}
                 <input
                   type="time"
                   className={FIELD}
@@ -137,7 +133,7 @@ export function StudyWindows({
                   setRows(rows.filter((_, i) => i !== index))
                 }}
               >
-                Remove window {index + 1}
+                {msg('removeWindow', { index: index + 1 })}
               </Button>
             </fieldset>
           ))}
@@ -149,13 +145,13 @@ export function StudyWindows({
                 setRows([...rows, { weekdays: EVERY_DAY, start: '', end: '' }])
               }}
             >
-              Add study window
+              {msg('addStudyWindow')}
             </Button>
             <Button
               disabled={busy || disabled || rows.some((row) => !row.start || !row.end)}
               onClick={() => void save()}
             >
-              Save study hours
+              {msg('saveStudyHours')}
             </Button>
           </div>
         </>

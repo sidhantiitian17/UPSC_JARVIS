@@ -38,12 +38,24 @@ export function isBriefDue(schedule: CoachSchedule | null, now: Date): boolean {
 
 export type CoachMetrics = { waiting: boolean; eligible: number; verified: number }
 
-export function makeBrief({ waiting, eligible, verified }: CoachMetrics): string {
-  const reviews = eligible
-  const next = waiting
-    ? 'Finish the waiting recall gate before starting a new block.'
-    : reviews > 0
-      ? `Review up to ${reviews} due ${reviews === 1 ? 'card' : 'cards'} before starting new material.`
-      : 'Choose the next study block in your plan and finish it with recall.'
-  return `${verified} verified minutes today. ${next}`
+type BriefCopy = {
+  waiting: () => string
+  reviews: (count: number) => string
+  next: () => string
+  summary: (verified: number, next: string) => string
+}
+const englishBrief: BriefCopy = {
+  waiting: () => 'Finish the waiting recall gate before starting a new block.',
+  reviews: (count) =>
+    `Review up to ${count} due ${count === 1 ? 'card' : 'cards'} before starting new material.`,
+  next: () => 'Choose the next study block in your plan and finish it with recall.',
+  summary: (verified, next) => `${verified} verified minutes today. ${next}`
+}
+
+export function makeBrief(
+  { waiting, eligible, verified }: CoachMetrics,
+  copy: BriefCopy = englishBrief
+): string {
+  const next = waiting ? copy.waiting() : eligible > 0 ? copy.reviews(eligible) : copy.next()
+  return copy.summary(verified, next)
 }

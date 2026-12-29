@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { StartDelayCard } from './start-delay-card'
@@ -37,7 +38,11 @@ it('shows unavailable until explicit schedule and then requires explicit session
   }))
   vi.stubGlobal('jarvis', { api })
   try {
-    render(<StartDelayCard />)
+    const view = render(
+      <LocaleProvider locale="en">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
     expect(api).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open start tracking' }))
@@ -76,6 +81,66 @@ it('shows unavailable until explicit schedule and then requires explicit session
       body: { expected_revision: 'rev', session_id: 6 }
     })
     expect(screen.getByText(/10 min delay/)).toBeInTheDocument()
+    const count = api.mock.calls.length
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('heading', { name: 'नियोजित शुरुआत की ट्रैकिंग' })).toBeInTheDocument()
+    expect(screen.getByText(/10 मिनट की देरी/)).toBeInTheDocument()
+    expect(screen.getByText(/2026-12-24T10:40:00\+05:30/)).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
+    expect(screen.getByText(/10 min delay/)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledTimes(count)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows a missing linked delay as unknown rather than zero in either locale', async () => {
+  const api = vi.fn(async () => ({
+    status: 200,
+    body: {
+      status: 'linked',
+      local_date: '2026-12-24',
+      plan_revision: 'plan',
+      revision: 'rev',
+      actual_start: null,
+      delay_seconds: null,
+      candidates: []
+    }
+  }))
+  vi.stubGlobal('jarvis', { api })
+  try {
+    const view = render(
+      <LocaleProvider locale="en">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Open start tracking' }))
+    )
+    expect(screen.getByText('Actual: Unknown · Delay unknown')).toBeInTheDocument()
+    expect(screen.queryByText(/0 min delay/)).not.toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('वास्तविक: अज्ञात · देरी अज्ञात')).toBeInTheDocument()
+    expect(screen.queryByText(/0 मिनट की देरी/)).not.toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <StartDelayCard />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('Actual: Unknown · Delay unknown')).toBeInTheDocument()
+    expect(api).toHaveBeenCalledTimes(1)
   } finally {
     vi.unstubAllGlobals()
   }

@@ -30,31 +30,117 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.national-income.measures
+          title: National income - GDP, GVA and their measurement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.national-income.growth
+          title: Growth, development and structural change
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p1.planning
         title: Economic planning and NITI Aayog
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.planning.plans
+          title: Five-Year Plans - strategy and results
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.planning.niti
+          title: NITI Aayog and the present approach to planning
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p1.resources
         title: Mobilisation of resources - savings, investment, taxation and capital markets
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.resources.savings
+          title: Savings and investment
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.resources.tax
+          title: Tax resources and widening the tax base
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.resources.capital-market
+          title: Capital market, bonds and foreign capital
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p1.money-banking
         title: Money, banking, monetary policy and inflation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.money-banking.monetary-policy
+          title: Monetary policy and the Reserve Bank
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.money-banking.banking
+          title: Banking structure and stressed assets
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.money-banking.inflation
+          title: Inflation - types, causes and control
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p1.employment
         title: Employment, unemployment and labour reforms
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.employment.unemployment
+          title: Unemployment - types and measurement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.employment.jobs
+          title: Jobless growth and quality of employment
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.employment.labour-codes
+          title: Labour reforms and labour codes
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p1.external
         title: Balance of payments, foreign trade and exchange rate
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p1.external.bop
+          title: Balance of payments and foreign reserves
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.external.trade
+          title: Foreign trade and trade policy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p1.external.exchange-rate
+          title: Exchange rate and rupee
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.economy.p2
       title: Inclusive growth and issues arising from it.
       kind: topic
@@ -66,16 +152,49 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p2.inclusion.meaning
+          title: Inclusive growth - meaning and measurement
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p2.inclusion.challenges
+          title: Obstacles to inclusive growth
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p2.financial-inclusion
         title: Financial inclusion and access to credit
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p2.financial-inclusion.access
+          title: Financial inclusion - accounts, payments and insurance
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p2.financial-inclusion.credit
+          title: Microfinance and credit to small borrowers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p2.inequality
         title: Inequality across regions, gender and groups
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p2.inequality.income
+          title: Income and wealth inequality
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p2.inequality.regional
+          title: Regional imbalance and backward areas
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.economy.p3
       title: Government Budgeting.
       kind: topic
@@ -87,16 +206,59 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p3.process.stages
+          title: Stages and documents of the budget
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p3.process.types
+          title: Outcome, gender, zero-based and performance budgeting
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p3.deficits
         title: Receipts, expenditure, deficits and public debt
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p3.deficits.accounts
+          title: Revenue and capital receipts and expenditure
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p3.deficits.deficits
+          title: Fiscal, revenue and primary deficits
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p3.deficits.debt
+          title: Public debt and its management
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p3.fiscal-policy
         title: Fiscal responsibility, subsidies and tax reforms
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p3.fiscal-policy.frbm
+          title: Fiscal responsibility law
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p3.fiscal-policy.tax-reform
+          title: Direct tax and GST reforms
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p3.fiscal-policy.subsidies
+          title: Subsidies and quality of expenditure
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.economy.p4
       title: Effects of liberalization on the economy, changes in industrial policy and their effects on industrial
         growth.
@@ -109,16 +271,59 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p4.reforms.crisis
+          title: Crisis of 1991 and the reform package
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p4.reforms.effects
+          title: Effects of liberalisation on the economy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p4.reforms.disinvestment
+          title: Privatisation and disinvestment
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p4.industrial-policy
         title: Industrial policy resolutions and changes
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p4.industrial-policy.resolutions
+          title: Industrial policy from 1948 to 1991
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p4.industrial-policy.recent
+          title: Recent industrial policy and ease of doing business
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p4.manufacturing
         title: Manufacturing growth, small enterprises and production incentives
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p4.manufacturing.growth
+          title: Industrial growth and the share of manufacturing
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p4.manufacturing.msme
+          title: Micro, small and medium enterprises
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p4.manufacturing.incentives
+          title: Production-linked incentives and industrial corridors
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.economy.p5
       title: 'Infrastructure: Energy, Ports, Roads, Airports, Railways etc.'
       kind: topic
@@ -130,21 +335,90 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p5.energy.coal-power
+          title: Coal and the power sector
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.energy.oil-gas
+          title: Oil, gas and energy security
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.energy.renewable
+          title: Solar, wind, hydro and green hydrogen
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.energy.nuclear
+          title: Nuclear power
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p5.roads-railways
         title: Roads, railways and logistics
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p5.roads-railways.roads
+          title: Roads and highways
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.roads-railways.railways
+          title: Railways and rail reform
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.roads-railways.logistics
+          title: Logistics and multimodal transport
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p5.ports-airports
         title: Ports, inland waterways, shipping and airports
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p5.ports-airports.ports
+          title: Ports, shipping and coastal trade
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.ports-airports.waterways
+          title: Inland waterways
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.ports-airports.airports
+          title: Airports and civil aviation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p5.urban-digital
         title: Urban, rural, telecom and digital infrastructure
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p5.urban-digital.urban
+          title: Urban infrastructure and housing
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.urban-digital.rural
+          title: Rural infrastructure
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p5.urban-digital.digital
+          title: Telecom and digital infrastructure
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.economy.p6
       title: Investment models.
       kind: topic
@@ -156,8 +430,35 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.economy.p6.ppp.models
+          title: BOT, EPC, hybrid annuity and other PPP models
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p6.ppp.issues
+          title: Risk sharing, disputes and renegotiation in PPPs
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.economy.p6.financing
         title: Infrastructure financing, investment trusts and asset monetisation
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs3.economy.p6.financing.institutions
+          title: Infrastructure banks, bonds and investment trusts
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.economy.p6.financing.monetisation
+          title: Asset monetisation and viability gap funding
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs3.economy.p6.meaning
+        title: Investment models - public, private and mixed
         kind: microtheme
         source: draft
         reviewed: false
@@ -180,23 +481,87 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p1.cropping.crops
+          title: Major crops and their conditions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.cropping.patterns
+          title: Cropping patterns and systems in different regions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.cropping.diversification
+          title: Crop diversification and sustainable farming
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p1.irrigation
         title: Types of irrigation, irrigation systems and water-use efficiency
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p1.irrigation.types
+          title: Types and sources of irrigation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.irrigation.systems
+          title: Micro-irrigation and irrigation efficiency
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.irrigation.groundwater
+          title: Groundwater use and irrigation problems
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p1.storage
         title: Storage, transport and warehousing of farm produce
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p1.storage.storage
+          title: Storage, warehousing and cold chains
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.storage.transport
+          title: Transport and post-harvest losses
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p1.marketing
         title: Agricultural marketing, regulated markets, e-NAM and producer organisations
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p1.marketing.mandis
+          title: Regulated markets and their reform
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.marketing.enam
+          title: e-NAM and producer organisations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p1.marketing.contract
+          title: Contract farming and futures trading
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p1.e-technology
         title: E-technology and digital tools for farmers
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs3.agriculture.p1.constraints
+        title: Issues and constraints of farm produce marketing
         kind: microtheme
         source: draft
         reviewed: false
@@ -213,31 +578,107 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.subsidies.direct
+          title: Direct farm support and income transfers
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.subsidies.indirect
+          title: Fertiliser, power, water and credit subsidies
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p2.msp
         title: Minimum support price and procurement
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.msp.method
+          title: Minimum support price - method and coverage
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.msp.issues
+          title: Procurement and the debate on support prices
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p2.pds
         title: Public Distribution System - objectives, limitations and revamping
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.pds.working
+          title: Public Distribution System - objectives and working
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.pds.limitations
+          title: Leakages and limitations of the PDS
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.pds.reform
+          title: Revamping the PDS - food security law and portability
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p2.buffer
         title: Buffer stocks and food security
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.buffer.buffer
+          title: Buffer stock norms and open market sales
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.buffer.food-security
+          title: Food security - availability, access and nutrition
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p2.missions
         title: Technology missions
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.missions.oilseeds-pulses
+          title: Oilseeds, pulses and other crop missions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.missions.horticulture
+          title: Horticulture and other technology missions
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p2.animal-rearing
         title: Economics of animal rearing, dairy and fisheries
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p2.animal-rearing.dairy
+          title: Dairy and livestock economy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.animal-rearing.fisheries
+          title: Fisheries and aquaculture
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p2.animal-rearing.poultry-small
+          title: Poultry, goats and animal health
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.agriculture.p3
       title: Food processing and related industries in India- scope and significance, location, upstream and downstream
         requirements, supply chain management.
@@ -250,11 +691,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p3.scope.significance
+          title: Food processing - scope and significance
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p3.scope.location
+          title: Location of food processing industries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p3.scope.policy
+          title: Policy, mega food parks and constraints
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p3.supply-chain
         title: Upstream and downstream requirements and supply chain management
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p3.supply-chain.linkages
+          title: Upstream and downstream requirements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p3.supply-chain.chain
+          title: Supply chain and cold chain management
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.agriculture.p4
       title: Land reforms in India.
       kind: topic
@@ -266,11 +734,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p4.phases.intermediaries
+          title: Abolition of zamindari and tenancy reform
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p4.phases.ceilings
+          title: Land ceilings, consolidation and Bhoodan
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p4.phases.assessment
+          title: Success and failure of land reforms
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.agriculture.p4.records
         title: Land records modernisation, leasing and land acquisition
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.agriculture.p4.records.digital
+          title: Digitisation of land records
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.agriculture.p4.records.leasing-acquisition
+          title: Land leasing and land acquisition
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs3.scitech
     title: Science & Technology
     kind: subject
@@ -288,13 +783,56 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p1.everyday.household
+          title: Science in the home, food and water
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p1.everyday.communication
+          title: Science in communication and transport
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p1.health-tech
         title: Health, medicine, vaccines and diseases
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p1.health-tech.vaccines
+          title: Vaccines, antibiotics and drug resistance
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p1.health-tech.diseases
+          title: Communicable and lifestyle diseases
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p1.health-tech.medical-technology
+          title: Medical devices, telemedicine and diagnostics
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p1.materials-energy
         title: New materials, batteries and energy technologies
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs3.scitech.p1.materials-energy.materials
+          title: New materials - graphene, composites and superconductors
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p1.materials-energy.energy
+          title: Batteries, fuel cells and hydrogen
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs3.scitech.p1.developments
+        title: Recent developments in science and their effects
         kind: microtheme
         source: draft
         reviewed: false
@@ -309,16 +847,54 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p2.achievements.scientists
+          title: Indian scientists and their discoveries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p2.achievements.institutions
+          title: Achievements of Indian research institutions
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p2.indigenisation
         title: Indigenisation of technology in defence, space and nuclear energy
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p2.indigenisation.defence
+          title: Indigenous defence technology
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p2.indigenisation.space-nuclear
+          title: Indigenous space and nuclear technology
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p2.indigenisation.industry
+          title: Indigenous vaccines, trains, chips and telecom
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p2.policy
         title: Science policy, research funding and innovation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p2.policy.funding
+          title: Research funding and science policy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p2.policy.innovation
+          title: Start-ups, technology transfer and innovation
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.scitech.p3
       title: Awareness in the fields of IT, Space, Computers, robotics, nano-technology, bio-technology and issues
         relating to intellectual property rights.
@@ -331,26 +907,106 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p3.it-ai.computing
+          title: Computers, supercomputers and quantum technology
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.it-ai.ai
+          title: Artificial intelligence and machine learning
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.it-ai.networks
+          title: Internet of things, 5G and blockchain
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p3.space
         title: Space technology, missions and applications
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p3.space.orbits-launchers
+          title: Orbits and launch vehicles
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.space.missions
+          title: Moon, Mars, Sun and human space missions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.space.applications
+          title: Satellites, navigation and space applications
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.space.policy
+          title: Private space sector and space debris
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p3.robotics-nano
         title: Robotics, drones and nanotechnology
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p3.robotics-nano.robotics
+          title: Robotics and automation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.robotics-nano.drones
+          title: Drones and their uses
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.robotics-nano.nano
+          title: Nanotechnology - uses and risks
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p3.biotech
         title: Biotechnology, gene editing and genetically modified crops
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p3.biotech.gene-editing
+          title: Genes, gene editing and gene therapy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.biotech.gm-crops
+          title: Genetically modified crops and biosafety
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.biotech.applications
+          title: Stem cells, cloning and bio-economy
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.scitech.p3.ipr
         title: Intellectual property rights and related issues
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.scitech.p3.ipr.types
+          title: Patents, copyright, trade marks and other rights
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.scitech.p3.ipr.issues
+          title: TRIPS, compulsory licences and traditional knowledge
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs3.environment
     title: Environment and Bio-diversity
     kind: subject
@@ -368,31 +1024,122 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.conservation.hotspots
+          title: Biodiversity - levels, hotspots and threats
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.conservation.protected
+          title: Protected areas and community conservation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.conservation.species
+          title: Species conservation projects
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.environment.p1.pollution
         title: Air, water, soil, plastic and noise pollution
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.pollution.air
+          title: Air pollution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.pollution.water-soil
+          title: Water and soil pollution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.pollution.waste
+          title: Solid, plastic, electronic and hazardous waste
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.pollution.noise-light
+          title: Noise, light and thermal pollution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.environment.p1.degradation
         title: Land degradation, desertification, deforestation and wetlands
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.degradation.land
+          title: Land degradation and desertification
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.degradation.forest
+          title: Deforestation and forest policy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.degradation.wetlands
+          title: Wetlands and coastal degradation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.environment.p1.eia
         title: Environmental impact assessment
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.eia.process
+          title: Environmental impact assessment - stages
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.eia.issues
+          title: Weaknesses and reform of impact assessment
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.environment.p1.climate
         title: Climate change, conventions and mitigation and adaptation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.climate.science
+          title: Climate change - science and impact on India
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.climate.conventions
+          title: Climate conventions and negotiations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.climate.response
+          title: Mitigation, adaptation and India's targets
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.environment.p1.laws
         title: Environmental laws, institutions and tribunals
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.environment.p1.laws.laws
+          title: Environmental laws
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.environment.p1.laws.bodies
+          title: Pollution boards, Green Tribunal and other bodies
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs3.disaster
     title: Disaster Management
     kind: subject
@@ -410,16 +1157,69 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.disaster.p1.types.concepts
+          title: Hazard, vulnerability, risk and resilience
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.types.floods-droughts
+          title: Floods, droughts and heat waves
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.types.quakes-landslides
+          title: Earthquakes, landslides and cyclones as disasters
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.types.man-made
+          title: Industrial, nuclear, fire and biological disasters
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.disaster.p1.cycle
         title: Preparedness, mitigation, response and recovery
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.disaster.p1.cycle.mitigation
+          title: Prevention, mitigation and preparedness
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.cycle.response
+          title: Response, relief and evacuation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.cycle.recovery
+          title: Recovery and rebuilding
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.cycle.community
+          title: Community, technology and early warning
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.disaster.p1.institutions
         title: Disaster management law, authorities, response forces and the Sendai framework
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.disaster.p1.institutions.law
+          title: Disaster Management Act and authorities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.disaster.p1.institutions.global
+          title: Sendai framework and international cooperation
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs3.security
     title: Internal Security
     kind: subject
@@ -437,13 +1237,40 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p1.left-wing.causes
+          title: Left-wing extremism - origin, spread and causes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p1.left-wing.response
+          title: Response to left-wing extremism
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p1.northeast
         title: Insurgency in the North-East
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p1.northeast.causes
+          title: Insurgency in the North-East - causes and groups
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p1.northeast.accords
+          title: Peace accords and special powers law
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p1.radicalisation
         title: Radicalisation, alienation and development deficits
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs3.security.p1.linkage
+        title: How lack of development feeds extremism
         kind: microtheme
         source: draft
         reviewed: false
@@ -458,11 +1285,33 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p2.state-actors.proxy
+          title: Cross-border terrorism and proxy war
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p2.state-actors.hybrid
+          title: Hybrid and grey-zone warfare
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p2.non-state
         title: Non-state actors and terrorist organisations
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p2.non-state.terror-groups
+          title: Terrorist groups and their networks
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p2.non-state.other-actors
+          title: Insurgents, smugglers, hackers and foreign-funded groups
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.security.p3
       title: Challenges to internal security through communication networks, role of media and social networking
         sites in internal security challenges, basics of cyber security; money-laundering and its prevention.
@@ -475,21 +1324,70 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p3.networks.infrastructure
+          title: Security of communication and critical networks
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p3.networks.encryption
+          title: Encryption, surveillance and dark web
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p3.media
         title: Role of media, social networking sites and disinformation
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p3.media.social-media
+          title: Social networking sites and radical content
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p3.media.disinformation
+          title: Fake news, deepfakes and regulation of media
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p3.cyber
         title: Basics of cyber security, threats and institutions
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p3.cyber.threats
+          title: Types of cyber attack and cyber crime
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p3.cyber.institutions
+          title: Cyber laws, institutions and policy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p3.cyber.data
+          title: Data protection and cyber hygiene
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p3.money-laundering
         title: Money laundering, terror finance and prevention
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p3.money-laundering.process
+          title: Stages and methods of money laundering
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p3.money-laundering.prevention
+          title: Prevention law, agencies and FATF
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs3.security.p4
       title: Security challenges and their management in border areas - linkages of organized crime with terrorism.
       kind: topic
@@ -501,8 +1399,40 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p4.borders.land
+          title: Management of land borders
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p4.borders.coastal
+          title: Coastal and maritime security
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p4.borders.technology
+          title: Smart fencing, border infrastructure and border people
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p4.organised-crime
         title: Organised crime, drugs, arms and human trafficking and terrorism links
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs3.security.p4.organised-crime.drugs
+          title: Drug trafficking
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p4.organised-crime.arms-humans
+          title: Arms, human and wildlife trafficking and fake currency
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs3.security.p4.terror-nexus
+        title: Linkages of organised crime with terrorism
         kind: microtheme
         source: draft
         reviewed: false
@@ -517,11 +1447,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p5.armed-police.border-forces
+          title: Border guarding forces and their mandate
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p5.armed-police.internal-forces
+          title: CRPF, CISF, NSG and other forces
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p5.armed-police.issues
+          title: Problems and reform of the central forces
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p5.agencies
         title: Intelligence and investigation agencies and their mandate
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs3.security.p5.agencies.intelligence
+          title: Intelligence agencies
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs3.security.p5.agencies.investigation
+          title: NIA, CBI, ED and other investigating agencies
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs3.security.p5.legal
         title: Security laws and coordination between forces
         kind: microtheme

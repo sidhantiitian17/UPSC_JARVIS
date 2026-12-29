@@ -169,12 +169,15 @@ def store_pdf(conn: sqlite3.Connection, path: Path, digest: str, pages: list[str
     return {**_doc_row(conn, doc_id), "duplicate": False, "warning": warning}
 
 
-def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
+def add_pdf(conn: sqlite3.Connection, path: Path, *, expected_sha256: str | None = None) -> dict:
     path = Path(path)
     try:
         digest, content = read_pdf(path)
     except OSError as e:
         raise LibraryError("That PDF could not be read. Check that the file is still accessible.") from e
+    changed = "That PDF changed since the book was removed. Use Add PDF to add the new version."
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise LibraryError(changed)
     if known := known_pdf(conn, digest, path):
         note = "The file had moved. This book now opens from its new place." if known["moved"] else None
         return {**known, "duplicate": True, "warning": note}
@@ -182,6 +185,13 @@ def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
         pages = extract_pages(content)
     except ExtractError as e:
         raise LibraryError(f"This PDF could not be read: {e}") from e
+    # Extract only the verified snapshot. Detect replacement during extraction before writing.
+    if expected_sha256 is not None:
+        try:
+            if read_pdf(path)[0] != expected_sha256:
+                raise LibraryError(changed)
+        except OSError as exc:
+            raise LibraryError("The PDF is no longer accessible.") from exc
     return store_pdf(conn, path, digest, pages)
 
 

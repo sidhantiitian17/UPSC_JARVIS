@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
+from jarvis.llm import policy
 from jarvis.pyq import booklets, lab_journal
 from jarvis.state import AppState
 
@@ -59,6 +60,8 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/booklets/{paper}/download", response_model=BookletOut)
     def download(paper: str) -> dict:
         known(paper)
+        if reason := state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         try:
             booklets.download_booklet(root(), paper)
         except booklets.BookletUnavailable as e:

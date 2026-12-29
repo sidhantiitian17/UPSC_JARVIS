@@ -38,7 +38,14 @@ it('isolates external pages and exposes named controls only', () => {
     nodeIntegration: false
   })
   expectTypeOf<keyof IpcExtensions['focus-browser']>().toEqualTypeOf<
-    'open' | 'close' | 'resize' | 'onShorts' | 'breakTime'
+    | 'open'
+    | 'close'
+    | 'resize'
+    | 'onShorts'
+    | 'onBreakEnded'
+    | 'onEscape'
+    | 'onFullscreenToggle'
+    | 'breakTime'
   >()
 })
 

@@ -286,9 +286,16 @@ def register(registry: Registry) -> None:
             Risk.READ,
             Hours,
             _preview,
+            untrusted=True,
         ),
         Action(
-            "plan.show", "Show today's plan", "The plan already committed for today.", Risk.READ, Empty, _show
+            "plan.show",
+            "Show today's plan",
+            "The plan already committed for today.",
+            Risk.READ,
+            Empty,
+            _show,
+            untrusted=True,
         ),
         Action(
             "plan.commit_today",
@@ -309,6 +316,7 @@ def register(registry: Registry) -> None:
             Risk.READ,
             Empty,
             _weak,
+            untrusted=True,
         ),
         Action(
             "plan.set_tomorrow",

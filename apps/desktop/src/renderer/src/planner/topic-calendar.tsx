@@ -1,3 +1,4 @@
+import { usePlannerExtraText, type PlannerExtraKey } from '../i18n/screens/planner-extra'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, api, getSyllabusTree, type SyllabusNode } from '../api/client'
@@ -56,12 +57,13 @@ function flatten(nodes: SyllabusNode[], subject = ''): Topic[] {
     ]
   })
 }
-function message(error: unknown): string {
+type CalendarMessage = { raw: string } | { key: PlannerExtraKey }
+function message(error: unknown): CalendarMessage {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return { raw: detail }
   }
-  return 'Could not prepare your date. Refresh before trying again.'
+  return { key: 'calendarError' }
 }
 
 function Budget({
@@ -71,65 +73,83 @@ function Budget({
   draft: Draft
   historical?: boolean
 }): React.JSX.Element {
+  const txt = usePlannerExtraText()
   return (
     <div className="space-y-3 rounded-lg border border-line p-3">
       <p className="font-semibold">
-        {draft.day} · {draft.available_minutes} owner minutes
+        {draft.day} · {draft.available_minutes} {txt('ownerMinutes')}
       </p>
-      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 [overflow-wrap:anywhere]">
         <div>
-          <p className="text-muted">Mock reserve</p>
-          <p className="text-lg font-semibold">{draft.mock_reserved_minutes}m</p>
+          <p className="text-muted">{txt('mockReserve')}</p>
+          <p className="text-lg font-semibold">
+            {draft.mock_reserved_minutes}
+            {txt('unitM')}
+          </p>
         </div>
         <div>
-          <p className="text-muted">Review</p>
-          <p className="text-lg font-semibold">{draft.review_minutes}m</p>
+          <p className="text-muted">{txt('review')}</p>
+          <p className="text-lg font-semibold">
+            {draft.review_minutes}
+            {txt('unitM')}
+          </p>
         </div>
         <div>
-          <p className="text-muted">Study</p>
-          <p className="text-lg font-semibold">{draft.study_minutes}m</p>
+          <p className="text-muted">{txt('study')}</p>
+          <p className="text-lg font-semibold">
+            {draft.study_minutes}
+            {txt('unitM')}
+          </p>
         </div>
         <div>
-          <p className="text-muted">Unallocated</p>
-          <p className="text-lg font-semibold">{draft.unallocated_minutes}m</p>
+          <p className="text-muted">{txt('unallocated')}</p>
+          <p className="text-lg font-semibold">
+            {draft.unallocated_minutes}
+            {txt('unitM')}
+          </p>
         </div>
       </div>
       <p className="text-sm text-muted">
-        {historical ? 'Saved mock bookings' : 'Mock bookings'}: {draft.mock_booked_minutes}m
+        {historical ? txt('savedMockBookings') : txt('mockBookings')}: {draft.mock_booked_minutes}
+        {txt('unitM')}
         {draft.mock_over_budget_minutes > 0
-          ? ` (${draft.mock_over_budget_minutes}m over budget)`
+          ? txt('overBudget', { value: draft.mock_over_budget_minutes })
           : ''}
         .{' '}
         {historical
-          ? 'Saved minute allocations only.'
+          ? txt('savedAllocations')
           : draft.review_eligible_now == null
-            ? 'Future review demand unknown.'
-            : `${draft.review_eligible_now} currently eligible review cards.`}
+            ? txt('futureReviewUnknown')
+            : txt('eligibleReviewCards', { count: draft.review_eligible_now })}
       </p>
-      <h4 className="font-semibold">Subject minutes</h4>
+      <h4 className="font-semibold">{txt('subjectMinutes')}</h4>
       <ul>
         {draft.subjects.map((s) => (
           <li key={s.subject_id}>
-            {s.title}: {s.minutes}m
+            {s.title}: {s.minutes}
+            {txt('unitM')}
           </li>
         ))}
       </ul>
-      <h4 className="font-semibold">Topic and microtheme minutes</h4>
+      <h4 className="font-semibold">{txt('topicMinutes')}</h4>
       <ul className="space-y-2">
         {draft.topics.map((t) => (
           <li key={t.node_id} className="rounded border border-line p-2">
             <p>
-              {t.subject_title} / {t.title} · {t.minutes}m
+              {t.subject_title} / {t.title} · {t.minutes}
+              {txt('unitM')}
             </p>
             {!historical && (
               <p className="text-xs text-muted">
-                Coverage: {t.coverage_percent == null ? 'unknown target' : `${t.coverage_percent}%`}{' '}
-                · {t.verified_pages} verified pages
-                {t.target_pages !== null ? ` of ${t.target_pages} target` : ''} ·{' '}
+                {txt('coverage')}{' '}
+                {t.coverage_percent == null ? txt('targetUnknown') : `${t.coverage_percent}%`} ·{' '}
+                {t.verified_pages} {txt('verifiedPages')}
+                {t.target_pages !== null ? txt('ofTarget', { count: t.target_pages }) : ''} ·{' '}
                 {t.subject_due_today == null
-                  ? 'future subject review demand unknown'
-                  : `${t.subject_due_today} eligible due in subject today`}{' '}
-                · source {t.source} · {t.reviewed ? 'reviewed' : 'not reviewed'}
+                  ? txt('subjectReviewUnknown')
+                  : txt('eligibleSubjectToday', { count: t.subject_due_today })}{' '}
+                {txt('sourceSuffix')} {t.source} ·{' '}
+                {t.reviewed ? txt('reviewed') : txt('notReviewed')}
               </p>
             )}
           </li>
@@ -146,6 +166,7 @@ function Budget({
 }
 
 export function TopicCalendar(): React.JSX.Element {
+  const txt = usePlannerExtraText()
   const [open, setOpen] = useState(false)
   const [day, setDay] = useState(() => localStudyDay(new Date()))
   const [minutes, setMinutes] = useState(180)
@@ -156,14 +177,14 @@ export function TopicCalendar(): React.JSX.Element {
   const [schedule, setSchedule] = useState<Schedule | null>(null)
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CalendarMessage | null>(null)
   const lock = useRef(false)
 
   async function run(work: () => Promise<void>): Promise<void> {
     if (lock.current) return
     lock.current = true
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await work()
     } catch (e) {
@@ -191,13 +212,11 @@ export function TopicCalendar(): React.JSX.Element {
     `${t.title} ${t.subject} ${t.id}`.toLowerCase().includes(query.toLowerCase())
   )
   return (
-    <Card className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+    <Card className="space-y-4 min-w-0 [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Everyday topic calendar</h2>
-          <p className="text-sm text-muted">
-            Allocate a dated study budget to exact syllabus subjects and microthemes.
-          </p>
+          <h2 className="text-xl font-semibold">{txt('calendarTitle')}</h2>
+          <p className="text-sm text-muted">{txt('calendarIntro')}</p>
         </div>
         <Button
           aria-expanded={open}
@@ -212,22 +231,22 @@ export function TopicCalendar(): React.JSX.Element {
               })
           }}
         >
-          {open ? 'Close topic calendar' : 'Open topic calendar'}
+          {open ? txt('calendarClose') : txt('calendarOpen')}
         </Button>
       </div>
       {open && (
         <>
           <p className="text-sm text-muted">
-            Uses the current local syllabus and verified coverage, not a guessed PDF interpretation.{' '}
+            {txt('calendarNote')}{' '}
             <Link className="underline" to="/syllabus">
-              Review syllabus
+              {txt('reviewSyllabus')}
             </Link>
-            . This is a private minute-budget calendar, not a timed appointment or recorded study.
+            {txt('calendarPrivate')}
           </p>
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{'raw' in error ? error.raw : txt(error.key)}</p>}
           {schedule?.confirmed_dates.length ? (
             <label className="block">
-              Confirmed dates
+              {txt('confirmedDates')}
               <select
                 className={control}
                 disabled={busy}
@@ -236,7 +255,7 @@ export function TopicCalendar(): React.JSX.Element {
                   if (e.target.value) changeDay(e.target.value)
                 }}
               >
-                <option value="">Select confirmed date</option>
+                <option value="">{txt('selectConfirmed')}</option>
                 {schedule.confirmed_dates.map((d) => (
                   <option key={d}>{d}</option>
                 ))}
@@ -244,7 +263,7 @@ export function TopicCalendar(): React.JSX.Element {
             </label>
           ) : null}
           <label>
-            Local calendar day
+            {txt('calendarDay')}
             <input
               className={control}
               type="date"
@@ -254,20 +273,16 @@ export function TopicCalendar(): React.JSX.Element {
             />
           </label>
           {schedule?.saved && (
-            <section className="space-y-2" aria-label="Confirmed topic schedule">
-              <h3 className="font-semibold">Confirmed topic schedule</h3>
+            <section className="space-y-2" aria-label={txt('confirmedSchedule')}>
+              <h3 className="font-semibold">{txt('confirmedSchedule')}</h3>
               <p className="text-xs text-muted">
                 {schedule.saved_authority_matches === true
-                  ? 'Saved ontology matches the current loaded ontology at last refresh.'
+                  ? txt('ontologyMatches')
                   : schedule.saved_authority_matches === false
-                    ? 'Saved ontology is stale.'
-                    : 'Current ontology binding is unverified.'}
+                    ? txt('ontologyStale')
+                    : txt('ontologyUnverified')}
               </p>
-              <p className="text-xs text-muted">
-                Historical time reservation only, not current coverage or completed study. Use a
-                fresh preview and explicitly reconfirm to check topics, appointments, coverage and
-                review demand.
-              </p>
+              <p className="text-xs text-muted">{txt('reservationNote')}</p>
               <Budget draft={schedule.saved.draft} historical />
               <Button
                 disabled={busy}
@@ -278,7 +293,7 @@ export function TopicCalendar(): React.JSX.Element {
                   setDraft(null)
                 }}
               >
-                Use saved topics and minutes
+                {txt('useSaved')}
               </Button>
               {removing ? (
                 <>
@@ -299,21 +314,21 @@ export function TopicCalendar(): React.JSX.Element {
                       })
                     }
                   >
-                    Confirm remove schedule
+                    {txt('confirmRemove')}
                   </Button>
                   <Button disabled={busy} onClick={() => setRemoving(false)}>
-                    Cancel removal
+                    {txt('cancelRemoval')}
                   </Button>
                 </>
               ) : (
                 <Button disabled={busy} onClick={() => setRemoving(true)}>
-                  Remove confirmed schedule
+                  {txt('removeSchedule')}
                 </Button>
               )}
             </section>
           )}
           <label>
-            Available minutes including mock appointments
+            {txt('availableMinutes')}
             <input
               type="number"
               className={control}
@@ -328,7 +343,7 @@ export function TopicCalendar(): React.JSX.Element {
             />
           </label>
           <label>
-            Find subject or microtheme
+            {txt('findTopic')}
             <input
               className={control}
               disabled={busy}
@@ -337,12 +352,11 @@ export function TopicCalendar(): React.JSX.Element {
             />
           </label>
           <p className="text-sm">
-            {selected.length} selected · choose up to 12 distinct nodes; avoid overlapping parent
-            and child
+            {selected.length} {txt('selectedNodes')}
           </p>
           <div className="max-h-56 overflow-y-auto space-y-1 rounded border border-line p-2">
             {visible.slice(0, 100).map((t) => (
-              <label key={t.id} className="flex gap-2 text-sm">
+              <label key={t.id} className="flex gap-2 text-sm min-w-0 [overflow-wrap:anywhere]">
                 <input
                   type="checkbox"
                   checked={selected.includes(t.id)}
@@ -361,16 +375,11 @@ export function TopicCalendar(): React.JSX.Element {
                 </span>
               </label>
             ))}
-            {visible.length > 100 && (
-              <p className="text-xs text-muted">Showing first 100 matches. Search to narrow.</p>
-            )}
+            {visible.length > 100 && <p className="text-xs text-muted">{txt('firstMatches')}</p>}
           </div>
           {unavailable.length > 0 && (
-            <section aria-label="Selected topics not in loaded syllabus" className="space-y-2">
-              <p className="text-sm text-muted">
-                Some selected saved topic IDs are unavailable. Remove them from this draft or choose
-                different topics before a fresh preview. Your saved reservation is unchanged.
-              </p>
+            <section aria-label={txt('missingTopics')} className="space-y-2">
+              <p className="text-sm text-muted">{txt('missingNote')}</p>
               {unavailable.map((id) => (
                 <Button
                   key={id}
@@ -380,7 +389,7 @@ export function TopicCalendar(): React.JSX.Element {
                     setDraft(null)
                   }}
                 >
-                  Remove unavailable topic {id}
+                  {txt('removeTopic')} {id}
                 </Button>
               ))}
             </section>
@@ -393,7 +402,7 @@ export function TopicCalendar(): React.JSX.Element {
                 setDraft(null)
               }}
             >
-              Clear selected topics
+              {txt('clearTopics')}
             </Button>
           )}
           <Button
@@ -419,11 +428,11 @@ export function TopicCalendar(): React.JSX.Element {
               )
             }
           >
-            Preview topical budget
+            {txt('topicPreview')}
           </Button>
           {draft && (
-            <section className="space-y-2" aria-label="Topic budget draft">
-              <h3 className="font-semibold">Unconfirmed topical draft</h3>
+            <section className="space-y-2" aria-label={txt('topicDraft')}>
+              <h3 className="font-semibold">{txt('unconfirmedDraft')}</h3>
               <Budget draft={draft} />
               {draft.status === 'ready' && (
                 <Button
@@ -447,14 +456,12 @@ export function TopicCalendar(): React.JSX.Element {
                     })
                   }
                 >
-                  {draft.existing_topic_plan
-                    ? 'Replace confirmed topic schedule'
-                    : 'Confirm topic schedule'}
+                  {draft.existing_topic_plan ? txt('replaceSchedule') : txt('confirmSchedule')}
                 </Button>
               )}
             </section>
           )}
-          {busy && <p role="status">Updating local calendar…</p>}
+          {busy && <p role="status">{txt('updatingCalendar')}</p>}
         </>
       )}
     </Card>

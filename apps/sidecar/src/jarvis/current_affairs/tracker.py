@@ -306,7 +306,7 @@ def owner_categories(conn: sqlite3.Connection) -> dict[str, Category]:
 
 
 def count(conn: sqlite3.Connection) -> int:
-    waiting = len(_suggestions(conn))
+    waiting = len(_suggestions(conn)) + len(_notices(conn))
     try:
         return len(_load(conn).marks) + waiting
     except TrackerConflict:
@@ -578,7 +578,11 @@ def use_bill(conn: sqlite3.Connection, sources: dict[str, Source], body: Structu
 
 
 class BillSuggestion(BaseModel):
-    """A bill name found by a live check. It is not in the tracker until the owner adds it."""
+    """A bill name found by a live check. It is not in the tracker until the owner adds it.
+
+    Row words are unconfirmed candidates from the list row; adding the bill still
+    saves house and stage as unknown.
+    """
 
     model_config = ConfigDict(extra="forbid")
     id: Digest
@@ -590,6 +594,24 @@ class BillSuggestion(BaseModel):
     published_at: str | None
     first_seen: str
     state: Literal["new", "added", "dismissed"] = "new"
+    row_context: str = Field(default="", max_length=300)
+    house_candidate: str | None = Field(default=None, max_length=120)
+    status_candidate: str | None = Field(default=None, max_length=120)
+
+
+class BillStatusNotice(BaseModel):
+    """Status words in a known bill's list row changed. Unconfirmed; nothing was updated."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: Digest
+    source_id: str
+    source_name: str = ""
+    title: str = Field(min_length=1, max_length=300)
+    url: str = Field(pattern=r"^https://", max_length=2048)
+    previous_status: str = Field(min_length=1, max_length=120)
+    new_status: str = Field(min_length=1, max_length=120)
+    seen_at: str
+    confirmation: Literal["unconfirmed"] = "unconfirmed"
 
 
 class BillSuggestionOut(BaseModel):
@@ -600,55 +622,142 @@ class BillSuggestionOut(BaseModel):
     url: str
     published_at: str | None
     first_seen: str
+    row_context: str = ""
+    house_candidate: str | None = None
+    status_candidate: str | None = None
+    confirmation: Literal["unconfirmed"] = "unconfirmed"
+
+
+class BillStatusNoticeOut(BaseModel):
+    id: str
+    source_id: str
+    source_name: str
+    title: str
+    url: str
+    previous_status: str
+    new_status: str
+    seen_at: str
+    confirmation: Literal["unconfirmed"] = "unconfirmed"
 
 
 class BillSuggestionsOut(BaseModel):
     items: list[BillSuggestionOut]
+    notices: list[BillStatusNoticeOut] = Field(default_factory=list)
 
 
 class SuggestionDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    action: Literal["add", "dismiss"]
+    action: Literal["add", "dismiss", "dismiss-notice"]
     confirm: bool
 
 
+def _stored_rows(conn: sqlite3.Connection, field: str, model) -> list:
+    """Valid stored rows only: one damaged row must not wipe decided history."""
+    stored = load_setting(conn, SUGGESTIONS_KEY).get(field)
+    rows = []
+    for row in stored if isinstance(stored, list) else []:
+        try:
+            rows.append(model.model_validate(row))
+        except ValidationError:
+            continue
+    return rows
+
+
 def _suggestions(conn: sqlite3.Connection) -> list[BillSuggestion]:
-    stored = load_setting(conn, SUGGESTIONS_KEY).get("items")
-    try:
-        return [BillSuggestion.model_validate(row) for row in (stored if isinstance(stored, list) else [])]
-    except ValidationError:
-        return []
+    return _stored_rows(conn, "items", BillSuggestion)
 
 
-def _save_suggestions(conn: sqlite3.Connection, rows: list[BillSuggestion]) -> None:
-    save_setting(conn, SUGGESTIONS_KEY, {"items": [row.model_dump(exclude={"source_name"}) for row in rows]})
+def _notices(conn: sqlite3.Connection) -> list[BillStatusNotice]:
+    return _stored_rows(conn, "notices", BillStatusNotice)
+
+
+def _save_suggestions(
+    conn: sqlite3.Connection,
+    rows: list[BillSuggestion],
+    notices: list[BillStatusNotice] | None = None,
+) -> None:
+    # Notices live beside the suggestions so the existing privacy clear wipes both.
+    if notices is None:
+        notices = _notices(conn)
+    save_setting(
+        conn,
+        SUGGESTIONS_KEY,
+        {
+            "items": [row.model_dump(exclude={"source_name"}) for row in rows],
+            "notices": [row.model_dump(exclude={"source_name"}) for row in notices],
+        },
+    )
+
+
+# (url, url_key, title, published_at, row_context, house_candidate, status_candidate)
+BillCandidate = tuple[str, str, str, str | None, str, str | None, str | None]
 
 
 def suggest_bills(
-    conn: sqlite3.Connection, source_id: str, found: list[tuple[str, str, str, str | None]], seen: str
+    conn: sqlite3.Connection, source_id: str, found: list[BillCandidate], seen: str
 ) -> int:
-    """Caller owns the transaction. Decided suggestions are remembered so that they never come back."""
+    """Caller owns the transaction. Decided suggestions are remembered so that they never come back.
+
+    A known bill whose row status words changed becomes an unconfirmed notice
+    (unless the owner dismissed it); the saved observation is never touched.
+    """
     saved = _suggestions(conn)
-    known = {row.id for row in saved}
-    fresh = []
-    for url, key, title, published_at in found:
+    notices = _notices(conn)
+    by_id = {row.id: row for row in saved}
+    fresh: list[BillSuggestion] = []
+    changed = 0
+    dirty = False
+    for url, key, title, published_at, row_context, house, status in found:
+        row_context = (row_context or "")[:300].rstrip()
+        house = house[:120].rstrip() if house else None
+        status = status[:120].rstrip() if status else None
         ident = hashlib.sha256(json.dumps(["ca-bill-suggestion-v1", source_id, key]).encode()).hexdigest()
-        if ident not in known:
-            known.add(ident)
-            fresh.append(
-                BillSuggestion(
-                    id=ident,
-                    source_id=source_id,
-                    title=title,
-                    url=url,
-                    url_key=key,
-                    published_at=published_at,
-                    first_seen=seen,
-                )
+        old = by_id.get(ident)
+        if old is None:
+            try:
+                row = BillSuggestion(
+                    id=ident, source_id=source_id, title=title[:300], url=url, url_key=key,
+                    published_at=published_at, first_seen=seen, row_context=row_context,
+                    house_candidate=house, status_candidate=status,
+                )  # fmt: skip
+            except ValidationError:
+                continue  # one unusable candidate never aborts the whole fetch
+            by_id[ident] = row
+            fresh.append(row)
+            continue
+        if not row_context and not status:
+            continue  # a bare link or feed headline carries no row words to compare
+        if (
+            status
+            and old.status_candidate
+            and status.casefold() != old.status_candidate.casefold()
+            and old.state != "dismissed"
+        ):
+            notices = [notice for notice in notices if notice.id != ident]
+            notices.insert(
+                0,
+                BillStatusNotice(
+                    id=ident, source_id=source_id, title=old.title, url=old.url,
+                    previous_status=old.status_candidate, new_status=status, seen_at=seen,
+                ),  # fmt: skip
             )
-    if fresh:
-        _save_suggestions(conn, (fresh + saved)[:_MAX_SUGGESTIONS])
-    return len(fresh)
+            changed += 1
+        updated = BillSuggestion.model_validate(
+            {
+                **old.model_dump(),
+                "row_context": row_context or old.row_context,
+                "house_candidate": house or old.house_candidate,
+                "status_candidate": status or old.status_candidate,
+            }
+        )
+        if updated != old:
+            by_id[ident] = updated
+            dirty = True
+    if fresh or dirty or changed:
+        kept = (fresh + [by_id[row.id] for row in saved])[:_MAX_SUGGESTIONS]
+        kept_ids = {row.id for row in kept}
+        _save_suggestions(conn, kept, [n for n in notices if n.id in kept_ids][:_MAX_SUGGESTIONS])
+    return len(fresh) + changed
 
 
 def bill_suggestions(conn: sqlite3.Connection, sources: dict[str, Source]) -> BillSuggestionsOut:
@@ -656,14 +765,26 @@ def bill_suggestions(conn: sqlite3.Connection, sources: dict[str, Source]) -> Bi
     return BillSuggestionsOut(
         items=[
             BillSuggestionOut(
-                **row.model_dump(include=set(BillSuggestionOut.model_fields) - {"source_name"}),
+                **row.model_dump(
+                    include=set(BillSuggestionOut.model_fields) - {"source_name", "confirmation"}
+                ),
                 source_name=sources[row.source_id].name,
             )
             for row in _suggestions(conn)
             if row.state == "new"
             and row.source_id in sources
             and f"{row.source_id}:{row.url_key}" not in marks
-        ][:50]
+        ][:50],
+        notices=[
+            BillStatusNoticeOut(
+                **row.model_dump(
+                    include=set(BillStatusNoticeOut.model_fields) - {"source_name", "confirmation"}
+                ),
+                source_name=sources[row.source_id].name,
+            )
+            for row in _notices(conn)
+            if row.source_id in sources
+        ][:50],
     )
 
 
@@ -673,6 +794,13 @@ def decide_suggestion(
     if not body.confirm:
         raise TrackerError("Confirm this bill suggestion first.")
     rows = _suggestions(conn)
+    if body.action == "dismiss-notice":
+        notices = _notices(conn)
+        if all(notice.id != ident for notice in notices):
+            raise KeyError("notice")
+        with authority_write(conn):
+            _save_suggestions(conn, rows, [notice for notice in notices if notice.id != ident])
+        return bill_suggestions(conn, sources)
     row = next((item for item in rows if item.id == ident and item.state == "new"), None)
     if row is None or row.source_id not in sources:
         raise KeyError("suggestion")

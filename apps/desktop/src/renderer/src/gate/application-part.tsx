@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { GATE_SUPPLEMENT_MESSAGES, type GateSupplementKey } from '../i18n/screens/gate-supplements'
+import { screenText } from '../i18n/screens/types'
 
 export type ApplicationPart = components['schemas']['ApplicationOut']
 type Question = components['schemas']['ApplicationQuestion']
@@ -21,15 +24,23 @@ export function useApplicationPart(sessionId: number, enabled: boolean): Applica
   useEffect(() => {
     if (!enabled) return
     let alive = true
+    let failures = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     const check = (): void => {
       prepareApplication(sessionId)
         .then((next) => {
           if (!alive) return
+          failures = 0
           setPart(next)
           if (next.state === 'preparing') timer = setTimeout(check, POLL_MS)
         })
-        .catch(() => undefined)
+        .catch(() => {
+          // A busy sidecar must not silently drop the part: retry a few times.
+          if (alive && failures < 3) {
+            failures += 1
+            timer = setTimeout(check, POLL_MS)
+          }
+        })
     }
     check()
     return () => {
@@ -47,10 +58,14 @@ function QuestionCard({
   sessionId: number
   question: Question
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (key: GateSupplementKey, vars?: Record<string, string | number>): string =>
+    screenText(GATE_SUPPLEMENT_MESSAGES, locale, key, vars)
   const [answer, setAnswer] = useState<Answer | null>(question.answer)
   const [reported, setReported] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [lastChoice, setLastChoice] = useState<number | null>(null)
   const run = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true)
     setFailed(false)
@@ -66,29 +81,28 @@ function QuestionCard({
   if (reported)
     return (
       <li role="status" className="text-sm text-muted">
-        Question reported and removed. The scored part is unchanged.
+        {t('reported')}
       </li>
     )
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-line p-4">
       <p className="text-xs text-muted">
-        {question.kind === 'application'
-          ? 'Written by AI and checked against one exact quote. It can still be wrong.'
-          : 'Source-text blank from the pages you read.'}
+        {question.kind === 'application' ? t('applicationLabel') : t('blankLabel')}
       </p>
       <p>{question.stem}</p>
-      <div role="group" aria-label="Options" className="flex flex-col gap-2">
+      <div role="group" aria-label={t('options')} className="flex flex-col gap-2">
         {question.options.map((option, i) => (
           <Button
             key={i}
             className="justify-start text-left"
             disabled={busy || answer !== null}
             aria-pressed={answer?.chosen_index === i}
-            onClick={() =>
+            onClick={() => {
+              setLastChoice(i)
               void run(async () =>
                 setAnswer(await api<Answer>('POST', `${url}/answer`, { chosen_index: i }))
               )
-            }
+            }}
           >
             {option}
           </Button>
@@ -98,22 +112,36 @@ function QuestionCard({
         <div role="status" className="flex flex-col gap-2">
           <p className="font-semibold">
             {answer.correct
-              ? '✓ Correct'
-              : `✕ Incorrect. Correct answer: ${question.options[answer.answer_index]}`}
+              ? t('correct')
+              : t('incorrect', { answer: question.options[answer.answer_index] })}
           </p>
           {question.kind === 'application' && answer.explanation && <p>{answer.explanation}</p>}
           <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
             “{answer.source_quote}”
-            <footer>
-              Source: page {question.page}, paragraph {question.ordinal + 1}
-            </footer>
+            <footer>{t('source', { page: question.page, paragraph: question.ordinal + 1 })}</footer>
           </blockquote>
         </div>
       )}
       {failed && (
-        <p role="alert" className="text-sm text-danger">
-          That was not saved. The source may have changed. Try again or continue.
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="alert" className="text-sm text-danger">
+            {t('notSaved')}
+          </p>
+          {lastChoice !== null && answer === null && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void run(async () =>
+                  setAnswer(
+                    await api<Answer>('POST', `${url}/answer`, { chosen_index: lastChoice })
+                  )
+                )
+              }
+            >
+              {t('retry')}
+            </Button>
+          )}
+        </div>
       )}
       <Button
         className="self-start"
@@ -125,22 +153,25 @@ function QuestionCard({
           })
         }
       >
-        Report this question
+        {t('report')}
       </Button>
     </li>
   )
 }
 
 export function ApplicationPanel({ part }: { part: ApplicationPart }): React.JSX.Element | null {
+  const { locale } = useLocale()
+  const t = (key: GateSupplementKey, vars?: Record<string, string | number>): string =>
+    screenText(GATE_SUPPLEMENT_MESSAGES, locale, key, vars)
   if (part.state !== 'ready' || !part.questions.length) return null
   return (
-    <section aria-label="Application practice" className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Application practice</h2>
-      <p className="text-sm text-muted">
-        Not part of your score. It adds no XP, coverage or review cards.
-      </p>
+    <section aria-label={t('applicationHeading')} className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold">{t('applicationHeading')}</h2>
+      <p className="text-sm text-muted">{t('applicationUnscored')}</p>
       {part.note && (
-        <p className="text-sm text-muted">{part.note} Unused source-text blanks fill the gap.</p>
+        <p className="text-sm text-muted">
+          {part.note} {t('blankFill')}
+        </p>
       )}
       <ul className="flex flex-col gap-3">
         {part.questions.map((q) => (

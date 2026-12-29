@@ -1,8 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
-import { ApplicationPanel, type ApplicationPart } from './application-part'
+import { ApplicationPanel, useApplicationPart, type ApplicationPart } from './application-part'
 import { EARLY_MS, EarlyApplication } from './early-application'
 
 const part = (over: Partial<ApplicationPart> = {}): ApplicationPart => ({
@@ -56,6 +57,7 @@ describe('ApplicationPanel', () => {
     render(<ApplicationPanel part={part()} />)
     expect(screen.getByText(/not part of your score/i)).toBeInTheDocument()
     expect(screen.getByText(/written by AI/i)).toBeInTheDocument()
+    expect(screen.getByText(/application question · not scored/i)).toBeInTheDocument()
     expect(screen.queryByText(/exact sentence/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'One' }))
     expect(await screen.findByText(/correct answer: Two/i)).toBeInTheDocument()
@@ -74,6 +76,7 @@ describe('ApplicationPanel', () => {
     render(<ApplicationPanel part={part({ questions: [blank], note: 'Study AI is off.' })} />)
     expect(screen.getByText(/Study AI is off\. Unused source-text blanks/)).toBeInTheDocument()
     expect(screen.queryByText(/written by AI/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/source-text blank · not scored/i)).toBeInTheDocument()
   })
 
   it('removes a reported question and says when an answer was not saved', async () => {
@@ -121,4 +124,92 @@ describe('EarlyApplication', () => {
     await act(() => vi.advanceTimersByTimeAsync(EARLY_MS))
     expect(api).not.toHaveBeenCalled()
   })
+})
+
+describe('application retry', () => {
+  it('retries a failed preparation request instead of giving up', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const api = vi.fn(async () => {
+        calls += 1
+        if (calls === 1) throw new Error('sidecar busy')
+        return { status: 200, body: part() }
+      })
+      ;(window as unknown as { jarvis: unknown }).jarvis = { platform: 'test', api }
+      function Probe(): React.JSX.Element {
+        const next = useApplicationPart(3, true)
+        return <p>{next ? next.state : 'waiting'}</p>
+      }
+      render(<Probe />)
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(screen.getByText('waiting')).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+      expect(screen.getByText('ready')).toBeInTheDocument()
+      expect(calls).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers an explicit retry when saving an answer fails', async () => {
+    let answers = 0
+    const api = vi.fn(async (req: { path: string }) => {
+      if (req.path.endsWith('/answer')) {
+        answers += 1
+        if (answers === 1) return { status: 409, body: null }
+        return {
+          status: 200,
+          body: {
+            question_id: 8,
+            correct: true,
+            chosen_index: 0,
+            answer_index: 0,
+            explanation: 'The rule settles it.',
+            source_quote: 'The exact sentence.'
+          }
+        }
+      }
+      return { status: 200, body: part() }
+    })
+    ;(window as unknown as { jarvis: unknown }).jarvis = { platform: 'test', api }
+    render(<ApplicationPanel part={part()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'One' }))
+    await userEvent.click(await screen.findByRole('button', { name: /retry saving/i }))
+    expect(await screen.findByText(/correct/i)).toBeInTheDocument()
+    expect(answers).toBe(2)
+  })
+})
+
+it('switches optional application practice en → hi → en without resubmitting or translating evidence', async () => {
+  const api = mockApi()
+  const fixture = part({ note: 'Study AI is off.' })
+  const show = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ApplicationPanel part={fixture} />
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  expect(screen.getByRole('heading', { name: 'Application practice' })).toBeInTheDocument()
+  view.rerender(show('hi'))
+  expect(screen.getByRole('heading', { name: 'अनुप्रयोग अभ्यास' })).toBeInTheDocument()
+  expect(screen.getByText('A new case arises. What follows?')).toBeInTheDocument()
+  expect(screen.getByText(/Study AI is off\./)).toBeInTheDocument()
+  expect(screen.queryByText(/exact sentence/i)).not.toBeInTheDocument()
+  expect(api).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'One' }))
+  expect(await screen.findByText('✕ गलत। सही उत्तर: Two')).toBeInTheDocument()
+  expect(screen.getByText('The rule settles it.')).toBeInTheDocument()
+  expect(screen.getByText(/The exact sentence\./)).toBeInTheDocument()
+  expect(screen.getByText('स्रोत: पृष्ठ 12, अनुच्छेद 2')).toBeInTheDocument()
+  view.rerender(show('en'))
+  expect(screen.getByText('✕ Incorrect. Correct answer: Two')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Two' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(1)
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: '/sessions/3/gate/application/8/answer',
+      body: { chosen_index: 0 }
+    })
+  )
 })

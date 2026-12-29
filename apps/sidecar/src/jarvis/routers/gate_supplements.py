@@ -25,6 +25,7 @@ class Card(BaseModel):
     due: str
     page: int
     answered_index: int | None = None
+    tier: int = 1
 
 
 class Inventory(BaseModel):

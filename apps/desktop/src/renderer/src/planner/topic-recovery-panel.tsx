@@ -1,3 +1,4 @@
+import { usePlannerExtraText, type PlannerExtraKey } from '../i18n/screens/planner-extra'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -240,6 +241,7 @@ function validPreview(p: Preview, request: Request, eligible: Eligibility): bool
 }
 
 export function TopicRecoveryPanel(): React.JSX.Element {
+  const txt = usePlannerExtraText()
   const [open, setOpen] = useState(false)
   const [eligible, setEligible] = useState<Eligibility | null>(null)
   const [selected, setSelected] = useState<Selection[]>([])
@@ -254,8 +256,8 @@ export function TopicRecoveryPanel(): React.JSX.Element {
   const [withdrawId, setWithdrawId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [error, setError] = useState<PlannerExtraKey | ''>('')
+  const [message, setMessage] = useState<PlannerExtraKey | ''>('')
   const sequence = useRef(0),
     lock = useRef(false)
   useEffect(
@@ -301,9 +303,7 @@ export function TopicRecoveryPanel(): React.JSX.Element {
         // against the previous roster until a valid fresh GET succeeds.
         setStale(true)
         setWithdrawId(null)
-        setError(
-          'Could not verify or save recovery. Check the local schedule and refresh before retrying.'
-        )
+        setError('recoveryError')
       }
     } finally {
       lock.current = false
@@ -384,7 +384,11 @@ export function TopicRecoveryPanel(): React.JSX.Element {
     })
   }
   return (
-    <Card role="region" aria-label="Whole-allocation topic recovery" className="space-y-3 min-w-0">
+    <Card
+      role="region"
+      aria-label={txt('wholeRegion')}
+      className="space-y-3 min-w-0 [overflow-wrap:anywhere]"
+    >
       <Button
         variant="ghost"
         className="w-full justify-between px-0 text-left"
@@ -396,28 +400,20 @@ export function TopicRecoveryPanel(): React.JSX.Element {
           if (!open) refresh()
         }}
       >
-        Recover whole topic allocations <span aria-hidden="true">{open ? '−' : '+'}</span>
+        {txt('recoverWhole')} <span aria-hidden="true">{open ? '−' : '+'}</span>
       </Button>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Choose a prior reviewed microtheme allocation only if you know it remains wholly
-            uncompleted. JARVIS does not detect missed topics from focus, coverage or recall.
-            Historic commitments remain unchanged.
-          </p>
+          <p className="text-sm text-muted">{txt('recoverNote')}</p>
           <Button disabled={busy} onClick={refresh}>
-            Refresh recovery sources
+            {txt('refreshSources')}
           </Button>
-          {error && <p role="alert">{error}</p>}
-          {message && <p role="status">{message}</p>}
+          {error && <p role="alert">{txt(error)}</p>}
+          {message && <p role="status">{txt(message)}</p>}
           {eligible && (
             <>
-              {stale && (
-                <p role="status">Previous roster is read-only until a successful refresh.</p>
-              )}
-              {!eligible.roster_available && (
-                <p>Current reviewed edition unavailable. No new recovery can be approved.</p>
-              )}
+              {stale && <p role="status">{txt('staleRoster')}</p>}
+              {!eligible.roster_available && <p>{txt('rosterUnavailable')}</p>}
               <div className="max-h-64 overflow-auto space-y-1">
                 {eligible.sources.map((source) => (
                   <label
@@ -443,13 +439,11 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                         clear()
                       }}
                     />
-                    {source.source_day} · {source.title} · {source.minutes} min
+                    {source.source_day} · {source.title} · {source.minutes} {txt('unitMin')}
                   </label>
                 ))}
                 {!eligible.sources.length && (
-                  <p className="text-sm text-muted">
-                    No eligible uncarried reviewed allocation in the last 30 days.
-                  </p>
+                  <p className="text-sm text-muted">{txt('noEligible')}</p>
                 )}
               </div>
               {selected.length > 0 && (
@@ -459,11 +453,14 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                       className="block min-w-0 text-sm [overflow-wrap:anywhere]"
                       key={sourceKey(s.source)}
                     >
-                      Destination date for {s.source.title} ({s.source.source_day})
+                      {txt('destinationDate', { title: s.source.title, day: s.source.source_day })}
                       <input
                         className={field}
                         type="date"
-                        aria-label={`Destination date for ${s.source.title} (${s.source.source_day})`}
+                        aria-label={txt('destinationDate', {
+                          title: s.source.title,
+                          day: s.source.source_day
+                        })}
                         min={offset(eligible.today, 1)}
                         max={destinationMax}
                         value={s.day}
@@ -479,18 +476,17 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                       />
                     </label>
                   ))}
-                  <p className="text-xs text-muted">
-                    Choose dates in the next seven days, before the exam/revision buffer. Blank
-                    capacity or review reserve means unknown, not zero.
-                  </p>
+                  <p className="text-xs text-muted">{txt('destinationNote')}</p>
                   {dates.map((d) => (
                     <div
                       className="grid gap-2 rounded border border-line p-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]"
                       key={d}
                     >
-                      <p className="col-span-full text-sm font-medium">Capacity on {d}</p>
+                      <p className="col-span-full text-sm font-medium">
+                        {txt('capacityOn')} {d}
+                      </p>
                       <label className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                        Total minutes {d}
+                        {txt('totalMinutes')} {d}
                         <input
                           className={field}
                           type="number"
@@ -508,7 +504,7 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                         />
                       </label>
                       <label className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                        Review reserve {d}
+                        {txt('reviewReserve')} {d}
                         <input
                           className={field}
                           type="number"
@@ -529,11 +525,11 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                   ))}
                   <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
                     <label className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                      Exam date (excluded)
+                      {txt('examExcluded')}
                       <input
                         className={field}
                         type="date"
-                        aria-label="Exam date (excluded)"
+                        aria-label={txt('examExcluded')}
                         min={offset(eligible.today, 1)}
                         max={offset(eligible.today, 730)}
                         value={exam}
@@ -545,7 +541,7 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                       />
                     </label>
                     <label className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                      Revision buffer days
+                      {txt('revisionBuffer')}
                       <input
                         className={field}
                         type="number"
@@ -571,57 +567,66 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                         setApproval(false)
                       }}
                     />{' '}
-                    I attest every selected whole allocation remains uncompleted, and the future
-                    capacity and review reserves are my own estimates.
+                    {txt('attest')}
                   </label>
                   <Button disabled={!canPreview || busy} onClick={preview}>
-                    Preview exact recovery
+                    {txt('exactPreview')}
                   </Button>
                 </>
               )}
               {prepared && (
                 <section
-                  aria-label="Recovery before and after"
+                  aria-label={txt('beforeAfter')}
                   className="space-y-2 rounded border border-line p-3 text-sm"
                 >
                   <h3 className="font-medium">
-                    {prepared.preview.ready ? 'Exact recovery fits' : 'Recovery blocked'}
+                    {prepared.preview.ready ? txt('exactFits') : txt('recoveryBlocked')}
                   </h3>
                   <p>
-                    Before: {prepared.preview.total_moved_minutes} proposed whole minutes from
-                    recorded past commitments. Past history remains.
+                    {txt('before')} {prepared.preview.total_moved_minutes} {txt('wholeMinutes')}
                   </p>
                   <ul>
                     {prepared.preview.moves.map((m) => (
                       <li key={sourceKey(m)}>
-                        {m.source_day} · {m.title}: {m.minutes} min → {m.destination_day}. Recorded
-                        source focus:{' '}
+                        {m.source_day} · {m.title}: {m.minutes} {txt('minArrow')}{' '}
+                        {m.destination_day}
+                        {txt('sourceFocus')}{' '}
                         {m.source_focus_seconds === null
-                          ? 'Unknown'
-                          : m.source_focus_seconds + ' sec'}{' '}
-                        (not completion).
+                          ? txt('unknown')
+                          : txt('secondsValue', { value: m.source_focus_seconds })}{' '}
+                        {txt('notCompletion')}
                       </li>
                     ))}
                   </ul>
-                  <p className="font-medium">After (proposed only)</p>
+                  <p className="font-medium">{txt('after')}</p>
                   {prepared.preview.destinations.map((d) => (
                     <div className="rounded border border-line p-2" key={d.day}>
                       <p>
-                        {d.day} · {d.status}
+                        {d.day} ·{' '}
+                        {txt(
+                          (
+                            {
+                              ready: 'destReady',
+                              unknown: 'destUnknown',
+                              collision: 'destCollision',
+                              insufficient: 'destInsufficient'
+                            } as const
+                          )[d.status]
+                        )}
                       </p>
                       <p>
-                        Capacity {d.capacity_minutes ?? 'Unknown'} min · mock {d.mock_minutes} min ·
-                        review {d.review_reserve_minutes ?? 'Unknown'} min · proposed{' '}
-                        {d.requested_minutes} min.
+                        {txt('capacity')} {d.capacity_minutes ?? txt('unknown')} {txt('minMock')}{' '}
+                        {d.mock_minutes} {txt('minReview')}{' '}
+                        {d.review_reserve_minutes ?? txt('unknown')} {txt('minProposed')}{' '}
+                        {d.requested_minutes} {txt('minutesPeriod')}
                       </p>
                       <p>
-                        Remaining {d.remaining_minutes ?? 'Unknown'} min · shortfall{' '}
-                        {d.shortfall_minutes ?? 'Unknown'} min.
+                        {txt('remaining')} {d.remaining_minutes ?? txt('unknown')}{' '}
+                        {txt('minShortfall')} {d.shortfall_minutes ?? txt('unknown')}{' '}
+                        {txt('minutesPeriod')}
                       </p>
-                      {d.status === 'collision' && (
-                        <p>Existing commitment or recorded focus prevents this move.</p>
-                      )}
-                      {d.status === 'unknown' && <p>Capacity/reserve/focus evidence is unknown.</p>}
+                      {d.status === 'collision' && <p>{txt('collision')}</p>}
+                      {d.status === 'unknown' && <p>{txt('unknownEvidence')}</p>}
                     </div>
                   ))}
                   {prepared.preview.ready && (
@@ -633,7 +638,7 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                           disabled={busy || stale}
                           onChange={(e) => setApproval(e.target.checked)}
                         />{' '}
-                        I approve these exact destinations and preserved minute totals.
+                        {txt('approve')}
                       </label>
                       <Button
                         variant="primary"
@@ -672,26 +677,24 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                               setApproval(false)
                               setAttested(false)
                               setStale(true)
-                              setMessage(
-                                'Recovery confirmed. Refresh to view it and any withdrawal option.'
-                              )
+                              setMessage('recoverConfirmed')
                             }
                           })
                         }
                       >
-                        Confirm exact recovery
+                        {txt('confirmExact')}
                       </Button>
                     </>
                   )}
                 </section>
               )}
               {eligible.recoveries.length > 0 && (
-                <section className="space-y-2 text-sm" aria-label="Saved recoveries">
-                  <h3 className="font-medium">Saved recovery records</h3>
+                <section className="space-y-2 text-sm" aria-label={txt('savedRecoveries')}>
+                  <h3 className="font-medium">{txt('savedRecords')}</h3>
                   {eligible.recoveries.map(({ batch, can_withdraw }) => (
                     <div key={batch.id} className="rounded border border-line p-2">
                       <p>
-                        {batch.moves.reduce((n, m) => n + m.minutes, 0)} min carried ·{' '}
+                        {batch.moves.reduce((n, m) => n + m.minutes, 0)} {txt('minCarried')}{' '}
                         {Object.keys(batch.destinations).join(', ')}
                       </p>
                       {can_withdraw ? (
@@ -720,28 +723,24 @@ export function TopicRecoveryPanel(): React.JSX.Element {
                                   if (alive()) {
                                     setWithdrawId(null)
                                     setStale(true)
-                                    setMessage(
-                                      'Recovery withdrawn. The original dated plans remain. Refresh to view current sources.'
-                                    )
+                                    setMessage('withdrawConfirmed')
                                   }
                                 })
                               }
                             >
-                              Confirm whole withdrawal
+                              {txt('confirmWithdrawal')}
                             </Button>
                             <Button disabled={busy} onClick={() => setWithdrawId(null)}>
-                              Keep recovery
+                              {txt('keepRecovery')}
                             </Button>
                           </div>
                         ) : (
                           <Button disabled={busy || stale} onClick={() => setWithdrawId(batch.id)}>
-                            Withdraw recovery
+                            {txt('withdrawRecovery')}
                           </Button>
                         )
                       ) : (
-                        <p className="text-muted">
-                          Cannot withdraw after destination day or with recorded/unknown focus.
-                        </p>
+                        <p className="text-muted">{txt('cannotWithdraw')}</p>
                       )}
                     </div>
                   ))}
@@ -749,10 +748,7 @@ export function TopicRecoveryPanel(): React.JSX.Element {
               )}
             </>
           )}
-          <p className="text-xs text-muted">
-            No automatic plan, completion credit, study time or exam score. Ordinary existing plans
-            are never replaced.
-          </p>
+          <p className="text-xs text-muted">{txt('recoveryFinal')}</p>
         </>
       )}
     </Card>

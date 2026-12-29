@@ -6,7 +6,7 @@ import pytest
 
 from jarvis.llm import policy
 from jarvis.privacy.service import delete_category
-from tests.test_ca_daily_digest import DAY, H, app, view  # noqa: F401 - app is a fixture
+from tests.test_ca_daily_digest import DAY, H, Script, app, view  # noqa: F401 - app is a fixture
 
 TITLE = "Fictional river board to spend Rs 90 crore on wells"
 SECRET_END = "Zebra-striped umbrellas were on sale outside the hall."
@@ -89,13 +89,39 @@ def test_look_alike_host_is_not_given_the_newspaper_name(app):  # noqa: F811
 
 def test_ai_is_asked_only_on_request_and_only_when_allowed(app):  # noqa: F811
     app.local_model()
-    paste(app)
-    for changes, reason in (({"mode": "off"}, "off"), ({"mode": "local", "offline": True}, "offline")):
-        app.mode(**changes)
-        result = paste(app, use_ai=True)
-        assert result["notice"] == policy.REASONS[reason]
-        assert result["pasted"][0]["snapshot"]["lines_by"] == "text"
+    paste(app)  # not ticked: nothing is asked
+    app.mode(mode="off")
+    result = paste(app, use_ai=True)
+    assert result["notice"] == policy.REASONS["off"]
+    assert result["pasted"][0]["snapshot"]["lines_by"] == "text"
     assert app.script.calls == []
+
+
+def test_offline_still_asks_the_local_model(app):  # noqa: F811
+    app.local_model()
+    quote = "The Fictional River Board will spend Rs 90 crore on new wells in 14 districts."
+    app.script.replies = [{"stories": [view(lines=[("River board will spend Rs 90 crore.", quote)])]}]
+    app.mode(mode="local", offline=True)
+    result = paste(app, use_ai=True)
+    assert result["notice"] is None
+    assert result["pasted"][0]["snapshot"]["lines_by"] == "ai"
+    assert len(app.script.calls) == 1
+
+
+def test_offline_never_calls_the_router_or_gemini(app):  # noqa: F811
+    # No local model is enabled; the router and Gemini are, with online consent.
+    # Offline must still keep the pasted text on this computer.
+    online = Script()
+    online.name, online.kind = "gemini", "recurring_free"
+    quote = "The Fictional River Board will spend Rs 90 crore on new wells in 14 districts."
+    online.replies = [{"stories": [view(lines=[("River board will spend Rs 90 crore.", quote)])]}]
+    app.state._builder = lambda *_: {"ollama": app.script, "omniroute": online, "gemini": online}
+    app.state.rebuild_llm()
+    app.mode(mode="online", consent=app.state.ai_policy.consent_digest(), offline=True)
+    result = paste(app, use_ai=True)
+    assert result["notice"] == policy.REASONS["offline"]
+    assert result["pasted"][0]["snapshot"]["lines_by"] == "text"
+    assert online.calls == [] and app.script.calls == []
 
 
 def test_model_lines_need_an_exact_quote(app):  # noqa: F811

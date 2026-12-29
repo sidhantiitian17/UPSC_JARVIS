@@ -39,6 +39,11 @@ def test_registry_describes_manual_ingest_and_cites_first_party_links():
     registry = result.json()
     assert registry["live_fetch_enabled"] is False
     assert not any(source["live"]["enabled"] for source in registry["sources"])
+    # The client reads these on every source, so the API must always send them.
+    assert all(
+        isinstance(source["headline_only"], bool) and source["check_every_days"] >= 1
+        for source in registry["sources"]
+    )
     pib = next(source for source in registry["sources"] if source["id"] == SOURCE)
     citation = ("id", "name", "feed_url", "catalogue_url", "copyright_url")
     assert [{key: pib[key] for key in citation}] == [
@@ -47,7 +52,7 @@ def test_registry_describes_manual_ingest_and_cites_first_party_links():
             "name": "Press Information Bureau (PIB)",
             "feed_url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
             "catalogue_url": "https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1",
-            "copyright_url": "https://www.pib.gov.in/content/3604_2_CopyrightPolicy.aspx?lang=2&reg=6",
+            "copyright_url": "https://archive.pib.gov.in/newsite/terms.aspx",
         }
     ]
 

@@ -209,3 +209,16 @@ def test_two_open_profiles_reject_stale_setting_and_observe_revocation(tmp_path)
     sid, _ = finished_session(first, tmp_path, name="revoked")
     assert first.post(f"/sessions/{sid}/gate", headers=H).status_code == 200
     assert calls == []
+
+
+@pytest.mark.parametrize("tag", ["gpt-oss:120b-cloud", "kimi-k2:cloud", "Glm-4.6:Cloud"])
+def test_a_hosted_ollama_model_is_not_a_model_on_this_computer(tmp_path, tag):
+    """Ollama answers a `:cloud` or `-cloud` tag from its own servers, through the same local address."""
+    c = client_at(tmp_path, [])
+    assert save(c, read(c), model=tag).status_code == 422
+    assert read(c)["model"] != tag
+
+
+def test_a_model_merely_named_cloud_is_still_local(tmp_path):
+    c = client_at(tmp_path, [])
+    assert save(c, read(c), model="cloud-notes:7b").status_code == 200

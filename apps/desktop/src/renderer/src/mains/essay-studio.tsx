@@ -97,19 +97,30 @@ function validResult(value: Result, source: Opinion | null): boolean {
   )
 }
 
+export type EssayText = { draft: string; rewrite: string }
+
 export function EssayStudio({
   prompt,
   notes,
+  text,
+  onTextChange,
   disabled
 }: {
   prompt: string
   notes: Record<string, string>
+  text: EssayText
+  onTextChange: (text: EssayText) => void
   disabled: boolean
 }): React.JSX.Element {
   const [opinions, setOpinions] = useState<Opinion[]>([])
   const [selection, setSelection] = useState('')
   const [result, setResult] = useState<{ key: string; data: Result } | null>(null)
   const [busy, setBusy] = useState(false)
+  const { draft, rewrite } = text
+  const [flow, setFlow] = useState<{
+    stages: { stage: string; status: string; detail: string }[]
+    next_step: string
+  } | null>(null)
   const [message, setMessage] = useState('')
   const lock = useRef(false)
   const sequence = useRef(0)
@@ -231,6 +242,87 @@ export function EssayStudio({
       >
         Check essay structure{source ? ' and selected source' : ''}
       </Button>
+      <div className="space-y-2">
+        <label className="block text-sm">
+          Essay draft (paragraphs separated by a blank line)
+          <textarea
+            aria-label="Essay draft"
+            className="mt-1 w-full rounded border border-line bg-surface-2 px-3 py-2"
+            rows={5}
+            maxLength={16000}
+            value={draft}
+            disabled={disabled || busy || !prompt.trim()}
+            onChange={(e) => {
+              onTextChange({ ...text, draft: e.target.value })
+              setFlow(null)
+            }}
+          />
+        </label>
+        <label className="block text-sm">
+          Rewrite after checking
+          <textarea
+            aria-label="Essay rewrite"
+            className="mt-1 w-full rounded border border-line bg-surface-2 px-3 py-2"
+            rows={5}
+            maxLength={16000}
+            value={rewrite}
+            disabled={disabled || busy || !prompt.trim()}
+            onChange={(e) => {
+              onTextChange({ ...text, rewrite: e.target.value })
+              setFlow(null)
+            }}
+          />
+        </label>
+        <Button
+          disabled={disabled || busy || !prompt.trim()}
+          onClick={() =>
+            void run(async (alive) => {
+              const data = await api<typeof flow>('POST', '/mains/essay/flow', {
+                ...input,
+                source: null,
+                draft,
+                rewrite
+              })
+              if (alive()) setFlow(data)
+            })
+          }
+        >
+          Check brainstorm → outline → draft → check → rewrite flow
+        </Button>
+        {(draft || rewrite) && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted">
+              Your draft and rewrite stay as you edit notes. They are not saved here. Clear them
+              before changing the question or leaving this outline.
+            </p>
+            <Button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => {
+                onTextChange({ draft: '', rewrite: '' })
+                setFlow(null)
+              }}
+            >
+              Discard essay draft and rewrite
+            </Button>
+          </div>
+        )}
+        {flow && (
+          <section aria-label="Essay flow" className="space-y-1 text-sm">
+            <ol className="list-decimal space-y-1 pl-5">
+              {flow.stages.map((stage) => (
+                <li key={stage.stage}>
+                  <strong>{stage.stage}</strong>: {stage.status} — {stage.detail}
+                </li>
+              ))}
+            </ol>
+            <p>Next step: {flow.next_step}</p>
+            <p className="text-muted text-xs">
+              Structural flow only, not a grade; draft and rewrite are not saved here.
+            </p>
+          </section>
+        )}
+      </div>
       {busy && <p role="status">Checking private local outline…</p>}
       {message && <p role="alert">{message}</p>}
       {current && (

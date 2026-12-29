@@ -37,3 +37,8 @@ Feature: Compare saved PYQ library citations
     Given an excerpt comparison and its visual panes are open or loading
     When privacy locks or the privacy revision changes
     Then the local comparison is discarded and a new explicit selection is required
+
+  Scenario: The exact highlight appears before scrolling completes
+    Given only the second pane has an exact passage
+    When the reader finishes positioning both panes
+    Then only the second pane scrolls to its highlight

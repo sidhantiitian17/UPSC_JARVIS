@@ -53,6 +53,8 @@ it('shows owner-authored map and explicit structural review; changing notes clea
   await user.type(screen.getByLabelText('Thesis'), ' changed')
   expect(screen.queryByRole('region', { name: 'Structural self-review' })).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(3)
+  // Previewing and typing never save: zero PUTs in the whole essay flow.
+  expect(vi.mocked(api).mock.calls.filter((call) => call[0] === 'PUT')).toHaveLength(0)
 })
 
 it('explicitly checks selected opinion revision and never shows a pending source quote', async () => {
@@ -81,7 +83,15 @@ it('explicitly checks selected opinion revision and never shows a pending source
     source: { status: 'pending-check', passage: null }
   })
   const user = userEvent.setup()
-  render(<EssayStudio prompt="Owner prompt" notes={{ thesis: 'My thesis' }} disabled={false} />)
+  render(
+    <EssayStudio
+      prompt="Owner prompt"
+      notes={{ thesis: 'My thesis' }}
+      text={{ draft: '', rewrite: '' }}
+      onTextChange={vi.fn()}
+      disabled={false}
+    />
+  )
   expect(api).not.toHaveBeenCalled()
   await user.click(screen.getByText('Optional local source from Opinion Bank'))
   await user.click(screen.getByRole('button', { name: 'Load attached local opinion sources' }))

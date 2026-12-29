@@ -7,12 +7,15 @@ and a passing validation step. `check_gate_mcq` is that validation step.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
 from jarvis.llm.types import Message
+from jarvis.mains.evaluation import PROMPT_VERSION as MAINS_PROMPT_VERSION
 from jarvis.mains.evaluation import REMARKS_SCHEMA, golden_check, golden_messages
 
 GATE_MCQ_PROMPT_VERSION = "v1"
@@ -72,10 +75,54 @@ class TaskDef:
     schema: dict
     build_messages: Callable[[str], list[Message]]
     check: Callable[[object, str], tuple[bool, str]]
+    # The exact prompt_version the real caller sends (cache key component); golden
+    # cases must name this version or the harness fails them before any provider call.
+    prompt_version: str
 
+
+# Golden mains/essay cases exercise the remarks request, whose real cache version is
+# f"{PROMPT_VERSION}-remarks" (see mains/evaluation.py ask()).
+_MAINS_REMARKS_VERSION = f"{MAINS_PROMPT_VERSION}-remarks"
 
 TASKS: dict[str, TaskDef] = {
-    "gate_mcq": TaskDef(GATE_MCQ_SCHEMA, build_gate_mcq_messages, check_gate_mcq),
-    "mains_eval": TaskDef(REMARKS_SCHEMA, partial(golden_messages, "answer"), golden_check),
-    "essay_eval": TaskDef(REMARKS_SCHEMA, partial(golden_messages, "essay"), golden_check),
+    "gate_mcq": TaskDef(
+        GATE_MCQ_SCHEMA, build_gate_mcq_messages, check_gate_mcq, GATE_MCQ_PROMPT_VERSION
+    ),
+    "mains_eval": TaskDef(
+        REMARKS_SCHEMA, partial(golden_messages, "answer"), golden_check, _MAINS_REMARKS_VERSION
+    ),
+    "essay_eval": TaskDef(
+        REMARKS_SCHEMA, partial(golden_messages, "essay"), golden_check, _MAINS_REMARKS_VERSION
+    ),
 }
+
+_MANIFEST_PROBE = "Prompt manifest probe question.\n\nProbe passage for hashing the prompt template."
+
+
+def prompt_manifest() -> dict[str, dict[str, str]]:
+    """Hash of each task's prompt template + schema + version (M1.12).
+
+    Checked in at tests/golden/prompt-manifest.json; the offline test fails when a
+    prompt changes without regenerating it (and bumping prompt_version), so prompt
+    edits cannot slip past PR CI unnoticed. Regenerate:
+    python -m jarvis.llm.evals --write-manifest tests/golden/prompt-manifest.json
+    """
+    manifest = {}
+    for name, task in sorted(TASKS.items()):
+        canonical = json.dumps(
+            {
+                "task": name,
+                "prompt_version": task.prompt_version,
+                "schema": task.schema,
+                "messages": [
+                    {"role": m.role, "content": m.content} for m in task.build_messages(_MANIFEST_PROBE)
+                ],
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        manifest[name] = {
+            "prompt_version": task.prompt_version,
+            "sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        }
+    return manifest

@@ -92,3 +92,105 @@ def preview(conn: sqlite3.Connection, body: EssayPreviewIn) -> EssayPreviewOut:
         repeated_pairs=repeated,
         source=source,
     )
+
+
+# --- M7.15 flow join: brainstorm -> outline -> draft -> check -> rewrite.
+# Structural status only; the evaluator (essay-check) stays the feedback path.
+MAX_DRAFT = 16000
+
+
+class EssayFlowIn(EssayPreviewIn):
+    draft: Annotated[str, StringConstraints(max_length=MAX_DRAFT)] = ""
+    rewrite: Annotated[str, StringConstraints(max_length=MAX_DRAFT)] = ""
+
+
+class FlowStage(BaseModel):
+    stage: Literal["brainstorm", "outline", "draft", "check", "rewrite"]
+    status: Literal["done", "missing"]
+    detail: str
+
+
+class EssayFlowOut(BaseModel):
+    stages: list[FlowStage]
+    changed_paragraphs: int
+    next_step: str
+    preview_only: Literal[True] = True
+
+
+def _paragraphs(text: str) -> list[str]:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    return [p.strip() for p in normalized.split("\n\n") if p.strip()]
+
+
+def flow(body: EssayFlowIn) -> EssayFlowOut:
+    notes = body.notes
+    brainstorm = _distinct_lines(notes.get("perspectives", "")) >= 2 and bool(notes.get("thesis", "").strip())
+    outline_done = _distinct_lines(notes.get("outline", "")) >= 2
+    draft_paras = _paragraphs(body.draft)
+    draft_done = len(draft_paras) >= 2
+    # Check = the draft can be handed to the existing evaluator/check guides:
+    # it has an opening, a body and a close to check against ESSAY_GUIDES.
+    # This flow holds no evaluation receipt, so it can only say the essay is
+    # ready for review -- never that checking/evaluation is complete.
+    check_done = draft_done and len(draft_paras) >= 3
+    rewrite_paras = _paragraphs(body.rewrite)
+    changed = sum(
+        1
+        for i in range(max(len(draft_paras), len(rewrite_paras)))
+        if (draft_paras[i] if i < len(draft_paras) else "")
+        != (rewrite_paras[i] if i < len(rewrite_paras) else "")
+    )
+    rewrite_done = len(rewrite_paras) >= 3 and changed > 0
+    stages = [
+        FlowStage(
+            stage="brainstorm",
+            status="done" if brainstorm else "missing",
+            detail="Thesis plus at least two distinct perspectives.",
+        ),
+        FlowStage(
+            stage="outline",
+            status="done" if outline_done else "missing",
+            detail="At least two ordered outline steps.",
+        ),
+        FlowStage(
+            stage="draft",
+            status="done" if draft_done else "missing",
+            detail=f"{len(draft_paras)} paragraph(s) drafted.",
+        ),
+        FlowStage(
+            stage="check",
+            status="done" if check_done else "missing",
+            detail=(
+                "Draft has opening, body and close and is ready for review; no evaluation receipt yet."
+                if check_done
+                else "Draft needs at least three paragraphs (opening, body, close) "
+                "before it is ready for review."
+            ),
+        ),
+        FlowStage(
+            stage="rewrite",
+            status="done" if rewrite_done else "missing",
+            detail=(
+                f"{len(rewrite_paras)} paragraph(s) rewritten, {changed} changed "
+                "from the draft; at least three paragraphs required."
+            ),
+        ),
+    ]
+    first = next((s for s in stages if s.status == "missing"), None)
+    hints = {
+        "brainstorm": "Brainstorm first: write a thesis and at least two perspectives.",
+        "outline": "Turn the brainstorm into an ordered outline.",
+        "draft": "Write the draft from your outline (at least two paragraphs).",
+        "check": "Add paragraphs until the draft has at least three (opening, body, close).",
+        "rewrite": "Rewrite at least three paragraphs, changing at least one, after review.",
+    }
+    return EssayFlowOut(
+        stages=stages,
+        changed_paragraphs=changed,
+        next_step=(
+            hints[first.stage]
+            if first
+            else "Ready for review; no evaluation receipt yet, so run the essay "
+            "check/evaluator, then save the rewrite or start a timed essay."
+        ),
+    )

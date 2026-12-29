@@ -96,6 +96,27 @@ def test_article_before_the_blank_does_not_give_the_answer_away():
                 assert len({o[0].lower() in "aeiou" for o in q["options"]}) == 1, (found, q)
 
 
+def test_article_matches_the_sound_not_the_first_letter():
+    # "a university/union/unit" and "an hour": the first letter alone would let
+    # a wrong option that cannot follow the printed article give the answer away.
+    text = " ".join(
+        [
+            "The council announced an election for the vacant seat in the assembly hall.",
+            "Students gathered at a university for the annual convocation ceremony in the main hall.",
+            "Workers formed a union for bargaining with the management over wages and hours.",
+            "The district created a unit for monitoring rainfall across the northern plains region.",
+            "Farmers waited for an hour before the gates of the market opened at dawn.",
+        ]
+    )
+    made = [q for seed in range(12) for q in recall_questions([{"id": 1, "text": text}], 5, set(), seed)]
+    assert len(made) >= 12
+    for q in made:
+        if re.search(r"\ban _____", q["stem"], re.I):
+            assert not {"university", "union", "unit"} & set(q["options"]), q
+        if re.search(r"\ba _____", q["stem"], re.I):
+            assert "hour" not in q["options"], q
+
+
 @pytest.mark.parametrize(
     "source,expected",
     [
@@ -171,3 +192,12 @@ def test_a_very_long_reading_is_quick_and_asked_about_from_start_to_end():
     assert len(made) == 30
     places = [q["source_chunk_id"] for q in made]
     assert places == sorted(places) and places[0] < 15 and places[-1] >= 285
+
+
+def test_article_exceptions_respect_pronounced_prefixes():
+    from jarvis.gate.recall import _takes_an
+
+    for word in ("horse", "horseshoe", "house", "one-time", "once", "union", "European", "utensil"):
+        assert not _takes_an(word), word
+    for word in ("onerous", "honest", "hour", "heir", "umbrella", "unidentified", "unimportant"):
+        assert _takes_an(word), word

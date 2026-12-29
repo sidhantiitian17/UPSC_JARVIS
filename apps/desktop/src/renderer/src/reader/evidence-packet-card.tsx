@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useReaderToolsText } from '../i18n/screens/reader-tools'
 import type { CheckedPassage } from './checked-source'
 
 const BASE = '/library/compare/evidence'
@@ -14,11 +15,14 @@ type EvidencePacket = {
 }
 
 export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }): React.JSX.Element {
+  const text = useReaderToolsText()
   const [chosen, setChosen] = useState<number[]>([])
   const [question, setQuestion] = useState('')
   const [packet, setPacket] = useState<EvidencePacket | null>(null)
   const [consent, setConsent] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<
+    'evidenceVerifyFailed' | 'evidenceReviewed' | 'evidenceStale' | null
+  >(null)
   const [busy, setBusy] = useState(false)
   const generation = useRef(0)
   useEffect(
@@ -31,7 +35,7 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
     generation.current++
     setPacket(null)
     setConsent(false)
-    setStatus('')
+    setStatus(null)
     setBusy(false)
   }
   const selected = chosen.flatMap((id) =>
@@ -73,14 +77,14 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
     setBusy(true)
     setConsent(false)
     setPacket(null)
-    setStatus('')
+    setStatus(null)
     try {
       const next = await api<EvidencePacket>('POST', BASE + '/preview', body)
       if (current !== generation.current) return
       if (!matches(next)) throw new Error('Packet mismatch')
       setPacket(next)
     } catch {
-      if (current === generation.current) setStatus('Could not verify the exact selected evidence.')
+      if (current === generation.current) setStatus('evidenceVerifyFailed')
     } finally {
       if (current === generation.current) setBusy(false)
     }
@@ -90,7 +94,7 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
     if (!packet || !consent || busy || !matches(packet)) return
     const current = ++generation.current
     setBusy(true)
-    setStatus('')
+    setStatus(null)
     try {
       const receipt = await api<{ disposition: string; packet: EvidencePacket }>(
         'POST',
@@ -104,13 +108,13 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
         !matches(receipt.packet)
       )
         throw new Error('Receipt mismatch')
-      setStatus('Exact packet reviewed locally. Not sent. Antigravity execution is not enabled.')
+      setStatus('evidenceReviewed')
       setConsent(false)
     } catch {
       if (current !== generation.current) return
       setConsent(false)
       setPacket(null)
-      setStatus('The evidence or request is no longer verified. Make a new preview.')
+      setStatus('evidenceStale')
     } finally {
       if (current === generation.current) setBusy(false)
     }
@@ -119,16 +123,12 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
   return (
     <section
       className="mt-3 flex flex-col gap-3 rounded-lg border border-line p-3"
-      aria-label="Antigravity evidence packet review"
+      aria-label={text('evidenceLabel')}
     >
-      <h3 className="font-semibold">Prepare Antigravity source excerpts</h3>
-      <p className="text-sm text-muted">
-        Choose exactly which verified passages may be considered. This local preview does not send
-        anything to Antigravity. A future connected worker would be restricted to ordering these
-        quote IDs, not inventing an answer.
-      </p>
+      <h3 className="font-semibold">{text('evidenceHeading')}</h3>
+      <p className="text-sm text-muted">{text('evidenceIntro')}</p>
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-sm font-medium">Select exact excerpts</legend>
+        <legend className="text-sm font-medium">{text('selectExcerpts')}</legend>
         {candidates.map(({ title, passage }) => (
           <label className="text-sm" key={passage.document_id}>
             <input
@@ -143,12 +143,16 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
                 )
               }}
             />{' '}
-            {title} · page {passage.page}, paragraph {passage.ordinal + 1}
+            {text('evidenceLocation', {
+              title,
+              page: passage.page,
+              paragraph: passage.ordinal + 1
+            })}
           </label>
         ))}
       </fieldset>
       <label className="text-sm">
-        Question for these excerpts
+        {text('evidenceQuestion')}
         <input
           className="block w-full rounded-lg border border-line bg-surface p-2"
           value={question}
@@ -163,12 +167,12 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
         onClick={() => void prepare()}
         disabled={selected.length < 2 || !body.question || busy}
       >
-        Preview exact evidence packet
+        {text('evidencePreview')}
       </Button>
       {packet && (
         <>
           <label className="text-sm">
-            Exact proposed input (not sent)
+            {text('evidenceProposed')}
             <textarea
               className="block w-full rounded-lg border border-line bg-surface p-2 font-mono text-xs"
               readOnly
@@ -183,17 +187,16 @@ export function EvidencePacketCard({ candidates }: { candidates: Candidate[] }):
               onChange={(event) => setConsent(event.target.checked)}
               disabled={busy}
             />{' '}
-            I reviewed these exact excerpts and question for a proposed Antigravity request. No
-            transfer occurs now; a future dispatch requires fresh approval.
+            {text('evidenceConfirm')}
           </label>
           <Button disabled={!consent || busy} onClick={() => void review()}>
-            Confirm packet review (not sent)
+            {text('evidenceReview')}
           </Button>
         </>
       )}
       {status && (
         <p role="status" className="text-sm">
-          {status}
+          {text(status)}
         </p>
       )}
     </section>

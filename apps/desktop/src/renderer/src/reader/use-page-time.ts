@@ -32,7 +32,8 @@ export function usePageTime(
     const report = (): void => {
       const ms = Math.min(Math.round(pending), MAX_REPORT_MS)
       if (ms < TICK_MS) return
-      pending = 0
+      // Keep any backed-up time over one report's cap for the next report.
+      pending -= ms
       tried = performance.now()
       api('POST', `/reader-marks/documents/${documentId}/time`, { page, ms })
         .then(() => saved.current())

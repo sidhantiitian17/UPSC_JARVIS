@@ -51,3 +51,17 @@ Feature: The owner reviews syllabus nodes and sets page targets
   Scenario: The owner is told what a review affects
     When the list is shown
     Then it says how many saved approvals, references and topic schedules will need confirming again
+
+  Scenario: Sociology review progress is shown per paper with a next subject chunk
+    Given the Sociology Paper I and Paper II ontology is loaded and nothing is reviewed
+    When the owner opens the syllabus screen
+    Then each Sociology paper shows its own reviewed and total counts
+    And each paper names its first subject that still has unreviewed items, with that subject's counts
+    And opening that subject chunk marks nothing by itself
+
+  Scenario: The next Sociology subject moves on only after the owner reviews a chunk
+    Given the owner reviewed every item under the first Sociology subject
+    When the owner looks at the Sociology review progress again
+    Then that paper counts the subject as fully reviewed
+    And the next subject chunk is the following subject with unreviewed items
+    And the other Sociology paper is unchanged

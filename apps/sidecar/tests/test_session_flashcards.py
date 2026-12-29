@@ -113,7 +113,7 @@ def test_exact_done_range_proposals_and_explicit_idempotent_save(tmp_path):
     assert client.get(route).status_code == 409
     assert client.post(route + "/save", json=body).status_code == 409
     pdf.write_bytes(original)
-    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v1:{sid}",))
+    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v2:{sid}",))
     assert client.get(route).status_code == 409  # no historical receipt retrofit
 
 
@@ -125,14 +125,14 @@ def test_gap_before_end_refuses_range_receipt_without_breaking_study(tmp_path):
     end(client, doc, sid, page=3)
     assert conn.execute("select status from study_session where id=?", (sid,)).fetchone()[0] == "gate"
     assert (
-        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)).fetchone()
+        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)).fetchone()
         is None
     )
     assert client.post(f"/sessions/{sid}/gate/skip", json={"penalty": False}).is_success
     assert client.get(f"/sessions/{sid}/flashcards").status_code == 409
 
 
-def test_sparse_cloze_set_stays_unavailable_after_completed_short_gate(tmp_path):
+def test_one_card_batch_is_offered_after_completed_short_gate(tmp_path):
     sentences = "\n".join(
         f"The fictional reading exercise recorded {n} units over a simulated period."
         for n in (12, 23, 34, 45)
@@ -142,8 +142,61 @@ def test_sparse_cloze_set_stays_unavailable_after_completed_short_gate(tmp_path)
     end(client, doc, sid, page=1)
     assert finish(client, conn, sid)["total"] == 1
     result = client.get(f"/sessions/{sid}/flashcards")
-    assert result.status_code == 409 and "Fewer than three" in result.json()["detail"]
-    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+    assert result.is_success, result.text
+    batch = result.json()
+    assert len(batch["cards"]) == 1
+    card = batch["cards"][0]
+    assert card["source_quote"] in sentences
+    saved = client.post(
+        f"/sessions/{sid}/flashcards/save",
+        json={"range_digest": batch["range_digest"], "preview_id": card["preview_id"], "confirmed": True},
+    )
+    assert saved.is_success, saved.text
+    assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+def test_long_range_gets_v2_receipt_and_preview(tmp_path):
+    pages = [
+        f"The fictional district {word} counted {10 + i} baskets during a recorded harvest trial."
+        for i, word in enumerate(
+            "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima "
+            "mike november oscar papa quebec romeo sierra tango".split()
+        )
+    ]
+    assert len(pages) == 20  # beyond the old twelve-page v1 bound
+    client, conn, _, doc = setup(tmp_path, pages=pages)
+    sid = start(client, doc)
+    end(client, doc, sid, page=20)
+    assert conn.execute(
+        "select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)
+    ).fetchone()
+    finish(client, conn, sid)
+    result = client.get(f"/sessions/{sid}/flashcards")
+    assert result.is_success, result.text
+    batch = result.json()
+    assert (batch["first_page"], batch["last_page"]) == (1, 20)
+    assert 1 <= len(batch["cards"]) <= 10
+    assert all(1 <= card["page"] <= 20 for card in batch["cards"])
+
+
+def test_v1_receipt_still_verifies(tmp_path):
+    import json
+
+    from jarvis.study.session_range import checked_range
+
+    client, conn, _, doc = setup(tmp_path)
+    sid = start(client, doc)
+    end(client, doc, sid)
+    finish(client, conn, sid)
+    _, _, v1_digest = checked_range(conn, sid, version=1)
+    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v2:{sid}",))
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"session_flashcard_range_v1:{sid}", json.dumps(v1_digest)),
+    )
+    result = client.get(f"/sessions/{sid}/flashcards")
+    assert result.is_success, result.text
+    assert result.json()["range_digest"] == v1_digest
 
 
 @pytest.mark.parametrize("category", ["library", "study_history"])
@@ -151,12 +204,22 @@ def test_range_receipt_removed_with_private_source_or_study_history(tmp_path, ca
     client, conn, _, doc = setup(tmp_path)
     sid = start(client, doc)
     end(client, doc, sid)
-    key = f"session_flashcard_range_v1:{sid}"
+    key = f"session_flashcard_range_v2:{sid}"
     receipt = conn.execute("select value_json from setting where key=?", (key,)).fetchone()
     assert receipt is not None and len(receipt[0]) == 66
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"session_flashcard_range_v1:{sid}", receipt[0]),
+    )
     result = client.delete(f"/privacy/{category}?confirm=yes")
     assert result.is_success, result.text
     assert conn.execute("select 1 from setting where key=?", (key,)).fetchone() is None
+    assert (
+        conn.execute(
+            "select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)
+        ).fetchone()
+        is None
+    )
     assert client.get(f"/sessions/{sid}/flashcards").status_code == 404
 
 
@@ -266,7 +329,7 @@ def test_optional_native_failure_does_not_break_end(tmp_path, monkeypatch, targe
     end(client, doc, sid)
     assert conn.execute("select status from study_session where id=?", (sid,)).fetchone()[0] == "gate"
     assert (
-        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)).fetchone()
+        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)).fetchone()
         is None
     )
 
@@ -300,3 +363,204 @@ def test_flashcard_save_streams_before_auto_parse(tmp_path, monkeypatch):
     positive = client.post(path + "/save", content=raw, headers=headers)
     assert positive.is_success and positive.headers["Cache-Control"] == "no-store"
     assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+class LocalSelector:
+    name = "local-fixture"
+    kind = "local"
+
+    def __init__(self):
+        self.calls = []
+        self.output = '{"selections":[2,1]}'
+        self.during = lambda: None
+
+    def complete(self, messages, *, model, json_schema, timeout):
+        from jarvis.llm.types import ProviderResult
+
+        self.calls.append(messages)
+        self.during()
+        return ProviderResult(self.output, None, None, model)
+
+
+def ai_preview_fixture(tmp_path):
+    from jarvis.llm.config import RoutingConfig
+
+    client, conn, pdf, doc = setup(tmp_path)
+    sid = start(client, doc)
+    route = f"/sessions/{sid}/flashcards"
+    end(client, doc, sid)
+    finish(client, conn, sid)
+    selector = LocalSelector()
+    state = client.app.state.jarvis
+    state.base_routing = RoutingConfig.model_validate(
+        {
+            "providers": {
+                selector.name: {"kind": "local", "base_url": "http://127.0.0.1:11434/v1"},
+                "cloud-fixture": {"kind": "recurring_free", "base_url": "http://127.0.0.1:9000/v1"},
+            },
+            "tasks": {
+                "session_flashcard_select": {
+                    "ladder": [
+                        {"provider": selector.name, "model": "fixture"},
+                        {"provider": "cloud-fixture", "model": "must-not-call"},
+                    ]
+                }
+            },
+        }
+    )
+    cloud = LocalSelector()
+    cloud.name = "cloud-fixture"
+    cloud.kind = "recurring_free"
+    state._builder = lambda *_: {selector.name: selector, cloud.name: cloud}
+    state.rebuild_llm()
+    batch = client.get(route).json()
+    assert len(batch["cards"]) >= 2 and not selector.calls and not cloud.calls
+    return client, conn, pdf, route, batch, selector, cloud
+
+
+def suggest_body(batch):
+    return {
+        "range_digest": batch["range_digest"],
+        "preview_ids": [card["preview_id"] for card in batch["cards"]],
+        "confirmed": True,
+    }
+
+
+def test_local_suggestion_only_selects_original_proven_cards_without_enrollment(tmp_path):
+    client, conn, pdf, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    url = route + "/suggest"
+    for body in (
+        {**suggest_body(batch), "confirmed": False},
+        {**suggest_body(batch), "confirmed": 1},
+        {**suggest_body(batch), "range_digest": "0" * 64},
+        {**suggest_body(batch), "preview_ids": ["0" * 64]},
+        {**suggest_body(batch), "preview_ids": [batch["cards"][0]["preview_id"]]},
+        {**suggest_body(batch), "text": "unapproved extra input"},
+    ):
+        assert client.post(url, json=body).status_code in (400, 409, 422)
+    assert not local.calls and not cloud.calls
+    # Treat a synthetic source excerpt as a saved key to exercise dispatch refusal.
+    secrets = client.app.state.jarvis.secrets
+    secrets.set("fixture-only", batch["cards"][0]["source_quote"])
+    refused = client.post(url, json=suggest_body(batch))
+    assert refused.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+    secrets.set("fixture-only", "")
+    before = conn.execute("select count(*) from question").fetchone()[0]
+    result = client.post(url, json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.headers["cache-control"] == "no-store"
+    data = result.json()
+    assert data["selection"] == "local_ai"
+    assert data["cards"] == [batch["cards"][1], batch["cards"][0]]
+    assert len(local.calls) == 1 and not cloud.calls
+    sent = " ".join(m.content for m in local.calls[0])
+    assert "stockpiles" not in sent and str(pdf) not in sent and batch["range_digest"] not in sent
+    assert batch["cards"][0]["source_quote"] in sent
+    assert conn.execute("select count(*) from question").fetchone()[0] == before
+    for table in ("card", "review_log", "llm_cache", "llm_queue"):
+        assert conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+    body = {
+        "range_digest": batch["range_digest"],
+        "confirmed": True,
+        "preview_id": data["cards"][0]["preview_id"],
+    }
+    assert client.post(route + "/save", json={**body, "confirmed": False}).status_code == 400
+    assert client.post(route + "/save", json=body).is_success
+    assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("payload", ['{"selections":[1,1]}', '{"selections":[99]}', '{"selections":[true]}'])
+def test_invented_duplicate_or_invalid_selections_are_not_ai_suggestions(tmp_path, payload):
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.output = payload
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
+    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("policy", [{"mode": "off"}, {"offline": True}])
+def test_model_disabled_returns_deterministic_without_dispatch(tmp_path, policy):
+    client, _, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    assert client.put("/study-ai", json=policy).is_success
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+
+
+def test_changed_pdf_discards_inflight_suggestion(tmp_path):
+    client, conn, pdf, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.during = lambda: pdf.write_bytes(make_pdf(["Different synthetic edition."]))
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.status_code == 409, result.text
+    assert len(local.calls) == 1 and not cloud.calls
+    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+
+
+def test_failed_local_model_never_falls_back_to_a_cloud_provider(tmp_path):
+    from jarvis.llm.types import ProviderError
+
+    client, _, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+
+    def unavailable():
+        raise ProviderError("unavailable")
+
+    local.during = unavailable
+    notice = client.get("/study-ai").json()["notice"]["digest"]
+    assert client.put("/study-ai", json={"mode": "online", "accept_notice": notice}).is_success
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
+
+
+def test_policy_revoked_during_model_call_discards_selection(tmp_path):
+    from jarvis.llm.policy import PolicyData, save
+
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.during = lambda: save(conn, PolicyData(mode="off"))
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
+
+
+def test_hosted_loopback_tags_are_not_local_flashcard_models(tmp_path):
+    import json
+
+    from jarvis.llm.local_setup import SETTING
+    from jarvis.study.session_flashcards import TASK
+
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    state = client.app.state.jarvis
+    notice = client.get("/study-ai").json()["notice"]["digest"]
+    assert client.put("/study-ai", json={"mode": "online", "accept_notice": notice}).is_success
+
+    # A hand-edited routing file can bypass the new setup form, but it must not
+    # let a known hosted Ollama tag send even a source-proven cloze away.
+    state.base_routing.tasks[TASK].ladder[0].model = "synthetic:120b-cloud"
+    state.rebuild_llm()
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+
+    # Old databases (saved before the hosted-tag restriction) fail closed as
+    # well, rather than reviving the manual ladder or forwarding to the router.
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (SETTING, json.dumps({
+            "revision": "a" * 32,
+            "endpoint": "http://127.0.0.1:11434/v1",
+            "model": "synthetic:cloud",
+            "study_enabled": True,
+        })),
+    )
+    assert state.local_model.needs_repair
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls

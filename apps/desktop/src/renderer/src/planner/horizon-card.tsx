@@ -3,6 +3,9 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useLocale } from '../i18n/locale-context'
+import { PLANNER_MESSAGES, type PlannerMessageKey } from '../i18n/screens/planner'
+import { screenText } from '../i18n/screens/types'
 import { BackwardPlanner } from './backward-planner'
 
 type Horizon = components['schemas']['HorizonOut']
@@ -10,6 +13,9 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const field = 'min-h-10 rounded-lg border border-line bg-app-bg px-3'
 
 export function HorizonCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(PLANNER_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [examDate, setExamDate] = useState('')
   const [hours, setHours] = useState('4')
@@ -37,28 +43,23 @@ export function HorizonCard(): React.JSX.Element {
         })
       )
     } catch {
-      setError(
-        'Could not preview. Enter a future exam date within 730 days, or retry the local service.'
-      )
+      setError(msg('horizonError'))
     } finally {
       setBusy(false)
       lock.current = false
     }
   }
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3" lang={locale}>
       <Button variant="ghost" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
-        Exam horizon preview
+        {msg('horizonToggle')}
       </Button>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Plan from your own exam date and available time. This is a local capacity preview only,
-            not a commitment, completion forecast, or predicted rank.
-          </p>
+          <p className="text-sm text-muted">{msg('horizonIntro')}</p>
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1 text-sm">
-              Exam date
+              {msg('examDate')}
               <input
                 className={field}
                 type="date"
@@ -71,7 +72,7 @@ export function HorizonCard(): React.JSX.Element {
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              Hours per available day
+              {msg('hoursPerDay')}
               <input
                 className={field + ' w-24'}
                 type="number"
@@ -88,7 +89,7 @@ export function HorizonCard(): React.JSX.Element {
             </label>
           </div>
           <fieldset className="flex flex-wrap gap-3" disabled={busy}>
-            <legend className="mb-2 text-sm">Available weekdays</legend>
+            <legend className="mb-2 text-sm">{msg('availableWeekdays')}</legend>
             {DAYS.map((day, i) => (
               <label className="flex items-center gap-1 text-sm" key={day}>
                 <input
@@ -106,7 +107,7 @@ export function HorizonCard(): React.JSX.Element {
             ))}
           </fieldset>
           <Button disabled={!valid || busy} onClick={() => void preview()}>
-            Preview horizon
+            {msg('previewHorizon')}
           </Button>
           {error && (
             <p role="alert" className="text-sm text-danger">
@@ -117,44 +118,54 @@ export function HorizonCard(): React.JSX.Element {
           {result && (
             <div className="space-y-3 border-t border-line pt-3">
               <p role="status">
-                {result.calendar_days} calendar days · {result.capacity_minutes} min of available
-                capacity
+                {msg('horizonSummary', {
+                  days: result.calendar_days,
+                  minutes: result.capacity_minutes
+                })}
               </p>
               <p className="text-sm text-muted">
-                From {result.as_of} until, but excluding, exam day {result.exam_date}.
+                {msg('horizonRange', {
+                  asOf: result.as_of,
+                  examDate: result.exam_date
+                })}
               </p>
               <p className="text-sm">
-                Earlier phase: {result.earlier_available_days} available days · Final 60 days:{' '}
-                {result.final_60_available_days} available days
+                {msg('horizonPhases', {
+                  earlier: result.earlier_available_days,
+                  final60: result.final_60_available_days
+                })}
               </p>
               <p className="text-sm">
                 {result.in_last_60
-                  ? 'Final 60 days: prioritize revision and weaker areas.'
-                  : `Final 60 days begin ${result.last_60_starts}. Keep building verified coverage.`}
+                  ? msg('horizonInLast60')
+                  : msg('horizonBeforeLast60', { starts: result.last_60_starts })}
               </p>
               <p className="text-sm">
-                {result.due_cards} cards currently due · {result.review_remaining_today} review
-                slots left today
+                {msg('horizonDueCards', {
+                  due: result.due_cards,
+                  remaining: result.review_remaining_today
+                })}
               </p>
-              <h3 className="font-semibold">Current verified coverage</h3>
+              <h3 className="font-semibold">{msg('verifiedCoverageHeading')}</h3>
               <ul className="space-y-1 text-sm">
                 {result.coverage.map((node) => (
                   <li key={node.id}>
                     {node.title}:{' '}
                     {node.percent === null
-                      ? 'No configured target'
-                      : `${node.percent}% of configured coverage`}{' '}
-                    · {node.verified_pages} verified page equivalents
+                      ? msg('noConfiguredTarget')
+                      : msg('configuredCoverage', { percent: node.percent })}{' '}
+                    · {msg('verifiedPageEquivalents', { count: node.verified_pages })}
                   </li>
                 ))}
               </ul>
-              <h3 className="font-semibold">Today’s suggested blocks (not committed)</h3>
+              <h3 className="font-semibold">{msg('suggestedBlocksHeading')}</h3>
               {result.today_preview ? (
                 <>
                   <ul className="space-y-1 text-sm">
                     {result.today_preview.blocks.map((block, index) => (
                       <li key={index}>
-                        {block.subject ?? block.kind} · {block.minutes} min · {block.reason}
+                        {block.subject ?? block.kind} ·{' '}
+                        {msg('minutesShort', { minutes: block.minutes })} · {block.reason}
                       </li>
                     ))}
                   </ul>
@@ -165,12 +176,9 @@ export function HorizonCard(): React.JSX.Element {
                   ))}
                 </>
               ) : (
-                <p className="text-sm text-muted">Today is not an available study day.</p>
+                <p className="text-sm text-muted">{msg('notAvailableStudyDay')}</p>
               )}
-              <p className="text-sm text-muted">
-                Preview again after missed days or study changes to refresh the remaining capacity
-                and actual evidence. Existing commitments stay unchanged.
-              </p>
+              <p className="text-sm text-muted">{msg('horizonFooter')}</p>
             </div>
           )}
         </>

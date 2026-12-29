@@ -1,3 +1,4 @@
+import { isAbsolute, relative, sep } from 'node:path'
 import type { MessageBoxOptions, OpenDialogOptions, SaveDialogOptions } from 'electron'
 import type { BackupRestoreResult } from '@jarvis/shared'
 import type { FullPreview } from './full-copy-client'
@@ -112,10 +113,18 @@ export function createBackupDialogLock() {
   }
 }
 
+/** True for the folder itself and anything below it; a child named `..foo` is still inside. */
+export function isInsideFolder(folder: string, path: string): boolean {
+  const rel = relative(folder, path)
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
 type FlowDeps<Context> = {
   chooseArchive: (context: Context) => Promise<string | null>
   inspect: (archive: string) => Promise<AnyInspect>
   chooseOutput: (context: Context) => Promise<string | null>
+  /** Refuse a destination before the owner is asked to confirm it. */
+  validateOutput?: (output: string) => boolean
   confirm: (
     context: Context,
     archive: string,
@@ -138,6 +147,7 @@ export function createRestoreFlow<Context>(deps: FlowDeps<Context>) {
       const output = await deps.chooseOutput(context)
       if (!output) return { kind: 'cancelled' }
       if (!isLocalFilePath(output, '.db')) return { kind: 'invalid' }
+      if (deps.validateOutput && !deps.validateOutput(output)) return { kind: 'invalid' }
       if (!(await deps.confirm(context, archive, output, inspected.preview)))
         return { kind: 'cancelled' }
       const result = await deps.restore(archive, output, inspected.preview)

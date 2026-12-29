@@ -18,7 +18,9 @@ Feature: A practice question from a topic the owner studied
   Scenario: With AI
     Given study AI may be used
     When the owner asks for a question
-    Then the model gets the topic, its place in the syllabus, the directive, the marks and the headline title only
+    Then the model gets the topic, its place in the syllabus, the directive, the marks and the headline title
+    And the Brain Context Pack (exam, today's plan, weak nodes, mistake types) so the question fits the student
+    And no headline link or article text
     And its question is used only if it carries the directive and adds no number that was not given
     And otherwise the template is used and the app says why
 

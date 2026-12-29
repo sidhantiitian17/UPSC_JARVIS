@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from jarvis.brain.code_runner_contract import SourceFile
+from jarvis.brain.upgrades import opencode
 from jarvis.brain.upgrades.opencode import WINDOWS, owner_env
 
 LIVE_ROOT = Path(__file__).resolve().parents[6]
@@ -178,6 +179,8 @@ def check_env(workspace: Path) -> dict[str, str]:
 
 def change_live(root: Path, patch: bytes, *, undo: bool = False) -> None:
     """All or nothing: git checks every file before it writes the first one."""
+    if not undo and (why := opencode.isolation_problem()):
+        raise SourceError(why)
     way = ("--reverse",) if undo else ()
     try:
         _git(root, "apply", "--check", "--whitespace=nowarn", *way, "-", data=patch)

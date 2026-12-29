@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -44,7 +45,11 @@ it('uses explicit capacities including unknown and zero, then invalidates the st
   }
   vi.mocked(api).mockResolvedValue(response as never)
   const user = userEvent.setup()
-  render(<MultidayRecoveryCard />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <MultidayRecoveryCard />
+    </LocaleProvider>
+  )
   expect(api).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Open multi-day recovery' }))
   await user.type(screen.getByLabelText('Capacity minutes 1'), '40')
@@ -60,6 +65,24 @@ it('uses explicit capacities including unknown and zero, then invalidates the st
     )
   ).toEqual([40, 0, null])
   expect(screen.getByText(/nothing is committed or credited/i)).toBeInTheDocument()
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <MultidayRecoveryCard />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'कई दिनों की रिकवरी' })).toBeInTheDocument()
+  expect(screen.getByLabelText('क्षमता मिनट 2')).toHaveValue(0)
+  expect(screen.getByLabelText('क्षमता मिनट 3')).toHaveValue(null)
+  expect(screen.getByText(/40 मिनट वैकल्पिक पुनः अध्ययन/)).toBeInTheDocument()
+  expect(screen.getByText(/2026-12-19 · generic/)).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <MultidayRecoveryCard />
+    </LocaleProvider>
+  )
+  expect(screen.getByText(/40 min optional re-study/)).toBeInTheDocument()
+
   await user.clear(screen.getByLabelText('Capacity minutes 1'))
   await waitFor(() =>
     expect(screen.queryByText(/40 min optional re-study/)).not.toBeInTheDocument()

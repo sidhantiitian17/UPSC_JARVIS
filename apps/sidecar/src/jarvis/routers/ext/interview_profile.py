@@ -10,10 +10,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 from jarvis.interview import home_facts, opinion_drafts, profile
 from jarvis.interview.review import (
     MAX_ANSWER,
-    AnswerReviews,
     InterviewAnswerItem,
     InterviewAnswerOut,
     ReviewConflict,
+    shared_reviews,
 )
 from jarvis.llm.client import AIUnavailable
 from jarvis.mains.opinion_bank import Conflict
@@ -56,7 +56,7 @@ def _http_errors() -> Iterator[None]:
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/interview", tags=["interview"])
-    reviews = AnswerReviews(state)
+    reviews = shared_reviews(state)
 
     @router.get("/answers", response_model=list[InterviewAnswerItem])
     def answers() -> list[InterviewAnswerItem]:

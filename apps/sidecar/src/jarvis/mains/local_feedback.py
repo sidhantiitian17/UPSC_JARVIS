@@ -8,6 +8,7 @@ import httpx
 from jarvis.db.migrate import connect, migrate
 from jarvis.llm.client import LLMClient
 from jarvis.llm.config import RoutingConfig
+from jarvis.llm.policy import GatewayPolicy
 from jarvis.llm.providers import OpenAICompatProvider
 from jarvis.mains.feedback import MainsFeedbackOut, MainsLocalTarget, feedback_for_attempt
 from jarvis.mains.practice import MainsAttemptOut
@@ -39,6 +40,8 @@ def request_local_feedback(
     routing: RoutingConfig,
     target: MainsLocalTarget,
     attempt: MainsAttemptOut,
+    *,
+    policy: GatewayPolicy | None = None,
 ) -> MainsFeedbackOut:
     # Never use the ordinary app conn, providers, secret store, or task fallback.
     # The direct transport is the shared loopback provider with environment proxies off.
@@ -52,5 +55,6 @@ def request_local_feedback(
     ):
         migrate(conn)
         provider = OpenAICompatProvider(target.provider, target.endpoint, "local", client=transport)
-        client = LLMClient(conn, narrow, {target.provider: provider})
+        # The owner's switches are read before every part, repair and retry.
+        client = LLMClient(conn, narrow, {target.provider: provider}, policy=policy)
         return feedback_for_attempt(client, attempt, mode="local-model")

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { monthlyNotice, useMonthlyText, type MonthlyNotice } from '../i18n/screens/ca-monthly'
 import { digestLoadedEdition } from '../reader/checked-source'
 
 type Compilation = {
   month: string
   timezone: 'Asia/Kolkata'
   total: number
+  urls_withheld: number
   markdown: string
   digest: string
   filename: string
@@ -17,10 +19,11 @@ type Compilation = {
 const path = '/current-affairs/monthly/compilation'
 
 export function MonthlyCompilation({ month }: { month: string }): React.JSX.Element {
+  const t = useMonthlyText()
   const [preview, setPreview] = useState<Compilation | null>(null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<MonthlyNotice | null>(null)
   const [error, setError] = useState(false)
   const lock = useRef(false)
   const generation = useRef(0)
@@ -39,7 +42,7 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
     const id = ++generation.current
     const live = (): boolean => generation.current === id
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     setError(false)
     setConfirmed(false)
     try {
@@ -50,8 +53,8 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
         setPreview(null)
         setMessage(
           attemptedFilename
-            ? `Save could not be confirmed. The outcome may be uncertain: inspect ${attemptedFilename} in your selected local vault before previewing again. No existing vault file is replaced.`
-            : 'Could not verify this complete month. Preview again or use paged review.'
+            ? monthlyNotice('saveUncertain', { filename: attemptedFilename })
+            : monthlyNotice('compileError')
         )
       }
     } finally {
@@ -70,6 +73,9 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
         !Number.isSafeInteger(result.total) ||
         result.total < 0 ||
         result.total > 1000 ||
+        !Number.isSafeInteger(result.urls_withheld) ||
+        result.urls_withheld < 0 ||
+        result.urls_withheld > result.total ||
         typeof result.markdown !== 'string' ||
         !result.markdown ||
         !/^[a-f0-9]{64}$/.test(result.digest) ||
@@ -107,35 +113,34 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
         throw Error('Wrong save receipt')
       setPreview({ ...selected, vault_available: false, save_token: null, expires_at: null })
       setMessage(
-        `Saved new local file: ${receipt.filename}.${receipt.cleanup_warning ? ' Check the local vault for a possible staging-file cleanup warning.' : ''}`
+        monthlyNotice(receipt.cleanup_warning ? 'savedWarning' : 'saved', {
+          filename: receipt.filename
+        })
       )
     }, selected.filename)
   }
   return (
     <section
-      aria-label="Complete monthly metadata compilation"
+      aria-label={t('compilation')}
       className="mt-5 space-y-3 border-t border-line pt-4 min-w-0"
     >
-      <h3 className="font-semibold">Compile all saved headlines for {month}</h3>
-      <p className="text-sm text-muted">
-        A complete snapshot of this locally saved month, not complete news coverage or verified
-        facts. Private notes and source excerpts are excluded. Preview before copying or saving a
-        new Markdown file.
-      </p>
+      <h3 className="font-semibold">{t('compile', { month })}</h3>
+      <p className="text-sm text-muted">{t('compileHelp')}</p>
       <Button
         type="button"
         disabled={busy || !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)}
         onClick={load}
       >
-        Preview complete month
+        {t('previewMonth')}
       </Button>
       {preview && (
         <div className="space-y-3 min-w-0">
           <p className="text-sm">
-            All {preview.total} currently saved entries included · IST publication month.
+            {t('complete', { count: preview.total })}
+            {preview.urls_withheld > 0 && ` ${t('withheld', { count: preview.urls_withheld })}`}
           </p>
           <label className="block text-sm font-medium">
-            Complete month Markdown preview
+            {t('markdown')}
             <textarea
               readOnly
               rows={10}
@@ -154,27 +159,24 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
                   .then(() => {
                     if (generation.current === selected) {
                       setError(false)
-                      setMessage('Copied complete metadata snapshot to local clipboard.')
+                      setMessage(monthlyNotice('copyMonthOk'))
                     }
                   })
                   .catch(() => {
                     if (generation.current === selected) {
                       setError(true)
-                      setMessage(
-                        'Clipboard unavailable. Select the preview text to copy it manually.'
-                      )
+                      setMessage(monthlyNotice('copyError'))
                     }
                   })
               }}
             >
-              Copy complete month
+              {t('copyMonth')}
             </Button>
           </div>
           {preview.vault_available ? (
             <>
               <p className="text-sm [overflow-wrap:anywhere]">
-                New file in selected local vault: {preview.filename}. No existing file will be
-                overwritten. Preview capability expires after five minutes.
+                {t('newVault', { filename: preview.filename })}
               </p>
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -183,29 +185,25 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                I reviewed this exact complete-month snapshot and want to create a new local vault
-                file.
+                {t('confirm')}
               </label>
               <Button type="button" disabled={!confirmed || busy} onClick={save}>
-                Confirm save complete month
+                {t('save')}
               </Button>
             </>
           ) : (
-            <p className="text-sm text-muted">
-              No live vault-save capability. Select an existing vault in Settings and preview again
-              to save; local copy remains available.
-            </p>
+            <p className="text-sm text-muted">{t('noVault')}</p>
           )}
         </div>
       )}
       {busy && (
         <p role="status" className="text-sm">
-          Checking complete local month…
+          {t('checking')}
         </p>
       )}
       {message && (
         <p role={error ? 'alert' : 'status'} className="text-sm [overflow-wrap:anywhere]">
-          {message}
+          {t(message.key, message.vars)}
         </p>
       )}
     </section>

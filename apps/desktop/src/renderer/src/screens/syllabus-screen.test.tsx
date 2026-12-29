@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { SyllabusScreen } from './syllabus-screen'
+import { LocaleProvider } from '../i18n/locale-context'
 
 type N = {
   id: string
@@ -55,9 +56,14 @@ const OWNER: Record<string, { status: number; body: unknown }> = {
       roster_sha256: 'a'.repeat(64),
       total_nodes: 3,
       reviewed_nodes: 1,
+      sociology_papers: [],
       lapsed: [],
       damaged: 0
     }
+  },
+  '/coverage/microthemes': {
+    status: 200,
+    body: { available: false, roster_sha256: null, nodes: [] }
   },
   '/syllabus/custom-optional': {
     status: 200,
@@ -266,7 +272,7 @@ describe('syllabus mind map', () => {
     expect(screen.getByRole('button', { name: 'Mind map for GS Paper II' })).toHaveFocus()
     const calls = vi.mocked(window.jarvis.api).mock.calls.map(([request]) => request)
     expect(calls.every((request) => request.method === 'GET')).toBe(true)
-    expect(calls).toHaveLength(4)
+    expect(calls).toHaveLength(5)
   })
 
   it('does not keep an active map after a successful reload removes that node', async () => {
@@ -312,4 +318,37 @@ it('loads dedicated checked coverage only when the heatmap opens', async () => {
   await user.click(screen.getByRole('button', { name: 'Heatmap' }))
   await screen.findByText('Checked coverage is unavailable.')
   expect(call.mock.calls.some(([req]) => req.path === '/coverage/heatmap')).toBe(true)
+})
+
+it('retains expanded syllabus identity and mind-map focus across locale changes', async () => {
+  mockApi({ status: 200, body: TREE })
+  const app = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <SyllabusScreen />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const view = render(app('en'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Expand Constitution and Polity' }))
+  expect(screen.getByText('Fundamental Rights')).toBeVisible()
+  view.rerender(app('hi'))
+  expect(screen.getByRole('button', { name: 'Constitution and Polity समेटें' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Fundamental Rights का माइंड मैप' }))
+  expect(screen.getByRole('region', { name: 'पाठ्यक्रम माइंड मैप' })).toHaveTextContent(
+    'Fundamental Rights'
+  )
+  expect(screen.getByRole('heading', { name: 'Fundamental Rights' })).toHaveFocus()
+  view.rerender(app('en'))
+  expect(screen.getByRole('region', { name: 'Syllabus mind map' })).toHaveTextContent(
+    'Fundamental Rights'
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Back to syllabus tree' }))
+  expect(screen.getByRole('button', { name: 'Collapse Constitution and Polity' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  )
 })

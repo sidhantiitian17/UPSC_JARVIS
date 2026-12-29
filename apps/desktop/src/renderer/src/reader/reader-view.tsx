@@ -18,6 +18,10 @@ import { RangePyqs } from './range-pyqs'
 import { usePageTime } from './use-page-time'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
+import type { Arrival, OpenBook, TopicTrail } from './subject-books/topic-trail'
+import { useSubjectReading } from './subject-books/use-subject-reading'
+import { READER_MESSAGES, type ReaderMessageKey } from '../i18n/screens/reader'
+import { screenText } from '../i18n/screens/types'
 
 function decodeBase64(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -26,10 +30,12 @@ function decodeBase64(b64: string): Uint8Array {
   return out
 }
 
-function describe(e: unknown): string {
+type PdfProblem = { raw: string } | { reason?: string }
+
+function describe(e: unknown): PdfProblem {
   const detail = (e as { body?: { detail?: string } } | null)?.body?.detail
-  if (detail) return detail
-  return `Could not open this PDF${e instanceof Error && e.message ? ` (${e.message})` : ''}.`
+  if (detail) return { raw: detail }
+  return { reason: e instanceof Error ? e.message : undefined }
 }
 
 type Props = {
@@ -38,6 +44,10 @@ type Props = {
   engine?: PdfEngine
   initialPage?: number
   initialCitation?: CheckedPassage
+  /** The other main books of the subject: where this one opens, and how another is opened. */
+  arrival?: Arrival
+  trail?: TopicTrail
+  onOpenBook?: OpenBook
 }
 
 export function ReaderView({
@@ -45,9 +55,14 @@ export function ReaderView({
   onBack,
   engine = pdfjsEngine,
   initialPage,
-  initialCitation
+  initialCitation,
+  arrival,
+  trail,
+  onOpenBook
 }: Props): React.JSX.Element {
   const { locale, t } = useLocale()
+  const copy = (key: ReaderMessageKey, vars?: Record<string, number | string>): string =>
+    screenText(READER_MESSAGES, locale, key, vars)
   const [doc, setDoc] = useState<LibraryDocument | null>(null)
   const [pdf, setPdf] = useState<PdfDocHandle | null>(null)
   const [documentGeneration, setDocumentGeneration] = useState(0)
@@ -58,12 +73,12 @@ export function ReaderView({
   const { profile, initialProfile } = useModsProfile()
   // A late initial preference can fill the default, but neither a confirmed
   // edit nor a delayed response can replace an explicitly selected zoom.
-  const [zoomChoice, setZoom] = useState<'fit' | number | null>(null)
+  const [zoomChoice, setZoom] = useState<'fit' | number | null>(arrival?.zoom ?? null)
   const defaultZoom = initialProfile?.reader_default_zoom
   const zoom = zoomChoice ?? (defaultZoom === '125' ? 1.25 : defaultZoom === '100' ? 1 : 'fit')
   const compact = profile.reader_density === 'compact'
   const [invert, setInvert] = useState(() => document.documentElement.dataset.theme !== 'light')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PdfProblem | null>(null)
   const [pageText, setPageText] = useState('1')
   const timer = useTimer()
   const gate = useGate()
@@ -87,6 +102,16 @@ export function ReaderView({
   } | null>(null)
   const scrolledCitation = useRef<string | null>(null)
   const askReference = initialCitation?.ask_reference
+  const receiptReference = initialCitation?.ncert_receipt_reference
+  const receiptKey = receiptReference
+    ? JSON.stringify([receiptReference.request, receiptReference.checked_span?.span_digest ?? null])
+    : ''
+  const [checkedReceiptKey, setCheckedReceiptKey] = useState<string | null>(null)
+  const receiptVisible =
+    !receiptReference ||
+    (!gate.privacyPending &&
+      !gate.privacyUncertain &&
+      gate.privacyRevision === receiptReference.privacy_revision)
   const askVisible =
     !askReference ||
     (!gate.privacyPending &&
@@ -99,10 +124,12 @@ export function ReaderView({
     loadedEdition?.documentId === documentId &&
     loadedEdition.digest === initialCitation.book_sha256 &&
     askVisible &&
+    receiptVisible &&
+    (!receiptReference || checkedReceiptKey === receiptKey) &&
     !locked &&
     !gate.annotationsLocked
   )
-  const highlightKey = `${renderKey}:${initialCitation?.source_digest ?? ''}`
+  const highlightKey = `${renderKey}:${initialCitation?.source_digest ?? ''}:${receiptKey}`
   const visibleHighlight =
     canHighlight && renderedKey === renderKey && citationHighlight?.key === highlightKey
       ? citationHighlight
@@ -133,6 +160,7 @@ export function ReaderView({
     let handle: PdfDocHandle | null = null
     ;(async () => {
       try {
+        setCheckedReceiptKey(null)
         const info = await getDocumentInfo(documentId)
         if (initialCitation) {
           if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
@@ -157,7 +185,11 @@ export function ReaderView({
         ) {
           throw new Error('The selected passage page is absent in the loaded edition.')
         }
-        if (initialCitation?.syllabus_reference || initialCitation?.ca_mains_reference)
+        if (
+          initialCitation?.syllabus_reference ||
+          initialCitation?.ca_mains_reference ||
+          initialCitation?.ncert_receipt_reference
+        )
           await recheckPassage(initialCitation)
         if (!alive) return
         const start = clampPage(initialPage ?? info.last_page, opened.numPages)
@@ -169,6 +201,7 @@ export function ReaderView({
         // fails. A cited opening already checked the digest above.
         setLoadedEdition(null)
         setDocumentGeneration((generation) => generation + 1)
+        setCheckedReceiptKey(receiptKey || null)
         setPdf(opened)
         void digestPromise.then((loadedDigest) => {
           if (alive && handle === opened && loadedDigest !== null) {
@@ -187,7 +220,7 @@ export function ReaderView({
       handle = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initialPage is only used when opening
-  }, [documentId, engine])
+  }, [documentId, engine, receiptKey])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -225,14 +258,19 @@ export function ReaderView({
       !initialCitation
     )
       return
-    const selectedQuote = initialCitation.ask_reference?.selected_quote
-    const rectangles =
-      initialCitation.ask_reference && typeof selectedQuote !== 'string'
+    const selectedQuote =
+      initialCitation.ncert_receipt_reference?.selected_quote ??
+      initialCitation.ask_reference?.selected_quote
+    const checkedSpan = initialCitation.ncert_receipt_reference?.checked_span
+    const rectangles = checkedSpan
+      ? measuredCitationRects(text, stage, checkedSpan.quote)
+      : (initialCitation.ask_reference || initialCitation.ncert_receipt_reference) &&
+          typeof selectedQuote !== 'string'
         ? null
         : measuredCitationRects(text, stage, initialCitation.quote, selectedQuote ?? undefined)
     setCitationHighlight({ key: highlightKey, rectangles })
     if (rectangles?.length && !viewport.closest('[inert]')) {
-      const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}`
+      const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}:${receiptKey}`
       if (scrolledCitation.current !== openedCitation) {
         scrolledCitation.current = openedCitation
         const pageBounds = stage.getBoundingClientRect()
@@ -253,6 +291,7 @@ export function ReaderView({
     renderKey,
     highlightKey,
     initialCitation,
+    receiptKey,
     documentId,
     documentGeneration
   ])
@@ -276,6 +315,22 @@ export function ReaderView({
     },
     [total, locked]
   )
+
+  const subject = useSubjectReading({
+    documentId,
+    page,
+    zoom,
+    ready: pageReady,
+    closed: locked || gate.annotationsLocked,
+    sha256: canMark ? loadedEdition.digest : undefined,
+    arrival,
+    trail,
+    onOpenBook,
+    goTo,
+    scrollRef,
+    stageRef,
+    textRef
+  })
 
   useEffect(() => {
     const scope = scrollRef.current
@@ -338,8 +393,8 @@ export function ReaderView({
       data-reader-density={profile.reader_density}
       className={
         compact
-          ? 'reader-screen flex h-full flex-col gap-2'
-          : 'reader-screen flex h-full flex-col gap-3'
+          ? 'reader-screen look-quiet flex h-full flex-col gap-2'
+          : 'reader-screen look-quiet flex h-full flex-col gap-3'
       }
     >
       <header
@@ -411,6 +466,7 @@ export function ReaderView({
         >
           {t('darkPages')}
         </Button>
+        {subject.switcher}
       </header>
 
       {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
@@ -429,18 +485,25 @@ export function ReaderView({
           api={pageMarks}
           ready={pageReady}
           textRef={textRef}
+          actions={subject.lineActions}
         />
       )}
+      {subject.lineList}
+      {subject.answer}
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+          {'raw' in error
+            ? error.raw
+            : error.reason
+              ? copy('pdfFailedDetail', { detail: error.reason })
+              : copy('pdfFailed')}
         </div>
       )}
 
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
-          <span>A study session is running but its timer is not.</span>
+          <span>{copy('timerMissing')}</span>
           <Button lang={locale} onClick={() => timer.startFocus()}>
             {t('focusTimer')}
           </Button>
@@ -449,39 +512,46 @@ export function ReaderView({
 
       {canHighlight && initialCitation && (
         <section
-          aria-label="Verified selected source"
+          aria-label={receiptReference ? copy('ncertSource') : copy('verifiedSource')}
           className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
         >
-          <h2 className="font-semibold">Verified passage</h2>
+          <h2 className="font-semibold">
+            {receiptReference ? copy('ncertCandidate') : copy('verifiedPassage')}
+          </h2>
+          {receiptReference && <p className="text-xs text-muted">{copy('ncertCaution')}</p>}
           {initialCitation.ca_mains_reference && (
-            <p className="text-xs text-muted">
-              Saved CA practice binding rechecked at opening, not proof of headline accuracy.
-            </p>
+            <p className="text-xs text-muted">{copy('currentAffairsBinding')}</p>
           )}
           {initialCitation.syllabus_reference && (
-            <p className="text-xs text-muted">
-              Owner mapping checked at opening; exact local source, not proof of official origin or
-              coverage.
-            </p>
+            <p className="text-xs text-muted">{copy('ownerMapping')}</p>
           )}
           <p className="text-xs text-muted">
-            Page {initialCitation.page} · paragraph {initialCitation.ordinal + 1} · extracted
-            character range {initialCitation.char_start}–{initialCitation.char_end}
+            {receiptReference?.checked_span
+              ? copy('ncertSpan', {
+                  page: initialCitation.page,
+                  count: receiptReference.checked_span.members.length,
+                  start: receiptReference.checked_span.char_start,
+                  end: receiptReference.checked_span.char_end
+                })
+              : copy(receiptReference ? 'ncertChunk' : 'citationLocator', {
+                  page: initialCitation.page,
+                  ordinal: initialCitation.ordinal + 1,
+                  start: initialCitation.char_start,
+                  end: initialCitation.char_end
+                })}
           </p>
           <blockquote className="mt-2 whitespace-pre-wrap break-words">
-            {initialCitation.quote}
+            {receiptReference?.selected_quote ?? initialCitation.quote}
           </blockquote>
-          <p className="mt-2 text-xs text-muted">
-            Exact indexed text and verified PDF edition, not a visual line number.
-          </p>
+          <p className="mt-2 text-xs text-muted">{copy('citationNote')}</p>
           <p role="status" className="mt-1 text-xs text-muted">
             {visibleHighlight?.rectangles
-              ? 'Unique on-page text-layer match.'
+              ? copy('citationUnique')
               : visibleHighlight
-                ? askReference
-                  ? 'Exact line could not be located on this page. No text was highlighted.'
-                  : 'Verified quote; on-page text match unavailable.'
-                : 'Checking the exact text layer…'}
+                ? askReference || receiptReference
+                  ? copy('citationLineMissing')
+                  : copy('citationMatchMissing')
+                : copy('citationChecking')}
           </p>
         </section>
       )}
@@ -492,7 +562,7 @@ export function ReaderView({
         !locked &&
         !gate.annotationsLocked && (
           <details className="shrink-0 text-sm">
-            <summary className="cursor-pointer text-muted">Scanned page OCR and transcript</summary>
+            <summary className="cursor-pointer text-muted">{copy('scannedOcrSummary')}</summary>
             <ScannedPageOcr
               key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
               documentId={documentId}
@@ -515,27 +585,24 @@ export function ReaderView({
           aria-label="PDF page viewer"
           tabIndex={0}
           onKeyDown={onPageKey}
-          className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4"
+          className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4 [scrollbar-gutter:stable]"
         >
           {locked && !pdf && (
             <div
               role="status"
               className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-app-bg/95 p-6 text-center"
             >
-              Time is up. Reading is locked while the book and end-bookmark controls load.
+              {copy('lockedLoading')}
             </div>
           )}
           {locked && pdf && (
             <div
               role="alertdialog"
-              aria-label="Time is up"
+              aria-label={copy('timeUp')}
               className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-app-bg/95 p-6 text-center"
             >
-              <h2 className="text-2xl font-semibold">Time is up</h2>
-              <p className="max-w-sm text-muted">
-                Reading is locked. Set your end bookmark in the Bookmarks panel to finish this
-                session.
-              </p>
+              <h2 className="text-2xl font-semibold">{copy('timeUp')}</h2>
+              <p className="max-w-sm text-muted">{copy('lockedHint')}</p>
             </div>
           )}
           <div
@@ -547,8 +614,8 @@ export function ReaderView({
           >
             <canvas
               ref={canvasRef}
-              style={invert ? { filter: 'invert(1) hue-rotate(180deg)' } : undefined}
-              aria-label={`Page ${page}`}
+              className={invert ? 'dark-page' : undefined}
+              aria-label={copy('pageCanvas', { page })}
             />
             <div ref={textRef} className="textLayer absolute left-0 top-0" />
             {canMark && pageReady && pageMarks.marks && (
@@ -559,6 +626,7 @@ export function ReaderView({
                 stageRef={stageRef}
               />
             )}
+            {subject.signs}
             {visibleHighlight?.rectangles && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {visibleHighlight.rectangles.map((rect, index) => (

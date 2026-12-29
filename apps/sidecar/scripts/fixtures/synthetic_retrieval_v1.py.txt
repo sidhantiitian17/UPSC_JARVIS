@@ -1,0 +1,131 @@
+"""Original synthetic retrieval test fixture; not study material or historical facts."""
+import hashlib
+import json
+import random
+from pathlib import Path
+
+DIR = Path(__file__).resolve().parent
+# All places, agencies, measures, laws, events and outcomes below are invented.
+# Each row: book entity, topic, answer-bearing text, target query, language.
+CASES = [
+("Nivara basin", "water governance", "Nivara basin's drought council assigns drinking water first; irrigation receives surplus only after the household reserve is protected.", "During scarcity, whose water needs precede farm allocation in Nivara basin?", "en"),
+("Velunagar", "local government", "Velunagar's ward audit uses randomly selected residents rather than elected officeholders to inspect spending receipts.", "Who scrutinizes municipal expenditure in the Velunagar citizen audit?", "en"),
+("Amrit Vela", "agriculture", "Amrit Vela's experimental seed bank maintains duplicate samples on opposite sides of the river so one flood cannot destroy both.", "Why did Amrit Vela divide its crop preservation collection between two locations?", "en"),
+("Soreli plateau", "economic geography", "Soreli plateau's freight rebate goes to cooperatives only when produce is processed locally before dispatch.", "What must a cooperative do before qualifying for Soreli's transport discount?", "en"),
+("Mahuri wetlands", "ecology", "Mahuri wetlands trial forbids night lighting along nesting banks because hatchlings navigate toward darkening water.", "Which human activity was restricted to protect newborn animals at Mahuri?", "en"),
+("Karnet district", "public finance", "Karnet district's flood fund releases its second tranche after independent inspection of repaired embankments, not at contract signing.", "What event unlocks the later payment in Karnet's disaster relief scheme?", "en"),
+("Talvera hills", "disaster management", "Talvera hills' warning trial uses three short bell strokes for evacuation and one long stroke for shelter in place.", "Which signal tells Talvera residents to leave their homes?", "en"),
+("Rupani port", "trade", "Rupani port's clearance window accepts electronic manifests before docking but checks hazardous cargo declarations in person.", "Which shipping paperwork still requires physical verification at Rupani?", "en"),
+("Merali ward", "public health", "Merali ward assigns mobile clinics to villages by travel time to the nearest hospital, not by registered population.", "How does Merali determine which settlements receive mobile medical services?", "en"),
+("Dhanori reserve", "biodiversity", "Dhanori reserve counts seedlings surviving their second dry season, rather than saplings initially planted, as its restoration indicator.", "What does Dhanori measure to judge whether forest rebuilding succeeded?", "en"),
+("Uttarika", "social policy", "Uttarika's food voucher pilot makes eligibility portable between participating districts after a household relocates.", "What provision prevents relocated families losing food assistance in Uttarika?", "en"),
+("Lunavik", "public ethics", "Lunavik's procurement rule requires panel members to withdraw if a bidder is a close relative, even when that bidder offers the lowest price.", "How are kinship conflicts handled in Lunavik purchasing decisions?", "en"),
+("Dorshan", "education", "Dorshan's bridge-course pilot assesses progress with a second unseen passage instead of rereading the practiced one.", "How does Dorshan avoid mistaking memorization for improved literacy?", "en"),
+("Parveta coast", "environmental science", "Parveta coast's erosion study uses identical reference posts surveyed after each monsoon to track shoreline retreat.", "What repeated observation supplies evidence of land loss at Parveta?", "en"),
+("Neruka", "renewable energy", "Neruka's solar cooperative stores surplus midday electricity for evening household use before offering it to the market.", "How is generation above immediate demand prioritized by Neruka?", "en"),
+("Kamrali valley", "transport", "Kamrali valley's bus subsidy pays for completed routes serving remote hamlets rather than buses purchased.", "कमराली घाटी में दूरस्थ बस्तियों के परिवहन अनुदान का भुगतान किस आधार पर होता है?", "hi"),
+("Belusa", "local governance", "Belusa's grievance register automatically sends unresolved complaints to an independent appeal officer after fifteen days.", "बेलुसा में समय पर हल न हुई नागरिक शिकायत किसके पास जाती है?", "hi"),
+("Ranat forest", "conservation", "Ranat forest survey identifies corridors using recurring animal footprints on both sides of a crossing, not merely proximity of trees.", "रनात के जंगल में जीवों का आवागमन मार्ग पहचानने का प्रमाण क्या है?", "hi"),
+("Sajora lake", "water quality", "Sajora lake's test distinguishes sewage influx from fertilizer runoff using an upstream household-drain tracer before sampling crops.", "सजोरा झील में घरेलू गंदगी के प्रवेश की पहचान करने के लिए कौन-सी जांच पहले होती है?", "hi"),
+("Anvaya town", "inclusion", "Anvaya town's library programme lends audio recorders to readers unable to use printed texts, without requiring a disability certificate.", "अन्वया में छपी सामग्री न पढ़ पाने वाले नागरिकों को कौन-सी सुविधा बिना प्रमाणपत्र मिलती है?", "hi"),
+("Jiruva island", "climate adaptation", "Jiruva island's cyclone housing grant pays extra for elevated living floors but excludes ornamental roof extensions.", "जिरुवा द्वीप पर चक्रवात से बचाव के मकान में किस बदलाव को अतिरिक्त सहायता मिलती है?", "hi"),
+("Nagvani district", "tax policy", "Nagvani district's small trader tax pilot exempts the first quarter of trading only if basic transaction records are maintained.", "नागवानी में नए व्यापारियों को आरंभिक कर छूट पाने के लिए कौन-सी शर्त पूरी करनी है?", "hi"),
+("Koyara plains", "agronomy", "Koyara plains' crop trial changes irrigation frequency while holding seed and fertilizer constant to isolate water scheduling effects.", "कोयारा के कृषि प्रयोग में पानी देने के समय का असर अलग से जानने के लिए किन चीजों को समान रखा गया?", "hi"),
+("Darvani", "judicial administration", "Darvani's case queue offers urgent hearing slots based on documented imminent harm rather than lawyers' seniority.", "दरवानी में मुकदमे की शीघ्र सुनवाई का आधार क्या है?", "hi"),
+("Palmeri ridge", "geology", "Palmeri ridge's rockfall study maps freshly fractured faces after rainfall to distinguish recent movement from ancient scars.", "पालमेरी में पुराने भू-स्खलन के निशानों से नयी चट्टान खिसकने की घटना अलग कैसे पहचानी जाती है?", "hi"),
+("Gavira municipality", "waste management", "Gavira municipality rewards verified household separation of organic material before collection rather than total garbage mass received.", "गवीरा नगर में कचरा प्रबंधन के लिए परिवारों को किस व्यवहार पर प्रोत्साहन मिलता है?", "hi"),
+("Tharuni", "women's welfare", "Tharuni's rural enterprise trial transfers the initial tool grant directly to women's group accounts, not household heads.", "थारुनी में ग्रामीण महिला उद्यम की शुरुआती आर्थिक सहायता किस खाते में जाती है?", "hi"),
+("Namel pass", "mountain safety", "Namel pass closes its foot trail when a high-altitude ice gauge exceeds the danger mark even if no precipitation is visible.", "नामेल दर्रे के पैदल रास्ते को बारिश या बर्फबारी दिखे बिना भी कब बंद किया जाता है?", "hi"),
+("Ruvaka academy", "assessment", "Ruvaka academy anonymizes written answer sheets and grades them twice independently before reconciling divergent marks.", "रुवाका अकादमी में उत्तरपुस्तिकाओं के मूल्यांकन में पक्षपात कम करने की प्रक्रिया क्या है?", "hi"),
+("Joneli harbour", "fisheries", "Joneli harbour's seasonal fishing closure begins at the observed spawning threshold, not a preprinted calendar date.", "जोनेली बंदरगाह में मछली पकड़ने पर मौसमी रोक शुरू होने का संकेत क्या है?", "hi"),
+("Ankora", "rural employment", "Ankora's work guarantee counts a missed wage-payment deadline as a claim for compensation without requiring a fresh application.", "Ankora mein mazdoori late ho jaye to worker ko compensation ke liye dobara apply karna padega kya?", "hinglish"),
+("Sivral village", "rural health", "Sivral village's medicine locker may be opened by trained volunteers only for items on a published emergency list.", "Sivral gaon mein trained volunteer dawai ki almari se kya nikaal sakta hai?", "hinglish"),
+("Manjora coast", "marine ecology", "Manjora coast's artificial reef trial places monitoring cameras upstream of new reef blocks to count returning fish before divers arrive.", "Manjora reef par diver aane se pehle fish return kaise track hua?", "hinglish"),
+("Nalkari", "governance", "Nalkari's administrative review publishes anonymized reasons for rejecting permits so similar applicants can understand the decision.", "Nalkari mein permit reject hone ke baad doosre applicants decision samajh sakein, kya publicly share hota hai?", "hinglish"),
+("Torila", "early education", "Torila's school meal pilot measures attendance on the following day instead of counting only plates served at lunchtime.", "Torila school ke khane wale experiment mein plate count ke alawa agle din kya dekha jata hai?", "hinglish"),
+("Varnet", "public finance", "Varnet's emergency procurement ceiling expires automatically forty-eight hours after the disaster declaration unless renewed by a public vote.", "Varnet mein disaster ke baad special purchasing power kitni der mein khatam, aur extension kaise?", "hinglish"),
+("Pirgala marsh", "biodiversity", "Pirgala marsh's bird watchers count the same marked plots at the same hour each week to control for daily variation.", "Pirgala mein birds ka fair comparison karne ke liye survey ka time aur jagah ka rule kya hai?", "hinglish"),
+("Laksora city", "housing", "Laksora city's rent assistance is paid to tenants once they show occupancy, without requiring the owner's written endorsement.", "Laksora mein kirayedar ko madad paane ke liye landlord ki written permission chahiye?", "hinglish"),
+("Chameli ridge", "renewable energy", "Chameli ridge's wind assessment rejects data collected during maintenance shutdowns before calculating productive operating hours.", "Chameli wind project mein working-hours calculation se kaunsa data hataate hain?", "hinglish"),
+("Rivanek", "disaster recovery", "Rivanek's reconstruction appeal allows damaged-shop owners to submit timestamped photos when the original municipal record was lost in fire.", "Rivanek mein aag ke baad old municipality record nahi bacha, dukaan wale kya proof de sakte hain?", "hinglish"),
+("Jadun field station", "soil science", "Jadun field station rotates crops in alternating plots while keeping irrigation identical to separate rotation effects from water availability.", "Jadun station mein crop badalne ka impact paani ke impact se kaise alag kiya?", "hinglish"),
+("Orelani district", "gender budgeting", "Orelani district's budget hearing records travel costs incurred by participants so consultation expense can be reimbursed.", "Orelani ke budget meeting mein logon ka aana-jaana mehnga ho to kaunsi expense record hoti hai?", "hinglish"),
+("Bavira town", "digital administration", "Bavira town's identity kiosk issues a paper recovery token when a registration terminal disconnects; online completion waits for reconnection.", "Bavira ka registration computer offline hai, user ko kaunsa temporary receipt milta hai?", "hinglish"),
+("Renkali reserve", "forest management", "Renkali reserve opens firebreak access to villagers only after the dry-leaf hazard index falls below its published threshold.", "Renkali forest mein sukhay patton ka risk level kaise affect karta hai village access ko?", "hinglish"),
+("Duvani", "food security", "Duvani's grain warehouse uses the oldest tested lot first, but blocks a lot with failed moisture inspection regardless of age.", "Duvani godown mein purana anaaj pehle bhejna hai; kaunsi test fail ho to woh batch rok dete hain?", "hinglish"),
+# Five decoy-only books with similar topics, no queries.
+("Navira delta", "water governance", "Navira delta's pilot guarantees irrigation release before commercial factory allotments.", None, None),
+("Velum ward", "local government", "Velum ward's council appoints accountants by election to inspect its budget.", None, None),
+("Solari ridge", "renewable energy", "Solari ridge exports surplus production to the market before household reserve storage.", None, None),
+("Tavira harbour", "fisheries", "Tavira harbour schedules its seasonal closure by the first calendar day of summer.", None, None),
+("Mareli ward", "public health", "Mareli ward allocates visiting clinics by population instead of travel time.", None, None),
+]
+# The 19 distractor roles deliberately overlap the entity, subject and selected
+# terminology without independently entailing the answer. Unrelated comparative
+# facts are entirely outside the target book's actual experiment.
+FRAMES = [
+"The opening inventory for {name} lists the reporting office, data custodian and community observers. It introduces the topic of {topic} without describing the intervention.",
+"The earlier rejected proposal in {name} stated that officials should allocate equal shares per administrative unit, with no specific priority rule. This proposal was never adopted.",
+"The index of {name}'s {topic} dossier marks the eligibility and monitoring chapters as forthcoming. Those chapters are not reproduced in this passage.",
+"The committee in {name} examined staffing feasibility, including appointment duration, meeting rooms and transport between offices. Implementation was deferred in this note.",
+"Public consultation at {name} recorded concerns about participation and accessible language. No method, payment condition or operating threshold was selected at that meeting.",
+"The municipal register for {name} identifies the finance office as the custodian of procurement records. The register covers stationery and office equipment only.",
+"The preliminary pilot in a neighboring unnamed district compared printed calendar entries with staff recollections. The comparison did not define {name}'s rule.",
+"The final appendix of the {name} dossier supplies a glossary for allocation, inspection, records and evidence. These are general definitions, not findings about the local trial.",
+"The budget worksheet in {name} contains cost estimates for benches, notice boards and map printing. These figures describe administrative overhead only.",
+"An illustrative counterfactual used during the {name} workshop would rely on participants' registration order. It was a thought experiment, not a result from the real fictional pilot.",
+"The {name} project office published meeting dates in mountain and coastal districts. Travel was scheduled around staff availability, rather than the subject-matter criterion.",
+"The methodological review for {name} warns that missing observations should be recorded as missing. It gives no result or value for the {topic} intervention.",
+"An unused template in the {name} archive includes empty fields for date, reference number, outcome and threshold. The document is intentionally uncompleted.",
+"One historical discussion in {name}'s invented chronology concerns an unrelated community hall renovation; contractors delivered cement in two batches.",
+"The {name} training exercise focuses on checking spelling and duplicate names in an administrative table. It contains no case outcome or official decision.",
+"The {name} public notice invites written objections within seven days and explains where they may be lodged. It does not set the operating rule of the trial.",
+"The back-of-book checklist for {name} asks editors to verify source attribution, label drafts and retain corrections. It does not answer substantive {topic} questions.",
+"The comparison table for {name} describes the rejected criterion by naming its subject as {topic}; the alternative is only a hypothetical illustration and is not endorsed.",
+"The conclusion of an unrelated archival note in {name} concerns typographical errors in a previous building inventory. No rules about the current community intervention are recorded.",
+]
+def ident(namespace, source):
+    return namespace + "_" + hashlib.sha256(("synthetic-upsc-retrieval-v1:" + source).encode()).hexdigest()[:20]
+
+def write_jsonl(name, rows):
+    data = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n" for row in rows).encode("utf-8")
+    (DIR / name).write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+def main():
+    assert len(CASES) == 50 and len(FRAMES) == 19
+    passages, queries, gold = [], [], []
+    for i, (name, topic, target, query, lang) in enumerate(CASES, 1):
+        b = ident("b", name)
+        target_id = ident("p", f"{name}:target")
+        pos = 1 + ((i * 11 + 3) % 20)
+        drafts = iter(FRAMES)
+        for page in range(1, 21):
+            pid = target_id if page == pos else ident("p", f"{name}:decoy:{page}")
+            body = target if page == pos else next(drafts).format(name=name, topic=topic)
+            passages.append(dict(id=pid, book_id=b, page=page, text=body))
+        if query is not None:
+            qid = ident("q", f"question:{name}")
+            queries.append(dict(id=qid, language=lang, text=query))
+            gold.append(dict(id=qid, relevant_ids=[target_id]))
+    random.Random(831902).shuffle(passages)
+    random.Random(721985).shuffle(queries)
+    random.Random(990344).shuffle(gold)
+    # Explicit checks that all ID/title positions are opaque, aligned and distinct.
+    assert len(passages) == len(set(x["id"] for x in passages)) == 1000
+    assert len(set(x["book_id"] for x in passages)) == 50
+    assert len(queries) == len(gold) == 45
+    assert {x["id"] for x in queries} == {x["id"] for x in gold}
+    assert all(len(x["relevant_ids"]) == 1 for x in gold)
+    assert len(set(g["relevant_ids"][0] for g in gold)) == 45
+    assert {g["relevant_ids"][0] for g in gold} <= {p["id"] for p in passages}
+    assert all(sum(q["language"] == language for q in queries) == 15 for language in ("en", "hi", "hinglish"))
+    hashes = {name: write_jsonl(name, items) for name, items in (("passages.jsonl", passages), ("queries.jsonl", queries), ("gold.jsonl", gold))}
+    manifest = dict(version="synthetic-upsc-retrieval-v1", passages=1000, books=50, queries=45, languages={"en":15,"hi":15,"hinglish":15}, relevant_per_query=1, hashes=hashes,
+        provenance="Original agent-authored fictional corpus and labels. No real books, real historical assertions, official exam questions, personal information, model-generated ranking inspection or education expert validation.",
+        protocol="Gold labels frozen before model outputs. Compare same corpus, queries, model tokenizer and reported prefixes; do not tune against these labels. Retrieval candidate ranking must contain only corpus ID; report separately by language and overall. This is a deliberately synthetic retrieval sanity check, not UPSC answer accuracy or real-book generalization.",
+        limitations="Passages are short English fictional paragraphs; 19 same-entity template/metadata decoys per book and five decoy-only books limit realism. All query targets are single source; labels authored by the same independent fixture agent prior to seeing any run. No real books or gold on factual truth. Hindi/Hinglish queries test cross-language retrieval from English, not Hindi-corpus indexing. No coverage of multi-hop or ambiguous queries.")
+    (DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
+    print(json.dumps(manifest, ensure_ascii=False))
+if __name__ == "__main__":
+    main()

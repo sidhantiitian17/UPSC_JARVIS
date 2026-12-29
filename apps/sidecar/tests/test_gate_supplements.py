@@ -151,3 +151,69 @@ def test_supplement_shortage_cannot_rescue_short_gate_and_retired_tag(tmp_path):
     assert client.get(url, headers=H).json()["cards"] == []
     result = run_gate(client, current, g, len(g["questions"])).json()
     assert not result["passed"] and result["xp"] == 0 and result["evidence_status"] == "practice_short"
+
+
+def _done_old(client, tmp_path, name, pages):
+    sid, _ = finished_session(client, tmp_path, name, pages=pages)
+    gate = client.post(f"/sessions/{sid}/gate", headers=H).json()
+    assert run_gate(client, sid, gate, len(gate["questions"])).status_code == 200
+    return sid, gate["questions"][0]["id"]
+
+
+def _retag(db, session_id, node_id):
+    db.execute("delete from link where src_type='session' and src_id=? and kind='tag'", (str(session_id),))
+    db.execute(
+        "insert into link(src_type,src_id,dst_type,dst_id,kind) values ('session',?,'node',?,'tag')",
+        (str(session_id), node_id),
+    )
+
+
+def test_same_subject_due_cards_fill_after_exact_tag_cards(tmp_path):
+    """M3.3 tier-2: exact-tag first, same-subject fill next, other subjects never."""
+    client = make(tmp_path, FakeLLM())
+    db = client.app.state.jarvis.conn
+    # The frozen fixture ontology has subjects only; add one polity topic so a
+    # same-subject (tier-2) tag exists beside the exact subject tag.
+    from pathlib import Path
+
+    from jarvis.syllabus.ontology import FlatNode, load_ontology, sync_ontology
+
+    nodes = load_ontology(Path(__file__).parent / "fixtures" / "syllabus")
+    nodes.append(
+        FlatNode("gs2.polity.p1", "gs2.polity", "Zqxwv", "topic", None, 0, None, False, "draft")
+    )
+    sync_ontology(db, nodes)
+    due = datetime.now(UTC) - timedelta(days=1)
+    # Tier-2 source is due earliest, so ordering must come from the tier, not the clock.
+    same_subject, q_same = _done_old(client, tmp_path, "same", NEW_PAGES)
+    _retag(db, same_subject, 'gs2.polity.p1')
+    card_same = enroll_source_card(db, q_same, now=due - timedelta(days=2))
+    other_subject, q_other = _done_old(
+        client, tmp_path, "other", [page.replace("later", "other") for page in NEW_PAGES]
+    )
+    _retag(db, other_subject, 'gs3.economy')
+    enroll_source_card(db, q_other, now=due - timedelta(days=3))
+    exact, q_exact = _done_old(
+        client, tmp_path, "exact", [page.replace("later", "exact") for page in NEW_PAGES]
+    )
+    _retag(db, exact, 'gs2.polity')
+    card_exact = enroll_source_card(db, q_exact, now=due)
+    new, _ = finished_session(
+        client, tmp_path, "new", pages=[page.replace("later", "newest") for page in NEW_PAGES]
+    )
+    client.post(f"/sessions/{new}/gate", headers=H)
+    _retag(db, new, "gs2.polity")
+    payload = client.get(f"/sessions/{new}/gate/supplements", headers=H).json()
+    assert [(c["card_id"], c["tier"]) for c in payload["cards"]] == [
+        (card_exact, 1),
+        (card_same, 2),
+    ]
+    # The tier-2 card is an ordinary review: answering it works and scores nothing.
+    tier2 = payload["cards"][1]
+    fields = {k: tier2[k] for k in ("card_id", "revision", "selection_digest")}
+    idx = db.execute("select answer_index from question where id=?", (q_same,)).fetchone()[0]
+    answer = client.post(
+        f"/sessions/{new}/gate/supplements/answer", headers=H, json={**fields, "chosen_index": idx}
+    )
+    assert answer.status_code == 200 and answer.json()["correct"]
+    assert db.execute("select count(*) from attempt where session_id=?", (new,)).fetchone()[0] == 0

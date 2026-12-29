@@ -1,3 +1,4 @@
+import { usePlannerExtraText } from '../i18n/screens/planner-extra'
 import { useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, listChunks, listDocuments, type ChunkInfo, type LibraryDocument } from '../api/client'
@@ -18,6 +19,7 @@ function timezoneOffset(): string {
 }
 
 export function StartDelayCard(): React.JSX.Element {
+  const txt = usePlannerExtraText()
   const [data, setData] = useState<Snapshot | null>(null)
   const [documents, setDocuments] = useState<LibraryDocument[]>([])
   const [chunks, setChunks] = useState<ChunkInfo[]>([])
@@ -94,46 +96,49 @@ export function StartDelayCard(): React.JSX.Element {
     )
   }
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Planned start tracking</h2>
-      <p className="text-sm text-muted">
-        Optional: choose a real planned time and bookmark, then select the recorded session. No
-        learning credit or automatic linking.
-      </p>
+    <Card className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]">
+      <h2 className="text-xl font-semibold">{txt('startTitle')}</h2>
+      <p className="text-sm text-muted">{txt('startNote')}</p>
       <Button disabled={busy} onClick={refresh}>
-        {data ? 'Refresh start tracking' : 'Open start tracking'}
+        {data ? txt('startRefresh') : txt('startOpen')}
       </Button>
       {data && (
         <>
-          <p>Local day: {data.local_date}</p>
-          {data.status === 'unplanned' && <p>Commit today&apos;s study plan first.</p>}
-          {data.status === 'unavailable' && <p>No valid scheduled start has been confirmed.</p>}
-          {data.planned_start && <p>Planned: {data.planned_start}</p>}
-          {data.status === 'unconfirmed' && (
-            <p>Unconfirmed start, not a verified missed session.</p>
+          <p>
+            {txt('localDay')} {data.local_date}
+          </p>
+          {data.status === 'unplanned' && <p>{txt('startCommit')}</p>}
+          {data.status === 'unavailable' && <p>{txt('startUnavailable')}</p>}
+          {data.planned_start && (
+            <p>
+              {txt('planned')} {data.planned_start}
+            </p>
           )}
+          {data.status === 'unconfirmed' && <p>{txt('startUnconfirmed')}</p>}
           {data.status === 'linked' && (
             <p>
-              Actual: {data.actual_start} · {(data.delay_seconds ?? 0) / 60} min delay (negative
-              means early)
+              {txt('actual')} {data.actual_start ?? txt('unknown')} ·{' '}
+              {typeof data.delay_seconds === 'number'
+                ? txt('delay', { value: data.delay_seconds / 60 })
+                : txt('delayUnknown')}
             </p>
           )}
           {data.plan_revision && data.status !== 'linked' && (
             <fieldset disabled={busy} className="flex flex-col gap-2">
-              <legend>Confirm an optional start</legend>
+              <legend>{txt('confirmOptional')}</legend>
               <label>
-                Study document
+                {txt('studyDoc')}
                 <select
-                  aria-label="Study document"
+                  aria-label={txt('studyDoc')}
                   value={doc}
                   onChange={(e) => {
                     setDoc(e.target.value)
                     setChunks([])
                     setChunk('')
                   }}
-                  className="block rounded border border-line bg-app-bg p-2"
+                  className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
                 >
-                  <option value="">Choose document</option>
+                  <option value="">{txt('chooseDoc')}</option>
                   {documents.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.title}
@@ -142,7 +147,7 @@ export function StartDelayCard(): React.JSX.Element {
                 </select>
               </label>
               <label>
-                Page number
+                {txt('pageNumber')}
                 <input
                   value={page}
                   onChange={(e) => {
@@ -152,71 +157,73 @@ export function StartDelayCard(): React.JSX.Element {
                   }}
                   type="number"
                   min={1}
-                  className="block rounded border border-line bg-app-bg p-2"
+                  className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
                 />
               </label>
               <Button
                 onClick={loadChunks}
                 disabled={!doc || !Number.isInteger(Number(page)) || Number(page) < 1}
               >
-                Find page bookmarks
+                {txt('findBookmarks')}
               </Button>
               <label>
-                Start bookmark
+                {txt('startBookmark')}
                 <select
                   value={chunk}
                   onChange={(e) => setChunk(e.target.value)}
-                  className="block rounded border border-line bg-app-bg p-2"
+                  className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
                 >
-                  <option value="">Choose exact bookmark</option>
+                  <option value="">{txt('chooseBookmark')}</option>
                   {chunks.map((c) => (
                     <option key={c.id} value={c.id}>
-                      Page {c.page}, paragraph {c.ordinal + 1}: {c.text.slice(0, 80)}
+                      {txt('bookmarkOption', {
+                        page: c.page,
+                        paragraph: c.ordinal + 1,
+                        text: c.text.slice(0, 80)
+                      })}
                     </option>
                   ))}
                 </select>
               </label>
               <div className="flex flex-wrap gap-2">
                 <label>
-                  Local start time
+                  {txt('localStart')}
                   <input
                     type="time"
                     value={clock}
                     onChange={(e) => setClock(e.target.value)}
-                    className="block rounded border border-line bg-app-bg p-2"
+                    className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
                   />
                 </label>
                 <label>
-                  UTC offset
+                  {txt('utcOffset')}
                   <input
                     value={offset}
                     onChange={(e) => setOffset(e.target.value)}
                     placeholder="+05:30"
-                    className="block rounded border border-line bg-app-bg p-2"
+                    className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
                   />
                 </label>
               </div>
-              <p className="text-xs text-muted">
-                The service rejects stale plans, invalid dates, offsets and missing bookmarks.
-              </p>
+              <p className="text-xs text-muted">{txt('startReject')}</p>
               <Button
                 onClick={confirm}
                 disabled={!chunk || !/^\d\d:\d\d$/.test(clock) || !/^[+-]\d\d:\d\d$/.test(offset)}
               >
-                Confirm planned start
+                {txt('confirmStart')}
               </Button>
             </fieldset>
           )}
           {!!data.candidates?.length && data.status !== 'linked' && (
             <fieldset disabled={busy}>
-              <legend>Select a saved session (up to 20)</legend>
+              <legend>{txt('savedSessions')}</legend>
               <select
-                aria-label="Recorded session"
+                aria-label={txt('recordedSession')}
                 value={session}
                 onChange={(e) => setSession(e.target.value)}
-                className="block rounded border border-line bg-app-bg p-2"
+                className="block w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2"
               >
-                <option value="">Choose actual session</option>
+                <option value="">{txt('chooseSession')}</option>
                 {data.candidates.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.started_at} · #{s.id}
@@ -224,7 +231,7 @@ export function StartDelayCard(): React.JSX.Element {
                 ))}
               </select>
               <Button onClick={link} disabled={!session}>
-                Confirm session link
+                {txt('confirmLink')}
               </Button>
             </fieldset>
           )}
@@ -232,7 +239,7 @@ export function StartDelayCard(): React.JSX.Element {
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          Could not complete start tracking. Refresh and review the plan, source and local time.
+          {txt('startError')}
         </p>
       )}
     </Card>

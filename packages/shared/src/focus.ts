@@ -1,6 +1,8 @@
 /** Focus Guard window classification: simple rules, applied in memory. Titles are never stored. */
 export type FocusCategory = 'study' | 'neutral' | 'distraction'
 export type WindowInfo = { app: string; title?: string; path?: string }
+/** One owner-defined app classification (M13.3); wins over the built-in rules. */
+export type FocusAppRule = { app: string; category: FocusCategory }
 
 const norm = (s: string | undefined): string => (s ?? '').toLowerCase()
 
@@ -20,13 +22,27 @@ const DISTRACTION_TITLE =
   /\b(youtube|instagram|facebook|netflix|prime video|hotstar|reddit|twitter|tiktok|snapchat|9gag|disney|twitch|shorts|reels)\b/
 
 /** Returns null for windows that must be ignored (JARVIS, OpenPets). */
-export function classifyWindow(w: WindowInfo): FocusCategory | null {
+export function classifyWindow(w: WindowInfo, rules: FocusAppRule[] = []): FocusCategory | null {
   const app = norm(w.app)
   const path = norm(w.path)
-  if (SELF.test(app) || SELF.test(path) || SELF.test(norm(w.title))) return null
+  const isBrowser = BROWSERS.test(app) || BROWSERS.test(path)
+  // A browser page that merely mentions Jarvis is not the JARVIS window;
+  // only a non-browser window is identified by its title alone.
+  if (SELF.test(app) || SELF.test(path) || (!isBrowser && SELF.test(norm(w.title)))) return null
+  // Rules come from stored settings JSON: skip malformed entries rather than
+  // throwing on every sample or returning a category outside FocusCategory.
+  const custom = rules.find(
+    (r) =>
+      r !== null &&
+      typeof r === 'object' &&
+      typeof r.app === 'string' &&
+      (r.category === 'study' || r.category === 'neutral' || r.category === 'distraction') &&
+      r.app.trim().toLowerCase() === app.trim()
+  )
+  if (custom) return custom.category
   if (DISTRACTION_APPS.test(app)) return 'distraction'
   if (STUDY_APPS.test(app)) return 'study'
-  if (BROWSERS.test(app) || BROWSERS.test(path)) {
+  if (isBrowser) {
     const title = norm(w.title)
     // Study keywords win: a study video on YouTube is not a distraction.
     if (STUDY_TITLE.test(title)) return 'study'

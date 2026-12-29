@@ -96,32 +96,37 @@ def decide(conn: sqlite3.Connection, qid: str, node_id: str, decision: str) -> l
     if decision not in ("accept", "reject"):
         raise PyqError("The decision must be accept or reject.")
     get_question(conn, qid)
-    row = conn.execute("select 1 from pyq_tag where pyq_id = ? and node_id = ?", (qid, node_id)).fetchone()
-    if row is None:
-        raise KeyError(node_id)
-    if decision == "accept":
-        conn.execute(
-            "update pyq_tag set status = 'accepted' where pyq_id = ? and node_id = ?", (qid, node_id)
-        )
-        _link(conn, qid, node_id)
-    else:
-        conn.execute(
-            "update pyq_tag set status = 'rejected' where pyq_id = ? and node_id = ?", (qid, node_id)
-        )
-        _unlink(conn, qid, node_id)
+    # Status and its link are one fact; a crash between them must not split them.
+    with transaction(conn):
+        row = conn.execute(
+            "select 1 from pyq_tag where pyq_id = ? and node_id = ?", (qid, node_id)
+        ).fetchone()
+        if row is None:
+            raise KeyError(node_id)
+        if decision == "accept":
+            conn.execute(
+                "update pyq_tag set status = 'accepted' where pyq_id = ? and node_id = ?", (qid, node_id)
+            )
+            _link(conn, qid, node_id)
+        else:
+            conn.execute(
+                "update pyq_tag set status = 'rejected' where pyq_id = ? and node_id = ?", (qid, node_id)
+            )
+            _unlink(conn, qid, node_id)
     return tags_for(conn, qid)
 
 
 def add_manual(conn: sqlite3.Connection, qid: str, node_id: str) -> list[dict]:
     get_question(conn, qid)
-    if conn.execute("select 1 from syllabus_node where id = ?", (node_id,)).fetchone() is None:
-        raise PyqError(f"Unknown syllabus node: {node_id}.")
-    conn.execute(
-        "insert into pyq_tag(pyq_id,node_id,status,source,created_at) values (?,?,'accepted','owner',?) "
-        "on conflict(pyq_id,node_id) do update set status='accepted', source='owner'",
-        (qid, node_id, _now()),
-    )
-    _link(conn, qid, node_id)
+    with transaction(conn):
+        if conn.execute("select 1 from syllabus_node where id = ?", (node_id,)).fetchone() is None:
+            raise PyqError(f"Unknown syllabus node: {node_id}.")
+        conn.execute(
+            "insert into pyq_tag(pyq_id,node_id,status,source,created_at) values (?,?,'accepted','owner',?) "
+            "on conflict(pyq_id,node_id) do update set status='accepted', source='owner'",
+            (qid, node_id, _now()),
+        )
+        _link(conn, qid, node_id)
     return tags_for(conn, qid)
 
 

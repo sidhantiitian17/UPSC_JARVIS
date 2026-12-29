@@ -1,3 +1,4 @@
+import { usePlannerExtraText, type PlannerExtraText } from '../i18n/screens/planner-extra'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -40,22 +41,30 @@ const localDay = (offset: number): string => {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
-const minutes = (value: number | null): string => (value === null ? 'Unknown' : `${value} min`)
-const duration = (value: number | null): string => {
-  if (value === null) return 'Unknown'
+const minutes = (value: number | null, txt: PlannerExtraText): string =>
+  value === null ? txt('unknown') : txt('minutesValue', { value })
+const duration = (value: number | null, txt: PlannerExtraText): string => {
+  if (value === null) return txt('unknown')
   const rest = value % 60
-  return `${Math.floor(value / 60)} min${rest ? ` ${rest} sec` : ''}`
+  return rest
+    ? txt('durationValue', { minutes: Math.floor(value / 60), seconds: rest })
+    : txt('minutesValue', { value: Math.floor(value / 60) })
 }
-const field = 'rounded border border-line bg-app-bg p-2 text-sm'
-const statusLine = (status: Day['status']): string =>
-  ({
-    ready: 'Budget calculated; preview only',
-    unknown: 'Unknown capacity or records — no allocation',
-    overbooked: 'Existing reservations exceed capacity — no allocation',
-    existing_recorded_time: 'Future-dated recorded time — no allocation'
-  })[status]
+const field = 'w-full min-w-0 max-w-full rounded border border-line bg-app-bg p-2 text-sm'
+const statusLine = (status: Day['status'], txt: PlannerExtraText): string =>
+  txt(
+    (
+      {
+        ready: 'multiReady',
+        unknown: 'multiUnknown',
+        overbooked: 'multiOver',
+        existing_recorded_time: 'multiFutureRecorded'
+      } as const
+    )[status]
+  )
 
 export function MultidayRecoveryCard(): React.JSX.Element {
+  const txt = usePlannerExtraText()
   const [open, setOpen] = useState(false)
   const [past, setPast] = useState([localDay(-1)])
   const [future, setFuture] = useState(
@@ -111,13 +120,15 @@ export function MultidayRecoveryCard(): React.JSX.Element {
   }
 
   return (
-    <Card role="region" aria-label="Multi-day recovery" className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
+    <Card
+      role="region"
+      aria-label={txt('multiTitle')}
+      className="space-y-3 min-w-0 [overflow-wrap:anywhere]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">Multi-day recovery</h2>
-          <p className="text-sm text-muted">
-            Work recorded planning gaps into the next seven available days.
-          </p>
+          <h2 className="text-xl font-semibold">{txt('multiTitle')}</h2>
+          <p className="text-sm text-muted">{txt('multiIntro')}</p>
         </div>
         <Button
           aria-expanded={open}
@@ -126,28 +137,25 @@ export function MultidayRecoveryCard(): React.JSX.Element {
             setOpen(!open)
           }}
         >
-          {open ? 'Close multi-day recovery' : 'Open multi-day recovery'}
+          {open ? txt('multiClose') : txt('multiOpen')}
         </Button>
       </div>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Uses device-local dates, saved commitments, recorded focus time and mock reservations. A
-            gap in recorded time is not proof of missed study. Nothing is committed or credited.
-          </p>
+          <p className="text-sm text-muted">{txt('multiNote')}</p>
           <form
-            className="space-y-3"
+            className="space-y-3 min-w-0 [overflow-wrap:anywhere]"
             onSubmit={(event) => {
               event.preventDefault()
               void load()
             }}
           >
             <fieldset className="space-y-2 rounded border border-line p-3">
-              <legend className="font-medium text-sm">Prior commitments</legend>
+              <legend className="font-medium text-sm">{txt('prior')}</legend>
               {past.map((day, index) => (
-                <div className="flex gap-2 items-end" key={index}>
-                  <label className="flex flex-col gap-1 text-sm">
-                    Missed date {index + 1}
+                <div className="flex flex-wrap gap-2 items-end" key={index}>
+                  <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm [overflow-wrap:anywhere]">
+                    {txt('missedDate')} {index + 1}
                     <input
                       className={field}
                       type="date"
@@ -163,13 +171,13 @@ export function MultidayRecoveryCard(): React.JSX.Element {
                   </label>
                   {past.length > 1 && (
                     <Button
-                      aria-label={`Remove missed date ${index + 1}`}
+                      aria-label={txt('removeMissed', { n: index + 1 })}
                       onClick={() => {
                         invalidate()
                         setPast((old) => old.filter((_, i) => i !== index))
                       }}
                     >
-                      Remove
+                      {txt('remove')}
                     </Button>
                   )}
                 </div>
@@ -181,19 +189,16 @@ export function MultidayRecoveryCard(): React.JSX.Element {
                   setPast((old) => [...old, localDay(-(old.length + 1))])
                 }}
               >
-                Add missed date
+                {txt('addMissed')}
               </Button>
             </fieldset>
             <fieldset className="space-y-2 rounded border border-line p-3">
-              <legend className="font-medium text-sm">Future calendar capacity</legend>
-              <p className="text-xs text-muted">
-                Enter total available minutes including booked appointments. Blank is unknown; 0
-                means no time.
-              </p>
+              <legend className="font-medium text-sm">{txt('futureCapacity')}</legend>
+              <p className="text-xs text-muted">{txt('blankZero')}</p>
               {future.map((item, index) => (
                 <div className="flex flex-wrap gap-2 items-end" key={index}>
-                  <label className="flex flex-col gap-1 text-sm">
-                    Future day {index + 1}
+                  <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm [overflow-wrap:anywhere]">
+                    {txt('futureDay')} {index + 1}
                     <input
                       className={field}
                       type="date"
@@ -209,15 +214,15 @@ export function MultidayRecoveryCard(): React.JSX.Element {
                       }}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-sm">
-                    Capacity minutes {index + 1}
+                  <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm [overflow-wrap:anywhere]">
+                    {txt('capacityMinutes')} {index + 1}
                     <input
                       className={field}
                       type="number"
                       min={0}
                       max={960}
                       step={1}
-                      placeholder="Unknown"
+                      placeholder={txt('unknown')}
                       value={item.capacity}
                       onChange={(event) => {
                         invalidate()
@@ -230,13 +235,13 @@ export function MultidayRecoveryCard(): React.JSX.Element {
                   </label>
                   {future.length > 1 && (
                     <Button
-                      aria-label={`Remove future day ${index + 1}`}
+                      aria-label={txt('removeFuture', { n: index + 1 })}
                       onClick={() => {
                         invalidate()
                         setFuture((old) => old.filter((_, i) => i !== index))
                       }}
                     >
-                      Remove
+                      {txt('remove')}
                     </Button>
                   )}
                 </div>
@@ -248,74 +253,73 @@ export function MultidayRecoveryCard(): React.JSX.Element {
                   setFuture((old) => [...old, { day: localDay(old.length + 1), capacity: '' }])
                 }}
               >
-                Add future day
+                {txt('addFuture')}
               </Button>
             </fieldset>
             <Button type="submit" disabled={!valid || busy}>
-              Preview multi-day recovery
+              {txt('multiPreview')}
             </Button>
           </form>
           {busy && (
             <p role="status" className="text-sm text-muted">
-              Building read-only draft…
+              {txt('buildingDraft')}
             </p>
           )}
           {error && (
             <p role="alert" className="text-sm text-danger">
-              Could not build a current draft. Check dates and saved commitments, then refresh.
+              {txt('multiError')}
             </p>
           )}
           {draft && (
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0 [overflow-wrap:anywhere]">
               <p className="font-semibold text-sm">
-                {draft.known_recorded_gap_minutes} min known recorded gap ·{' '}
-                {draft.allocated_recovery_minutes} min optional re-study ·{' '}
-                {draft.unallocated_recorded_gap_minutes} min not allocated
+                {draft.known_recorded_gap_minutes} {txt('knownGap')}{' '}
+                {draft.allocated_recovery_minutes} {txt('optionalRestudy')}{' '}
+                {draft.unallocated_recorded_gap_minutes} {txt('notAllocated')}
               </p>
               {draft.unknown_source_days > 0 && (
                 <p className="text-sm text-muted">
-                  {draft.unknown_source_days} prior date(s) unknown; excluded from this total.
+                  {draft.unknown_source_days} {txt('unknownPrior')}
                 </p>
               )}
-              <ul aria-label="Prior date evidence" className="space-y-2">
+              <ul aria-label={txt('priorEvidence')} className="space-y-2">
                 {draft.sources.map((source) => (
                   <li key={source.day} className="rounded border border-line p-2 text-sm">
                     <strong>
-                      {source.day} · {source.commitment_kind} plan
+                      {source.day} · {source.commitment_kind} {txt('planSuffix')}
                     </strong>
                     <p>
-                      Study commitment {minutes(source.committed_study_minutes)} · Focus recorded{' '}
-                      {duration(source.recorded_focus_seconds)} · Verified receipt time{' '}
-                      {duration(source.verified_receipt_seconds)}
+                      {txt('studyCommitment')} {minutes(source.committed_study_minutes, txt)}{' '}
+                      {txt('focusRecorded')} {duration(source.recorded_focus_seconds, txt)}{' '}
+                      {txt('verifiedTime')} {duration(source.verified_receipt_seconds, txt)}
                     </p>
-                    <p>Recorded gap: {minutes(source.recorded_gap_minutes)}</p>
+                    <p>
+                      {txt('recordedGap')} {minutes(source.recorded_gap_minutes, txt)}
+                    </p>
                   </li>
                 ))}
               </ul>
-              <ul aria-label="Future day draft" className="space-y-2">
+              <ul aria-label={txt('futureDraft')} className="space-y-2">
                 {draft.days.map((day) => (
                   <li key={day.day} className="rounded border border-line p-2 text-sm">
                     <strong>
-                      {day.day} · Budget {minutes(day.capacity_minutes)}
+                      {day.day} {txt('budgetSuffix')} {minutes(day.capacity_minutes, txt)}
                     </strong>
                     <p>
-                      Mock booked {minutes(day.mock_booked_minutes)} · Reserved mock{' '}
-                      {minutes(day.mock_reserved_minutes)} · Reserved existing plan{' '}
-                      {minutes(day.commitment_reserved_minutes)}
+                      {txt('mockBooked')} {minutes(day.mock_booked_minutes, txt)}{' '}
+                      {txt('mockReserved')} {minutes(day.mock_reserved_minutes, txt)}{' '}
+                      {txt('planReserved')} {minutes(day.commitment_reserved_minutes, txt)}
                     </p>
                     <p>
-                      Optional re-study {minutes(day.recovery_minutes)} · Unallocated budget{' '}
-                      {minutes(day.unallocated_minutes)} · Overbooked{' '}
-                      {minutes(day.overbooked_minutes)}
+                      {txt('restudy')} {minutes(day.recovery_minutes, txt)}{' '}
+                      {txt('unallocatedBudget')} {minutes(day.unallocated_minutes, txt)}{' '}
+                      {txt('overbooked')} {minutes(day.overbooked_minutes, txt)}
                     </p>
-                    <p className="text-xs text-muted">{statusLine(day.status)}</p>
+                    <p className="text-xs text-muted">{statusLine(day.status, txt)}</p>
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted">
-                General study material is your choice. Refresh against current evidence before using
-                your ordinary or topic planner to make an independent commitment.
-              </p>
+              <p className="text-xs text-muted">{txt('multiFinal')}</p>
             </div>
           )}
         </>
