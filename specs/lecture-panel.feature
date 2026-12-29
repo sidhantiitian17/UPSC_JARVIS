@@ -41,3 +41,9 @@ Feature: Lecture desk
     When I open the short link in Focus Browser
     Then the guest reaches the expected watch address before the source check
     And the unapproved lecture stays muted
+
+  Scenario: Trust the built renderer in a source smoke
+    Given an inherited renderer URL override, even with different casing or an empty value
+    When the isolated lecture smoke starts
+    Then only the built renderer determines the trusted document
+    And a read-only Focus Browser extension call succeeds before guest navigation

@@ -14,12 +14,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-lecture-smoke-'))
 let app
 try {
+  // Empty strings still override the trusted document URL in source builds.
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (['ELECTRON_RENDERER_URL', 'JARVIS_SIDECAR_BIN'].includes(key.toUpperCase())) delete env[key]
+  }
+  env.JARVIS_SIDECAR_BIN = path.join(root, 'e2e', 'lecture_fixture.py')
   app = await electron.launch({
-    env: {
-      ...process.env,
-      ELECTRON_RENDERER_URL: '',
-      JARVIS_SIDECAR_BIN: path.join(root, 'e2e', 'lecture_fixture.py')
-    },
+    env,
     executablePath: createRequire(import.meta.url)('electron'),
     args: [
       root,
@@ -31,6 +33,7 @@ try {
   const win = await app.firstWindow()
   win.setDefaultTimeout(10000)
   await win.waitForFunction(async () => (await window.jarvis.status()).ready)
+  await win.evaluate(() => window.jarvis.ext['focus-browser'].breakTime())
   await win
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Focus Browser' })
@@ -139,6 +142,7 @@ try {
   await open('https://chatgpt.com/')
   await win.getByLabel('Prompt').fill('Explain Article 14')
   await click('Copy prompt')
+  await win.getByText('Copied. Paste and send in the page.', { exact: true }).waitFor()
   assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Explain Article 14')
   await click('Capture')
   await win.getByText(/No visible reply/).waitFor()
