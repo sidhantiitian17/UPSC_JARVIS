@@ -8,6 +8,7 @@ All outputs remain structural previews until a trusted resolver exists.
 from __future__ import annotations
 
 import hashlib
+import re
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -19,6 +20,10 @@ from jarvis.forecast.blueprints import BlueprintStatus, Kind, PaperSpec, Section
 
 _BANK_LIMIT = 2_000
 _HISTORY_LIMIT = 5_000
+_PRINTED_QUESTION_LABEL = re.compile(
+    r"^(?:(?:q(?:uestion)?\.?|प्रश्न)\s*\d{1,3}[.):\-]\s*|\d{1,3}[.)-](?:\s+|$))",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +126,18 @@ def _canonical(text: str) -> str:
     ).split())
 
 
+def _stem_canonical(text: str) -> str:
+    """Ignore explicit printed labels and apostrophe typography for freshness only.
+
+    Do not use for concepts/families/options, where numbers/punctuation may
+    carry identity. Preserve four-digit years, decimal quantities and
+    ambiguous unpunctuated leading numerals.
+    """
+    value = unicodedata.normalize("NFKC", text).strip()
+    value = _PRINTED_QUESTION_LABEL.sub("", value, count=1)
+    return _canonical(value.replace("’", "'").replace("'", ""))
+
+
 def _words(text: str, limit: int) -> bool:
     return isinstance(text, str) and 0 < len(text) <= limit and bool(_canonical(text))
 
@@ -141,6 +158,7 @@ def _valid_item(item: Item, spec: PaperSpec, section: SectionSpec) -> bool:
         or item.kind != section.kind or item.language != spec.language
         or item.optional_subject != spec.optional_subject
         or not _words(item.concept_id, 256) or not _words(item.stem, 20_000)
+        or not _stem_canonical(item.stem)
         or (item.family_id is None and not spec.fixture)
         or (item.family_id is not None and not _words(item.family_id, 256))
         or not item.source_refs or not all(isinstance(r, SourceRef) for r in item.source_refs)
@@ -245,7 +263,8 @@ def assemble(
     concepts = {_canonical(s) for s in _bounded(seen_concepts, _HISTORY_LIMIT)}
     families = {_canonical(s) for s in _bounded(seen_families, _HISTORY_LIMIT)}
     previous_ids = set(_bounded(seen_item_ids, _HISTORY_LIMIT))
-    history = {_canonical(s) for s in _bounded(seen_stems, _HISTORY_LIMIT) if _words(s, 20_000)}
+    history = {_stem_canonical(s) for s in _bounded(seen_stems, _HISTORY_LIMIT) if _words(s, 20_000)}
+    history.discard("")
     history_words = [frozenset(s.split()) for s in history]
     by_history_token: dict[str, set[int]] = defaultdict(set)
     for i, tokens in enumerate(history_words):
@@ -271,7 +290,7 @@ def assemble(
         and counts[x.id] == 1 and isinstance(x.section_id, str) and x.section_id in sections
         and _valid_item(x, spec, sections[x.section_id])
     ), key=lambda item: item.id)
-    stems = [_canonical(x.stem) for x in items]
+    stems = [_stem_canonical(x.stem) for x in items]
     groups = _duplicate_groups(items, stems, distinct_concepts=not spec.fixture)
     blocked = {
         group for item, stem, group in zip(items, stems, groups, strict=True)
