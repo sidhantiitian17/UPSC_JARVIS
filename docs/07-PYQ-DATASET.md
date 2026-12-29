@@ -192,3 +192,193 @@ Dono ho sakte hain. **Main A ko prefer karunga**, kyunki parser real PDFs ke bin
 
 ## 10. Work Units
 `agents/roadmap/PHASE_0.md` mein: WU-P00-001 (fetch) … 007 (review sample), aur `specs/pyq-dataset.feature` mein Gherkin.
+
+## Private local Prelims booklet review
+
+From the repository checkout, prepare a **draft review only** for an existing
+copy you are authorized to process locally. The selected 2016–2026 GS-I or CSAT
+slot must match the exact official URL, size and SHA-256 already pinned in
+`datasets/pyq/manifest.jsonl`. This command never downloads a booklet.
+
+```text
+uv run --project tools/pyq pyq review-local-booklet "/path/to/authorized-paper.pdf" --year 2024 --paper gs-paper-1 --review-dir "/path/outside/git/gs24-review" --authorized-local-copy
+```
+
+Use a new private directory with an existing parent, outside a Git checkout.
+The CLI prints counts only. Open the resulting `review.json` alongside the
+original PDF: `languages.en.slots` and `languages.hi.slots` contain the printed
+number, page/column, draft text, or reason a slot needs attention. The `regions`
+array retains extracted text even when its language or layout could not be
+resolved. Check the printed ID, shared passage/figures, stem and option order
+against the actual page. Empty and unresolved pages are reported separately.
+
+For a scanned copy, add `--ocr` to use **already installed** English and
+Hindi Tesseract data, or `--ocr-english` for an explicit English-only pass.
+If the selected data is missing, the command stops rather than substituting
+another language. In English-only mode every Hindi slot stays unprocessed.
+
+Both OCR modes write a separate `ocr-preview.json` (schema 2) for **manual
+comparison only**. Neither the Review Queue importer nor the companion export
+takes this file; the native text-layer `review.json` (schema 1) is unchanged.
+Compare each OCR draft with the exact local PDF before using it. A draft
+requires a printed number, four nonempty choices in A–D order, and the next
+consecutive printed number as a closing anchor. Source regions identify
+page/column; the closing anchor is listed separately. A crop can continue
+into the next column or page only without a gap and within two pages. An
+unread, timed-out, unsupported-language or nonconsecutive region breaks the
+draft; the last question can remain unresolved without a following anchor.
+An OCR slot without an anchor is **unprocessed**, not proven missing. The
+report separates failed candidates, unprocessed slots, and region-level
+OCR errors. OCR uses one process at a time, a per-region timeout and a
+booklet OCR budget; it does not install software or download language data.
+It can misread words, especially figures and equations, and never verifies
+a question.
+
+Every language has the same fixed expected roster for that paper (GS-I 100,
+CSAT 80); the two language views are not twice as many questions. A draft
+has source evidence but is not owner-verified. No answer, correctness, or
+improvement to the shipped corpus is claimed. Nothing is written to
+`datasets/pyq/md` or the app database. Only after comparing with the official
+copy should the owner use the existing in-app review process. Do not commit,
+upload or share the private review output or PDFs without permission.
+
+### Stage missing drafts in the app's existing Repair queue
+
+Use the next command only with the native schema-1 review file from this
+workflow. Do not rename or edit a schema-2 OCR preview to import it.
+
+Use owner-controlled local folders, not cloud-synced, network-shared, or Git
+folders. On Windows the privacy of the files depends on your existing folder
+permissions. The tools refuse obvious UNC/device paths, but cannot detect
+every mapped drive or synced folder.
+
+To stage the private report, the same exact pinned PDF must already be in the
+app's saved booklet cache. Open the app once so the profile and consent
+generation exist, then close it. Register the **authorized existing local
+PDF** without downloading or moving the original:
+
+```text
+uv run --project apps/sidecar python -m jarvis.pyq.local_cache --profile "/path/to/JARVIS-data" --pdf "/path/to/authorized-paper.pdf" --booklet gs24 --authorized-local-copy
+```
+
+This read-only preview prints the pinned SHA-256, bytes, cache state and
+receipt. Review them and repeat with
+`--accept-digest <full accept_digest>`. This copies only the same exact
+original PDF to the selected profile's private cache. It refuses a different
+edition, links, devices, obvious network paths, malformed or stale receipt,
+or a conflicting file already at the destination. An identical saved file
+is a no-op. The cache filesystem must support hard links for atomic
+no-overwrite publication; never delete a conflicting file just to bypass the
+guard. Choose owner-controlled directories and check their Windows ACLs. On Windows,
+the drive type check refuses mapped network drives; ordinary local-looking
+mounts or synced folders cannot always be identified automatically. The Windows
+check is mocked in tests and still needs real platform validation. Nothing is
+downloaded, no answer key is imported, and no question becomes verified.
+Paper ids are `gs16` through `gs26` and `cs16` through `cs26`.
+
+Use your existing local profile directory containing `jarvis.db`, following
+your usual backup routine. The following review command also never tries to
+fetch the original.
+
+1. Preview without a write, and compare the local report with your booklet:
+
+   ```text
+   uv run --project apps/sidecar python -m jarvis.pyq.local_review --profile "/path/to/JARVIS-data" --report "/path/to/gs24-review/review.json"
+   ```
+
+2. To accept the **exact** current preview, repeat with
+   `--accept-digest <full accept_digest from the preview>`. An edited report,
+   different edition, changed roster, restored profile or erased companion
+   queue invalidates the preview. Generate a fresh one before staging. Import is
+   transactional and a replay adds no duplicates.
+3. Open **PYQ → Repair queue** and compare the exact question and its four
+   choices against the booklet. This handoff stages only missing English
+   single-page drafts. Existing rows, failed records, cross-page drafts, and
+   the Hindi view are not overwritten or staged; keep those for separate
+   human review. The app's normal comparison and verification are still
+   required. No imported draft receives an answer, score, or verified status.
+
+### Inspect unresolved bilingual and multi-page candidates
+
+The app has one English question identity and one source page per row. Do not
+collapse Hindi translations or multi-page drafts into those rows. Instead,
+use the validated private report to export a static review document:
+
+```text
+uv run --project apps/sidecar python -m jarvis.pyq.local_review --profile "/path/to/JARVIS-data" --report "/path/to/gs24-review/review.json" --unresolved-dir "/new/private/unresolved-dir"
+```
+
+Open the resulting `unresolved-review.html` in your browser alongside the same
+saved PDF. Choose the new directory outside Git and shared or synced folders.
+The document has no scripts, forms, external links or resources. It shows Hindi
+and English unresolved numbers independently, with exact page/column references,
+the report digest, and local extracted regions. Unlocated/failed slots are not
+presented as text ready to verify. This static view does not record manual comparison decisions; the separate companion queue below can do so. The report, PDF and database remain unchanged; this is only a private view for human inspection, not a
+change to the shipped corpus or an answer source.
+
+### Record bilingual, failed, and multi-page comparisons in the app
+
+The companion queue preserves the independent question number and language,
+all source page/column regions and the pinned edition. It does not flatten a
+cross-page or Hindi question into the legacy English single-page record.
+
+1. With the app closed and the exact saved booklet available, preview the
+   unresolved candidates in the same private report:
+
+   ```text
+   uv run --project apps/sidecar python -m jarvis.pyq.local_review --profile "/path/to/JARVIS-data" --report "/path/to/gs24-review/review.json" --queue-preview
+   ```
+
+2. Review the counts (eligible, preserved, conflicts), then run the same
+   command with `--queue-accept-digest <full accept_digest>` instead.
+   It inserts only new identities. Changed candidates and edition conflicts
+   never overwrite an existing record or its manual decision.
+3. Open **PYQ → Repair queue → Bilingual / multi-page review**. Filter English
+   or Hindi and review state, open the saved PDF, look at every cited page,
+   correct text and four choices in printed order, and confirm the manual
+   comparison. For a missing/failed row, defer or choose Needs correction, or
+   enter exact regions only if you independently locate it in the original.
+   The owner decision is distinct from parser status; reloading after a stale
+   decision is required.
+4. The companion records are local-only; they do not become scored practice
+   records or supply an official answer. The legacy owner-edited or verified
+   PYQ is untouched. These private records and decisions are **excluded from
+   study backups**. A restored study backup is not a full archive of this
+   private queue: re-import the authorized source and repeat the comparison
+   explicitly on the restored profile. Open the restored app once to establish
+   a fresh local consent generation, then close it before a CLI preview.
+   Previous receipts are revoked on queue/study-history deletion. No previous verified PYQ state is
+   changed. They can be erased using the separate privacy category without
+   deleting the original PDF/report or legacy questions. Keep your authorized
+   source locally if you need to stage a fresh review.
+
+Official question-paper locators:
+[Current papers](https://www.upsc.gov.in/exam-documents/question-papers/) and
+[Archived papers](https://www.upsc.gov.in/archived-exam-documents/question-papers/).
+UPSC's [website policy](https://cms.upsc.gov.in/website-policies/) requires
+permission for reproduction and appropriate attribution. A pinned link/hash
+is not permission or evidence that a PDF is present. Supply an authorized
+local copy for each missing paper; do not commit, distribute or upload any
+booklet or extracted text without permission. Only synthetic parser and
+queue proof has run for this lane; real 22-paper completeness and independent
+review remain unproven.
+### Owner-selected rectangle diagnostic (local preview only)
+
+When automatic split detection abstains, the local Python helper
+`pyq.local_selected_block.preview_selected_block` accepts an explicitly authorized
+single rectangle from an exact pinned booklet and one exact physical-page render.
+Supply the source SHA-256, page number, DPI, actual raster size and integer
+pixel rectangle and `raster_sha256(image)` digest from the owner's selection;
+coordinates are top-left raster pixels, not PDF points. Same-size but different
+rendered pixels refuse. It returns a distinct private, in-memory
+`private_owner_rectangle_v1` comparison receipt, with OCR word and line bounds
+relative to the crop. Outside the selection is **unprocessed**. No automatic
+gutter repair, cross-rectangle stitching, database write or verification occurs.
+
+This is a diagnostic developer helper, not an app UI or corpus import feature.
+A draft requires a complete ordered A–D and a unique consecutive closing
+number inside the same rectangle and native OCR block, with valid
+nonoverlapping OCR evidence.
+Compare every proposed stem and choice with the entire original source page:
+a structurally valid OCR proposal can still be wrong or incomplete. Do not
+rename or adapt this receipt into the owner-review import format.
