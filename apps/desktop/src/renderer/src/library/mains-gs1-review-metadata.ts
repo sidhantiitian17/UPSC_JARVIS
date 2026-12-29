@@ -422,7 +422,10 @@ export function parseMainsGs1Review(text: string): MainsReview {
     question = new Map<string, string>(),
     slots = new Map<string, string>(),
     editions = new Map<string, string>(),
-    anchors = new Map<string, string>()
+    anchors = new Map<string, string>(),
+    paperYears = new Map<string, string>(),
+    ranks = new Map<string, string>(),
+    paragraphIds = new Map<string, string>()
   for (const value of top.rows) {
     const r = object(value)
     exact(r, schema === SECOND ? [...ROW, 'content_priority'] : ROW)
@@ -466,6 +469,13 @@ export function parseMainsGs1Review(text: string): MainsReview {
     const pair = [qid, aid].join(':')
     if (seen.has(pair)) bad()
     seen.add(pair)
+    consistent(paperYears, String(r.year), r.source_sha256)
+    consistent(ranks, [qid, r.rank].join(':'), aid)
+    consistent(
+      paragraphIds,
+      r.paragraph,
+      [r.edition, r.pdf_sha256, r.page, r.text_sha256].join(':')
+    )
     consistent(question, qid, [r.slot, r.source_sha256, r.crop_rgb_sha256, r.ocr_sha256].join(':'))
     consistent(slots, r.slot, qid)
     consistent(editions, r.edition, r.index_sha256)

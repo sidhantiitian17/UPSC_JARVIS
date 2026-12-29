@@ -227,3 +227,38 @@ it('rejects oversized row inventory and excessive nesting before projection', ()
   expect(() => parseMainsGs1Review(JSON.stringify(data))).toThrow()
   expect(() => parseMainsGs1Review('['.repeat(40) + '0' + ']'.repeat(40))).toThrow()
 })
+
+function withExtraRow(change: Record<string, unknown>, sameQuestion: boolean): FixtureCommon {
+  const x = first()
+  x.rows.push({
+    ...x.rows[0],
+    paragraph: h('f'),
+    rank: 2,
+    ...(sameQuestion
+      ? {}
+      : { question_id: 5, slot: h('f'), crop_rgb_sha256: h('e'), ocr_sha256: h('e') }),
+    ...change
+  })
+  x.independent_judgments = 5
+  x.counts = { ...counts, 2020: { D: 2, T: 0, R: 0, U: 0 } }
+  x.total = { ...total, D: 2 }
+  return x
+}
+it('rejects conflicting original paper SHA within a year', () => {
+  expect(() =>
+    parseMainsGs1Review(JSON.stringify(withExtraRow({ source_sha256: h('f') }, false)))
+  ).toThrow()
+})
+it('rejects assigning one question/retrieval rank to two different anchors', () => {
+  expect(() => parseMainsGs1Review(JSON.stringify(withExtraRow({ rank: 1 }, true)))).toThrow()
+})
+it('rejects one paragraph identity attached to a different book page', () => {
+  expect(() =>
+    parseMainsGs1Review(JSON.stringify(withExtraRow({ paragraph: h('a'), page: 3 }, false)))
+  ).toThrow()
+})
+it('allows distinct questions with identical exact book paragraph anchor', () => {
+  expect(
+    parseMainsGs1Review(JSON.stringify(withExtraRow({ paragraph: h('a'), page: 2 }, false))).rows
+  ).toHaveLength(5)
+})
