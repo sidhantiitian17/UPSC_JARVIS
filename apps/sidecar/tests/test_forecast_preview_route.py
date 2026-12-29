@@ -20,7 +20,7 @@ from jarvis.forecast.preview_service import (
 )
 from jarvis.routers.forecast_preview import build_router
 from jarvis.security import make_token_dependency
-from tests.test_forecast_evidence_adapter import adapt, exam, pin
+from tests.test_forecast_evidence_adapter import TAXONOMY, adapt, exam, pin
 
 TOKEN = "fixture-token-0000"
 PATH = "/forecast/preview"
@@ -92,6 +92,24 @@ class PreviewRouteTests(unittest.TestCase):
         ).status_code, 422)
         self.assertEqual(set(UI_PAPER_IDS), PAPER_IDS)
 
+    def test_ambiguous_profile_cannot_select_optional(self):
+        self.conn.execute(
+            "insert into setting values (?,?)",
+            (PROFILE_SELECTION_KEY,
+             '{"profile":"other","profile":"fixture-profile","optional_subject":"sociology"}'),
+        )
+        self.assertTrue(self.get(paper="mains_optional_i").json()["scope"]["selectionRequired"])
+
+    def test_unknown_selections_are_not_displayed(self):
+        self.conn.execute(
+            "insert into setting values (?,?)",
+            (PROFILE_SELECTION_KEY, json.dumps({
+                "profile": "fixture-profile", "optional_subject": "oops", "qualifying_language": "zz",
+            })),
+        )
+        for paper in ("mains_optional_i", "mains_optional_ii", "mains_qualifying_language"):
+            self.assertTrue(self.get(paper=paper).json()["scope"]["selectionRequired"])
+
     def test_scopes_are_not_inferred_and_local_selection_is_profile_bound(self):
         self.assertTrue(self.get(paper="mains_qualifying_language").json()["scope"]["selectionRequired"])
         self.assertTrue(self.get(paper="mains_optional_i").json()["scope"]["selectionRequired"])
@@ -145,6 +163,22 @@ class PreviewProjectionTests(unittest.TestCase):
             for lead in output["leads"]["topics"] for ref in lead["evidence"]
         ))
         self.assertNotIn("probability", json.dumps(output))
+
+    def test_no_owner_authority_from_a_label(self):
+        taxonomy = replace(TAXONOMY, theme_ids=(*TAXONOMY.theme_ids, "health", "art", "energy"))
+        data = adapt(exam(2018), years=(2018, 2018), taxonomy=taxonomy)
+        claimed = replace(data, provenance="owner_reviewed_snapshot")
+        out = build_preview("prelims_gs1", 2027, CUTOFF, history=claimed)
+        self.assertEqual(out["sourceTrust"], "unavailable")
+        self.assertEqual(out["leads"]["status"], "abstained")
+        self.assertEqual(out["backtest"]["status"], "abstained")
+
+    def test_zero_folds_are_not_an_evaluation(self):
+        taxonomy = replace(TAXONOMY, theme_ids=(*TAXONOMY.theme_ids, "health", "art", "energy"))
+        data = adapt(exam(2018), years=(2018, 2018), taxonomy=taxonomy)
+        out = build_preview("prelims_gs1", 2027, CUTOFF, history=data)
+        self.assertEqual(out["sourceTrust"], "synthetic_fixture")
+        self.assertEqual(out["backtest"]["status"], "abstained")
 
     def test_wrong_scope_and_late_review_abstain(self):
         data = adapt(exam(2018), years=(2018, 2018))

@@ -144,6 +144,13 @@ class ForecastPreviewOut(TypedDict):
     paper: NotRequired[PaperView]
 
 
+def _selection_record(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("ambiguous scope record")
+    return record
+
+
 def local_scope(conn: sqlite3.Connection, profile: str, paper: str) -> PaperScope | None:
     """Read the exact future owner-controlled scope record, if present.
 
@@ -159,16 +166,20 @@ def local_scope(conn: sqlite3.Connection, profile: str, paper: str) -> PaperScop
     if row is None or not isinstance(row[0], str) or len(row[0]) > 2048:
         return None
     try:
-        record = json.loads(row[0])
+        record = json.loads(row[0], object_pairs_hook=_selection_record)
         if (
             not isinstance(record, dict)
             or record.keys() - {"profile", "optional_subject", "qualifying_language"}
             or record.get("profile") != profile
         ):
             return None
+        # The app has local paper formats for Hindi and Sociology. Until
+        # a selection registry exists, never echo arbitrary setting values.
         if paper == "mains_qualifying_language":
-            return PaperScope(paper, language=record.get("qualifying_language"))
-        return PaperScope(paper, optional_subject=record.get("optional_subject"))
+            return PaperScope(paper, language="hi") if record.get("qualifying_language") == "hi" else None
+        if record.get("optional_subject") == "sociology":
+            return PaperScope(paper, optional_subject="sociology")
+        return None
     except (ValueError, TypeError, RecursionError):
         return None
 
@@ -189,6 +200,7 @@ def _before_cutoff(
     """
     if (
         not isinstance(history, AdaptedHistory) or history.scope != scope
+        or history.provenance != "synthetic_fixture"
         or history.taxonomy.version.archived_on >= cutoff or not history.coverage
     ):
         return None
@@ -300,7 +312,7 @@ def _ranked_topics(history: AdaptedHistory, cutoff: date) -> CandidateView | Abs
 def _evaluated(history: AdaptedHistory) -> BacktestView | AbstainedView:
     evaluation = evaluate_history(history, k=5)
     report = evaluation.backtest
-    if report is None:
+    if report is None or evaluation.issues or not report.folds:
         return {"status": "abstained", "reason": "sourceGap"}
     observed = {audit.year: audit.observed_theme_ids for audit in history.audits}
     folds = []

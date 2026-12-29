@@ -21,3 +21,12 @@ Feature: Authenticated read-only forecast preview
     Given a paper blueprint and no authenticated candidate bank
     Then the preview displays its exact choice limits, rational marks, and shortage
     And generation and scoring are disabled
+
+  Scenario: Keep the source preview separate from archive authority
+    Given no authenticated resolver is connected to the preview
+    Then the live renderer accepts only abstention with unavailable evidence
+    And a claimed owner provenance cannot promote a synthetic projection
+    And zero evaluable folds are never reported as an evaluation
+    And ambiguous profile records do not select a subject
+    And a snapshot cannot move between gateways with matching epochs
+    And impossible archive timestamps are rejected by the answer-key consistency check

@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal, Protocol
 
@@ -112,10 +112,11 @@ class Resolution:
     history: AdaptedHistory | None
     reason: str | None
     epoch: ProfileEpoch | None = None
+    _gateway: ArchiveGateway | None = field(default=None, repr=False, compare=False)
 
     def current_history(self, gateway: ArchiveGateway | None) -> AdaptedHistory | None:
         """Recheck immediately at the route boundary; never serve a stale snapshot."""
-        if gateway is None or self.epoch is None or self.history is None:
+        if gateway is None or gateway is not self._gateway or self.epoch is None or self.history is None:
             return None
         try:
             if gateway.epoch() == self.epoch and gateway.provenance == self.history.provenance:
@@ -284,7 +285,7 @@ def resolve_history(
         resolver.current()
         if gateway.provenance != provenance:
             return Resolution(None, "archive_authority_changed")
-        return Resolution(history, None, epoch)
+        return Resolution(history, None, epoch, gateway)
     except _Revoked:
         return Resolution(None, "archive_authority_changed")
     except Exception:

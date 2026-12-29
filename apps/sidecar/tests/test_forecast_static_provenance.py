@@ -72,7 +72,7 @@ class StaticProvenanceTests(unittest.TestCase):
         self.history = AdaptedHistory(
             SCOPE, "synthetic_fixture", self.taxonomy, (), (self.event,), (), (), (), 0, (),
         )
-        self.result = Resolution(self.history, None, EPOCH)
+        self.result = Resolution(self.history, None, EPOCH, self.gateway)
         self.ranks = (
             TrendRow(SCOPE.trend_id, "theme-a", 1.75, ("q-locator",), (("q-locator", "b" * 64),)),
         )

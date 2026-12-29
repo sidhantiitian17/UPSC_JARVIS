@@ -75,3 +75,13 @@ it('re-fetches the same scope and year after privacy revision changes', async ()
   await screen.findByText('No authenticated historical archive is available. The preview abstains.')
   expect(api).toHaveBeenCalledTimes(2)
 })
+
+it.each(['owner_reviewed_snapshot', 'synthetic_fixture'] as const)(
+  'rejects a %s source label from the preview transport',
+  async (sourceTrust) => {
+    vi.mocked(api).mockResolvedValue({ ...empty, sourceTrust })
+    render(<ForecastPreviewWorkspace scope="prelims:gs1" targetYear={2027} />)
+    await screen.findByText('Forecast preview unavailable.')
+    expect(screen.queryByText('2027 UPSC forecast preview')).toBeNull()
+  }
+)

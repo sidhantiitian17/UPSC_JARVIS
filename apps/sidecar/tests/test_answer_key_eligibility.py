@@ -40,6 +40,14 @@ class EligibilityTest(unittest.TestCase):
         return EligibilityGuard(FakeResolver(authority)).evaluate(**defaults)
     def test_eligible(self):
         self.assertEqual(self.call(),"eligible_consistency_only")
+    def test_impossible_archive_capture(self):
+        for timestamp in ("20209999999999", "20210229000000", "20200101240000"):
+            a = replace(
+                self.a, archive_owner_approved=True,
+                archive_capture=f"https://web.archive.org/web/{timestamp}id_/{self.a.key_origin}",
+            )
+            self.assertEqual(self.call(authority=a), "archive_not_approved")
+
     def test_unapproved_and_provisional(self):
         for a in (replace(self.a,owner_approved=False),replace(self.a,key_final=False)):
             self.assertEqual(self.call(authority=a),"authority_or_final_missing")

@@ -183,5 +183,6 @@ export function matchesPreviewRequest(
         section.available === 0 && !section.items?.length
       ))
   }
-  return preview.sourceTrust === 'synthetic_fixture' || preview.sourceTrust === 'owner_reviewed_snapshot'
+  // This route has no archive authority. Synthetic examples belong to isolated panel tests.
+  return false
 }

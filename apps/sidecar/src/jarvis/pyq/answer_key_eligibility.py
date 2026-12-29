@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -147,10 +148,15 @@ def _context_reason(
             authority.archive_owner_approved is not True
             or not isinstance(authority.archive_capture, str)
             or not re.fullmatch(
-                r"https://web\.archive\.org/web/\d{14}(?:id_)?/" + re.escape(authority.key_origin),
+                r"https://web\.archive\.org/web/[0-9]{14}(?:id_)?/" + re.escape(authority.key_origin),
                 authority.archive_capture,
             )
         ):
+            return "archive_not_approved"
+        capture = authority.archive_capture.removeprefix("https://web.archive.org/web/")[:14]
+        try:
+            datetime.strptime(capture, "%Y%m%d%H%M%S")
+        except ValueError:
             return "archive_not_approved"
     totals = {"gs-paper-1": 100, "csat": 80}
     if (

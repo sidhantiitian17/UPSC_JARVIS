@@ -131,6 +131,15 @@ class ResolverTests(unittest.TestCase):
         g.revoke_on_read = True
         self.assertIsNone(self.resolve(g).history)
 
+    def test_another_gateway_cannot_revive_a_resolution(self):
+        original = fixture()
+        result = self.resolve(original)
+        self.assertIsNotNone(result.current_history(original))
+        original.current = ProfileEpoch(PROFILE, "revoked")
+        other = fixture()
+        other.records.clear()
+        self.assertIsNone(result.current_history(other))
+
     def test_revocation_after_return_invalidates_resolution(self):
         g = fixture()
         result = self.resolve(g)
