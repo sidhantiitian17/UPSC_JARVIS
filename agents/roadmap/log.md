@@ -365,3 +365,5 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P02-736 ready-for-review | Exercise optional FSRS fit with 1,000 synthetic histories and verify unchanged cards, stale refusal and rollback |
 | 2026-12-29 | WU-P02-737 ready-for-review | Integrate offline related search after schema 54 with scoped source checks and migration regression tests |
 | 2026-12-29 | WU-P04-903 ready-for-review | Integrate private PYQ preview after schema 56, revoke erased receipts and wait for successful cited page renders |
+| 2026-12-27 | WU-P08-012 ready-for-review | Student-journey prerequisite: two deterministic launch-contract failures RED then GREEN (locked uv interpreter and relative fixture refusal), ordinary launch unchanged; Node checks and scoped Vitest green. Full native lecture smoke and seven-day cross-module journey remain pending. |
+| 2026-12-29 | WU-P08-013 ready-for-review | Restrict source Python fixtures and exercise isolated lecture smoke on Windows and Ubuntu |

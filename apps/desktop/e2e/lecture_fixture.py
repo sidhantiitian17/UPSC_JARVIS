@@ -8,8 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import uvicorn
-
-from jarvis.main import build_uvicorn_config, load_token, parse_args
+from jarvis.main import (
+    _stop_after_parent_gone,
+    build_uvicorn_config,
+    load_token,
+    parse_args,
+)
+from jarvis.parent_watch import parent_pid_from_env, start_parent_watch
 
 root = Path(os.environ["JARVIS_DATA_DIR"])
 assert root.name.startswith("jarvis-lecture-")
@@ -27,4 +32,8 @@ def fixture(task, messages, **kwargs):
 
 
 state.study_llm = fixture
-uvicorn.Server(config).run()
+server = uvicorn.Server(config)
+parent = parent_pid_from_env(os.environ)
+if parent is not None:
+    start_parent_watch(parent, lambda: _stop_after_parent_gone(server))
+server.run()
