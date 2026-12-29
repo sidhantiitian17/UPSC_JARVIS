@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  parseNcertReviewQueue,
-  REVIEW_MAX_BYTES,
-  REVIEW_PAGE_SIZE,
-  type ReviewCandidate
-} from './ncert-review-queue'
+import { REVIEW_MAX_BYTES, REVIEW_PAGE_SIZE, type ReviewCandidate } from './ncert-review-queue'
+import { parseNcertReviewQueueFile } from './ncert-semantic-review-bundle'
 import {
   api,
   getPyqPapers,
@@ -48,6 +44,10 @@ const en = {
   queueEmpty: 'No selectable review candidates.',
   queueDirect: 'Independent review label: partial proposition support (not owner verified)',
   queueTopic: 'Independent review label: topic context (not owner verified)',
+  queueMachineSource:
+    'Question source metadata: machine text matched the frozen source (whitespace convention); local owner comparison still required.',
+  queueManualSource:
+    'Question source metadata: separately visually supported punctuation proposal, not machine-exact; local owner comparison still required.',
   queueError: 'Invalid or oversized private review queue.',
   queueSelected: 'Selected candidate: {year} Q{number} · {book} · page {page}',
   confirm: 'I am authorized to use these local materials and want to save tentative tags.',
@@ -99,6 +99,10 @@ const copy: ScreenCatalogue<keyof typeof en> = {
     queueEmpty: 'चुनने के लिए कोई समीक्षा सुझाव नहीं है।',
     queueDirect: 'स्वतंत्र समीक्षा का लेबल: कथन का आंशिक समर्थन (मालिक से सत्यापित नहीं)',
     queueTopic: 'स्वतंत्र समीक्षा का लेबल: विषय संदर्भ (मालिक से सत्यापित नहीं)',
+    queueMachineSource:
+      'सवाल स्रोत मेटाडेटा: मशीन टेक्स्ट तय स्रोत से मिला (खाली स्थान के नियम के अनुसार); स्थानीय मालिक तुलना अभी ज़रूरी है।',
+    queueManualSource:
+      'सवाल स्रोत मेटाडेटा: विराम चिह्न का अलग दृश्य-जाँचा सुझाव, मशीन का सटीक मिलान नहीं; स्थानीय मालिक तुलना अभी ज़रूरी है।',
     queueError: 'निजी समीक्षा सूची अमान्य या बहुत बड़ी है।',
     queueSelected: 'चुना सुझाव: {year} Q{number} · {book} · पृष्ठ {page}',
     confirm:
@@ -265,7 +269,7 @@ function ActivePanel(): React.JSX.Element {
         }
         reader.readAsArrayBuffer(file)
       })
-      const candidates = parseNcertReviewQueue(text)
+      const candidates = await parseNcertReviewQueueFile(text)
       if (token === queueRead.current) setReviewQueue(candidates)
     } catch {
       if (token === queueRead.current) setQueueError(true)
@@ -622,6 +626,17 @@ function ActivePanel(): React.JSX.Element {
                     )}
                   </>
                 )}
+                {queueCandidate.transcriptProvenance && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {t(
+                      queueCandidate.transcriptProvenance.lane === 'machine-whitespace-exact'
+                        ? 'queueMachineSource'
+                        : 'queueManualSource'
+                    )}
+                  </>
+                )}
               </p>
             )}
             {reviewQueue.length === 0 ? (
@@ -646,6 +661,15 @@ function ActivePanel(): React.JSX.Element {
                             candidate.independentReview === 'partial-direct'
                               ? 'queueDirect'
                               : 'queueTopic'
+                          )}
+                        </p>
+                      )}
+                      {candidate.transcriptProvenance && (
+                        <p className="text-xs text-muted">
+                          {t(
+                            candidate.transcriptProvenance.lane === 'machine-whitespace-exact'
+                              ? 'queueMachineSource'
+                              : 'queueManualSource'
                           )}
                         </p>
                       )}

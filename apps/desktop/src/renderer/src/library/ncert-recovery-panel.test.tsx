@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { api, getPyqPapers, listDocuments } from '../api/client'
 import { LocaleProvider } from '../i18n/locale-context'
 import { NcertRecoveryPanel } from './ncert-recovery-panel'
+import * as semanticQueue from './ncert-semantic-review-bundle'
 
 const gate = vi.hoisted(() => ({
   annotationsLocked: false,
@@ -304,4 +305,67 @@ it('browses a local metadata queue and opens only an explicitly selected, matchi
   })
   expect(gate.requestReader).toHaveBeenCalledTimes(1)
   expect(api).not.toHaveBeenCalledWith('POST', '/ncert-tags/install', expect.anything())
+})
+
+it('displays manual-source proposal provenance without opening or saving automatically', async () => {
+  vi.clearAllMocks()
+  vi.mocked(listDocuments).mockResolvedValue([
+    { id: 5, title: 'Fictional PDF', scanned: false, chunks: 2, page_count: 2 } as never
+  ])
+  vi.mocked(getPyqPapers).mockResolvedValue([
+    { phase: 'prelims', year: 2025, paper: 'gs-paper-1' } as never
+  ])
+  const hash = 'a'.repeat(64)
+  const spy = vi.spyOn(semanticQueue, 'parseNcertReviewQueueFile').mockResolvedValueOnce([
+    {
+      receipt: {
+        external_question_id: 'UPSC-CSE-PRELIMS-2025-GS1-EN-071',
+        version_origin: 'synthetic',
+        question_text_sha256: hash,
+        question_version_id: hash,
+        query_sha256: hash,
+        paper_sha256: hash,
+        question_page: 33,
+        pdf_sha256: hash,
+        page: 2,
+        paragraph_text_sha256: hash
+      },
+      bookCode: 'demo1',
+      year: 2025,
+      number: 71,
+      independentReview: 'partial-direct',
+      sourceProof: {
+        nativeChapterAnchorReplayed: true,
+        questionTextIndexBound: true,
+        questionOriginalReplayStatus: 'source-crop-metadata-bound-not-owner-compared',
+        localOwnerComparisonRequired: true
+      },
+      transcriptProvenance: {
+        lane: 'manual-punctuation-proposal',
+        sourceCropSha256: hash,
+        sourceMetadataSha256: hash,
+        frozenReferenceSha256: hash
+      }
+    }
+  ])
+  try {
+    const user = userEvent.setup()
+    render(
+      <LocaleProvider locale="en">
+        <NcertRecoveryPanel />
+      </LocaleProvider>
+    )
+    await screen.findByRole('option', { name: 'Fictional PDF' })
+    await user.upload(
+      screen.getByLabelText('Open private review queue (JSON)'),
+      new File(['{}'], 'synthetic.json', { type: 'application/json' })
+    )
+    await screen.findByRole('button', { name: 'Use 2025 Q71 · demo1 · page 2' })
+    expect(
+      screen.getByText(/separately visually supported punctuation proposal, not machine-exact/)
+    ).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalled()
+  } finally {
+    spy.mockRestore()
+  }
 })
