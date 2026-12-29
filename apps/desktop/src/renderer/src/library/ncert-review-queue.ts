@@ -26,6 +26,15 @@ export type ReviewCandidate = {
   year: number
   number: number
   independentReview?: 'partial-direct' | 'topic-context'
+  sourceProof?: {
+    nativeChapterAnchorReplayed: true
+    questionTextIndexBound: true
+    questionOriginalReplayStatus:
+      | 'original-paper-bound-not-owner-compared'
+      | 'legacy-source-receipt-only'
+      | 'original-paper-replay-flag-only-not-owner-compared'
+    localOwnerComparisonRequired: true
+  }
 }
 type Obj = Record<string, unknown>
 function bad(): never {
@@ -37,6 +46,32 @@ function object(v: unknown): Obj {
 }
 function keys(v: Obj, allowed: string[]): void {
   if (Object.keys(v).some((k) => !allowed.includes(k))) bad()
+}
+function exactKeys(v: Obj, allowed: string[]): void {
+  keys(v, allowed)
+  if (Object.keys(v).length !== allowed.length) bad()
+}
+function hash(v: unknown): boolean {
+  return typeof v === 'string' && HASH.test(v)
+}
+function count(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100000
+}
+function unit(v: unknown): boolean {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
+}
+function bbox(v: unknown, w: number, h: number): boolean {
+  return (
+    Array.isArray(v) &&
+    v.length === 4 &&
+    v.every((x) => typeof x === 'number' && Number.isFinite(x)) &&
+    v[0] >= 0 &&
+    v[0] < v[2] &&
+    v[2] <= w &&
+    v[1] >= 0 &&
+    v[1] < v[3] &&
+    v[3] <= h
+  )
 }
 function flags(v: Obj, top = false): void {
   if (
@@ -102,7 +137,8 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
     receipt: CompactReceipt,
     bookCode: unknown,
     held: boolean,
-    independentReview?: ReviewCandidate['independentReview']
+    independentReview?: ReviewCandidate['independentReview'],
+    sourceProof?: ReviewCandidate['sourceProof']
   ): void {
     flags(v)
     if (typeof bookCode !== 'string' || !BOOK.test(bookCode) || v.microtheme_id !== null) bad()
@@ -121,7 +157,8 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         bookCode,
         year,
         number,
-        ...(independentReview ? { independentReview } : {})
+        ...(independentReview ? { independentReview } : {}),
+        ...(sourceProof ? { sourceProof } : {})
       })
   }
   if (value.schema === 'private-reader-compact-2016-19-en-v1') {
@@ -396,6 +433,233 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
           : 'topic-context'
       )
     }
+  } else if (value.schema === 'private-reader-positive-manual-review-additions-v1') {
+    exactKeys(value, [
+      'schema',
+      'scope',
+      'answer_key_used',
+      'auto_tag',
+      'count',
+      'direct_partial',
+      'topic_only',
+      'importable',
+      'owner_reviewed',
+      'owner_verified',
+      'question_legacy_receipt_only',
+      'question_original_pdf_replay',
+      'requires_owner_local_question_compare',
+      'requires_reader_local_preview',
+      'review_only',
+      'rows',
+      'source_review_sha256'
+    ])
+    // Same schema version has three observed, explicit scope variants. Unknown
+    // scope labels fail closed; widening a future batch requires a scoped test.
+    const early = value.scope === 'new 2016-19 round2 only, not prior consolidated batches'
+    const years = early
+      ? [2016, 2017, 2018, 2019]
+      : value.scope === 'new 2022,2023,2024,2026 round2 only; no 2025 or prior consolidated'
+        ? [2022, 2023, 2024, 2026]
+        : value.scope === 'distinct six-year round3 only, excluding 2025 and all prior samples'
+          ? [2020, 2021, 2022, 2023, 2024, 2026]
+          : []
+    const rows = list(value.rows)
+    if (
+      !years.length ||
+      value.answer_key_used !== false ||
+      value.auto_tag !== false ||
+      value.requires_owner_local_question_compare !== true ||
+      value.requires_reader_local_preview !== true ||
+      !hash(value.source_review_sha256) ||
+      value.count !== rows.length ||
+      !count(value.direct_partial) ||
+      !count(value.topic_only) ||
+      !count(value.question_legacy_receipt_only) ||
+      !count(value.question_original_pdf_replay)
+    )
+      bad()
+    let direct = 0,
+      topic = 0,
+      legacy = 0,
+      original = 0
+    for (const row of rows) {
+      const r = object(row)
+      flags(r, true)
+      exactKeys(r, [
+        'book_code',
+        'candidate_receipt_sha256',
+        ...(early
+          ? ['chapter_manifest_sha256', 'question_source_proof', 'priority_features']
+          : ['ranking_features']),
+        'direct_partial_not_answer_verified',
+        'edition',
+        'exact_anchor',
+        'exact_chapter_bytes_and_native_anchor_replay',
+        'importable',
+        'index_sha256',
+        'judgment',
+        'judgment_code',
+        'microtheme_id',
+        'number',
+        'owner_reviewed',
+        'owner_verified',
+        'paragraph_id',
+        'positive_topic_only',
+        'query_sha256',
+        'question_bytes_hash_and_page_verified',
+        'question_exact_text_index_bound',
+        'question_id',
+        'question_owner_compared',
+        'question_page',
+        'question_text_sha256',
+        'rank_priority',
+        'receipt',
+        'review_only',
+        'source_pdf_sha256',
+        'year'
+      ])
+      const receipt = compactReceipt(r.receipt)
+      const { year, number } = candidateIdentity(receipt)
+      if (
+        !years.includes(year) ||
+        (year === 2017 && number <= 5) ||
+        year !== r.year ||
+        number !== r.number ||
+        receipt.external_question_id !== r.question_id ||
+        receipt.question_page !== r.question_page ||
+        receipt.paper_sha256 !== r.source_pdf_sha256 ||
+        receipt.query_sha256 !== r.query_sha256 ||
+        receipt.question_text_sha256 !== r.question_text_sha256 ||
+        r.exact_chapter_bytes_and_native_anchor_replay !== true ||
+        r.question_exact_text_index_bound !== true ||
+        r.question_owner_compared !== false ||
+        typeof r.question_bytes_hash_and_page_verified !== 'boolean' ||
+        typeof r.edition !== 'string' ||
+        !ORIGIN.test(r.edition) ||
+        typeof r.judgment_code !== 'string' ||
+        !ORIGIN.test(r.judgment_code) ||
+        ![r.candidate_receipt_sha256, r.index_sha256, r.paragraph_id].every(hash) ||
+        (early && !hash(r.chapter_manifest_sha256)) ||
+        typeof r.rank_priority !== 'number' ||
+        !Number.isFinite(r.rank_priority) ||
+        r.rank_priority < 0 ||
+        r.rank_priority > (early ? 1 : 2)
+      )
+        bad()
+      const replayed = r.question_bytes_hash_and_page_verified
+      if (
+        (early &&
+          r.question_source_proof !==
+            (replayed
+              ? 'original_pdf_bytes_and_page_bounds'
+              : 'legacy_source_index_and_receipt_only_original_pdf_absent')) ||
+        (!replayed && (!early || year !== 2016))
+      )
+        bad()
+      if (r.judgment !== 'D' && r.judgment !== 'T') bad()
+      const isDirect = r.judgment === 'D'
+      if (r.direct_partial_not_answer_verified !== isDirect || r.positive_topic_only !== !isDirect)
+        bad()
+      const anchor = object(r.exact_anchor)
+      exactKeys(anchor, [
+        'bbox',
+        'block_index',
+        'book_id',
+        'coordinate_system',
+        'extraction_algorithm',
+        'filename',
+        'line_bboxes',
+        'page',
+        'page_height',
+        'page_width',
+        'paragraph_ordinal',
+        'pdf_sha256',
+        'split_index',
+        'text_sha256'
+      ])
+      if (
+        anchor.page !== receipt.page ||
+        anchor.pdf_sha256 !== receipt.pdf_sha256 ||
+        anchor.text_sha256 !== receipt.paragraph_text_sha256 ||
+        anchor.book_id !== r.edition ||
+        anchor.coordinate_system !== 'pymupdf-unrotated-top-left-pt' ||
+        anchor.extraction_algorithm !== 'native-pymupdf-block-v1' ||
+        typeof r.book_code !== 'string' ||
+        !BOOK.test(r.book_code) ||
+        typeof anchor.filename !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,64}\.pdf$/.test(anchor.filename) ||
+        !anchor.filename.startsWith(r.book_code) ||
+        ![anchor.block_index, anchor.paragraph_ordinal, anchor.split_index].every(count) ||
+        typeof anchor.page_width !== 'number' ||
+        !Number.isFinite(anchor.page_width) ||
+        typeof anchor.page_height !== 'number' ||
+        !Number.isFinite(anchor.page_height) ||
+        anchor.page_width <= 0 ||
+        anchor.page_height <= 0 ||
+        !bbox(anchor.bbox, anchor.page_width, anchor.page_height) ||
+        !Array.isArray(anchor.line_bboxes) ||
+        !anchor.line_bboxes.length ||
+        anchor.line_bboxes.length > 1000 ||
+        !anchor.line_bboxes.every((b) =>
+          bbox(b, anchor.page_width as number, anchor.page_height as number)
+        )
+      )
+        bad()
+      // Validate the bounded numeric diagnostics but never project any ranking feature,
+      // code, filename or source text into the review candidate.
+      const features = object(early ? r.priority_features : r.ranking_features)
+      exactKeys(features, [
+        'exact_named_anchor',
+        'local_clause_score',
+        'local_matched_terms',
+        'local_option_relation',
+        'local_phrase_coverage',
+        'named_anchor_count',
+        'paragraph_token_count',
+        'stem_coverage',
+        'support'
+      ])
+      if (
+        typeof features.exact_named_anchor !== 'boolean' ||
+        ![
+          features.local_option_relation,
+          features.local_phrase_coverage,
+          features.stem_coverage
+        ].every(unit) ||
+        typeof features.local_clause_score !== 'number' ||
+        !Number.isFinite(features.local_clause_score) ||
+        features.local_clause_score < 0 ||
+        features.local_clause_score > (early ? 1 : 2) ||
+        ![
+          features.local_matched_terms,
+          features.named_anchor_count,
+          features.paragraph_token_count
+        ].every(count) ||
+        (features.support !== 'review-priority' && features.support !== 'low')
+      )
+        bad()
+      if (isDirect) direct++
+      else topic++
+      if (replayed) original++
+      else legacy++
+      add(r, receipt, r.book_code, false, isDirect ? 'partial-direct' : 'topic-context', {
+        nativeChapterAnchorReplayed: true,
+        questionTextIndexBound: true,
+        questionOriginalReplayStatus: replayed
+          ? early
+            ? 'original-paper-bound-not-owner-compared'
+            : 'original-paper-replay-flag-only-not-owner-compared'
+          : 'legacy-source-receipt-only',
+        localOwnerComparisonRequired: true
+      })
+    }
+    if (
+      direct !== value.direct_partial ||
+      topic !== value.topic_only ||
+      legacy !== value.question_legacy_receipt_only ||
+      original !== value.question_original_pdf_replay
+    )
+      bad()
   } else bad()
   return result
 }
