@@ -23,6 +23,7 @@ from jarvis.forecast.paper import (
     _canonical,
     _duplicate_groups,
     _near,
+    _stem_canonical,
     _valid_item,
     assemble,
 )
@@ -92,7 +93,7 @@ class ExposureLedger:
             self.ids + tuple(i.id for i in items),
             self.concepts + tuple(i.concept_id for i in items),
             self.families + tuple(i.family_id or "" for i in items),
-            self.stems + tuple(_canonical(i.stem) for i in items),
+            self.stems + tuple(_stem_canonical(i.stem) for i in items),
         )
 
 
@@ -131,7 +132,8 @@ def _blocked_groups(
     ids = set(ledger.ids)
     concepts = {_canonical(c) for c in ledger.concepts}
     families = {_canonical(f) for f in ledger.families if f}
-    history = {_canonical(stem) for stem in ledger.stems}
+    history = {_stem_canonical(stem) for stem in ledger.stems}
+    history.discard("")
     history_words = [frozenset(stem.split()) for stem in sorted(history)]
     by_word: dict[str, set[int]] = defaultdict(set)
     for index, words in enumerate(history_words):
@@ -238,7 +240,7 @@ def schedule(
         and isinstance(item.section_id, str) and item.section_id in sections
         and _valid_item(item, spec, sections[item.section_id])
     ), key=lambda item: item.id)
-    stems = [_canonical(i.stem) for i in valid]
+    stems = [_stem_canonical(i.stem) for i in valid]
     groups = _duplicate_groups(valid, stems, distinct_concepts=not spec.fixture)
     originals: dict[str, Item] = {}
     projected: list[tuple[Item, int]] = []
