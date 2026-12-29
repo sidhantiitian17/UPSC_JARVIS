@@ -8,8 +8,6 @@ import type {
 
 export const MAX_CRASH_LOG_BYTES = 64 * 1024
 const MAX_CRASH_ENTRIES = 100
-const MAX_MESSAGE_CHARS = 240
-const MAX_STACK_FRAMES = 5
 const FILE_NAME = 'crash-log.jsonl'
 
 export type SupportReport = {
@@ -26,57 +24,103 @@ export type SupportReport = {
 
 const VALID_SCOPES = new Set<CrashScope>(['screen', 'slot', 'app'])
 
-/**
- * Strips API keys, tokens, bearer headers, bot tokens, key=value secrets,
- * and long quoted user text (notes/answers) before storing or exporting.
- */
-export function sanitizeErrorText(raw: unknown): string {
-  if (typeof raw !== 'string') return ''
-  let text = raw
-  text = text.replace(/\bBearer\s+[^\s"'`,;]+/gi, 'Bearer [redacted]')
-  text = text.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
-  text = text.replace(/\bAIza[A-Za-z0-9_-]{12,}\b/g, '[redacted]')
-  text = text.replace(/\bxox[baprs]-[A-Za-z0-9-]{6,}\b/g, '[redacted]')
-  text = text.replace(/\bgh[pousr]_[A-Za-z0-9_]{8,}\b/g, '[redacted]')
-  text = text.replace(/\bbot\d+:[A-Za-z0-9_-]{6,}\b/gi, '[redacted]')
-  text = text.replace(
-    /\b(api[_-]?key|token|secret|password|authorization)\s*[:=]\s*[^\s"'`,;]+/gi,
-    '$1=[redacted]'
-  )
-  // Strip long quoted strings that might contain notes or answer text.
-  text = text.replace(/"[^"\n]{32,}"/g, '"[redacted]"')
-  text = text.replace(/'[^'\n]{32,}'/g, "'[redacted]'")
-  text = text.replace(/\s+/g, ' ').trim()
-  return text.length > MAX_MESSAGE_CHARS ? `${text.slice(0, MAX_MESSAGE_CHARS - 1)}…` : text
-}
+// Only built-in diagnostic labels may be persisted. Do not infer safety from a
+// string's syntax: even a short, unquoted label can be private study text.
+const SCREEN_NAMES = new Set([
+  'today',
+  'study',
+  'syllabus',
+  'pyq',
+  'mains',
+  'ca',
+  'interview',
+  'browser',
+  'insights',
+  'mods',
+  'agent',
+  'settings',
+  'pyq-question',
+  'ca-topic',
+  'not-found'
+])
+const SLOT_NAMES = new Set([
+  'app-upgrades',
+  'answer-method',
+  'day-thirty',
+  'focus-day',
+  'preparation',
+  'home-facts',
+  'opinion-drafts',
+  'room',
+  'essay-check',
+  'essay-reading',
+  'topper-method',
+  'topper-answers',
+  'after-mock',
+  'sure-mistakes',
+  'crash-report-card',
+  'look',
+  'ai-and-chats',
+  'exam-calendar',
+  'study-log',
+  'official-downloads',
+  'telegram-library',
+  'ask-books',
+  'spoken-doubt',
+  'telegram-inbox',
+  'foundation-links',
+  'quote-popup',
+  'vault-due-dates',
+  'first-run'
+])
+const ERROR_NAMES = new Set([
+  'Error',
+  'TypeError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'URIError',
+  'EvalError',
+  'AggregateError'
+])
 
-function sanitizeStack(stack: unknown): string[] {
-  if (typeof stack !== 'string') return []
-  return stack
-    .split(/\r?\n/)
-    .map((line) => sanitizeErrorText(line))
-    .filter((line) => line.length > 0)
-    .slice(0, MAX_STACK_FRAMES)
-}
-
-function normalizeEntry(input: CrashReportInput, nowIso: string): CrashEntry {
+function normalizeEntry(input: CrashReportInput, at: string): CrashEntry {
   const scope: CrashScope = input.scope && VALID_SCOPES.has(input.scope) ? input.scope : 'app'
-  const name =
-    typeof input.name === 'string' && input.name.trim().length > 0
-      ? sanitizeErrorText(input.name).slice(0, 64)
-      : 'unknown'
-  const errorName =
-    typeof input.errorName === 'string' && input.errorName.trim().length > 0
-      ? sanitizeErrorText(input.errorName).slice(0, 64)
-      : 'Error'
+  const allowedNames = scope === 'screen' ? SCREEN_NAMES : scope === 'slot' ? SLOT_NAMES : null
   return {
-    at: nowIso,
+    at,
     scope,
-    name,
-    errorName,
-    message: sanitizeErrorText(input.message),
-    stackTop: sanitizeStack(input.stack)
+    name: input.name && allowedNames?.has(input.name) ? input.name : 'unknown',
+    errorName: input.errorName && ERROR_NAMES.has(input.errorName) ? input.errorName : 'Error',
+    // Regex-based redaction cannot rule out arbitrary notes or answer text.
+    // Keep the existing schema but omit every free-text diagnostic.
+    message: '[redacted]',
+    stackTop: []
   }
+}
+
+function readEntry(raw: unknown): CrashEntry | null {
+  if (!raw || typeof raw !== 'object') return null
+  const entry = raw as CrashEntry
+  if (typeof entry.at !== 'string') return null
+  const date = new Date(entry.at)
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !== entry.at) return null
+  return normalizeEntry(entry, entry.at)
+}
+
+function serializeEntries(entries: CrashEntry[]): string {
+  return entries.length ? entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n' : ''
+}
+
+function boundedEntries(entries: CrashEntry[]): CrashEntry[] {
+  let kept = entries.slice(-MAX_CRASH_ENTRIES)
+  while (
+    kept.length > 0 &&
+    Buffer.byteLength(serializeEntries(kept), 'utf-8') > MAX_CRASH_LOG_BYTES
+  ) {
+    kept = kept.slice(1)
+  }
+  return kept
 }
 
 /** Local, size-limited, redacted JSONL crash log. Never sends data over the network. */
@@ -90,42 +134,43 @@ export function createCrashLog(
 } {
   const file = join(dir, FILE_NAME)
 
+  const writeEntries = (entries: CrashEntry[]): void => {
+    mkdirSync(dir, { recursive: true })
+    const tmp = `${file}.tmp`
+    writeFileSync(tmp, serializeEntries(boundedEntries(entries)), { mode: 0o600 })
+    renameSync(tmp, file)
+  }
+
   const list = (): CrashEntry[] => {
     try {
       if (!existsSync(file)) return []
       const raw = readFileSync(file, 'utf-8')
       const out: CrashEntry[] = []
       for (const line of raw.split(/\r?\n/)) {
-        const trimmed = line.trim()
-        if (!trimmed) continue
+        if (!line.trim()) continue
         try {
-          const parsed = JSON.parse(trimmed) as CrashEntry
-          if (parsed && typeof parsed.at === 'string' && typeof parsed.name === 'string') {
-            out.push(parsed)
-          }
+          const entry = readEntry(JSON.parse(line))
+          if (entry) out.push(entry)
         } catch {
           // Skip malformed line without losing the rest of the log.
         }
       }
-      return out
+      const kept = boundedEntries(out)
+      if (raw !== serializeEntries(kept)) {
+        try {
+          writeEntries(kept)
+        } catch {
+          // Even if a legacy file cannot be rewritten, never return its raw details.
+        }
+      }
+      return kept
     } catch {
       return []
     }
   }
 
-  const writeEntries = (entries: CrashEntry[]): void => {
-    mkdirSync(dir, { recursive: true })
-    let kept = entries.slice(-MAX_CRASH_ENTRIES)
-    let serialized = kept.map((e) => JSON.stringify(e)).join('\n')
-    if (serialized.length > 0) serialized += '\n'
-    while (kept.length > 1 && Buffer.byteLength(serialized, 'utf-8') > MAX_CRASH_LOG_BYTES) {
-      kept = kept.slice(1)
-      serialized = kept.map((e) => JSON.stringify(e)).join('\n') + '\n'
-    }
-    const tmp = `${file}.tmp`
-    writeFileSync(tmp, serialized, { mode: 0o600 })
-    renameSync(tmp, file)
-  }
+  // Scrub a previous version's local log at startup, not just on the next crash.
+  list()
 
   const record = (input: CrashReportInput): CrashEntry => {
     const entry = normalizeEntry(input ?? {}, now().toISOString())
@@ -171,6 +216,8 @@ export function buildSupportReport({
     platform,
     arch,
     nodeVersion,
-    entries
+    entries: boundedEntries(
+      entries.map(readEntry).filter((entry): entry is CrashEntry => entry !== null)
+    )
   }
 }
