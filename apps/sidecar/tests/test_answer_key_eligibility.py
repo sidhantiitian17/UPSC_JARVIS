@@ -3,15 +3,23 @@ import unittest
 from dataclasses import replace
 from hashlib import sha256
 
-from jarvis.pyq.answer_key_eligibility import Authority, Binding, Question, eligibility
+from jarvis.pyq.answer_key_eligibility import Authority, Binding, EligibilityGuard, Question
+
+
+class FakeResolver:
+    def __init__(self, authority):
+        self.authority = authority
+
+    def resolve(self, question_id):
+        return self.authority
 
 
 class EligibilityTest(unittest.TestCase):
     def setUp(self):
         def digest(b):
             return sha256(b).hexdigest()
-        self.key = b"synthetic key"
-        self.book = b"synthetic booklet"
+        self.key = b"%PDF-1.7\nsynthetic key"
+        self.book = b"%PDF-1.7\nsynthetic booklet"
         self.rows = tuple((i,"A","A") for i in range(1,101))
         self.q = Question(
             "PRE-2020-GS1-001", 1, digest(b"rev"), digest(b"opts"), digest(self.book),
@@ -22,12 +30,14 @@ class EligibilityTest(unittest.TestCase):
             "https://upsc.gov.in/key.pdf",True,None,False,digest(self.book),
             "https://upsc.gov.in/book.pdf", True,
             digest(json.dumps(sorted(self.rows), separators=(",", ":")).encode()), self.b,
+            len(self.key), len(self.book),
         )
     def call(self, **kw):
-        defaults = dict(authority=self.a,question=self.q,key_bytes=self.key,
+        authority = kw.pop("authority", self.a)
+        defaults = dict(question=self.q,key_bytes=self.key,
             booklet_bytes=self.book,key_rows=self.rows,question_ids_at_number=(self.q.id,))
         defaults.update(kw)
-        return eligibility(**defaults)
+        return EligibilityGuard(FakeResolver(authority)).evaluate(**defaults)
     def test_eligible(self):
         self.assertEqual(self.call(),"eligible_consistency_only")
     def test_unapproved_and_provisional(self):
@@ -104,7 +114,9 @@ class EligibilityTest(unittest.TestCase):
             "source_url_mismatch",
         )
         self.assertEqual(
-            self.call(authority=replace(self.a, question_binding=replace(self.b, source_order_approved="false"))),
+            self.call(authority=replace(
+                self.a, question_binding=replace(self.b, source_order_approved="false")
+            )),
             "question_binding_mismatch",
         )
     def test_archive_identity(self):
@@ -115,3 +127,30 @@ class EligibilityTest(unittest.TestCase):
             archive_owner_approved=True,
         )
         self.assertEqual(self.call(authority=a),"archive_not_approved")
+
+    def test_empty_and_non_pdf_pinned_inputs_refused(self):
+        for invalid in (b"", b"not a PDF", b"%PDF-9.9\ninvalid"):
+            digest = sha256(invalid).hexdigest()
+            a = replace(self.a,key_sha256=digest,key_byte_count=len(invalid))
+            self.assertEqual(self.call(authority=a,key_bytes=invalid),"key_bytes_mismatch")
+            a = replace(self.a,booklet_sha256=digest,booklet_byte_count=len(invalid))
+            q = replace(self.q,booklet_sha256=digest)
+            self.assertEqual(self.call(authority=a,question=q,booklet_bytes=invalid),"booklet_bytes_mismatch")
+
+    def test_exact_byte_counts_and_missing_authority(self):
+        self.assertEqual(
+            self.call(authority=replace(self.a,key_byte_count=len(self.key)+1)), "key_bytes_mismatch"
+        )
+        self.assertEqual(self.call(authority=None),"trusted_authority_unavailable")
+        q = replace(self.q,revision_sha256="e"*64)
+        # Forged but canonical candidate still lacks independent host registry authority.
+        guard = EligibilityGuard(FakeResolver(None))
+        self.assertEqual(
+            guard.evaluate(question=q,key_bytes=self.key,booklet_bytes=self.book,
+                           key_rows=self.rows,question_ids_at_number=(q.id,)),
+            "trusted_authority_unavailable",
+        )
+        # Even with a canonical ID, per-request authority is not part of the public API.
+        with self.assertRaises(TypeError):
+            guard.evaluate(authority=self.a,question=q,key_bytes=self.key,booklet_bytes=self.book,
+                           key_rows=self.rows,question_ids_at_number=(q.id,))
