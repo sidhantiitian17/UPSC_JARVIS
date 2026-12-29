@@ -1,7 +1,12 @@
-// Server-enforced consent (fake-data build). A candidate:"own" setup is
-// refused unless a current, non-withdrawn consent record exists for the
-// owner — and even then the trial guard in deploy/worker.js still refuses
-// "own" on shared endpoints until the owner signs off. Consent
+// Server-enforced consent (fake-data build). Any setup carrying
+// personal field groups (daf/profile/syllabus_coverage/
+// preparation_level/topics) is refused unless a current,
+// non-withdrawn consent record covering those groups exists for the
+// owner — whatever its candidate label says (audit M1, 2026-12-29:
+// the label is not trusted, invented vs real DAF is indistinguishable
+// server-side, so the trial flow grants consent first). Even with
+// consent the trial guard in deploy/worker.js still refuses "own" on
+// shared endpoints until the owner signs off. Consent
 // records contain NO DAF values, only field-group names, and live outside
 // the 24h interview-data purge path.
 

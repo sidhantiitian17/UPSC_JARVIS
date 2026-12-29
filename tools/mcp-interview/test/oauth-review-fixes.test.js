@@ -135,6 +135,10 @@ test("fix3: /state requires read scope, /session DELETE requires delete scope", 
 test("fix4: default idempotency_key carries the owner prefix", async () => {
   const store = new InMemoryStore();
   const handler = createFetchHandler(store);
+  // Consent-first (audit M1): fake-labelled DAF setup needs consent too.
+  assert.equal((await call(handler, "/app/consent", OWNER_ENV,
+    { method: "PUT", token: "tok-a",
+      body: { version: CONSENT_VERSION } })).status, 200);
   assert.equal((await call(handler, "/app/setup", OWNER_ENV,
     { method: "PUT", token: "tok-a", body: setupBody() })).status, 200);
   await saveInterviewResult(store, {

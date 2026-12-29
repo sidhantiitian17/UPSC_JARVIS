@@ -25,7 +25,7 @@
 //     This cannot semantically prove data is fake - it is a tripwire so
 //     real DAF cannot be PUT by accident during the trial. Auth + 24h
 //     expiry + DELETE /app/data are the other layers. Real data still
-//     requires OAuth + explicit project-lead approval (DESIGN.md).
+//     requires OAuth + explicit owner approval (DESIGN.md).
 //     Trial-name exception (Claude, 2026-12-27 02:21 IST): candidate
 //     stays "fake" and the rest of the DAF stays invented, but daf.name
 //     MAY carry the user's real name so the board addresses him by name.
@@ -38,7 +38,7 @@
 // No Node APIs. Secrets come from env bindings (wrangler secret put),
 // never from this file or wrangler.toml.
 
-import { createFetchHandler } from "../src/http.js";
+import { createFetchHandler, withCors, wwwAuthenticate } from "../src/http.js";
 import { authenticateOAuth, oauthConfigured, SCOPES } from "../src/oauth.js";
 import { serialized } from "../src/tools.js";
 import {
@@ -48,6 +48,11 @@ import {
 // Store interface (src/store.js) backed by Durable Object storage.
 // Values must be structured-cloneable plain objects — sessions, speaker
 // states and results already are.
+// The DO alarm doubles as an hourly sweep: never armed more than an
+// hour out while any app setup exists, so expired setups are purged
+// (and the alarm re-armed) even if no request ever arrives again.
+export const SWEEP_INTERVAL_MS = 3600_000;
+
 export class DurableStore {
   constructor(storage) {
     this.storage = storage;
@@ -75,7 +80,7 @@ export class DurableStore {
       await this.storage.deleteAlarm();
       return null;
     }
-    const at = Math.min(...expiries);
+    const at = Math.min(...expiries, nowMs + SWEEP_INTERVAL_MS);
     await this.storage.setAlarm(at);
     return at;
   }
@@ -159,6 +164,8 @@ export class DurableStore {
     await this.storage.put(`consent:${ownerId}`, record);
     return record;
   }
+  // Required by the delete-all guard: a store with consent records
+  // must be able to delete them, or DELETE /app/data/all is 501.
   async deleteConsent(ownerId) {
     return this.storage.delete(`consent:${ownerId}`);
   }
@@ -166,7 +173,8 @@ export class DurableStore {
   // only that owner's sessions/speaker/results; the consent record is
   // kept here as the audit trail (DELETE /app/data/all removes it via
   // deleteConsent). Re-arms the alarm afterwards so a deleted owner's
-  // early expiry cannot leave a stale alarm behind.
+  // early expiry cannot leave a stale alarm (and remaining owners keep
+  // their hourly sweep / 24h purge).
   async deleteAllForOwner(ownerId) {
     let deleted = 0;
     for (const session of await this.listSessions()) {
@@ -273,18 +281,30 @@ export async function trialGuardRequest(request, env) {
     Object.entries(env).some(([k, v]) =>
       k.startsWith("OAUTH_") && v !== undefined && v !== null && v !== "");
   if (partialOAuth) {
-    return { response: json({ error: "misconfigured" }, 503) };
+
   }
   // When OAuth is configured the guard authenticates with the same
   // resource-server validation as src/http.js instead of the legacy
   // trial-token check (Dot review: deployment path must not stay on
   // the legacy gate). The fake-only candidate check is unchanged:
   // OAuth proves who is calling, it never lifts the trial guard.
+  const guardJson = (body, status) => {
+    const res = json(body, status);
+    const challenge = (status === 401 || status === 403)
+      ? wwwAuthenticate(request, env, { status }) : null;
+    if (!challenge) return withCors(request, env, res);
+    const headers = new Headers(res.headers);
+    headers.set("www-authenticate", challenge);
+    return withCors(request, env, new Response(res.body, { status, headers }));
+  };
+  if (partialOAuth) {
+    return { response: guardJson({ error: "misconfigured" }, 503) };
+  }
   const hasAuth = oauthConfigured(env) ||
     Boolean(env?.MCP_OWNER_TOKENS || env?.MCP_TEST_TOKEN);
   if (!hasAuth) {
     // Never serve the open-localhost mode on a public workers.dev URL.
-    return { response: json(
+    return { response: guardJson(
       { error: "trial not configured: set MCP_OWNER_TOKENS or MCP_TEST_TOKEN secret" },
       503,
     ) };
@@ -293,18 +313,18 @@ export async function trialGuardRequest(request, env) {
     if (oauthConfigured(env)) {
       const auth = await authenticateOAuth(request, env, SCOPES.setup);
       if (!auth.ok) {
-        return { response: json(
+        return { response: guardJson(
           { error: auth.error ?? "unauthorized" }, auth.status ?? 401) };
       }
     } else if (!bearerAccepted(request, env)) {
-      return { response: json({ error: "unauthorized" }, 401) };
+      return { response: guardJson({ error: "unauthorized" }, 401) };
     }
     if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {
-      return { response: json({ error: "request body too large" }, 413) };
+      return { response: guardJson({ error: "request body too large" }, 413) };
     }
     const text = await readBodyCapped(request, APP_MAX_BYTES);
     if (text === null) {
-      return { response: json({ error: "request body too large" }, 413) };
+      return { response: guardJson({ error: "request body too large" }, 413) };
     }
     let body = null;
     try {
@@ -314,7 +334,7 @@ export async function trialGuardRequest(request, env) {
     }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         body.candidate !== "fake") {
-      return { response: json(
+      return { response: guardJson(
         {
           error:
             'fake-data trial only: setup.candidate must be "fake" (invented trial candidate). "own" (real profile) is not accepted on this endpoint and nothing was saved.',
@@ -361,6 +381,10 @@ export class InterviewTrialDO {
   }
   async fetch(request) {
     try {
+      if (new URL(request.url).pathname === "/__sweep") {
+        await this.alarm();
+        return json({ ok: true }, 200);
+      }
       const guarded = await trialGuardRequest(request, this.env);
       if (guarded.response) return guarded.response;
       return await this.handler(guarded.request, this.env);
@@ -374,6 +398,15 @@ export class InterviewTrialDO {
 }
 
 export default {
+  // Optional cron trigger (wrangler.toml [triggers] crons = ["0 * * * *"]):
+  // hourly sweep of expired setups via the same DO alarm path. The DO
+  // alarm alone already guarantees the sweep; cron is belt-and-braces
+  // for a DO that has never been instantiated since deploy.
+  async scheduled(_event, env) {
+    if (!env?.INTERVIEW_TRIAL) return;
+    const stub = env.INTERVIEW_TRIAL.get(env.INTERVIEW_TRIAL.idFromName("trial"));
+    await stub.fetch(new Request("https://trial.invalid/__sweep", { method: "POST" }));
+  },
   async fetch(request, env) {
     if (!env?.INTERVIEW_TRIAL) {
       return json({ error: "INTERVIEW_TRIAL Durable Object binding missing" }, 503);

@@ -55,6 +55,11 @@ test("consent: own refused without record, allowed after grant, withdrawal delet
 test("owner-scoping: B cannot read, overwrite or delete A's setup by id", async () => {
   const store = new InMemoryStore();
   const handler = createFetchHandler(store);
+  // Consent-first (audit M1) for both owners, fake label included.
+  for (const token of ["tok-a", "tok-b"]) {
+    assert.equal((await call(handler, "/app/consent",
+      { method: "PUT", token, body: { version: CONSENT_VERSION } })).status, 200);
+  }
   assert.equal((await call(handler, "/app/setup",
     { method: "PUT", body: setupBody() })).status, 200);
   // B read
