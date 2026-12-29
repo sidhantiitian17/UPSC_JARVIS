@@ -1,0 +1,52 @@
+import unittest
+import json
+from dataclasses import replace
+from hashlib import sha256
+from jarvis.pyq.answer_key_eligibility import Authority, Binding, Question, eligibility
+
+class EligibilityTest(unittest.TestCase):
+    def setUp(self):
+        digest = lambda b: sha256(b).hexdigest()
+        self.key = b"synthetic key"
+        self.book = b"synthetic booklet"
+        self.rows = tuple((i,"A","A") for i in range(1,101))
+        self.a = Authority(2020,"gs-paper-1","A",digest(self.key),
+            "https://upsc.gov.in/key.pdf",True,None,False,digest(self.book),
+            "https://upsc.gov.in/book.pdf",True,digest(json.dumps(sorted(self.rows),separators=(",",":")).encode()))
+        self.q = Question("id1",1,digest(b"rev"),digest(b"opts"),digest(self.book),"A",2020,"gs-paper-1",(),True)
+        self.b = Binding(self.q.id,1,self.q.revision_sha256,self.q.options_sha256)
+    def call(self, **kw):
+        defaults = dict(authority=self.a,question=self.q,owner_binding=self.b,key_bytes=self.key,
+            booklet_bytes=self.book,key_rows=self.rows,question_ids_at_number=("id1",))
+        defaults.update(kw)
+        return eligibility(**defaults)
+    def test_eligible(self):
+        self.assertEqual(self.call(),"eligible_consistency_only")
+    def test_unapproved_and_provisional(self):
+        for a in (replace(self.a,owner_approved=False),replace(self.a,key_final=False)):
+            self.assertEqual(self.call(authority=a),"authority_or_final_missing")
+    def test_wrong_series(self):
+        self.assertEqual(self.call(question=replace(self.q,series="B")),"scope_mismatch")
+    def test_bytes(self):
+        self.assertEqual(self.call(key_bytes=b"changed"),"key_bytes_mismatch")
+        self.assertEqual(self.call(booklet_bytes=b"changed"),"booklet_bytes_mismatch")
+    def test_revision_and_options(self):
+        self.assertEqual(self.call(question=replace(self.q,revision_sha256="a"*64)),"question_binding_mismatch")
+        self.assertEqual(self.call(question=replace(self.q,options_sha256="b"*64)),"question_binding_mismatch")
+    def test_holds(self):
+        self.assertEqual(self.call(question=replace(self.q,hold_flags=("ocr",))),"question_ambiguous")
+    def test_duplicates(self):
+        self.assertEqual(self.call(question_ids_at_number=("id1","id2")),"duplicate_or_missing_question")
+        self.assertEqual(self.call(key_rows=self.rows+(self.rows[0],)),"invalid_or_ambiguous_key_rows")
+    def test_incomplete_and_dropped(self):
+        self.assertEqual(self.call(key_rows=self.rows[1:]),"incomplete_key")
+        rows = ((1,"A","X"),)+self.rows[1:]
+        self.assertEqual(self.call(key_rows=rows),"key_transcript_mismatch")
+        a = replace(self.a,key_rows_sha256=sha256(json.dumps(sorted(rows),separators=(",",":")).encode()).hexdigest())
+        self.assertEqual(self.call(authority=a,key_rows=rows),"dropped_question")
+    def test_archive(self):
+        a=replace(self.a,archive_capture="https://web.archive.org/web/synthetic",archive_owner_approved=False)
+        self.assertEqual(self.call(authority=a),"archive_not_approved")
+        self.assertEqual(self.call(authority=replace(a,archive_owner_approved=True)),"eligible_consistency_only")
+    def test_origin_not_relaxed(self):
+        self.assertEqual(self.call(authority=replace(self.a,key_origin="https://web.archive.org/key.pdf")),"invalid_original_origin")
