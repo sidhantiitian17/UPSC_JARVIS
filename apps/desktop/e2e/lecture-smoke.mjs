@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
-// Linux smoke: after build, run from apps/sidecar with
-// uv run --managed-python node ../desktop/e2e/lecture-smoke.mjs [optional screenshot folder]
-import { execFileSync } from 'node:child_process'
+// After build and sidecar uv sync, run from apps/desktop with
+// Linux: xvfb-run -a node e2e/lecture-smoke.mjs [optional screenshot folder]
+// Windows: node e2e/lecture-smoke.mjs [optional screenshot folder]
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,30 +12,49 @@ import { _electron as electron } from 'playwright-core'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-lecture-smoke-'))
-const app = await electron.launch({
-  env: { ...process.env, JARVIS_SIDECAR_BIN: path.join(root, 'e2e', 'lecture_fixture.py') },
-  executablePath: createRequire(import.meta.url)('electron'),
-  args: [
-    root,
-    `--user-data-dir=${userData}`,
-    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
-  ],
-  cwd: root
-})
+let app
 try {
+  // Empty strings still override the trusted document URL in source builds.
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (['ELECTRON_RENDERER_URL', 'JARVIS_SIDECAR_BIN'].includes(key.toUpperCase())) delete env[key]
+  }
+  env.JARVIS_SIDECAR_BIN = path.join(root, 'e2e', 'lecture_fixture.py')
+  app = await electron.launch({
+    env,
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [
+      root,
+      `--user-data-dir=${userData}`,
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
+    ],
+    cwd: root
+  })
   const win = await app.firstWindow()
   win.setDefaultTimeout(10000)
-  await win.getByRole('link', { name: 'Focus Browser' }).click()
+  await win.waitForFunction(async () => (await window.jarvis.status()).ready)
+  await win.evaluate(() => window.jarvis.ext['focus-browser'].breakTime())
+  await win
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Focus Browser' })
+    .click()
   await app.evaluate(({ session }) => {
     session.fromPartition('focus-browser').protocol.handle('https', (request) =>
-      request.url.includes('youtu.be/')
-        ? Response.redirect('https://www.youtube.com/watch?v=fixture0001')
+      request.url === 'https://youtu.be/fixture0001'
+        ? // Keep both navigations inside the intercepted guest. A protocol-level
+          // redirect can abort Electron's initial loadURL instead of committing it.
+          new Response(
+            `<script>addEventListener('load', () => setTimeout(() =>
+              location.replace('https://www.youtube.com/watch?v=fixture0001'), 0))</script>`,
+            { headers: { 'Content-Type': 'text/html' } }
+          )
         : new Response(
             request.url.includes('youtube.com')
               ? `<title>Fundamental Rights</title><meta name="description" content="UPSC Polity">
       <style>body{background:#183153;color:white;padding:35px;font:18px sans-serif}</style>
       <div id="owner"><a href="/@study">Study fixture</a></div><h1>Fundamental Rights</h1>
       <ytd-transcript-segment-renderer>Article 14 protects equality before the law.</ytd-transcript-segment-renderer>
+      <script type="data">{"videoDetails":{"videoId":"${new URL(request.url).searchParams.get('v')}","title":"Fundamental Rights","lengthSeconds":"${request.url.includes('shorts') ? 40 : 2400}"}}</script>
       <video></video>`
               : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
             <h1>Chat fixture</h1><textarea placeholder="Paste prompt"></textarea>
@@ -54,16 +73,18 @@ try {
     await box.press('Enter')
     await win.getByText('Page opened').waitFor()
   }
-  const nativeId = await app.evaluate(({ BrowserWindow }) =>
-    String(BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readUInt32LE())
-  )
-  const screenshot = (name) => {
-    if (process.argv[2])
-      execFileSync('import', ['-window', nativeId, path.join(process.argv[2], name + '.png')])
+  const screenshot = async (name) => {
+    if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], name + '.png') })
   }
   const click = (name) => win.getByRole('button', { name, exact: true }).click()
   await open('https://youtu.be/fixture0001')
   await win.getByText('@study', { exact: true }).waitFor()
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.getURL()
+    ),
+    'https://www.youtube.com/watch?v=fixture0001'
+  )
   await click('Check relevance')
   await win.getByText(/Allow this source/).waitFor()
   assert.equal(
@@ -72,7 +93,7 @@ try {
     ),
     true
   )
-  screenshot('gate')
+  await screenshot('gate')
   await click('Allow channel')
   await win.getByText('Sources saved').waitFor()
   await click('Check relevance')
@@ -92,6 +113,12 @@ try {
   await win.getByLabel('Lecture note').fill('Article 14: equality before the law')
   await click('Save to vault')
   await win.getByText(/Saved at/).waitFor()
+  const vault = path.join(userData, 'smoke-vault')
+  const notes = readdirSync(vault).filter((file) => file.endsWith('.md'))
+  assert.equal(notes.length, 1)
+  const saved = readFileSync(path.join(vault, notes[0]), 'utf8')
+  assert.ok(saved.includes('Article 14: equality before the law'))
+  assert.ok(saved.includes('https://www.youtube.com/watch?v=fixture0001&t='))
   await win.getByText(/Watched: [1-9]/).waitFor()
   assert.equal(
     await app.evaluate(({ BrowserWindow }) =>
@@ -99,7 +126,7 @@ try {
     ),
     false
   )
-  screenshot('lecture')
+  await screenshot('lecture')
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]
       .contentView.children.at(-1)
@@ -113,9 +140,15 @@ try {
     true
   )
   await click('Close page')
+  await win.getByLabel('Prompt').waitFor() // the desk of the page before is gone
+  await open('https://www.youtube.com/watch?v=shorts00001')
+  await click('Check relevance')
+  await win.getByText(/may be a Short/).waitFor()
+  await click('Close page')
   await open('https://chatgpt.com/')
   await win.getByLabel('Prompt').fill('Explain Article 14')
   await click('Copy prompt')
+  await win.getByText('Copied. Paste and send in the page.', { exact: true }).waitFor()
   assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Explain Article 14')
   await click('Capture')
   await win.getByText(/No visible reply/).waitFor()
@@ -152,11 +185,15 @@ try {
       'Part III'
     ].join('\n')
   )
-  screenshot('assist')
+  await screenshot('assist')
 } catch (error) {
-  console.log((await app.windows()[0].locator('body').innerText()).slice(-900))
+  const win = app?.windows()[0]
+  if (win) console.log((await win.locator('body').innerText()).slice(-900))
   throw error
 } finally {
-  await app.close()
-  rmSync(userData, { recursive: true, force: true })
+  try {
+    await app?.close()
+  } finally {
+    rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
+  }
 }

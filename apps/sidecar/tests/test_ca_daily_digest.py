@@ -150,6 +150,26 @@ def head(title, n=0, summary=None):
         ("Heavy rain alert today on Kerala coast", "Heavy rain alert today on Assam coast", False),
         ("India, Japan hold new talks round on trade", "India, Japan hold new talks round on defence", False),
         ("India and Oman pact", "India and Oman pact on fish", False),  # too short to be sure
+        (
+            "Centre approves 1,00,000 crore railway station redevelopment programme",
+            "Centre approves 100000 crore railway station redevelopment programme",
+            True,
+        ),
+        (
+            "Inflation eases to 4.5 percent in November on food prices",
+            "Inflation eases to 4.50 percent in November on food prices",
+            True,
+        ),
+        (
+            "Centre approves 1,00,000 crore railway station redevelopment programme",
+            "Centre approves 100001 crore railway station redevelopment programme",
+            False,
+        ),
+        (
+            "कैबिनेट ने ५०० करोड़ रुपये की हरित हाइड्रोजन योजना मंजूर की",
+            "कैबिनेट ने 500 करोड़ रुपये की हरित हाइड्रोजन योजना मंजूर की",
+            True,
+        ),
     ],
 )  # fmt: skip
 def test_near_duplicates(first, second, same):
@@ -675,3 +695,18 @@ def test_report_digest_invalidates_open_quiz(app):
     assert app.client.post("/platform/reports", headers=H, json=body).is_success
     assert app.call("GET", f"/daily/quiz?day={DAY}") is None
     assert all(s["url"] != url for s in app.daily()["stories"])
+
+
+@pytest.mark.parametrize("first,second", [
+    ("1,2", "12"), ("1,23", "123"), ("12,3456", "123456"), ("1,2,3", "123"),
+    ("1,23,45", "12345"), ("24.12.2026", "24122026"), ("1,,000", "1000"),
+])
+def test_ambiguous_numeric_groups_stay_separate(first, second):
+    title = "Centre approves {} crore railway station redevelopment programme"
+    assert len(merge([head(title.format(first)), head(title.format(second), 1)])) == 2
+
+
+@pytest.mark.parametrize("amount", [".5", "-5", "−5", "-5.00", "+.5"])
+def test_fraction_or_loss_does_not_merge_with_positive_whole(amount):
+    title = "Ministry reports {} percent change in national railway station expenditure"
+    assert len(merge([head(title.format(amount)), head(title.format("5"), 1)])) == 2

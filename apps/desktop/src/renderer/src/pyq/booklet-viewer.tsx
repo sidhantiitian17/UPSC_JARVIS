@@ -79,11 +79,13 @@ export default function BookletViewer({
   bytes,
   unverified = false,
   initialPage = 1,
+  onPageRendered,
   note
 }: {
   bytes: ArrayBuffer
   unverified?: boolean
   initialPage?: number
+  onPageRendered?: (page: number) => void
   note?: string
 }): React.JSX.Element {
   const { locale } = useLocale()
@@ -247,6 +249,7 @@ export default function BookletViewer({
         )
         container.replaceChildren(canvas)
         setReadyPage(pageNumber)
+        onPageRendered?.(pageNumber)
       } catch {
         fail()
       } finally {
@@ -260,7 +263,7 @@ export default function BookletViewer({
       render?.cancel()
       discard()
     }
-  }, [document, pageNumber, unverified])
+  }, [document, pageNumber, unverified, onPageRendered])
 
   const loadingPage = readyPage !== pageNumber
   const status = failure

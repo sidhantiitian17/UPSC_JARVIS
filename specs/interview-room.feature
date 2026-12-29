@@ -43,6 +43,20 @@ Feature: Interview panel room
     Then the server gets the ticked profile lines, the topics, the choices, the board and the rubric
     And nothing else about the owner, and a changed line needs a new consent
 
+  Scenario Outline: The board speaks the chosen language
+    Given the owner chose <language> for the interview
+    When the owner prepares an interview
+    Then the rules sent to the server say how the board speaks in that language,
+      greeting included, and that the question sent for the lips is written the same way
+    And Hinglish means Hindi in Roman letters mixed naturally with English terms,
+      never a score cut for the candidate mixing languages
+    Examples:
+      | language |
+      | follow   |
+      | english  |
+      | hindi    |
+      | hinglish |
+
   Scenario Outline: A switch stops it
     Given <switch>
     Then no request is made
@@ -69,3 +83,14 @@ Feature: Interview panel room
   Scenario: Deleting from the server
     When the owner presses delete, or saves with "also delete there" ticked
     Then the server is asked to delete everything about this interview, and the screen says whether it did
+  Scenario: Authored scoring opt-in text follows the locale
+    Given the interview room's catalogue is checked by the desktop EN and HI parity suite
+    When the owner reads a retrieved result in Hindi
+    Then the optional scoring checkbox refers to Settings in Hindi and is not checked automatically
+    And the retrieved question and answer are unchanged, and nothing is saved automatically
+
+  Scenario: Validate interview setup timestamp offsets before saving
+    Given a coverage update or preparation assessment includes an ISO timestamp
+    When its signed time offset has hours above 23 or minutes above 59
+    Then reject the setup and identify the field
+    And preserve valid offsets of either sign and UTC timestamps

@@ -40,7 +40,8 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
   const user = userEvent.setup()
   const { getPage, draw, destroy } = fixture()
   const bytes = Uint8Array.from([1, 2, 3]).buffer
-  const view = render(<BookletViewer bytes={bytes} />)
+  const painted = vi.fn()
+  const view = render(<BookletViewer bytes={bytes} onPageRendered={painted} />)
   const first = (await screen.findByRole('img', {
     name: 'Original booklet page 1'
   })) as HTMLCanvasElement
@@ -72,6 +73,7 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
   expect(first.width).toBe(0)
   expect(screen.getAllByRole('img')).toHaveLength(1)
   expect(getPage.mock.calls).toEqual([[1], [2]])
+  expect(painted.mock.calls).toEqual([[1], [2]])
   expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
   view.unmount()
   expect(second.width).toBe(0)
@@ -88,9 +90,11 @@ it('refuses over-cap page counts without requesting any pages', async () => {
 
 it('refuses invalid geometry without requesting a render', async () => {
   const { draw } = fixture(1, Infinity)
-  render(<BookletViewer bytes={new ArrayBuffer(1)} />)
+  const painted = vi.fn()
+  render(<BookletViewer bytes={new ArrayBuffer(1)} onPageRendered={painted} />)
   expect(await screen.findByText(/could not render/i)).toBeVisible()
   expect(draw).not.toHaveBeenCalled()
+  expect(painted).not.toHaveBeenCalled()
   expect(screen.queryByRole('img')).toBeNull()
 })
 

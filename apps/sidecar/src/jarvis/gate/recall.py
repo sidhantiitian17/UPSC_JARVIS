@@ -25,6 +25,24 @@ _UNITS_PER_QUESTION, _POOL_LIMIT = 6, 120
 
 Unit = tuple[int, str]
 
+# "a"/"an" follows the sound, not the letter: a university, a union, a European,
+# a one-time rule, but an hour, an heir, an honest answer. A wrong option that
+# cannot follow the printed article would give the answer away.
+_AN_SOUND = re.compile(r"(?:hour|honou?r|heir|honest)")
+_A_SOUND = re.compile(
+    r"(?:eu|one\b|once\b|ouija|use|usu|uti|ute|utop|ubiq|"
+    r"uni(?:vers|on|t|form|que|later|corn|cycle|ty|val|sex|son|direction|dimensional|polar))"
+)
+
+
+def _takes_an(text: str) -> bool:
+    word = re.split(r"[^a-z]", text.casefold(), maxsplit=1)[0]
+    if _AN_SOUND.match(word):
+        return True
+    if _A_SOUND.match(word):
+        return False
+    return bool(word) and word[0] in "aeiou"
+
 
 def _units(chunks: list[dict]) -> list[Unit]:
     out = []
@@ -105,7 +123,7 @@ class _Reading:
                     value == answer
                     or appears(text, sentence, kind)
                     or (kind != "num" and _overlaps(text, span.text))
-                    or (span.article and (text[0].lower() in "aeiou") != (span.article == "an"))
+                    or (span.article and _takes_an(text) != (span.article == "an"))
                 ):
                     continue
                 far = (

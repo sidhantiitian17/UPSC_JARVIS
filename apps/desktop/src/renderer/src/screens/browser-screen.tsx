@@ -37,9 +37,9 @@ function clock(ms: number): string {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export function BrowserScreen(): React.JSX.Element {
+export function BrowserScreen({ start }: { start?: PlayerSource }): React.JSX.Element {
   const t = useBrowserCopy()
-  const [tab, setTab] = useState<'web' | PlayerSource>('web')
+  const [tab, setTab] = useState<'web' | PlayerSource>(start ?? 'web')
   return (
     <>
       <div className="mb-3 flex flex-wrap gap-2">
@@ -258,8 +258,10 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
     | 'playerLocked'
     | 'playerEmpty'
     | 'playerFailed'
+    | 'playerShortsOut'
   >('')
   const [busy, setBusy] = useState(false)
+  const [shortsChanges, setShortsChanges] = useState(0)
   const [opened, setOpened] = useState(false)
   const full = useFullPage(opened, api?.onEscape, api?.onFullscreenToggle)
   useEffect(() => {
@@ -291,7 +293,15 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       if (item) {
         const state = await api.open(source, item.videoId)
         setOpened(!!state)
-        setMessage(!state ? 'playerUnavailable' : state.locked ? 'playerLocked' : '')
+        setMessage(
+          !state
+            ? lecture
+              ? 'playerShortsOut'
+              : 'playerUnavailable'
+            : state.locked
+              ? 'playerLocked'
+              : ''
+        )
       } else {
         const items = await api.search(source, query)
         setResults(items)
@@ -308,7 +318,13 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
     <section className="grid gap-3">
       <h1 className="text-2xl font-semibold">{lecture ? 'YouTube' : 'YouTube Music'}</h1>
       <FullPageBar label={lecture ? 'YouTube' : 'YouTube Music'} full={full} />
-      <ShortsToggle onChange={() => setResults([])} disabled={busy} />
+      <ShortsToggle
+        onChange={() => {
+          setResults([])
+          setShortsChanges((n) => n + 1)
+        }}
+        disabled={busy}
+      />
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
@@ -331,7 +347,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
         {opened && <FullScreenButton full={full} />}
       </form>
       {message && <p role="status">{t(message)}</p>}
-      {lecture && <YouTubeHome />}
+      {lecture && <YouTubeHome key={shortsChanges} />}
       {results.length > 0 && (
         <div className="grid max-h-44 gap-1 overflow-auto">
           {results.map((item) => (

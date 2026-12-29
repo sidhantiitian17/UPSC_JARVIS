@@ -53,3 +53,8 @@ Feature: Focus Guard (opt-in, local)
 
   Scenario: Distraction trend splits planned window from focus blocks
     Then Insights shows the last 14 days of distraction minutes, split planned versus in-session
+
+  Scenario: Local midnight closes yesterday's planned window
+    Given a planned window starts ten minutes before midnight
+    Then the last instant before midnight belongs to yesterday's window
+    And today's sample is refused until today's own plan covers it

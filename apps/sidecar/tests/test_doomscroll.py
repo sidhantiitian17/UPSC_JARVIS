@@ -30,6 +30,12 @@ def put(client, body):
     return r.json()
 
 
+def start_for_today(now: datetime) -> datetime:
+    """Keep the seeded plan on the sample's local day even just after midnight."""
+    midnight = datetime.combine(now.astimezone().date(), time.min).astimezone(UTC)
+    return max(midnight, now - timedelta(minutes=10))
+
+
 def seed_planned_window(client, start: datetime, *, plan_revision: str | None = None) -> None:
     """Write today's plan + planned_start record the way planner.start_delay does."""
     conn = client.app.state.jarvis.conn
@@ -85,7 +91,7 @@ def test_second_opt_in_is_off_by_default_and_independent(client):
     assert s["focus_guard_enabled"] is True and s["doomscroll_enabled"] is False
     # Focus Guard alone never authorises planned-window samples.
     now = datetime.now(UTC)
-    seed_planned_window(client, now - timedelta(minutes=10))
+    seed_planned_window(client, start_for_today(now))
     r = client.post("/focus/samples", headers=H, json={"samples": [planned_sample(now)]})
     assert r.status_code == 409 and stored(client) == []
     # And the doomscroll opt-in alone never authorises in-session samples.
@@ -105,7 +111,7 @@ def test_second_opt_in_is_off_by_default_and_independent(client):
 def test_planned_samples_inside_window_are_stored_with_context(client):
     put(client, {"doomscroll_enabled": True})
     now = datetime.now(UTC)
-    seed_planned_window(client, now - timedelta(minutes=10))
+    seed_planned_window(client, start_for_today(now))
     r = client.post("/focus/samples", headers=H, json={"samples": [planned_sample(now)] * 12})
     assert r.status_code == 200 and r.json()["stored"] == 12
     assert stored(client) == [("distraction", "Steam", "planned")] * 12
@@ -120,7 +126,7 @@ def test_planned_samples_inside_window_are_stored_with_context(client):
 def test_server_refuses_planned_samples_outside_the_window_atomically(client):
     put(client, {"doomscroll_enabled": True, "focus_minutes": 50})
     now = datetime.now(UTC)
-    start = now - timedelta(minutes=10)
+    start = start_for_today(now)
     seed_planned_window(client, start)
     for bad_ts in (start - timedelta(minutes=1), start + timedelta(minutes=51), now + timedelta(minutes=30)):
         r = client.post(
@@ -135,14 +141,14 @@ def test_server_refuses_planned_samples_without_a_current_plan(client):
     now = datetime.now(UTC)
     r = client.post("/focus/samples", headers=H, json={"samples": [planned_sample(now)]})
     assert r.status_code == 409 and stored(client) == []
-    seed_planned_window(client, now - timedelta(minutes=10), plan_revision="0" * 64)  # stale plan
+    seed_planned_window(client, start_for_today(now), plan_revision="0" * 64)  # stale plan
     r = client.post("/focus/samples", headers=H, json={"samples": [planned_sample(now)]})
     assert r.status_code == 409 and stored(client) == []
 
 
 def test_doomscroll_status_reports_window_and_rules(client):
     now = datetime.now(UTC)
-    seed_planned_window(client, now - timedelta(minutes=10))
+    seed_planned_window(client, start_for_today(now))
     out = client.get("/focus/doomscroll", headers=H).json()
     assert out["enabled"] is False and out["app_rules"] == [] and out["planned_window"] is None
     put(
@@ -213,3 +219,18 @@ def test_focus_sample_context_migration_adds_context_column_and_is_pinned():
     assert any("context" in stmt and "focus_sample" in stmt for stmt in migration.up)
     pin = json.loads((PINS / f"{files[0].stem}.json").read_text(encoding="utf-8"))
     assert pin == {"sha256": sql_digest(migration), "tables": []}
+
+
+def test_prior_day_window_does_not_authorize_today(client):
+    from jarvis.focus.service import validate_samples
+
+    put(client, {"doomscroll_enabled": True, "focus_minutes": 50})
+    day = datetime.now().date()
+    midnight = datetime.combine(day, time.min).astimezone(UTC)
+    seed_planned_window(client, midnight - timedelta(minutes=10))
+    conn = client.app.state.jarvis.conn
+    earlier = planned_sample(midnight - timedelta(microseconds=1))
+    assert validate_samples(conn, [earlier], now=midnight) is None
+    assert validate_samples(conn, [planned_sample(midnight)], now=midnight) is not None
+    seed_planned_window(client, midnight)
+    assert validate_samples(conn, [planned_sample(midnight)], now=midnight) is None

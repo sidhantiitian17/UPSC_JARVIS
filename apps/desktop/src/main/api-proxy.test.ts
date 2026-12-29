@@ -156,6 +156,23 @@ describe('api proxy (token never leaves the main process)', () => {
     expect(f).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    '/secrets/gemini_api_key',
+    '/secrets/gemini_api_key?x=1',
+    '/%73ecrets/gemini_api_key',
+    '/secrets%2Fgemini_api_key',
+    '/health/%2e%2e/secrets/gemini_api_key',
+    '/SECRETS/gemini_api_key'
+  ])('never lets the page write or delete a secret directly, %j', async (path) => {
+    const f = okFetch()
+    const proxy = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })
+    for (const method of ['PUT', 'DELETE'] as const)
+      await expect(proxy({ method, path, body: { value: 'x' } })).rejects.toThrow(
+        /only the main process/
+      )
+    expect(f).not.toHaveBeenCalled()
+  })
+
   it('lets the main process reach the sign-in', async () => {
     const f = okFetch({ session: 'secret' })
     const main = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f, mainProcess: true })

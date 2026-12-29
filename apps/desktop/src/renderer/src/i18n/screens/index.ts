@@ -1,14 +1,21 @@
 import type { ScreenCatalogue } from './types'
+import { TOPPER_TRAINING_MESSAGES } from './topper-training'
 import { BROWSER_LECTURE_MESSAGES } from './browser-lecture'
+import { FOUNDATIONS_MESSAGES } from './foundations'
+import { TOPPER_METHOD_MESSAGES } from './topper-method'
+import { FSRS_FULL_MESSAGES } from './fsrs-full'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
+import { OFFLINE_SEARCH_MESSAGES } from './offline-search'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
 import { CSAT_MESSAGES } from './csat'
 import { DIGEST_EVIDENCE_MESSAGES } from './digest-evidence'
 import { GATE_MESSAGES } from './gate'
 import { INTERVIEW_CORE_MESSAGES } from './interview-core'
 import { INTERVIEW_MEDIA_MESSAGES } from './interview-media'
+import { INTERVIEW_PANEL_ROOM_MESSAGES } from './interview-panel-room'
 import { INTERVIEW_PROFILE_MESSAGES } from './interview-profile'
 import { LIBRARY_MESSAGES } from './library'
+import { LOOK_MESSAGES } from './look'
 import { MODS_MESSAGES } from './mods'
 import { OPINIONS_MESSAGES } from './opinions'
 import { PLANNER_MESSAGES } from './planner'
@@ -72,19 +79,28 @@ import { MOD_PACKAGE_MESSAGES } from './mod-packages'
 import { GATE_SUPPLEMENT_MESSAGES } from './gate-supplements'
 import { BACKGROUND_PROGRESS_MESSAGES } from './background-progress'
 import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
+import { FORECAST_PREVIEW_MESSAGES } from './forecast-preview'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
+  'topper-training': TOPPER_TRAINING_MESSAGES,
+  'forecast-preview': FORECAST_PREVIEW_MESSAGES,
   'browser-lecture': BROWSER_LECTURE_MESSAGES,
+  foundations: FOUNDATIONS_MESSAGES,
+  'topper-method': TOPPER_METHOD_MESSAGES,
+  'fsrs-full': FSRS_FULL_MESSAGES,
   'ask-books': ASK_BOOKS_MESSAGES,
+  'offline-search': OFFLINE_SEARCH_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
   csat: CSAT_MESSAGES,
   'digest-evidence': DIGEST_EVIDENCE_MESSAGES,
   gate: GATE_MESSAGES,
   'interview-core': INTERVIEW_CORE_MESSAGES,
   'interview-media': INTERVIEW_MEDIA_MESSAGES,
+  'interview-panel-room': INTERVIEW_PANEL_ROOM_MESSAGES,
   'interview-profile': INTERVIEW_PROFILE_MESSAGES,
   library: LIBRARY_MESSAGES,
+  look: LOOK_MESSAGES,
   mods: MODS_MESSAGES,
   opinions: OPINIONS_MESSAGES,
   planner: PLANNER_MESSAGES,

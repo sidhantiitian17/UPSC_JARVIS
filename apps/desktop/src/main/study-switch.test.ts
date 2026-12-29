@@ -158,3 +158,17 @@ it('applies the list of the database switched to and reloads once', async () => 
   expect(contents.reload).toHaveBeenCalledTimes(1)
   expect(localStorage.getItem(KEY)).toBeNull()
 })
+
+it('keeps the lecture list due when the window is already gone', async () => {
+  const { service, profiles } = setup()
+  vi.spyOn(profiles, 'dueLectures').mockReturnValue('[]')
+  const applied = vi.spyOn(profiles, 'lecturesApplied')
+  const contents = {
+    isDestroyed: () => true,
+    reload: vi.fn(),
+    executeJavaScript: vi.fn()
+  } as unknown as Parameters<typeof service.applyLectures>[0]
+  await service.applyLectures(contents)
+  expect(applied).not.toHaveBeenCalled()
+  expect(contents.executeJavaScript).not.toHaveBeenCalled()
+})

@@ -57,6 +57,14 @@ export function superviseSidecar({
     try {
       await onReady(running)
     } catch (e) {
+      // The engine is up but unusable: stop it, or it keeps the database and
+      // port while the app reports it down and never watches it again.
+      if (current === running) current = null
+      try {
+        running.stop()
+      } catch {
+        /* already gone */
+      }
       log(`[sidecar] ${messageOf(e)}`)
       onDown(messageOf(e))
       return

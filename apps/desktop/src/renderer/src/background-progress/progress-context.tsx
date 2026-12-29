@@ -333,7 +333,12 @@ export function BackgroundProgressProvider({
                 ocrKnownIdleRef.current.add(doc.id)
               }
               const existing = tasksRef.current.find((t) => t.id === id)
-              if (existing?.state === 'running') {
+              if (status.status === 'paused') {
+                // Paused is not canceled: drop the strip entry silently. Resuming
+                // asks for a refresh, which scans again and brings it back.
+                cancelHandlers.current.delete(id)
+                setTasks((prev) => prev.filter((t) => t.id !== id))
+              } else if (existing?.state === 'running') {
                 applyTask({
                   id,
                   kind: 'ocr',

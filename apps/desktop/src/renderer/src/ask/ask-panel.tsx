@@ -10,6 +10,7 @@ import { useAskBooksText } from '../i18n/screens/ask-books'
 import type { CheckedPassage } from '../reader/checked-source'
 import { TextOrigin } from '../reader/text-origin'
 import { useTimer } from '../timer/timer-context'
+import { OfflineRelated } from './offline-related'
 
 type Schemas = components['schemas']
 type Turn = Schemas['AskTurn']
@@ -359,6 +360,7 @@ function Ask(): React.JSX.Element {
         )}
       </form>
       <p className="text-sm text-muted">{text('intro')}</p>
+      <OfflineRelated openingCandidate={openingCandidate} open={open} />
       {busy && (
         <p role="status" className="text-sm">
           {text('busy')}

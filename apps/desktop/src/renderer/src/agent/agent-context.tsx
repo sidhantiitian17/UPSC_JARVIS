@@ -1,10 +1,17 @@
 /* eslint-disable react-refresh/only-export-components -- the provider and its hook belong together */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { SCREENS, type ApiMethod, type components, type ScreenId } from '@jarvis/shared'
+import {
+  SCREENS,
+  type ApiMethod,
+  type components,
+  type PlayerResult,
+  type ScreenId
+} from '@jarvis/shared'
 import { ApiError, DATA_CHANGED, api } from '../api/client'
 import { useGate } from '../gate/gate-host'
 import { SETTINGS_CHANGED, useTimer } from '../timer/timer-context'
+import { runPlayer, type PlayerReply } from './player-effects'
 
 type Schemas = components['schemas']
 export type AgentState = Schemas['AgentStateOut']
@@ -22,8 +29,11 @@ type WakeEvent = Schemas['TickIn']['event']
 export type ChatLine =
   | { id: number; from: 'owner'; text: string; files?: ChatFile[] }
   | { id: number; from: 'agent'; turn: AgentTurn }
+  | ({ id: number; from: 'player' } & PlayerReply)
 type NewLine =
-  { from: 'owner'; text: string; files?: ChatFile[] } | { from: 'agent'; turn: AgentTurn }
+  | { from: 'owner'; text: string; files?: ChatFile[] }
+  | { from: 'agent'; turn: AgentTurn }
+  | ({ from: 'player' } & PlayerReply)
 
 const TICK_MS = 60_000
 /** How long a suggestion that nobody answered stays before another may replace it. */
@@ -46,13 +56,15 @@ type AgentApi = {
   busy: boolean
   error: string | null
   refresh: () => Promise<void>
-  send: (message: string, carry?: boolean) => Promise<boolean>
+  send: (message: string, carry?: boolean, origin?: 'composer') => Promise<boolean>
   run: (action: string, args: Record<string, unknown>) => Promise<boolean>
   confirm: (card: AgentCard) => Promise<boolean>
   reject: (card: AgentCard) => Promise<boolean>
   undo: (logId: string) => Promise<boolean>
   /** Owner switches that answer with the new state: preferences, consent, pause, stop. */
   control: (method: ApiMethod, path: string, body?: unknown) => Promise<boolean>
+  /** The owner tapped a player result in the chat. */
+  openResult: (result: PlayerResult) => void
   newChat: () => void
   openChat: (id: string) => Promise<boolean>
   showEarlier: () => Promise<boolean>
@@ -82,6 +94,7 @@ const AgentContext = createContext<AgentApi>({
   reject: nothing,
   undo: nothing,
   control: nothing,
+  openResult: () => undefined,
   newChat: () => undefined,
   openChat: nothing,
   showEarlier: nothing,
@@ -185,6 +198,28 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     }
   }, [])
 
+  const add = useCallback((line: NewLine): number => {
+    const id = nextId.current--
+    setLines((old) => [...old, { ...line, id }])
+    return id
+  }, [])
+
+  // What the player finds is shown here and never sent back to the agent's model.
+  const found = useRef<PlayerResult[]>([])
+  const playerRun = useRef(0)
+  const player = useCallback(
+    async (effect: Effect): Promise<void> => {
+      const run = ++playerRun.current
+      const current = (): boolean => run === playerRun.current
+      const reply = await runPlayer(effect, window.jarvis?.ext?.player, found.current, current)
+      if (!current()) return
+      if (reply.results) found.current = reply.results
+      add({ from: 'player', ...reply })
+      if (reply.lecture) navigate('/browser', { state: { player: 'youtube' } })
+    },
+    [add, navigate]
+  )
+
   const apply = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
@@ -194,6 +229,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
           requestReader({ documentId: effect.document_id, page: effect.page ?? 1 })
         else if (effect.type === 'open_question' && effect.question_id)
           navigate(`/pyq/question/${encodeURIComponent(effect.question_id)}`)
+        else if (effect.type === 'player') void player(effect)
         else if (effect.type === 'timer') {
           if (effect.op === 'start_focus') now.startFocus(effect.minutes ?? undefined)
           else if (effect.op === 'start_break') now.startBreak(effect.minutes ?? undefined)
@@ -203,7 +239,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         }
       }
     },
-    [navigate, requestReader]
+    [navigate, player, requestReader]
   )
 
   const refresh = useCallback(async () => {
@@ -212,12 +248,6 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     } catch (e) {
       setError(problem(e))
     }
-  }, [])
-
-  const add = useCallback((line: NewLine): number => {
-    const id = nextId.current--
-    setLines((old) => [...old, { ...line, id }])
-    return id
   }, [])
 
   const newChat = useCallback(() => {
@@ -316,6 +346,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         return ok
       }
       setError(null)
+      playerRun.current++ // a song still being looked up must not start after Stop
       try {
         await work()
         working.current = 0
@@ -351,7 +382,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   }, [readChat])
 
   const send = useCallback(
-    async (message: string, carry?: boolean): Promise<boolean> => {
+    async (message: string, carry?: boolean, origin?: 'composer'): Promise<boolean> => {
       if (working.current) return false
       let id: string
       try {
@@ -362,6 +393,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       }
       if (working.current || shown.current !== id) return false
       const files = waiting.current
+      // A shortcut may have been clicked just before an attachment finished loading.
+      if (files.length && origin !== 'composer') return false
       const line = add({ from: 'owner', text: message, files })
       setChat((now) => now && { ...now, waiting_files: [] })
       const ok = await turn('/agent/chat', {
@@ -635,6 +668,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
           .then(setState)
           .catch(() => undefined) // not counting one answer is harmless
       },
+      openResult: ({ source, videoId }) =>
+        void player({ type: 'player', op: 'open', source, video_id: videoId }),
       otherWake: async () => {
         if (!wake) return
         try {
@@ -665,7 +700,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       deleteChat,
       attach,
       detach,
-      ui
+      ui,
+      player
     ]
   )
   return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>

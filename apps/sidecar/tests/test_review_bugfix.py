@@ -106,3 +106,27 @@ def test_unschedulable_state_neither_blocks_queue_nor_gate_lapse(conn):
         "select state_before_json from review_log where card_id=? order by id desc", (broken,)
     ).fetchone()
     assert log["state_before_json"] == "{}"
+
+
+@pytest.mark.parametrize("difficulty", [0, 0.5, 10.5, 999])
+def test_out_of_range_difficulty_is_unschedulable_not_destructive(conn, difficulty):
+    """Calibration rejects difficulty outside 1..10; rating must not clamp it and wipe stability."""
+    _, cid = due_card(conn)
+    state = json.loads(conn.execute("select state_json from card where id=?", (cid,)).fetchone()[0])
+    state.update(state=2, step=None, stability=10.0, difficulty=difficulty,
+                 last_review=(NOW - timedelta(days=1)).isoformat())
+    conn.execute("update card set state_json=? where id=?", (json.dumps(state), cid))
+    assert review.queue(conn, NOW) == []
+    with pytest.raises(ValueError, match="schedule is unavailable"):
+        review.rate_card(conn, cid, 3, NOW)
+    kept = json.loads(conn.execute("select state_json from card where id=?", (cid,)).fetchone()[0])
+    assert kept["stability"] == 10.0 and kept["difficulty"] == difficulty
+
+
+def test_negative_learning_step_is_unschedulable(conn):
+    _, cid = due_card(conn)
+    state = json.loads(conn.execute("select state_json from card where id=?", (cid,)).fetchone()[0])
+    state.update(state=1, step=-1, stability=1.0, difficulty=5.0,
+                 last_review=(NOW - timedelta(days=1)).isoformat())
+    conn.execute("update card set state_json=? where id=?", (json.dumps(state), cid))
+    assert review.queue(conn, NOW) == []

@@ -1,3 +1,4 @@
+import { useTopperCopy } from '../i18n/screens/topper-method'
 import type { components } from '@jarvis/shared'
 
 type Schemas = components['schemas']
@@ -19,25 +20,27 @@ export function StepOrigin({
 }: {
   step: { text: string; quote: string; at: number | null; origin: Origin }
 }): React.JSX.Element | null {
+  const { text: copy } = useTopperCopy()
   const quoted = step.quote && step.quote.toLowerCase() !== step.text.toLowerCase()
   if (step.origin !== 'ai' && !quoted && step.at === null) return null
   return (
     <p className="text-sm text-muted wrap-anywhere">
-      {step.origin === 'ai' && <span className="font-semibold">Suggested by AI. </span>}
-      {step.at !== null && <>At {clock(step.at)}. </>}
+      {step.origin === 'ai' && <span className="font-semibold">{copy('aiSuggested')} </span>}
+      {step.at !== null && <>{copy('atTime', { time: clock(step.at) })} </>}
       {quoted && <q>{step.quote}</q>}
     </p>
   )
 }
 
 export function MethodLabel({ method }: { method: Method }): React.JSX.Element {
+  const { text: copy } = useTopperCopy()
   return (
     <p className="text-sm text-muted wrap-anywhere">
-      Steps from {method.title}, as one person&apos;s method. Not a UPSC rule.
-      {method.source && ` By ${method.source}.`}{' '}
+      {copy('sourceLabel', { title: method.title })}
+      {method.source && ` ${copy('by', { source: method.source })}`}{' '}
       {method.link && (
         <a className="underline" href={method.link} target="_blank" rel="noreferrer">
-          Open the source
+          {copy('openSource')}
         </a>
       )}
     </p>

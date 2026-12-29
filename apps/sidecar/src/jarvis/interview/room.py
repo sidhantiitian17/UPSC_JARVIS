@@ -96,6 +96,51 @@ RULES = [
     "Scores are practice scores from 0 to 100, never a UPSC mark or a prediction.",
 ]
 
+# The language choice alone tells the agent nothing: "hinglish" is not a
+# language a voice defaults to, so each choice says what speaking it means.
+# The question text matters too: the lips on the screen follow its words.
+LANGUAGE_RULES = {
+    "hinglish": (
+        "Speak Hinglish for the whole interview, the chair's greeting included: Hindi in Roman "
+        "letters mixed naturally with English terms, the way candidates speak (for example: "
+        "'Aapke district mein sabse badi problem kya hai, aur aap use kaise solve karenge?'). "
+        "Keep technical and official terms in English (Article 356, fiscal deficit, Gram Sabha) "
+        "and do not translate them. If the candidate answers in pure English or pure Hindi, "
+        "meet them halfway but stay in Hinglish, and never correct their language. Write the "
+        "question you send to set_current_speaker in the same language and Roman letters as you "
+        "speak it, so the lips on the screen follow the words. Never lower a score for mixing "
+        "Hindi and English."
+    ),
+    "hindi": (
+        "Speak Hindi for the whole interview, the chair's greeting included. Keep technical and "
+        "official terms in English (Article 356, fiscal deficit) and do not translate them. If "
+        "the candidate answers in English or Hinglish, answer in Hindi still and never correct "
+        "their language. Write the question you send to set_current_speaker in the same language "
+        "as you speak it, in Devanagari, so the lips on the screen follow the words. Never lower "
+        "a score for mixing Hindi and English."
+    ),
+    "english": (
+        "Speak English only for the whole interview, the chair's greeting included, even if the "
+        "candidate answers in Hindi or Hinglish; never correct their language. Write the "
+        "question you send to set_current_speaker in the same language as you speak it, so the "
+        "lips on the screen follow the words. Never lower a score for mixing Hindi and English."
+    ),
+    "follow": (
+        "Speak the language the candidate speaks: begin in English, and from their first answer "
+        "match them turn by turn, the chair's greeting in English unless they have already "
+        "spoken. If they mix Hindi and English, speak Hinglish the same way (Hindi in Roman "
+        "letters with English terms); if they speak Hindi, speak Hindi; if English, English. "
+        "When they switch, switch with them, and never correct their language. Write the "
+        "question you send to set_current_speaker in the same language as you speak it, so the "
+        "lips on the screen follow the words. Never lower a score for mixing Hindi and English."
+    ),
+}
+
+
+def rules_for(language: str) -> list[str]:
+    """The board's rules, with how to speak the chosen language near the top."""
+    return [RULES[0], LANGUAGE_RULES[language], *RULES[1:]]
+
 # Nobody's life: what a trial sends in place of the owner's own lines and study.
 INVENTED = InterviewProfileIn(
     state="Madhya Pradesh",
@@ -567,7 +612,7 @@ class InterviewRoom:
                 "scale": "0 to 100",
                 "criteria": [{"id": c, "title": TITLES[c], "looks_at": LOOKS_AT[c]} for c in CRITERIA],
             },
-            "rules": RULES,
+            "rules": rules_for(settings.language),
         }
         text = json.dumps(body, ensure_ascii=False)
         if any(secret in text for secret in self._state.secrets.values()):

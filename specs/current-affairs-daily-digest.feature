@@ -12,6 +12,7 @@ Feature: A daily news digest worth 35 minutes
     Given two publishers carry almost the same headline on one day
     Then one story is shown with every original headline and link under it
     But headlines with different numbers, different names or opposite verdicts stay apart
+    And the same number written with Indian digit grouping or a trailing decimal zero is the same number
     And no saved headline is changed or removed
 
   Scenario: Score relevance with rules
@@ -140,3 +141,8 @@ Feature: A daily news digest worth 35 minutes
     When I delete current affairs in the privacy panel
     Then AI results, daily quizzes and pasted snapshots are removed too
     And AI results are left out of study backups
+
+  Scenario: Ambiguous numeric punctuation keeps stories separate
+    Then normalize only complete decimal numbers and valid Indian or western grouping
+    And do not collapse malformed groups, lists or dotted dates into a different quantity
+    And keep leading decimals and negative amounts distinct from positive whole numbers

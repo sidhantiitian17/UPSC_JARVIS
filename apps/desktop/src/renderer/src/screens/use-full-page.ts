@@ -23,7 +23,21 @@ export function useFullPage(
   onEscape?: (listener: () => void) => () => void,
   onFullscreenToggle?: (listener: () => void) => () => void
 ): FullPage {
-  const { active, enter: start, leave } = useDistractionFree()
+  const { active, enter: enterFrame, leave } = useDistractionFree()
+  // An explicit full-page action adopts the window body, never a video or another frame.
+  const tookWindow = useRef(false)
+  const start = useCallback(() => {
+    tookWindow.current = document.fullscreenElement === document.body
+    enterFrame()
+  }, [enterFrame])
+  useEffect(() => {
+    if (!active) return
+    return () => {
+      if (tookWindow.current && document.fullscreenElement === document.body)
+        void document.exitFullscreen().catch(() => undefined)
+      tookWindow.current = false
+    }
+  }, [active])
   const { annotationsLocked } = useGate()
   const { state } = useTimer()
   const blocked = annotationsLocked || state.status === 'expired'

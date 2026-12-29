@@ -1,6 +1,7 @@
 """Advisory decisions only: never verify facts, assign tags or change grading."""
 
 import re
+import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -23,7 +24,46 @@ class StudyDecision(BaseModel):
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"\w+", text.casefold())
+    return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
+
+
+_NEGATIONS = {"no", "not", "never", "without", "neither", "nor", "cannot", "नहीं", "नही", "न", "मत", "बिना"}
+
+
+def _literal_words(text: str) -> list[str]:
+    # Keep vowel signs with their base letters and signs and separators inside amounts.
+    text = unicodedata.normalize("NFC", text.casefold()).replace("’", "'").replace("n't", " not")
+    chars = []
+    for i, ch in enumerate(text):
+        before_digit = i + 1 < len(text) and text[i + 1].isdigit()
+        numeric = (
+            (ch == "." and before_digit)
+            or (ch == "," and before_digit and i > 0 and text[i - 1].isdigit())
+            or (ch in "+-−" and (before_digit or re.match(r"\.\d", text[i + 1 : i + 3])))
+        )
+        if ch.isalnum() or ch == "_" or numeric or unicodedata.category(ch).startswith("M"):
+            chars.append(ch)
+        else:
+            chars.append(" ")
+    return [token for token in "".join(chars).split() if any(c.isalnum() for c in token)]
+
+
+def _literal_match(answer: str, quote: str) -> str:
+    """Whole words in order, ignoring case, spacing and punctuation.
+
+    A substring inside a longer word or number ("art" in "party", "21" in
+    "210") is not support; with nothing word-like to compare, abstain.
+    """
+    wanted, found = _literal_words(answer), _literal_words(quote)
+    if not wanted or not found:
+        return "unsure"
+    span = len(wanted)
+    if any(found[i : i + span] == wanted for i in range(len(found) - span + 1)):
+        # A positive fragment in a denial is ambiguous. Do not infer scope from punctuation.
+        if [w for w in found if w in _NEGATIONS] != [w for w in wanted if w in _NEGATIONS]:
+            return "unsure"
+        return "literal match"
+    return "no literal match"
 
 
 class DecisionClient:
@@ -36,9 +76,7 @@ class DecisionClient:
         score = round(4 * len(overlap) / len(topic)) if topic else None
         relevance = StudyDecision(value=str(score) if score is not None else "unsure")
         traps = [word for word in prompt if word in {"always", "only", "never", "all", "none", "every"}]
-        grounding = "unsure"
-        if body.answer and body.quote:
-            grounding = "literal match" if body.answer in body.quote else "no literal match"
+        grounding = _literal_match(body.answer, body.quote)
         return {
             "syllabus_node": StudyDecision(value=body.topic if topic and overlap == topic else "unsure"),
             "grounded": StudyDecision(value=grounding),

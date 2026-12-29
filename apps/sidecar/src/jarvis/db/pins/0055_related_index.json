@@ -1,0 +1,7 @@
+{
+  "sha256": "b527dbba2af4e4b0f0c44b9cd3cf7818859e0ccc6852d72e0badc7482e413037",
+  "tables": [
+    "related_index_entry",
+    "related_index_state"
+  ]
+}

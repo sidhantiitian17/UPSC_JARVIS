@@ -33,7 +33,8 @@ BASE_DATA = (
     "names, study preferences you ask it to change, and the result line of each action"
 )
 TEXT_DATA = (
-    "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
+    "book titles and passages, review questions, previous-year questions, saved headlines, mock titles and "
+    "lecture titles in today's feed"
 )
 
 Failure = Literal[
