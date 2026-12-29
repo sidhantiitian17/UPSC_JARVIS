@@ -74,6 +74,45 @@ class DurableTests(unittest.TestCase):
         self.conn.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
         self.assertEqual(self.make().exposure_count, 0)
 
+    def test_accept_clock_cannot_replace_transaction_or_mutate_it(self):
+        for mutation in ("replace", "write", "schema"):
+            with self.subTest(mutation=mutation):
+                count = 0
+
+                def clock():
+                    nonlocal count
+                    count += 1
+                    if count == target[0]:
+                        if mutation == "replace":
+                            self.conn.commit()
+                            self.conn.execute("BEGIN IMMEDIATE")
+                        elif mutation == "write":
+                            self.conn.execute("INSERT INTO fixture_marker VALUES(1)")
+                        else:
+                            self.conn.execute("CREATE TABLE fixture_replaced (n INTEGER)")
+                    return 10.0
+
+                self.setUp()
+                self.conn.execute("CREATE TABLE fixture_marker (n INTEGER)")
+                target = [999999]
+                self.auth = LocalScopeAuthority(self.scope, clock=clock)
+                a = self.make()
+                preview = a.preview(SPEC, bank())
+                target[0] = count + 2
+                with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+                    a.accept(preview.token, preview.digest, confirmed=True)
+                self.assertEqual(self.make().exposure_count, 0)
+                self.assertEqual(self.conn.execute("SELECT count(*) FROM fixture_marker").fetchone()[0], 0)
+                self.assertEqual(
+                    self.conn.execute(
+                        "SELECT count(*) FROM sqlite_master WHERE name='fixture_replaced'"
+                    ).fetchone()[0], 0,
+                )
+                with self.assertRaisesRegex(SessionRefusal, "unknown_or_consumed"):
+                    self.make().accept(preview.token, preview.digest, confirmed=True)
+                with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+                    _ = a.exposure_count
+
     def test_restart_retries_and_fresh_paper(self):
         first = self.make()
         preview = first.preview(SPEC, bank())
