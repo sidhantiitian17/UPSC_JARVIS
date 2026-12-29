@@ -2,6 +2,13 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Integration checkpoint · 29 December 2026, 11:46 UTC
+
+- [#193](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/193) merged as 63acf743ec81d7f3c468a3f08a8636604e7c2629, tree 5b116b7edd5174589f00efce937fae4ea9ac17e5. Both independent reviews cleared the reviewed source. All 85 backend, 54 CLI and 17 UI checks passed. Hosted runs 52426062328, 52426034827 and default 52471758891 passed all three jobs each. Migration 0057 is additive. Manual page comparison remains required.
+- [#194](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/194) merged as 281bd98b0e86c99e61fc7908544062a9078e7420, tree 1394e684d8cdcc1de4603fd77cb40e30d602fa02. Verified both parents, prospective and actual tree, 27 passing renderer tests, scoped independent source review and green 52470666135 and 52470655609. Check default run 52512794854. #59 closed with a replacement note citing #192 and #194. Original a3f58bcb remains on its source branch.
+- [#195](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/195) now targets that default and includes #161. Empty renderer override caused extension refusal. After removing the override the Windows smoke reached the simulated model response but failed the vault save. e3231e64 uses a canonical synthetic vault and checks actual Markdown. Check runs 52513566221 and 52513558620, including both lecture steps, before considering integration.
+- Forecast candidate bd706fa3 includes #184. Hosted source 52503977393 passed. Independent probes found no live evidence promotion in any of 11 scopes. Hold integration pending source-only abstention guards, review, and current-tree CI. Zero real eligible evidence or validated forecasts. Older tables below describe their dated checkpoints.
+
 ## Review follow-up · 29 December 07:13 UTC
 
 The two independent #193 reviews have cleared the exact e251e580 tree. The device epoch, transactional snapshot, erasure, render success and reopen guards were covered. All 17 renderer tests passed together in isolation after loaded-run timeouts, without changing the timeout or any assertion. All 54 synthetic tool tests passed again. The backend rerun is pending. The default remains 18d4164d.
