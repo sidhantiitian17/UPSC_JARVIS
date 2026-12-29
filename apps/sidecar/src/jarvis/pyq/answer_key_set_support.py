@@ -33,7 +33,7 @@ class Dropped:
     mark: str
 
 
-type SetRow = AcceptedChoices | Dropped
+SetRow = AcceptedChoices | Dropped
 
 
 @dataclass(frozen=True)
