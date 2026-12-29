@@ -162,3 +162,56 @@ it('accepts only positive independently reviewed shortlist rows without elevatin
     expect(() => parseNcertReviewQueue(JSON.stringify({ ...shortlist, rows: [bad] }))).toThrow()
   }
 })
+
+it('accepts the explicit consolidated 2016–26 shortlist but refuses widened legacy and inconsistent source status', () => {
+  const receipt = { ...compact, external_question_id: 'UPSC-CSE-PRELIMS-2026-GS1-EN-012' }
+  const row = {
+    ...base,
+    auto_tag: false,
+    review_only: true,
+    book_code: 'demo1',
+    microtheme_id: null,
+    external_question_id: receipt.external_question_id,
+    year: 2026,
+    number: 12,
+    local_question_owner_comparison_required: true,
+    native_chapter_anchor_replayed: true,
+    question_pdf_local_bytes_replayed: true,
+    question_text_index_bound: true,
+    current_queue_pair: false,
+    question_original_replay_status:
+      'original_paper_bytes_and_page_bound_not_literal_owner_compared',
+    judgment_code: 'synthetic_partial',
+    review_classification: 'partial_direct_proposition',
+    receipt
+  }
+  const shortlist = {
+    ...base,
+    auto_tag: false,
+    review_only: true,
+    answer_key_used: false,
+    schema: 'private-ncert-positive-manual-review-shortlist-en-2016-26-v1',
+    candidate_pairs: 1,
+    rows: [row]
+  }
+  expect(parseNcertReviewQueue(JSON.stringify(shortlist))).toEqual([
+    { receipt, bookCode: 'demo1', year: 2026, number: 12, independentReview: 'partial-direct' }
+  ])
+  expect(() =>
+    parseNcertReviewQueue(
+      JSON.stringify({
+        ...shortlist,
+        schema: 'private-ncert-positive-manual-review-shortlist-en-2016-21-v1'
+      })
+    )
+  ).toThrow()
+  for (const bad of [
+    { ...row, question_pdf_local_bytes_replayed: false },
+    { ...row, current_queue_pair: 'true' },
+    { ...row, question_original_replay_status: 'owner_verified' },
+    { ...row, review_classification: 'irrelevant' },
+    { ...row, owner_reviewed: true }
+  ]) {
+    expect(() => parseNcertReviewQueue(JSON.stringify({ ...shortlist, rows: [bad] }))).toThrow()
+  }
+})

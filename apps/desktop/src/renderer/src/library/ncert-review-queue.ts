@@ -285,8 +285,25 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         add(pr, receipt, pr.book_code, false)
       }
     }
-  } else if (value.schema === 'private-ncert-positive-manual-review-shortlist-en-2016-21-v1') {
+  } else if (
+    value.schema === 'private-ncert-positive-manual-review-shortlist-en-2016-21-v1' ||
+    value.schema === 'private-ncert-positive-manual-review-shortlist-en-2016-26-v1'
+  ) {
+    const consolidated =
+      value.schema === 'private-ncert-positive-manual-review-shortlist-en-2016-26-v1'
     keys(value, [
+      ...(consolidated
+        ? [
+            'candidate_pairs',
+            'catalog_sha256',
+            'current_queue_exact_positive_pairs',
+            'current_queue_exact_positive_questions',
+            'distinct_questions',
+            'question_original_receipt_only_count',
+            'rebind_unavailable',
+            'source_ledger_sha256'
+          ]
+        : []),
       'answer_key_used',
       'auto_tag',
       'counts',
@@ -310,6 +327,7 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
       const r = object(row)
       flags(r, true)
       keys(r, [
+        ...(consolidated ? ['current_queue_pair', 'question_original_replay_status'] : []),
         'auto_tag',
         'book_code',
         'candidate_receipt_sha256',
@@ -346,11 +364,21 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
       const receipt = compactReceipt(r.receipt)
       const { year, number } = candidateIdentity(receipt)
       if (
-        year > 2021 ||
+        (!consolidated && year > 2021) ||
         year !== r.year ||
         number !== r.number ||
         receipt.external_question_id !== r.external_question_id ||
         (year === 2017 && number <= 5)
+      )
+        bad()
+      if (
+        consolidated &&
+        (typeof r.current_queue_pair !== 'boolean' ||
+          r.question_original_replay_status !==
+            (r.question_pdf_local_bytes_replayed
+              ? 'original_paper_bytes_and_page_bound_not_literal_owner_compared'
+              : '2016_source_receipt_only_original_pdf_not_locally_available') ||
+          (!r.question_pdf_local_bytes_replayed && year !== 2016))
       )
         bad()
       if (
