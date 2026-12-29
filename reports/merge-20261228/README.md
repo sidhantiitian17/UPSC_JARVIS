@@ -2,6 +2,15 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Review follow-up · 29 December 07:13 UTC
+
+The two independent #193 reviews have cleared the exact e251e580 tree. The device epoch, transactional snapshot, erasure, render success and reopen guards were covered. All 17 renderer tests passed together in isolation after loaded-run timeouts, without changing the timeout or any assertion. All 54 synthetic tool tests passed again. The backend rerun is pending. The default remains 18d4164d.
+
+- [#194](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/194) f4bf2f0821d1a6f0724a48dc455c71e722c03bb5 is the reviewed port of the remaining #59 multi-batch controls onto #193. Check runs 52470666135 and 52470655609, expected tree 1394e684d8cdcc1de4603fd77cb40e30d602fa02.
+- [#195](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/195) 942afb5f0c52915862279cc5933fade0f1011988 incorporates #161 on #194. The scoped launcher, fixture and workflow bytes match independently reviewed fc5e248c. Check both Windows and Ubuntu lecture smoke steps in runs 52470731293 and 52470694370. Expected tree f6a8d822a8667eb9fb44102fe8dba5c4aabe9b5e.
+- Keep #168 and #169 separate. The nominal Prelims helper has no adapter for explicit missing placeholders. The Mains diagnostic needs handling for duplicate and out-of-order numbering in addition to separate authorization. No real paper acceptance is inferred from the synthetic checks. Keep #184 and the isolated prediction candidates out of the default.
+- Require fresh hosted checks and tree verification after each retarget. Preserve every source branch and recovery ref.
+
 ## Current state · 29 December 2026, 06:33 UTC
 
 Default `claude/gallant-volta-orla5n` remains [18d4164d34b7c46ddb8e8d6a041a552017517a0e](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/18d4164d34b7c46ddb8e8d6a041a552017517a0e), tree `a35a07ce5bf2ed6f7a44a9d058cf7538cf588e92`. The final default [run 52429704035](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52429704035) passed on attempt one. Windows verification, Ubuntu verification and Ubuntu Electron smoke all succeeded. Interactive Windows use and real corpus accuracy remain outside these checks.
