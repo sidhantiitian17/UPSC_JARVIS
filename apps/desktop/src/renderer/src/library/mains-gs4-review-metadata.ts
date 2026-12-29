@@ -12,6 +12,34 @@ const EDITION =
   /^(?:ncert-class(?:0[6-9]|1[0-2])-en-[a-z0-9]{1,16}|ncert-class10-contemporary-india-ii-en-[a-z0-9]{1,16})$/
 const LABELS = ['D', 'T', 'R', 'U'] as const
 const YEARS = Array.from({ length: 11 }, (_, i) => i + 2016)
+// One exact EN24 audited scope, not a generic Mains GS-IV family schema.
+const EN24_ROSTER = new Set([
+  '2016-Q1b-EN',
+  '2016-Q2a-EN',
+  '2016-Q2b-EN',
+  '2017-Q3-EN',
+  '2018-Q1a-EN',
+  '2018-Q1b-EN',
+  '2018-Q2a-EN',
+  '2019-Q1a-EN',
+  '2019-Q1b-EN',
+  '2019-Q2a-EN',
+  '2020-Q1a-EN',
+  '2020-Q1b-EN',
+  '2020-Q2a-EN',
+  '2021-Q1a-EN',
+  '2021-Q1b-EN',
+  '2022-Q1a-EN',
+  '2022-Q1b-EN',
+  '2023-Q1a-EN',
+  '2023-Q1b-EN',
+  '2024-Q2a-EN',
+  '2025-Q1a-EN',
+  '2025-Q1b-EN',
+  '2026-Q1b-EN',
+  '2026-Q2a-EN'
+])
+const EN24_NONEXACT = new Set(['2024-Q2a-EN', '2025-Q1b-EN'])
 const FLAGS = ['review_only', 'owner_verified', 'owner_reviewed', 'importable', 'no_join']
 const DIGESTS = [
   'source_sha256',
@@ -185,7 +213,7 @@ function checkTotals(v: unknown, t: Totals): void {
 function parseScope(x: Obj): { scope: string; year: number; number: number; subpart: string } {
   if (typeof x.scope !== 'string' || !int(x.year, 2016, 2026)) bad()
   const match = /^(20(?:1[6-9]|2[0-6]))-Q([1-9]|1[0-9]|20)([a-c]?)-EN$/.exec(x.scope)
-  if (!match || Number(match[1]) !== x.year) bad()
+  if (!match || Number(match[1]) !== x.year || !EN24_ROSTER.has(x.scope)) bad()
   return { scope: x.scope, year: x.year, number: Number(match[2]), subpart: match[3] }
 }
 function checkSource(x: Obj, yearSources: Obj): void {
@@ -193,7 +221,7 @@ function checkSource(x: Obj, yearSources: Obj): void {
   if (
     !DIGESTS.every((k) => hash(x[k])) ||
     x.source_sha256 !== yearSources[String(s.year)] ||
-    !int(x.physical_page, 1, 1000) ||
+    x.physical_page !== 2 ||
     x.complete_eos !== true ||
     x.source_hold !== false ||
     x.machine_hold !== false ||
@@ -335,10 +363,16 @@ export function parseMainsGs4Review(text: string): Gs4Review {
     add(convention, co)
     if (!co.exact) exclusions.add(scope)
   }
+  if (
+    sourceMap.size !== EN24_ROSTER.size ||
+    !Array.from(EN24_ROSTER).every((scope) => sourceMap.has(scope))
+  )
+    bad()
   checkTotals(score.strict, strict)
   checkTotals(score.convention, convention)
   if (
-    exclusions.size !== 2 ||
+    exclusions.size !== EN24_NONEXACT.size ||
+    !Array.from(EN24_NONEXACT).every((scope) => exclusions.has(scope)) ||
     !Array.isArray(top.nonexact_excluded) ||
     top.nonexact_excluded.length !== 2 ||
     new Set(top.nonexact_excluded).size !== 2 ||
@@ -416,7 +450,7 @@ export function parseMainsGs4Review(text: string): Gs4Review {
       !int(r.content_priority[0], 0, 1000) ||
       !int(r.content_priority[1], 0, 1000) ||
       !unit(r.content_priority[2]) ||
-      !['low', 'review-priority'].includes(String(r.lexical_support)) ||
+      (r.lexical_support !== 'low' && r.lexical_support !== 'review-priority') ||
       !LABELS.includes(r.label as MainsLabel) ||
       !note(r.reason, 500)
     )

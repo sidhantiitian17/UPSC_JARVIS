@@ -16,9 +16,35 @@ const h = (v: number): string => v.toString(16).padStart(64, '0')
 type Obj = Record<string, unknown>
 function fixture(): Obj {
   const sources = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [2016 + i, h(i + 1)]))
-  const rows = Array.from({ length: 24 }, (_, i) => {
-    const year = 2016 + Math.floor(i / 3)
-    const exact = i < 22
+  const roster = [
+    '2016-Q1b-EN',
+    '2016-Q2a-EN',
+    '2016-Q2b-EN',
+    '2017-Q3-EN',
+    '2018-Q1a-EN',
+    '2018-Q1b-EN',
+    '2018-Q2a-EN',
+    '2019-Q1a-EN',
+    '2019-Q1b-EN',
+    '2019-Q2a-EN',
+    '2020-Q1a-EN',
+    '2020-Q1b-EN',
+    '2020-Q2a-EN',
+    '2021-Q1a-EN',
+    '2021-Q1b-EN',
+    '2022-Q1a-EN',
+    '2022-Q1b-EN',
+    '2023-Q1a-EN',
+    '2023-Q1b-EN',
+    '2024-Q2a-EN',
+    '2025-Q1a-EN',
+    '2025-Q1b-EN',
+    '2026-Q1b-EN',
+    '2026-Q2a-EN'
+  ]
+  const rows = roster.map((scope, i) => {
+    const year = Number(scope.slice(0, 4))
+    const exact = !['2024-Q2a-EN', '2025-Q1b-EN'].includes(scope)
     const metric = {
       exact,
       char_edits: exact ? 0 : 1,
@@ -27,7 +53,7 @@ function fixture(): Obj {
       word_total: 5
     }
     return {
-      scope: year + '-Q' + (1 + (i % 3)) + 'a-EN',
+      scope,
       year,
       source_sha256: sources[year],
       frame_ppm_sha256: h(50 + year),
@@ -53,22 +79,24 @@ function fixture(): Obj {
     no_join: true
   }
   const summary = { exact: 22, char_edits: 2, char_total: 480, word_edits: 2, word_total: 120 }
-  const semantic = rows.slice(0, 22).map((r, i) => ({
-    ...r,
-    rank: 1,
-    edition: 'ncert-class06-en-fixture',
-    page: 31,
-    paragraph: h(300 + i),
-    index_sha256: h(400),
-    pdf_sha256: h(401),
-    text_sha256: h(500 + i),
-    lexical_priority: 0.2,
-    content_priority: [0, 1, 0.2],
-    lexical_support: 'low',
-    label: ['D', 'T', 'R', 'U'][i % 4],
-    reason: 'Invented note',
-    ...flags
-  }))
+  const semantic = rows
+    .filter((r) => r.convention.exact)
+    .map((r, i) => ({
+      ...r,
+      rank: 1,
+      edition: 'ncert-class06-en-fixture',
+      page: 31,
+      paragraph: h(300 + i),
+      index_sha256: h(400),
+      pdf_sha256: h(401),
+      text_sha256: h(500 + i),
+      lexical_priority: 0.2,
+      content_priority: [0, 1, 0.2],
+      lexical_support: 'low',
+      label: ['D', 'T', 'R', 'U'][i % 4],
+      reason: 'Invented note',
+      ...flags
+    }))
   const queryCount: Record<number, number> = {}
   const semanticCounts = { D: 0, T: 0, R: 0, U: 0 }
   for (const r of semantic) {
@@ -114,7 +142,7 @@ function fixture(): Obj {
       ...flags
     },
     normalization_policy: { strict: 'Invented', convention: 'Invented' },
-    nonexact_excluded: rows.slice(22).map((r) => r.scope),
+    nonexact_excluded: rows.filter((r) => !r.convention.exact).map((r) => r.scope),
     tag_aggregate: {
       eligible: 22,
       nonempty: 22,
@@ -155,7 +183,7 @@ it('keeps source physical page separate from book page and draws only the 22 ind
     language: 'en',
     year: 2016,
     printedNumber: 1,
-    subpart: 'a',
+    subpart: 'b',
     sourcePhysicalPage: 2,
     bookPage: 31,
     label: 'D'
@@ -187,7 +215,7 @@ it('rejects duplicate semantic identity even with altered rank', () => {
 })
 it('rejects a held or excluded source masquerading as eligible', () => {
   const x = fixture()
-  rows(x)[0] = { ...rows(x)[0], ...src(x)[22] }
+  rows(x)[0] = { ...rows(x)[0], ...src(x).find((r) => r.scope === '2024-Q2a-EN') }
   expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
 })
 it('rejects contradictory aggregate scores, labels, and missing source', () => {
@@ -238,8 +266,38 @@ it('uses the same local review slot without app mapping, keeping both pages and 
   render(<Panel />)
   const file = new File([JSON.stringify(fixture())], 'invented.json', { type: 'application/json' })
   await userEvent.upload(screen.getByLabelText('Choose private Mains review JSON'), file)
-  expect(await screen.findByText('GS-IV 2016 Q1a')).toBeVisible()
+  expect(await screen.findByText('GS-IV 2016 Q1b')).toBeVisible()
   expect(screen.getAllByText(/source physical page 2/i).length).toBeGreaterThan(0)
   expect(screen.getAllByText(/book page 31/i).length).toBeGreaterThan(0)
   expect(screen.getByText(/2 excluded source scopes/i)).toBeVisible()
+})
+
+it('rejects a coherent source plus candidate page outside the exact page 2 scope', () => {
+  const x = fixture()
+  const source = src(x)[0]
+  const candidate = rows(x)[0]
+  source.physical_page = 3
+  candidate.physical_page = 3
+  expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
+})
+it('rejects a coherent source and candidate substitution with unrelated Q20c', () => {
+  const x = fixture()
+  src(x)[0].scope = '2016-Q20c-EN'
+  rows(x)[0].scope = '2016-Q20c-EN'
+  expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
+})
+it('rejects coherently swapping a known excluded scope with an eligible one', () => {
+  const x = fixture()
+  const a = src(x).find((r) => r.scope === '2025-Q1a-EN')!,
+    b = src(x).find((r) => r.scope === '2025-Q1b-EN')!
+  a.scope = '2025-Q1b-EN'
+  b.scope = '2025-Q1a-EN'
+  rows(x).find((r) => r.scope === '2025-Q1a-EN')!.scope = '2025-Q1b-EN'
+  x.nonexact_excluded = ['2024-Q2a-EN', '2025-Q1a-EN']
+  expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
+})
+it('rejects non-string lexical support even if coercion would produce an allowed label', () => {
+  const x = fixture()
+  rows(x)[0].lexical_support = ['low']
+  expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
 })
