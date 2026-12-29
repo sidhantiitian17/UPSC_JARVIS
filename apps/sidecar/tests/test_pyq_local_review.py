@@ -109,6 +109,16 @@ def test_preview_no_write_apply_existing_queue_and_replay(sandbox):
     assert conn.execute("select count(*) from pyq").fetchone()[0] == 1
 
 
+def test_scan_preview_cannot_stage_a_repair_queue_row(sandbox):
+    conn, _, profile, report, _ = sandbox
+    report["schema_version"] = 2
+    report["status"] = "private_ocr_preview_only"
+    report["source"]["method"] = "local_ocr_eng"
+    with pytest.raises(PyqError, match="invalid or unsupported fields"):
+        local_review.preview(conn, profile, report_bytes(report))
+    assert not conn.execute("select 1 from pyq").fetchall()
+
+
 def test_changed_report_or_source_refuses_the_old_preview(sandbox):
     conn, _, profile, report, cache = sandbox
     first = report_bytes(report)
