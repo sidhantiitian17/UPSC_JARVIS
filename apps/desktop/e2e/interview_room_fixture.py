@@ -10,7 +10,13 @@ from pathlib import Path
 import httpx
 import uvicorn
 
-from jarvis.main import build_uvicorn_config, load_token, parse_args
+from jarvis.main import (
+    announce_port,
+    bind_loopback_socket,
+    build_uvicorn_config,
+    load_token,
+    parse_args,
+)
 
 root = Path(os.environ["JARVIS_DATA_DIR"])
 assert root.name.startswith("jarvis-room-")
@@ -63,8 +69,12 @@ def fake(request: httpx.Request) -> httpx.Response:
     return reply
 
 
-config = build_uvicorn_config(parse_args(sys.argv[1:]).port, load_token(os.environ))
+# Audit M3 launch: bind port 0 ourselves and announce it on stdout, the pipe
+# only the parent app reads, so the app can verify this listener by handshake.
+sock = bind_loopback_socket(parse_args(sys.argv[1:]).port)
+announce_port(sock.getsockname()[1])
+config = build_uvicorn_config(sock.getsockname()[1], load_token(os.environ))
 state = config.app.state.jarvis
 state.interview_room.transport = httpx.MockTransport(fake)
 state.secrets.set("interview_room_code", "smoke-code-not-real")
-uvicorn.Server(config).run()
+uvicorn.Server(config).run(sockets=[sock])

@@ -1,3 +1,4 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 import { isAbsolute, join } from 'path'
 import { accessSync, constants, existsSync, statSync } from 'fs'
 
@@ -6,6 +7,11 @@ export type ChildLike = {
   once: (event: 'exit', cb: (code: number | null) => void) => void
   /** the launch itself failed (for example the command does not exist); no 'exit' follows */
   onError?: (cb: (error: Error) => void) => void
+  /**
+   * The loopback port the sidecar bound itself (it is started with port 0)
+   * and announced on stdout, a pipe only this process reads (audit M3).
+   */
+  announcedPort: Promise<number>
 }
 
 export type SidecarDeps = {
@@ -14,11 +20,74 @@ export type SidecarDeps = {
     args: string[],
     opts: { env: Record<string, string>; cwd?: string }
   ) => ChildLike
-  findFreePort: () => Promise<number>
   makeToken: () => string
-  fetchHealth: (baseUrl: string, token: string) => Promise<boolean>
+  /** true only when the listener proves it holds the token; the token is never sent */
+  verifyHandshake: (baseUrl: string, token: string) => Promise<boolean>
   sleep: (ms: number) => Promise<void>
   now: () => number
+}
+
+/**
+ * The only origin the app may ever talk to for the sidecar: plain HTTP on the
+ * exact loopback address and port the child announced. Anything else (a
+ * hostname, credentials, a path, another scheme) is refused before any
+ * connection is made, so a token or secret can never be aimed elsewhere.
+ */
+export function sidecarOrigin(baseUrl: string): URL {
+  let url: URL
+  try {
+    url = new URL(baseUrl)
+  } catch {
+    throw new Error('invalid sidecar origin')
+  }
+  if (
+    url.protocol !== 'http:' ||
+    url.hostname !== '127.0.0.1' ||
+    !url.port ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
+    throw new Error('invalid sidecar origin')
+  return url
+}
+
+/** The listener could not prove it is the sidecar this app launched. Fail closed. */
+export class SidecarIdentityError extends Error {}
+
+/**
+ * Challenge-response identity proof (audit M3): send a fresh random
+ * challenge, accept only the HMAC that the holder of the per-launch token
+ * can produce. The token itself is never sent to an unverified listener,
+ * so an impostor local process that grabbed a port learns nothing.
+ * Redirects are refused, never followed to another program.
+ */
+export async function verifySidecarHandshake(
+  baseUrl: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  try {
+    const origin = sidecarOrigin(baseUrl)
+    const challenge = randomBytes(32).toString('hex')
+    const r = await fetchImpl(`${origin.origin}/handshake`, {
+      headers: { 'X-Jarvis-Challenge': challenge },
+      redirect: 'error',
+      signal: AbortSignal.timeout(1000)
+    })
+    if (r.redirected || (r.status >= 300 && r.status < 400) || !r.ok) return false
+    const body = (await r.json().catch(() => null)) as { proof?: unknown } | null
+    if (typeof body?.proof !== 'string') return false
+    const expected = createHmac('sha256', token)
+      .update(`jarvis-sidecar-handshake:${challenge}`)
+      .digest()
+    const supplied = Buffer.from(body.proof, 'hex')
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+  } catch {
+    return false
+  }
 }
 
 export type SidecarConfig = {
@@ -34,7 +103,9 @@ export type RunningSidecar = {
   baseUrl: string
   token: string
   stop: () => void
-  /** called once if the engine exits without stop() having been asked for */
+  /** true once the child is known to have exited; its port may belong to anyone after that */
+  exited: () => boolean
+  /** called once per listener if the engine exits without stop() having been asked for */
   onExit: (cb: (code: number | null) => void) => void
 }
 
@@ -54,25 +125,38 @@ function launchError(command: string, error: Error): Error {
 
 const POLL_MS = 250
 
-/** Starts the sidecar on a random loopback port with a per-launch token (passed by env, never argv). */
+/**
+ * Starts the sidecar with a per-launch token (passed by env, never argv).
+ * The sidecar binds port 0 itself and announces the OS-assigned port on
+ * stdout, so no freed port is ever raced for (audit M3); startup resolves
+ * only after the listener proves it holds the token via handshake.
+ */
 export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promise<RunningSidecar> {
   const timeoutMs = cfg.timeoutMs ?? 30000
-  const port = await deps.findFreePort()
   if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   const token = deps.makeToken()
-  const baseUrl = `http://127.0.0.1:${port}`
-  const child = deps.spawn(cfg.command, cfg.args(port), {
+  const child = deps.spawn(cfg.command, cfg.args(0), {
     // The sidecar stops itself when this process is gone (force-kill cannot run the stop path below).
     env: { ...(cfg.baseEnv ?? {}), JARVIS_TOKEN: token, JARVIS_PARENT_PID: String(process.pid) },
     cwd: cfg.cwd
   })
   let exited: number | null | undefined
   let failed: Error | undefined
+  let announced: number | undefined
+  let announceFailed: Error | undefined
+  child.announcedPort.then(
+    (port) => {
+      announced = port
+    },
+    (error: unknown) => {
+      announceFailed = error instanceof Error ? error : new Error(String(error))
+    }
+  )
   let stopped = false
-  let exitListener: ((code: number | null) => void) | undefined
+  const exitListeners = new Set<(code: number | null) => void>()
   child.once('exit', (code) => {
     exited = code
-    if (!stopped) exitListener?.(code)
+    if (!stopped) for (const cb of exitListeners) cb(code)
   })
   child.onError?.((error) => {
     failed = error
@@ -84,9 +168,10 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     if (exited === undefined && !failed) child.kill()
   }
   const onExit = (cb: (code: number | null) => void): void => {
-    exitListener = cb
+    exitListeners.add(cb)
     if (exited !== undefined && !stopped) cb(exited)
   }
+  const isExited = (): boolean => exited !== undefined || failed !== undefined
   const checkCancelled = (): void => {
     if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   }
@@ -97,14 +182,24 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
       checkCancelled()
       if (failed) throw launchError(cfg.command, failed)
       if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
-      const healthy = await deps.fetchHealth(baseUrl, token)
-      checkCancelled()
-      if (healthy) break
+      if (announceFailed)
+        throw new Error(`sidecar did not announce its port: ${announceFailed.message}`)
+      if (announced !== undefined) {
+        if (!Number.isInteger(announced) || announced < 1 || announced > 65535)
+          throw new Error(`sidecar announced an invalid port: ${announced}`)
+        const baseUrl = `http://127.0.0.1:${announced}`
+        const verified = await deps.verifyHandshake(baseUrl, token)
+        checkCancelled()
+        // The child may have died while its proof was in flight; after that a
+        // stale listener can hold the port, so never hand out a ready sidecar.
+        if (failed) throw launchError(cfg.command, failed)
+        if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
+        if (verified) return { baseUrl, token, stop, exited: isExited, onExit }
+      }
       if (deps.now() - start >= timeoutMs)
         throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
       await deps.sleep(POLL_MS)
     }
-    return { baseUrl, token, stop, onExit }
   } catch (error) {
     stop()
     throw error

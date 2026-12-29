@@ -9,6 +9,7 @@ function fakeChild(): ChildLike & { killed: boolean; exit: (code: number | null)
   let onExit: ((c: number | null) => void) | undefined
   return {
     killed: false,
+    announcedPort: Promise.resolve(40123),
     kill() {
       this.killed = true
     },
@@ -31,9 +32,8 @@ function deps(over: Partial<SidecarDeps> = {}): {
   let t = 0
   const d: SidecarDeps = {
     spawn,
-    findFreePort: async () => 40123,
     makeToken: () => 'f'.repeat(64),
-    fetchHealth: async () => true,
+    verifyHandshake: async () => true,
     sleep: async (ms) => {
       t += ms
     },
@@ -67,19 +67,23 @@ describe('startSidecar', () => {
   it('tells the sidecar which app process started it, so it can stop when that process is force-killed', async () => {
     const { d, spawn } = deps()
     await startSidecar(cfg, d)
-    const [, , opts] = spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }]
+    const [, , opts] = spawn.mock.calls[0] as unknown as [
+      string,
+      string[],
+      { env: Record<string, string> }
+    ]
     expect(opts.env.JARVIS_PARENT_PID).toBe(String(process.pid))
   })
 
-  it('waits for health with retries before resolving', async () => {
+  it('waits for the handshake proof with retries before resolving', async () => {
     let calls = 0
-    const { d } = deps({ fetchHealth: async () => ++calls >= 4 })
+    const { d } = deps({ verifyHandshake: async () => ++calls >= 4 })
     await startSidecar(cfg, d)
     expect(calls).toBe(4)
   })
 
-  it('kills the child and rejects when health never succeeds', async () => {
-    const { d, child } = deps({ fetchHealth: async () => false })
+  it('kills the child and rejects when the handshake never succeeds', async () => {
+    const { d, child } = deps({ verifyHandshake: async () => false })
     await expect(startSidecar({ ...cfg, timeoutMs: 1000 }, d)).rejects.toThrow(
       /did not become healthy/
     )
@@ -88,7 +92,7 @@ describe('startSidecar', () => {
 
   it('rejects immediately when the child exits early', async () => {
     const { d, child } = deps({
-      fetchHealth: async () => {
+      verifyHandshake: async () => {
         child.exit(3)
         return false
       }
@@ -96,13 +100,13 @@ describe('startSidecar', () => {
     await expect(startSidecar(cfg, d)).rejects.toThrow(/exited with code 3/)
   })
 
-  it('aborts startup and kills the child while health is still in flight', async () => {
+  it('aborts startup and kills the child while the handshake is still in flight', async () => {
     const controller = new AbortController()
-    let health: (value: boolean) => void = () => undefined
+    let handshake: (value: boolean) => void = () => undefined
     const { d, child } = deps({
-      fetchHealth: () =>
+      verifyHandshake: () =>
         new Promise((resolve) => {
-          health = resolve
+          handshake = resolve
         })
     })
     const pending = startSidecar({ ...cfg, signal: controller.signal }, d)
@@ -110,25 +114,27 @@ describe('startSidecar', () => {
     await vi.waitFor(() => expect(d.spawn).toHaveBeenCalled())
     controller.abort()
     expect(child.killed).toBe(true)
-    health(true)
+    handshake(true)
     await rejected
   })
 
-  it('does not spawn a sidecar if quitting before port allocation completes', async () => {
+  it('does not spawn a sidecar if quitting before startup', async () => {
     const controller = new AbortController()
-    let port: (value: number) => void = () => undefined
-    const { d, spawn } = deps({
-      findFreePort: () =>
-        new Promise((resolve) => {
-          port = resolve
-        })
-    })
-    const pending = startSidecar({ ...cfg, signal: controller.signal }, d)
-    const rejected = expect(pending).rejects.toThrow(/cancelled/)
     controller.abort()
-    port(40123)
-    await rejected
+    const { d, spawn } = deps()
+    await expect(startSidecar({ ...cfg, signal: controller.signal }, d)).rejects.toThrow(
+      /cancelled/
+    )
     expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('starts the sidecar on port 0 and uses the port it announces', async () => {
+    const { d, spawn } = deps()
+    const s = await startSidecar(cfg, d)
+    const [, args] = spawn.mock.calls[0] as unknown as [string, string[]]
+    expect(args).toContain('--port')
+    expect(args).toContain('0')
+    expect(s.baseUrl).toBe('http://127.0.0.1:40123')
   })
 
   it('stop() kills the child', async () => {
@@ -220,7 +226,7 @@ describe('startSidecar failures', () => {
           fail = cb
         }
       }),
-      fetchHealth: async () => false,
+      verifyHandshake: async () => false,
       sleep: async () => {
         fail?.(Object.assign(new Error('spawn uv ENOENT'), { code: 'ENOENT' }))
       }

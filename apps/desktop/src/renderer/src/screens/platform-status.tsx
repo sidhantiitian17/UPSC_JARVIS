@@ -9,6 +9,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
+import { AppUpdatePanel } from './app-update-panel'
 
 type Status = components['schemas']['PlatformStatus']
 type Item = components['schemas']['WrongItem']
@@ -186,6 +187,7 @@ export function PlatformStatus(): React.JSX.Element {
               </div>
             ))}
           </section>
+          <AppUpdatePanel />
           <section className="text-sm">
             <h3 className="font-medium">
               {copy('platformPaused', { count: data.reports.length })}
