@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import secrets
 import sqlite3
 import threading
 from dataclasses import asdict
@@ -55,6 +56,7 @@ class DurablePractice:
         _require_connection(conn, transaction=False)
         self.conn, self.auth, self.session_id = conn, authority, session_id
         self._lock = threading.RLock()
+        self._invalid_store = False
         self._coordinator: PracticeCoordinator | None = None
         self._start: tuple[int, str] | None = None
         with self.auth._lease() as snapshot:
@@ -79,6 +81,8 @@ class DurablePractice:
         return self.scope.profile_id, self.scope.privacy_generation
 
     def _check(self) -> None:
+        if self._invalid_store:
+            raise SessionRefusal("invalid_store")
         _require_connection(self.conn, transaction=False)
         with self.auth._lease() as snapshot:
             if (snapshot.scope, snapshot.generation) != (self.scope, self.generation):
@@ -160,14 +164,29 @@ class DurablePractice:
                     if (revision, before_hash) != self._start:
                         self._coordinator = None
                         raise SessionRefusal("ledger_changed")
-                    receipt = worker.accept(token, digest, confirmed=True)
-                    # The trusted process-local coordinator invokes its clock
-                    # inside acceptance. Recheck the transaction before writes.
+                    # The coordinator invokes a trusted, pure clock. A private
+                    # savepoint witnesses this transaction's incarnation; Boolean
+                    # in_transaction alone cannot detect COMMIT followed by BEGIN.
+                    sentinel = "practice_accept_" + secrets.token_hex(16)
+                    self.conn.execute("SAVEPOINT " + sentinel)
+                    changes = self.conn.total_changes
+                    schema = self.conn.execute("PRAGMA schema_version").fetchone()[0]
                     try:
-                        _require_connection(self.conn, transaction=True)
-                    except SessionRefusal:
-                        self._coordinator = None
-                        raise
+                        receipt = worker.accept(token, digest, confirmed=True)
+                    finally:
+                        try:
+                            _require_connection(self.conn, transaction=True)
+                            if (
+                                self.conn.total_changes != changes
+                                or self.conn.execute("PRAGMA schema_version").fetchone()[0] != schema
+                                or self._state() != (revision, before_hash, ledger)
+                            ):
+                                raise SessionRefusal("invalid_store")
+                            self.conn.execute("RELEASE SAVEPOINT " + sentinel)
+                        except (sqlite3.Error, SessionRefusal):
+                            self._coordinator = None
+                            self._invalid_store = True
+                            raise SessionRefusal("invalid_store") from None
                     updated = worker._ledger
                     if (
                         receipt.exposure_count != len(updated.ids)
