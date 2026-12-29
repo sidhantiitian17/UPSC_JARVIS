@@ -11,6 +11,7 @@ from pyq.extract import extract_pdf
 from pyq.fetch import DEFAULT_UA, Fetcher, HttpxClient, Throttle
 from pyq.keys import KeyError_, review_key_binding
 from pyq.local_booklet import LocalBookletError, prepare_local_booklet
+from pyq.prelims_coverage_metadata import summarize_local_slots
 from pyq.render import load_md
 from pyq.repair import repair_all
 from pyq.review import verify_questions
@@ -80,6 +81,18 @@ def cmd_review_local_booklet(a) -> int:
         c = paper["coverage"]
         print(f"{language}: {c['draft']} draft, {c['failed']} failed, {c[absent]} {absent}, "
               f"{c['verified']} verified ({c['expected']} expected)")
+        if a.nominal_coverage:
+            try:
+                counts = summarize_local_slots(a.year, a.paper, paper["slots"], ocr=ocr_preview)
+            except ValueError as exc:
+                raise LocalBookletError("Cannot summarize the local roster.") from exc
+            labels = counts["reported_singleton_status"]
+            print(
+                f"{language} nominal (this run only): {labels['draft']} draft, "
+                f"{counts['missing_in_supplied']} missing, {labels['failed']} failed, "
+                f"{labels['unprocessed']} unprocessed, {counts['not_supplied']} not supplied "
+                f"of {counts['nominal']} expected slots across 2016-2026. Source proof unknown."
+            )
     d = report["diagnostics"]
     if ocr_preview:
         print(f"Regions: {d['ocr_unprocessed']} unprocessed. See ocr-preview.json for manual comparison only.")
@@ -177,6 +190,10 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--paper", choices=["gs-paper-1", "csat"], required=True)
     sp.add_argument("--review-dir", type=Path, required=True, help="New private directory outside any git checkout")
     sp.add_argument("--authorized-local-copy", action="store_true", help="Confirm local processing is authorized")
+    sp.add_argument(
+        "--nominal-coverage", action="store_true",
+        help="Show 2016-2026 nominal counts for this run only, separately for English and Hindi.",
+    )
     ocr_mode = sp.add_mutually_exclusive_group()
     ocr_mode.add_argument("--ocr", action="store_true", help="Preview locally with installed English and Hindi OCR")
     ocr_mode.add_argument(
