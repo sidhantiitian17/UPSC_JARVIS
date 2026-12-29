@@ -156,3 +156,113 @@ describe('startSidecar port announcement (audit M3)', () => {
     expect(verifyHandshake).not.toHaveBeenCalled()
   })
 })
+
+describe('handshake redirect and exit gates (audit M3 hold)', () => {
+  it('never follows a handshake redirect to another program', async () => {
+    const collectorSeen: string[] = []
+    const collector = createServer((req, res) => {
+      collectorSeen.push(req.url ?? '')
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify({ proof: proofFor(TOKEN, String(req.headers['x-jarvis-challenge'] ?? '')) })
+      )
+    })
+    servers.push(collector)
+    await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve))
+    const cAddr = collector.address()
+    const cPort = typeof cAddr === 'object' && cAddr ? cAddr.port : 0
+
+    const redirector = createServer((_req, res) => {
+      res.writeHead(307, { Location: `http://127.0.0.1:${cPort}/handshake` })
+      res.end()
+    })
+    servers.push(redirector)
+    await new Promise<void>((resolve) => redirector.listen(0, '127.0.0.1', resolve))
+    const rAddr = redirector.address()
+    const rPort = typeof rAddr === 'object' && rAddr ? rAddr.port : 0
+
+    expect(await verifySidecarHandshake(`http://127.0.0.1:${rPort}`, TOKEN)).toBe(false)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(collectorSeen).toEqual([])
+  })
+
+  it('refuses a non-loopback or non-exact origin without connecting', async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response('{}', { status: 200 })
+    ) as unknown as typeof fetch
+    for (const baseUrl of [
+      'http://evil.example',
+      'https://127.0.0.1:5555',
+      'http://127.0.0.1:5555/path',
+      'http://localhost:5555'
+    ]) {
+      expect(await verifySidecarHandshake(baseUrl, TOKEN, fetchImpl)).toBe(false)
+    }
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects startup when the child exits while its proof is being checked', async () => {
+    let onExit: ((c: number | null) => void) | undefined
+    const child: ChildLike = {
+      announcedPort: Promise.resolve(49152),
+      kill: () => undefined,
+      once(_ev, cb) {
+        onExit = cb
+      }
+    }
+    let t = 0
+    const pending = startSidecar(
+      { command: 'uv', args: (p) => ['--port', String(p)] },
+      {
+        spawn: () => child,
+        makeToken: () => TOKEN,
+        // The listener proved itself, then the child died: a stale listener may
+        // now hold the port, so startup must not hand out a ready sidecar.
+        verifyHandshake: async () => {
+          onExit?.(1)
+          return true
+        },
+        sleep: async (ms) => {
+          t += ms
+        },
+        now: () => t
+      }
+    )
+    await expect(pending).rejects.toThrow(/exited/)
+  })
+
+  it('reports exit to every listener and exposes exited()', async () => {
+    let onExit: ((c: number | null) => void) | undefined
+    const child: ChildLike = {
+      announcedPort: Promise.resolve(49152),
+      kill: () => undefined,
+      once(_ev, cb) {
+        onExit = cb
+      }
+    }
+    let t = 0
+    const running = await startSidecar(
+      { command: 'uv', args: (p) => ['--port', String(p)] },
+      {
+        spawn: () => child,
+        makeToken: () => TOKEN,
+        verifyHandshake: async () => true,
+        sleep: async (ms) => {
+          t += ms
+        },
+        now: () => t
+      }
+    )
+    expect(running.exited()).toBe(false)
+    const codes: (number | null)[] = []
+    running.onExit((c) => codes.push(c))
+    running.onExit((c) => codes.push(c === null ? null : c + 100))
+    onExit?.(7)
+    expect(running.exited()).toBe(true)
+    expect(codes).toEqual([7, 107])
+    // A listener registered after the exit is told immediately.
+    const late: (number | null)[] = []
+    running.onExit((c) => late.push(c))
+    expect(late).toEqual([7])
+  })
+})

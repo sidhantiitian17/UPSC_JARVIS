@@ -93,3 +93,47 @@ def test_announced_socket_is_connectable():
             pass
     finally:
         sock.close()
+
+
+class _FakeSocket:
+    """Records socket calls in order so option-before-bind can be asserted."""
+
+    def __init__(self, events):
+        self.events = events
+
+    def setsockopt(self, level, option, value):
+        self.events.append(("setsockopt", level, option, value))
+
+    def bind(self, address):
+        self.events.append(("bind", address))
+
+    def listen(self, backlog):
+        self.events.append(("listen", backlog))
+
+    def close(self):
+        self.events.append(("close",))
+
+
+def test_windows_bind_uses_exclusive_address_before_bind(monkeypatch):
+    # On Windows SO_REUSEADDR lets another process bind a port that is already
+    # in use and steal traffic; SO_EXCLUSIVEADDRUSE must be set before bind so
+    # no stale/impostor listener can share the sidecar's port (audit M3 hold).
+    from jarvis import main as jarvis_main
+
+    exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", 0x7FFFFFFF)
+    monkeypatch.setattr(socket, "SO_EXCLUSIVEADDRUSE", exclusive, raising=False)
+    events = []
+    sock = jarvis_main.bind_loopback_socket(0, platform="nt", socket_factory=lambda *_a: _FakeSocket(events))
+    assert sock is not None
+    assert events[0] == ("setsockopt", socket.SOL_SOCKET, exclusive, 1)
+    assert events[1] == ("bind", ("127.0.0.1", 0))
+    assert all(event[2] != socket.SO_REUSEADDR for event in events if event[0] == "setsockopt")
+
+
+def test_posix_bind_sets_reuse_before_bind():
+    from jarvis import main as jarvis_main
+
+    events = []
+    jarvis_main.bind_loopback_socket(0, platform="posix", socket_factory=lambda *_a: _FakeSocket(events))
+    assert events[0] == ("setsockopt", socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    assert events[1] == ("bind", ("127.0.0.1", 0))

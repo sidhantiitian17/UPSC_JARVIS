@@ -28,10 +28,41 @@ export type SidecarDeps = {
 }
 
 /**
+ * The only origin the app may ever talk to for the sidecar: plain HTTP on the
+ * exact loopback address and port the child announced. Anything else (a
+ * hostname, credentials, a path, another scheme) is refused before any
+ * connection is made, so a token or secret can never be aimed elsewhere.
+ */
+export function sidecarOrigin(baseUrl: string): URL {
+  let url: URL
+  try {
+    url = new URL(baseUrl)
+  } catch {
+    throw new Error('invalid sidecar origin')
+  }
+  if (
+    url.protocol !== 'http:' ||
+    url.hostname !== '127.0.0.1' ||
+    !url.port ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
+    throw new Error('invalid sidecar origin')
+  return url
+}
+
+/** The listener could not prove it is the sidecar this app launched. Fail closed. */
+export class SidecarIdentityError extends Error {}
+
+/**
  * Challenge-response identity proof (audit M3): send a fresh random
  * challenge, accept only the HMAC that the holder of the per-launch token
  * can produce. The token itself is never sent to an unverified listener,
  * so an impostor local process that grabbed a port learns nothing.
+ * Redirects are refused, never followed to another program.
  */
 export async function verifySidecarHandshake(
   baseUrl: string,
@@ -39,12 +70,14 @@ export async function verifySidecarHandshake(
   fetchImpl: typeof fetch = fetch
 ): Promise<boolean> {
   try {
+    const origin = sidecarOrigin(baseUrl)
     const challenge = randomBytes(32).toString('hex')
-    const r = await fetchImpl(`${baseUrl}/handshake`, {
+    const r = await fetchImpl(`${origin.origin}/handshake`, {
       headers: { 'X-Jarvis-Challenge': challenge },
+      redirect: 'error',
       signal: AbortSignal.timeout(1000)
     })
-    if (!r.ok) return false
+    if (r.redirected || (r.status >= 300 && r.status < 400) || !r.ok) return false
     const body = (await r.json().catch(() => null)) as { proof?: unknown } | null
     if (typeof body?.proof !== 'string') return false
     const expected = createHmac('sha256', token)
@@ -70,7 +103,9 @@ export type RunningSidecar = {
   baseUrl: string
   token: string
   stop: () => void
-  /** called once if the engine exits without stop() having been asked for */
+  /** true once the child is known to have exited; its port may belong to anyone after that */
+  exited: () => boolean
+  /** called once per listener if the engine exits without stop() having been asked for */
   onExit: (cb: (code: number | null) => void) => void
 }
 
@@ -118,10 +153,10 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     }
   )
   let stopped = false
-  let exitListener: ((code: number | null) => void) | undefined
+  const exitListeners = new Set<(code: number | null) => void>()
   child.once('exit', (code) => {
     exited = code
-    if (!stopped) exitListener?.(code)
+    if (!stopped) for (const cb of exitListeners) cb(code)
   })
   child.onError?.((error) => {
     failed = error
@@ -133,9 +168,10 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     if (exited === undefined && !failed) child.kill()
   }
   const onExit = (cb: (code: number | null) => void): void => {
-    exitListener = cb
+    exitListeners.add(cb)
     if (exited !== undefined && !stopped) cb(exited)
   }
+  const isExited = (): boolean => exited !== undefined || failed !== undefined
   const checkCancelled = (): void => {
     if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   }
@@ -154,7 +190,11 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
         const baseUrl = `http://127.0.0.1:${announced}`
         const verified = await deps.verifyHandshake(baseUrl, token)
         checkCancelled()
-        if (verified) return { baseUrl, token, stop, onExit }
+        // The child may have died while its proof was in flight; after that a
+        // stale listener can hold the port, so never hand out a ready sidecar.
+        if (failed) throw launchError(cfg.command, failed)
+        if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
+        if (verified) return { baseUrl, token, stop, exited: isExited, onExit }
       }
       if (deps.now() - start >= timeoutMs)
         throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)

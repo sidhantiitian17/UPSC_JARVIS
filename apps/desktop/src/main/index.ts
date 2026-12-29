@@ -69,12 +69,13 @@ import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
 import { createOpenPetsTransport } from './pet/openpets-transport'
 import {
+  SidecarIdentityError,
   SidecarLaunchError,
   resolveSidecarCommand,
   startSidecar,
-  verifySidecarHandshake,
   type RunningSidecar
 } from './sidecar'
+import { createVerifiedSidecarFetch, type VerifiedSidecarFetch } from './sidecar-channel'
 import { superviseSidecar } from './sidecar-supervisor'
 import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
@@ -107,6 +108,8 @@ let fullCopy: FullCopyClient | null = null
 let profiles: ReturnType<typeof createStudyProfiles> | null = null
 let studySwitch: ReturnType<typeof createStudySwitch> | null = null
 let backupWriter: ReturnType<typeof createBackupWriter> | null = null
+// Connection-bound channel for secret-bearing main-process traffic (audit M3 hold).
+let verifiedFetch: VerifiedSidecarFetch | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
@@ -174,12 +177,20 @@ const agyBrain = createAgyBrain({
   }
 })
 
-async function pushSecretsToSidecar(): Promise<void> {
-  if (!mainProxy || !secretStore) return
+async function pushSecretsToSidecar(
+  client: ReturnType<typeof createApiProxy>,
+  running: RunningSidecar
+): Promise<void> {
+  if (!secretStore) return
   for (const [name, value] of Object.entries(secretStore.getAll())) {
+    if (running.exited())
+      throw new SidecarIdentityError('the local engine has exited; no secrets were sent')
     try {
-      await mainProxy({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
-    } catch {
+      await client({ method: 'PUT', path: `/secrets/${name}`, body: { value } })
+    } catch (error) {
+      // An identity failure means the listener may not be our engine: stop the
+      // whole startup instead of quietly continuing to expose the proxy.
+      if (error instanceof SidecarIdentityError) throw error
       /* a stale or rejected secret must not stop the app */
     }
   }
@@ -262,46 +273,102 @@ function bootSidecar(): void {
     },
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
-      // Fresh identity proof before the token or any saved secret is sent to
-      // this listener (audit M3); on failure the supervisor stops the engine.
-      // A few tries so a momentarily busy engine is not mistaken for an impostor.
-      let proven = false
-      for (let attempt = 0; attempt < 5 && !proven; attempt++) {
-        proven = await verifySidecarHandshake(running.baseUrl, running.token)
-        if (!proven) await new Promise((r) => setTimeout(r, 250))
+      // Exit/abort gate before anything is exposed (audit M3 hold): if the
+      // child dies during startup a stale listener may take its port, so the
+      // proxy must never be handed out and no secret may be sent.
+      const gate = (): void => {
+        if (running.exited() || startupAbort.signal.aborted || quitting)
+          throw new SidecarIdentityError(
+            'the local engine stopped before it was ready; no secrets were sent'
+          )
       }
-      if (!proven)
-        throw new Error('the local engine could not prove its identity; no secrets were sent')
-      sidecar = running
-      const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
-      proxy = createApiProxy(proxyOptions)
-      mainProxy = createApiProxy({ ...proxyOptions, mainProcess: true })
+      gate()
+      const isAlive = (): boolean => !running.exited()
+      // Secret-bearing main-process traffic (saved secrets, Telegram sign-in,
+      // backup tokens) travels only over a connection that has just proved it
+      // holds the launch token; the renderer proxy refuses redirects and
+      // sends nothing once the child is known to have exited.
+      const verified = createVerifiedSidecarFetch({
+        baseUrl: running.baseUrl,
+        token: running.token,
+        isAlive
+      })
+      const localProxy = createApiProxy({
+        baseUrl: running.baseUrl,
+        token: running.token,
+        fetchImpl: fetch,
+        isAlive
+      })
+      const localMainProxy = createApiProxy({
+        baseUrl: running.baseUrl,
+        token: running.token,
+        fetchImpl: verified,
+        mainProcess: true,
+        isAlive
+      })
       const backupOptions = {
         baseUrl: running.baseUrl,
         token: running.token,
         backupToken,
-        fetchImpl: fetch
+        fetchImpl: verified
       }
-      backupWriter = createBackupWriter(backupOptions)
-      restoreClient = createRestoreClient(backupOptions)
-      fullCopy = createFullCopyClient(backupOptions)
-      if (trial) {
-        // Health alone does not prove that the records of a switched database can be read.
-        const res = await proxy({ method: 'GET', path: '/privacy/summary' })
-        if (res.status !== 200) throw new Error('the restored study records could not be read')
-        profiles?.succeed()
+      let exposed = false
+      try {
+        // Connection-bound proof before the token or any secret is sent; a few
+        // tries so a momentarily busy engine is not mistaken for an impostor,
+        // but an identity failure is final and fails closed.
+        let healthy = false
+        for (let attempt = 0; attempt < 5 && !healthy; attempt++) {
+          gate()
+          try {
+            const res = await localMainProxy({ method: 'GET', path: '/health' })
+            healthy = res.status === 200
+          } catch (error) {
+            if (error instanceof SidecarIdentityError) throw error
+          }
+          if (!healthy) await new Promise((r) => setTimeout(r, 250))
+        }
+        if (!healthy)
+          throw new Error('the local engine could not prove its identity; no secrets were sent')
+        if (trial) {
+          // Health alone does not prove that the records of a switched database can be read.
+          const res = await localProxy({ method: 'GET', path: '/privacy/summary' })
+          if (res.status !== 200) throw new Error('the restored study records could not be read')
+          profiles?.succeed()
+        }
+        gate()
+        await pushSecretsToSidecar(localMainProxy, running)
+        gate()
+        // Only now, with identity proved on the secret channel and the child
+        // still alive, is the proxy exposed to the rest of the app.
+        sidecar = running
+        proxy = localProxy
+        mainProxy = localMainProxy
+        backupWriter = createBackupWriter(backupOptions)
+        restoreClient = createRestoreClient(backupOptions)
+        fullCopy = createFullCopyClient(backupOptions)
+        verifiedFetch = verified
+        exposed = true
+        // Catch a secret saved while startup was still proving identity.
+        await pushSecretsToSidecar(localMainProxy, running)
+        gate()
+        await syncFocusGuardSetting()
+        startFocusSync()
+        gate()
+        sidecarState = { ready: true }
+        for (const window of BrowserWindow.getAllWindows())
+          if (!window.webContents.isLoading()) void studySwitch?.applyLectures(window.webContents)
+      } catch (error) {
+        if (!exposed) verified.close()
+        throw error
       }
-      await pushSecretsToSidecar()
-      await syncFocusGuardSetting()
-      startFocusSync()
-      sidecarState = { ready: true }
-      for (const window of BrowserWindow.getAllWindows())
-        if (!window.webContents.isLoading()) void studySwitch?.applyLectures(window.webContents)
     },
     onDown: (error) => {
       sidecar = null
       proxy = null
       mainProxy = null
+      verifiedFetch?.close()
+      verifiedFetch = null
       backupWriter = null
       restoreClient = null
       fullCopy = null
@@ -728,7 +795,7 @@ app.whenReady().then(() => {
     },
     materialize: (body) =>
       sidecar && sidecarState.ready
-        ? createPhoneMaterializer(sidecar.baseUrl, sidecar.token, fetch)(body)
+        ? createPhoneMaterializer(sidecar.baseUrl, sidecar.token, verifiedFetch ?? fetch)(body)
         : Promise.resolve({ status: 503, body: null }),
     write: writeNewRevisionFile
   })

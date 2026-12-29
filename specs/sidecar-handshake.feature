@@ -25,3 +25,23 @@ Feature: The app proves the local engine's identity before sending it any secret
     When the app is about to send the owner's saved secrets to it
     Then it first verifies a fresh challenge proof from the engine
     And if the proof fails, no secret is sent and the engine is stopped
+
+  Scenario: A stale listener takes the port after the engine dies during startup
+    Given the engine proved its identity and then exited before secrets were sent
+    And another local program is now listening on the engine's old port
+    When the app is about to send the owner's saved secrets
+    Then the secret transfer fails closed
+    And the stale listener never receives the launch token or any saved secret
+    And the app does not expose its proxy as ready
+
+  Scenario: The proof and the secret travel on the same connection
+    Given the engine has just become ready
+    When the app sends a saved secret to it
+    Then the identity proof and the secret use the same connection
+    And if that connection closes between the proof and the secret, nothing is sent
+
+  Scenario: A listener tries to redirect a secret-bearing request elsewhere
+    Given a listener answers a secret-bearing request with a redirect to another program
+    When the app sends the request
+    Then the redirect is refused and never followed
+    And the other program receives neither the token nor the secret

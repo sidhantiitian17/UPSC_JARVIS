@@ -4,7 +4,8 @@ import { SidecarLaunchError, type RunningSidecar } from './sidecar'
 import { superviseSidecar } from './sidecar-supervisor'
 
 function fakeRunning(): RunningSidecar & { crash: (code: number) => void; stopped: boolean } {
-  let listener: ((code: number | null) => void) | undefined
+  const listeners: ((code: number | null) => void)[] = []
+  let exitCode: number | null | undefined
   return {
     baseUrl: 'http://127.0.0.1:1',
     token: 't',
@@ -12,11 +13,14 @@ function fakeRunning(): RunningSidecar & { crash: (code: number) => void; stoppe
     stop() {
       this.stopped = true
     },
+    exited: () => exitCode !== undefined,
     onExit(cb) {
-      listener = cb
+      listeners.push(cb)
+      if (exitCode !== undefined) cb(exitCode)
     },
     crash(code) {
-      listener?.(code)
+      exitCode = code
+      for (const cb of listeners) cb(code)
     }
   }
 }
@@ -98,5 +102,46 @@ describe('superviseSidecar', () => {
     await settle()
     expect(running.stopped).toBe(true)
     expect(start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('superviseSidecar exit during onReady (audit M3 hold)', () => {
+  it('does not stay ready when the child exits while onReady is running', async () => {
+    const first = fakeRunning()
+    const second = fakeRunning()
+    const launches = [first, second]
+    let next = 0
+    const start = vi.fn(async () => launches[next++])
+    const onDown = vi.fn()
+    const onReady = vi.fn(async (running: RunningSidecar) => {
+      // The engine dies mid-onReady (a stale listener may take its port);
+      // onReady still resolves, but the supervisor must restart, not stay ready.
+      if (running === first) first.crash(1)
+    })
+    superviseSidecar({ start, onReady, onDown, log: () => {} })
+    await settle()
+    await settle()
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(onDown).toHaveBeenCalledWith(undefined)
+  })
+
+  it('restarts instead of giving up when onReady fails because the child exited', async () => {
+    const first = fakeRunning()
+    const second = fakeRunning()
+    const launches = [first, second]
+    let next = 0
+    const start = vi.fn(async () => launches[next++])
+    const onDown = vi.fn()
+    const onReady = vi.fn(async (running: RunningSidecar) => {
+      if (running === first) {
+        first.crash(1)
+        throw new Error('the local engine could not prove its identity; no secrets were sent')
+      }
+    })
+    superviseSidecar({ start, onReady, onDown, log: () => {} })
+    await settle()
+    await settle()
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(onDown).not.toHaveBeenCalledWith(expect.stringMatching(/could not prove/))
   })
 })

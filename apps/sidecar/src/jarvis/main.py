@@ -32,15 +32,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def bind_loopback_socket(port: int) -> socket.socket:
+def bind_loopback_socket(
+    port: int,
+    *,
+    platform: str | None = None,
+    socket_factory=socket.socket,
+) -> socket.socket:
     """Bind and listen on loopback, holding the port from bind until serve.
 
     The same socket is handed to uvicorn, so there is no moment when the
     chosen port is free for another local process to take (audit M3).
     """
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock = socket_factory(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        if os.name != "nt":  # SO_REUSEADDR would let another process share the bind on Windows
+        if (platform or os.name) == "nt":
+            # On Windows SO_REUSEADDR would let another process bind the same
+            # address and steal traffic, so claim the port exclusively before
+            # bind; then no stale or impostor listener can share it.
+            exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+            if exclusive is not None:
+                sock.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+        else:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((LOOPBACK, port))
         sock.listen(128)
