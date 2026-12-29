@@ -105,6 +105,8 @@ try {
   await win.getByLabel('AI for this chat').selectOption('claude')
   await win.getByText('Anthropic, through Claude Code on this PC').first().waitFor()
   await win.getByRole('button', { name: 'I agree, use this AI' }).click()
+  // The consent save holds the composer busy; Enter before it lands is dropped.
+  await win.getByRole('button', { name: 'I agree, use this AI' }).waitFor({ state: 'detached' })
   const box = win.getByLabel('Message to the agent')
   await box.fill('make my focus time 35 minutes')
   await box.press('Enter')
@@ -190,6 +192,8 @@ try {
   await win.getByLabel('AI for this chat').selectOption('google')
   await win.getByText('Google, through Antigravity on this PC').first().waitFor()
   await win.getByRole('button', { name: 'I agree, use this AI' }).click()
+  // The consent save holds the composer busy; Enter before it lands is dropped.
+  await win.getByRole('button', { name: 'I agree, use this AI' }).waitFor({ state: 'detached' })
   await box.fill('make my focus time 40 minutes')
   await box.press('Enter')
   await win.getByText('Your focus timer is now 40 minutes.').first().waitFor()
