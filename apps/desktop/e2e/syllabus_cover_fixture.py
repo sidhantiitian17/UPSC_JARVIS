@@ -9,10 +9,20 @@ from pathlib import Path
 
 import uvicorn
 
-from jarvis.main import build_uvicorn_config, load_token, parse_args
+from jarvis.main import (
+    announce_port,
+    bind_loopback_socket,
+    build_uvicorn_config,
+    load_token,
+    parse_args,
+)
 
 assert Path(os.environ["JARVIS_DATA_DIR"]).name.startswith("jarvis-cover-")
-config = build_uvicorn_config(parse_args(sys.argv[1:]).port, load_token(os.environ))
+# Audit M3 launch: bind port 0 ourselves and announce it on stdout, the pipe
+# only the parent app reads, so the app can verify this listener by handshake.
+sock = bind_loopback_socket(parse_args(sys.argv[1:]).port)
+announce_port(sock.getsockname()[1])
+config = build_uvicorn_config(sock.getsockname()[1], load_token(os.environ))
 conn = config.app.state.jarvis.conn
 at = datetime.now(UTC) - timedelta(days=4)
 when = at.isoformat()
@@ -93,4 +103,4 @@ if not conn.execute("select 1 from document").fetchone():
     read("soc1.s4.a.class-struggle", 48)
     add("insert or replace into setting values ('syllabus_cover_smoke',?)", json.dumps(when))
     conn.execute("commit")
-uvicorn.Server(config).run()
+uvicorn.Server(config).run(sockets=[sock])

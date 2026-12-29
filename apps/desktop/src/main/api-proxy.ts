@@ -1,4 +1,5 @@
 import type { ApiRequest, ApiResponse } from '@jarvis/shared'
+import { SidecarIdentityError, sidecarOrigin } from './sidecar'
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE'])
 // Absolute path only: no scheme/host, no '//', no '#', no spaces or backslashes.
@@ -19,6 +20,8 @@ type Options = {
   fetchImpl: typeof fetch
   /** Never pass a request of the page to such a proxy. */
   mainProcess?: boolean
+  /** false once the child is known to have exited; then nothing is sent at all */
+  isAlive?: () => boolean
 }
 
 /** The path as the sidecar will match it: dot segments resolved and every %-escape decoded. */
@@ -55,21 +58,36 @@ function validate(req: ApiRequest): void {
 }
 
 /** Forwards renderer requests to the sidecar. The bearer token is added here and never returned. */
-export function createApiProxy({ baseUrl, token, fetchImpl, mainProcess = false }: Options) {
+export function createApiProxy({
+  baseUrl,
+  token,
+  fetchImpl,
+  mainProcess = false,
+  isAlive
+}: Options) {
+  // Exact loopback origin only, checked before any request can be made.
+  const origin = sidecarOrigin(baseUrl).origin
   return async (req: ApiRequest): Promise<ApiResponse> => {
     validate(req)
     if (!mainProcess && MAIN_ONLY.test(resolvedPath(req.path.split('?')[0])))
       throw new Error('only the main process may call this')
+    if (isAlive && !isAlive())
+      throw new SidecarIdentityError('the local engine has exited; nothing was sent')
     let res: Response
     try {
-      res = await fetchImpl(`${baseUrl}${req.path}`, {
+      res = await fetchImpl(`${origin}${req.path}`, {
         method: req.method,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        // A redirect would carry the token and body to another program; refuse it.
+        redirect: 'error',
         body: req.body === undefined ? undefined : JSON.stringify(req.body)
       })
-    } catch {
-      throw new Error('sidecar unreachable')
+    } catch (error) {
+      if (error instanceof SidecarIdentityError) throw error
+      throw new Error('sidecar unreachable', { cause: error })
     }
+    if (res.redirected || (res.status >= 300 && res.status < 400))
+      throw new SidecarIdentityError('the sidecar tried to redirect a request; refused')
     if ((res.headers.get('content-type') ?? '').startsWith('application/pdf')) {
       const buf = Buffer.from(await res.arrayBuffer())
       return {

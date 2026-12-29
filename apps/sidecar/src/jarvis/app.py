@@ -1,4 +1,5 @@
-"""FastAPI application factory. Every route requires the per-launch bearer token."""
+"""FastAPI application factory. Every route requires the per-launch bearer token,
+except /handshake, which only proves possession of it (audit M3)."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from jarvis import __version__
@@ -52,7 +53,7 @@ from jarvis.routers import ui_mods as ui_mods_router
 from jarvis.routers import value_bank as value_bank_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.routers.ext import include_ext_routers
-from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
+from jarvis.security import MIN_TOKEN_LENGTH, handshake_proof, make_token_dependency, valid_challenge
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology
 from jarvis.syllabus.strict_authority import note_failed_preflight
@@ -63,6 +64,10 @@ __all__ = ["MIN_TOKEN_LENGTH", "Health", "create_app"]
 class Health(BaseModel):
     status: Literal["ok"]
     version: str
+
+
+class Handshake(BaseModel):
+    proof: str
 
 
 def create_app(
@@ -94,6 +99,16 @@ def create_app(
         title="UPSC JARVIS sidecar", version=__version__, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.jarvis = state
+
+    # The one route without the token (audit M3): it only returns an HMAC of
+    # the caller's fresh challenge, proving this process holds the launch
+    # token before the app sends the token or any secret to this listener.
+    @app.get("/handshake", response_model=Handshake, include_in_schema=False)
+    def handshake(request: Request) -> Handshake:
+        challenge = request.headers.get("x-jarvis-challenge", "")
+        if not valid_challenge(challenge):
+            raise HTTPException(status_code=400, detail="invalid challenge")
+        return Handshake(proof=handshake_proof(token, challenge))
 
     @app.get("/health", response_model=Health, dependencies=[Depends(require_token)])
     def health() -> Health:

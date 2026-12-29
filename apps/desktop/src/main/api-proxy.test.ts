@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest'
+import { createServer, type Server } from 'node:http'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApiProxy } from './api-proxy'
 
 const TOKEN = 'a'.repeat(32)
@@ -178,5 +179,100 @@ describe('api proxy (token never leaves the main process)', () => {
     const main = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f, mainProcess: true })
     const res = await main({ method: 'POST', path: '/telegram/login/session', body: {} })
     expect(res.body).toEqual({ session: 'secret' })
+  })
+})
+
+describe('api proxy redirect and origin hardening (audit M3 hold)', () => {
+  const servers: Server[] = []
+  afterEach(async () => {
+    await Promise.all(
+      servers.splice(0).map(
+        (s) =>
+          new Promise((r) => {
+            s.closeAllConnections?.()
+            s.close(r)
+          })
+      )
+    )
+  })
+
+  async function listen(
+    handler: (url: string, body: string) => { status: number; headers?: Record<string, string> }
+  ): Promise<{ baseUrl: string; seen: { url: string; body: string; auth?: string }[] }> {
+    const seen: { url: string; body: string; auth?: string }[] = []
+    const server = createServer((req, res) => {
+      let body = ''
+      req.on('data', (c) => (body += c))
+      req.on('end', () => {
+        seen.push({ url: req.url ?? '', body, auth: req.headers.authorization })
+        const out = handler(req.url ?? '', body)
+        res.writeHead(out.status, out.headers ?? { 'Content-Type': 'application/json' })
+        res.end('{}')
+      })
+    })
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const addr = server.address()
+    const port = typeof addr === 'object' && addr ? addr.port : 0
+    return { baseUrl: `http://127.0.0.1:${port}`, seen }
+  }
+
+  it('never follows a redirect to another program with the token or body', async () => {
+    const collector = await listen(() => ({ status: 200 }))
+    const redirector = await listen(() => ({
+      status: 307,
+      headers: { Location: `${collector.baseUrl}/collect` }
+    }))
+    const proxy = createApiProxy({ baseUrl: redirector.baseUrl, token: TOKEN, fetchImpl: fetch })
+    await expect(
+      proxy({ method: 'POST', path: '/chat', body: { text: 'private study note' } })
+    ).rejects.toThrow(/redirect|unreachable/)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(collector.seen).toEqual([])
+  })
+
+  it('asks fetch to refuse redirects and rejects a redirected response', async () => {
+    const f = vi.fn(async () => new Response('{}', { status: 200 })) as unknown as typeof fetch
+    await createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })({
+      method: 'GET',
+      path: '/health'
+    })
+    const init = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit
+    expect(init.redirect).toBe('error')
+
+    const redirected = vi.fn(async () => {
+      const res = new Response('{}', { status: 200 })
+      Object.defineProperty(res, 'redirected', { value: true })
+      return res
+    }) as unknown as typeof fetch
+    await expect(
+      createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: redirected })({
+        method: 'GET',
+        path: '/health'
+      })
+    ).rejects.toThrow(/redirect/)
+  })
+
+  it.each([
+    'http://evil.example',
+    'https://127.0.0.1:5555',
+    'http://127.0.0.1:5555/path',
+    'http://user:pass@127.0.0.1:5555',
+    'http://127.0.0.1',
+    'http://localhost:5555'
+  ])('refuses a base URL that is not the exact loopback origin: %j', (baseUrl) => {
+    expect(() => createApiProxy({ baseUrl, token: TOKEN, fetchImpl: okFetch() })).toThrow(/origin/)
+  })
+
+  it('sends nothing when the child is already known to have exited', async () => {
+    const f = okFetch()
+    const proxy = createApiProxy({
+      baseUrl: BASE,
+      token: TOKEN,
+      fetchImpl: f,
+      isAlive: () => false
+    })
+    await expect(proxy({ method: 'GET', path: '/health' })).rejects.toThrow(/exited|unreachable/)
+    expect(f).not.toHaveBeenCalled()
   })
 })

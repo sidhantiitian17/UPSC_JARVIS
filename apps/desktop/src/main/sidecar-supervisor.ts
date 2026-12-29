@@ -54,6 +54,17 @@ export function superviseSidecar({
       return
     }
     current = running
+    // Watch for exit before onReady runs, not after: if the child dies while
+    // secrets are being pushed or the proxy is being exposed, a stale listener
+    // may take its port, so this launch must never be left marked ready.
+    let exitCode: number | null | undefined
+    let ready = false
+    running.onExit((code) => {
+      exitCode = code
+      if (stopped || current !== running || !ready) return
+      current = null
+      retryOrGiveUp(`the local engine stopped unexpectedly (exit code ${code})`)
+    })
     try {
       await onReady(running)
     } catch (e) {
@@ -65,15 +76,26 @@ export function superviseSidecar({
       } catch {
         /* already gone */
       }
+      if (exitCode !== undefined && !stopped) {
+        // onReady failed because the child died (for example its identity
+        // could no longer be proved): that is a crash, so restart it.
+        retryOrGiveUp(`the local engine stopped unexpectedly (exit code ${exitCode})`)
+        return
+      }
       log(`[sidecar] ${messageOf(e)}`)
       onDown(messageOf(e))
       return
     }
-    running.onExit((code) => {
-      if (stopped || current !== running) return
-      current = null
-      retryOrGiveUp(`the local engine stopped unexpectedly (exit code ${code})`)
-    })
+    if (stopped) {
+      running.stop()
+      return
+    }
+    if (exitCode !== undefined) {
+      if (current === running) current = null
+      retryOrGiveUp(`the local engine stopped unexpectedly (exit code ${exitCode})`)
+      return
+    }
+    ready = true
   }
 
   void launch()
