@@ -41,10 +41,59 @@ import { normalizeSetupForContract } from "./daf-alignment.js";
 import { APP_VERSION } from "./version.js";
 import { authenticateOAuth, oauthConfigured, protectedResourceMetadata, SCOPES } from "./oauth.js";
 import {
-  validateConsentBody, consentCurrent, consentMissingGroups, CONSENT_VERSION,
+  validateConsentBody, consentCurrent, consentMissingGroups,
+  presentFieldGroups, CONSENT_VERSION,
 } from "./consent.js";
 
 export const MAX_BODY_BYTES = 256 * 1024;
+
+// Streaming capped JSON body reader (audit M2, 2026-12-29): the cap is
+// enforced WHILE reading, so a streamed/chunked body with no (or a
+// lying) content-length cannot make the handler buffer or parse more
+// than maxBytes; on overflow the stream is cancelled and the caller
+// answers 413 before any parse/validation. Memory stays bounded by
+// maxBytes + one chunk. Returns { value } on success, { tooLarge }
+// over the cap, { parseError } for empty/invalid JSON.
+export async function readJsonBodyCapped(request, maxBytes) {
+  // Fast path only: a truthful oversize header is refused unread.
+  // The streaming count below is the actual enforcement.
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) {
+    return { tooLarge: true };
+  }
+  let text;
+  if (request.body?.getReader) {
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    text = new TextDecoder().decode(bytes);
+  } else {
+    // No readable stream (test doubles): still cap before parse.
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength > maxBytes) return { tooLarge: true };
+    text = new TextDecoder().decode(bytes);
+  }
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return { parseError: true };
+  }
+}
 
 // Monotonic per-process setup sequence: breaks "latest waiting setup" ties
 // when two setups land in the same millisecond (app_setup_at_ms alone
@@ -141,25 +190,52 @@ async function authContext(request, env, requiredScope) {
   };
 }
 const authorized = async (request, env) => (await authContext(request, env)).ok;
-const authFail = (auth) => json({ error: auth.error ?? "unauthorized" }, auth.status ?? 401);
+// RFC 9728: 401 (and scope 403) point MCP clients at the protected-
+// resource metadata so they can discover the authorization server.
+// Shared with deploy/worker.js guard responses.
+export function wwwAuthenticate(request, env, auth = {}) {
+  if (!oauthConfigured(env)) return null;
+  const meta = new URL("/.well-known/oauth-protected-resource",
+    request.url).toString();
+  let value = `Bearer resource_metadata="${meta}"`;
+  if ((auth.status ?? 401) === 403) value += ', error="insufficient_scope"';
+  return value;
+}
+export function authFail(request, env, auth) {
+  const status = auth.status ?? 401;
+  const res = json({ error: auth.error ?? "unauthorized" }, status);
+  const challenge = (status === 401 || status === 403)
+    ? wwwAuthenticate(request, env, auth) : null;
+  if (!challenge) return res;
+  const headers = new Headers(res.headers);
+  headers.set("www-authenticate", challenge);
+  return new Response(res.body, { status, headers });
+}
 
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
-function originAllowed(request, env) {
+// Loopback origins are a local-dev convenience. Production turns them
+// off explicitly (MCP_LOOPBACK_ORIGINS=off) and OAUTH_PRODUCTION=1
+// implies off, so a public deploy never trusts a localhost page.
+export const loopbackOriginsAllowed = (env) =>
+  env?.MCP_LOOPBACK_ORIGINS !== "off" && env?.OAUTH_PRODUCTION !== "1";
+export function originAllowed(request, env) {
   const origin = request.headers.get("origin");
   if (!origin) return true; // non-browser client
-  if (LOOPBACK_ORIGIN.test(origin)) return true;
+  if (loopbackOriginsAllowed(env) && LOOPBACK_ORIGIN.test(origin)) return true;
   const extra = (env?.MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return extra.includes(origin);
 }
 
 // CORS: exact-origin allowlist, echoed origin (never *), real preflight.
 // Origin is defence-in-depth, never authentication.
-function corsHeaders(request, env) {
+export function corsHeaders(request, env) {
   const origin = request.headers.get("origin");
   if (!origin || !originAllowed(request, env)) return {};
-  return { "access-control-allow-origin": origin, "vary": "Origin" };
+  return { "access-control-allow-origin": origin, "vary": "Origin",
+    // Browser MCP clients must be able to read the auth challenge.
+    "access-control-expose-headers": "WWW-Authenticate" };
 }
-function withCors(request, env, response) {
+export function withCors(request, env, response) {
   const headers = new Headers(response.headers);
   for (const [k, v] of Object.entries(corsHeaders(request, env))) headers.set(k, v);
   return new Response(response.body, { status: response.status, headers });
@@ -185,6 +261,7 @@ export function createFetchHandler(store) {
         "cache-control": "no-store",
         "access-control-allow-methods": "GET, PUT, POST, DELETE, OPTIONS",
         "access-control-allow-headers": "Authorization, Content-Type, MCP-Protocol-Version",
+        "access-control-expose-headers": "WWW-Authenticate",
         "access-control-max-age": "600",
       } });
     }
@@ -203,7 +280,7 @@ export function createFetchHandler(store) {
     if (url.pathname === "/mcp") {
       if (request.method !== "POST") return json({ error: "POST only" }, 405);
       const auth = await authContext(request, env);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const proto = request.headers.get("mcp-protocol-version");
       if (proto && !SUPPORTED_PROTOCOL_VERSIONS.includes(proto)) {
         return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Unsupported MCP-Protocol-Version" } }, 400);
@@ -215,18 +292,17 @@ export function createFetchHandler(store) {
       if (accept && !accept.includes("application/json") && !accept.includes("*/*")) {
         return json({ error: "accept must include application/json" }, 406);
       }
-      if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+      const mcpBody = await readJsonBodyCapped(request, MAX_BODY_BYTES);
+      if (mcpBody.tooLarge) {
         return json({ error: "request body too large" }, 413);
       }
-      let msg;
-      try {
-        msg = await request.json();
-      } catch {
+      if (mcpBody.parseError) {
         return json(
           { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
           400,
         );
       }
+      const msg = mcpBody.value;
       // Batch arrays are not supported by this skeleton; fail loudly.
       if (Array.isArray(msg)) {
         return json(
@@ -257,7 +333,7 @@ export function createFetchHandler(store) {
       const scope = url.pathname === "/app/consent" ? SCOPES.consent
         : url.pathname.startsWith("/app/data") ? SCOPES.delete : SCOPES.setup;
       const auth = await authContext(request, env, scope);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
 
       if (url.pathname === "/app/consent") {
         if (!store.getConsent) return json({ error: "not found" }, 404);
@@ -269,8 +345,14 @@ export function createFetchHandler(store) {
             withdrawn_at: record?.withdrawn_at ?? null });
         }
         if (request.method === "PUT") {
-          let body; try { body = await request.json(); } catch {
-            return json({ error: "invalid json" }, 400); }
+          const consentBody = await readJsonBodyCapped(request, MAX_BODY_BYTES);
+          if (consentBody.tooLarge) {
+            return json({ error: "request body too large" }, 413);
+          }
+          if (consentBody.parseError) {
+            return json({ error: "invalid json" }, 400);
+          }
+          const body = consentBody.value;
           const { record, error } = validateConsentBody(body);
           if (error) return json({ error }, 400);
           // Serialized with setup PUT / withdrawal: a grant can never
@@ -320,16 +402,17 @@ export function createFetchHandler(store) {
 
       if (url.pathname === "/app/setup") {
         if (request.method !== "PUT") return json({ error: "PUT only" }, 405);
-        if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {
+        // Byte cap enforced while streaming, before parse (M2); this
+        // replaces the old content-length + post-parse stringify
+        // checks, which a chunked body bypassed into unbounded parse.
+        const setupBody = await readJsonBodyCapped(request, APP_MAX_BYTES);
+        if (setupBody.tooLarge) {
           return json({ error: "request body too large" }, 413);
         }
-        let body;
-        try { body = await request.json(); } catch {
+        if (setupBody.parseError) {
           return json({ error: "invalid json" }, 400);
         }
-        if (JSON.stringify(body).length > APP_MAX_BYTES) {
-          return json({ error: "request body too large" }, 413);
-        }
+        const body = setupBody.value;
         // DAF alignment adapter (tolerant default): free-text
         // optional/service normalize before the strict validator;
         // advanced mock gate is OFF by default (app parity), a
@@ -347,12 +430,25 @@ export function createFetchHandler(store) {
         // unit (Dot review): two owners PUTting the same interview_id
         // cannot both pass the owner check, and a consent withdrawal
         // cannot slip between the consent check and the store.
-        // Consent gate: "own" needs a current consent record covering
-        // every field group present. The trial guard in
-        // deploy/worker.js still refuses "own" on shared endpoints
-        // until sign-off; this is the second lock, not a lift.
+        // Consent gate (audit M1, 2026-12-29): keyed on personal
+        // field-group PRESENCE, never on the candidate label alone.
+        // The server cannot tell invented DAF from real DAF, so any
+        // setup carrying daf/profile/syllabus_coverage/
+        // preparation_level/topics needs a current consent record
+        // covering every group present — labelled "fake", "own", or
+        // unlabelled. The "own" label can only ADD the gate (an own
+        // setup with no personal groups is still gated), never remove
+        // it. The invented-trial flow is preserved consent-first: the
+        // app PUTs /app/consent covering the groups it will send,
+        // then the fake setup. A setup with no personal groups needs
+        // no consent. Open-localhost mode (no explicit owner) stays
+        // ungated for local development with fake data. The trial
+        // guard in deploy/worker.js still refuses "own" on shared
+        // endpoints until sign-off; this is the second lock, not a
+        // lift, and the trial guard stays ON.
         const putResult = await serialized(async () => {
-        if (setup.candidate === "own" && auth.owner_explicit) {
+        if (auth.owner_explicit &&
+            (setup.candidate === "own" || presentFieldGroups(setup).length > 0)) {
           const record = store.getConsent
             ? await store.getConsent(auth.owner_id) : null;
           if (!consentCurrent(record)) {
@@ -480,7 +576,7 @@ export function createFetchHandler(store) {
 
     if (url.pathname === "/state" && request.method === "GET") {
       const auth = await authContext(request, env, SCOPES.read);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
       const ownerSession = await store.getSession(sessionId);
@@ -498,7 +594,7 @@ export function createFetchHandler(store) {
 
     if (url.pathname === "/session" && request.method === "DELETE") {
       const auth = await authContext(request, env, SCOPES.delete);
-      if (!auth.ok) return authFail(auth);
+      if (!auth.ok) return authFail(request, env, auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
       // Owner check + delete atomic, same lock as every mutation.

@@ -21,6 +21,7 @@ import {
   SILENT_VOICE_RULE, SILENT_VOICE_SUMMARY, APP_MAX_BYTES,
 } from "../src/app-contract.js";
 import { trialGuard, trialGuardRequest } from "../deploy/worker.js";
+import { CONSENT_VERSION, CONSENT_FIELD_GROUPS } from "../src/consent.js";
 
 const ID_A1 = "1".repeat(32);
 const ID_A2 = "2".repeat(32);
@@ -63,6 +64,14 @@ const call = (name, args, id = 1) => ({
 });
 function harness(env = {}) {
   const store = new InMemoryStore();
+  // Consent-first (audit M1): personal field groups need a consent
+  // record whatever the candidate label says; these tests exercise
+  // other behaviour, so owners start consented (gate itself is
+  // covered in test/audit-m1-m2.test.js).
+  for (const owner of ["owner-a", "owner-b"]) {
+    store.putConsent(owner, { version: CONSENT_VERSION,
+      scope_of_fields: [...CONSENT_FIELD_GROUPS] });
+  }
   const fetchHandler = createFetchHandler(store);
   const req = (path, init) => fetchHandler(new Request(`http://local${path}`, init), env);
   const putSetup = (body, token) => req("/app/setup", {

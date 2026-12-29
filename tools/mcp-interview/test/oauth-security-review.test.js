@@ -144,6 +144,11 @@ test("consent field scope: own setup outside granted groups -> 403", async () =>
 test("concurrent PUT same interview_id, two owners: exactly one wins", async () => {
   const store = new InMemoryStore();
   const handler = createFetchHandler(store);
+  // Consent-first (audit M1) for both owners, fake label included.
+  for (const token of ["tok-a", "tok-b"]) {
+    assert.equal((await call(handler, "/app/consent",
+      { method: "PUT", token, body: { version: CONSENT_VERSION } })).status, 200);
+  }
   const [ra, rb] = await Promise.all([
     call(handler, "/app/setup", { method: "PUT", body: setupBody() }),
     call(handler, "/app/setup", { method: "PUT", token: "tok-b", body: setupBody() }),
@@ -173,6 +178,11 @@ test("concurrent consent withdrawal + own PUT: no setup survives withdrawal", as
 test("concurrent A delete + B PUT same id: B success implies B data present", async () => {
   const store = new InMemoryStore();
   const handler = createFetchHandler(store);
+  // Consent-first (audit M1) for both owners, fake label included.
+  for (const token of ["tok-a", "tok-b"]) {
+    assert.equal((await call(handler, "/app/consent",
+      { method: "PUT", token, body: { version: CONSENT_VERSION } })).status, 200);
+  }
   assert.equal((await call(handler, "/app/setup",
     { method: "PUT", body: setupBody() })).status, 200);
   const [del, put] = await Promise.all([
