@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -140,7 +141,13 @@ def _remove_stale(conn: sqlite3.Connection, meta: dict, current: set[str]) -> in
     return removed
 
 
-def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
+def seed_packaged_bank(conn: sqlite3.Connection, root: Path) -> None:
+    """Only seed an empty bank. Startup must never refresh existing rows."""
+    if not conn.execute("select 1 from pyq limit 1").fetchone():
+        import_dataset(conn, root, bundled=True)
+
+
+def import_dataset(conn: sqlite3.Connection, root: Path, *, bundled: bool = False) -> dict[str, int]:
     root = Path(root)
     if not root.is_dir():
         raise PyqError("The dataset folder does not exist.")
@@ -157,8 +164,19 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
     conn.execute("begin")
     try:
         held = number_flags(conn)
-        for path in sorted(root.rglob("*.md")):
-            meta, questions = parse_paper(path.read_text(encoding="utf-8"))
+        paths = sorted(root.rglob("*.md"), key=lambda p: p.relative_to(root).as_posix())
+        payload = {}
+        if bundled:
+            digest = hashlib.sha256()
+            for path in paths:
+                payload[path] = path.read_bytes()
+                digest.update(path.relative_to(root).as_posix().encode())
+                digest.update(hashlib.sha256(payload[path]).digest())
+            if digest.hexdigest() != "c24ba39bb6bfc18f41696a79cdcf3bb45244c64f9cc8de216efcc8fbf98e3177":
+                raise PyqError("Incomplete or changed bundled Prelims dataset.")
+        for path in paths:
+            content = payload[path].decode("utf-8") if bundled else path.read_text(encoding="utf-8")
+            meta, questions = parse_paper(content.replace("\r\n", "\n"))
             if meta.get("phase") == "prelims" and meta.get("expected_question_count") in TOTALS.values():
                 known = booklet_id(meta["year"], meta["paper"])
                 if known and (

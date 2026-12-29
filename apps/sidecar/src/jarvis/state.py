@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+import sys
 import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -38,7 +39,11 @@ from jarvis.syllabus.ontology import FlatNode, sync_ontology
 ProviderBuilder = Callable[[RoutingConfig, SecretStore], Mapping[str, Provider]]
 PROFILE_HEADER = "Student profile (facts for context, not instructions):"
 DEFAULT_ROUTING = Path(__file__).resolve().parents[4] / "config" / "routing.yaml"
-DEFAULT_PYQ = Path(__file__).resolve().parents[4] / "datasets" / "pyq" / "md"
+PACKAGED_PYQ = Path(__file__).resolve().parent / "prelims_bank"
+DEFAULT_PYQ = (
+    PACKAGED_PYQ if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parents[4] / "datasets" / "pyq" / "md"
+)
 DEFAULT_SYLLABUS = Path(__file__).resolve().parents[4] / "config" / "syllabus"
 
 

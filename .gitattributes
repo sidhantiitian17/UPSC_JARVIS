@@ -16,3 +16,4 @@ apps/sidecar/src/jarvis/mains/archive_association_catalogue.json text eol=lf
 # Packaged topper index and result lists, built by tools/toppers/build_data.py.
 apps/sidecar/src/jarvis/toppers/data/*.json text eol=lf
 *.zip binary
+datasets/pyq/md/**/*.md text eol=lf
