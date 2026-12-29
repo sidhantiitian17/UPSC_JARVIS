@@ -2,6 +2,23 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Current queue snapshot · 29 December 01:34 UTC
+
+Default is 169152efe7f8f5f227414b6074ccc945b392370d. Each GitHub test merge ref matched its parent pair and the independently computed tree. Hosted verification is running. Before a merge, check the exact head and default again, including tree equality after retargeting a stacked PR.
+
+| PR | Head | Tested tree | PR / push runs |
+| --- | --- | --- | --- |
+| [#189](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/189) | `517dd6f8eb31c4733072bf8e5d7afa11395b8681` | `765798785cbd438852a624532b7e45da757a0c3b` | [52423279714](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423279714) / [52423272942](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423272942) |
+| [#190](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/190) | `b78e1836b715c44d4280ae2d0ae41ae845ba7a91` | `f2b3f6234d0705b514ba24493955598736183170` | [52423610163](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423610163) / [52423583197](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423583197) |
+| [#191](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/191) | `6007d4c03e0f7dfe40f1ae0a768d1af6218e949d` | `f611c37b380de048b8f2576eb779b8c99e8d51ac` | [52423950599](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423950599) / [52423930954](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423930954) |
+| [#192](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/192) | `42421d2ca68d72fdf51c200d366609fdaa46605c` | `a35a07ce5bf2ed6f7a44a9d058cf7538cf588e92` | [52424979481](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52424979481) / [52424948000](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52424948000) |
+| [#193](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/193) | `e251e580142a974873dc71621cadb465d253a8a2` | `5b116b7edd5174589f00efce937fae4ea9ac17e5` | [52426062328](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52426062328) / [52426034827](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52426034827) |
+
+- #192 carries ba80c208. Duplicate incoming IDs were reproduced and moved to 0055 and 0056. The prior 54 SQL files stayed byte-identical, all pins matched and regenerated schemas were additive. 191 focused backend tests and 12 renderer tests passed. No model activation or real-corpus claim.
+- #193 is a separate review hold combining #49, #56, #58 and #156 on #192. The incoming companion migration alone moves to 0057. Two regressions were reproduced and fixed. An unopened or failed PDF page cannot count as a successful render, and an erased queue revokes single-page import receipts. Require fresh independent review of these changes. 85 backend, 54 CLI/OCR tool and 17 renderer tests passed using synthetic material and private temporary storage. Real papers and Hindi quality remain untested.
+- [Open PR assessment](current-queue.tsv) and [branch inventory](current-branches.tsv) track the latest rescan. Ancestry indicates presence, not ongoing feature equivalence. Other branches compare paths touched since a merge base and non-merge patch IDs. Differences include later edits and obsolete work, not a backlog count. The evidence branch itself advances when publishing this inventory.
+- Earlier implementations include browser #142, rebased bug fixes #116 and Topper #183. Saved Topper copy SQL from f4482948 and live current affairs SQL from b8c56c49 match current 0052 and 0031 byte-for-byte. Separate live microphone interview 5a52efaa would send voice to a provider and remains excluded. The ontology proof workflow b00fb8bb is a separate experiment. No automatic credential, microphone or release workflows are enabled here.
+
 ## Follow-up on 29 December, UTC
 
 - #188 merged as 169152efe7f8f5f227414b6074ccc945b392370d, tree 2477e3b8784578eb21e09d8c367830fb8e4fdb5d. Independently source-reviewed d6704f07 passed 52404242180 and 52404230523. Default push 52423229792 pending at checkpoint. Unreadable stores block mutations without making an extra raw recovery file. Original #167 stays excluded. Native DPAPI and filesystem crash behavior remain unverified.

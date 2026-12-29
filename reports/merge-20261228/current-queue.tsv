@@ -1,0 +1,29 @@
+pr	draft	head	branch	base	comparison	assessment
+193	true	e251e580142a974873dc71621cadb465d253a8a2	codex/pyq-local-after-search	codex/semantic-after-fsrs	different	Combined local PYQ integration. Require independent review, integrated CI and exact merge tree before promotion.
+192	true	42421d2ca68d72fdf51c200d366609fdaa46605c	codex/semantic-after-fsrs	codex/fsrs-review-after-privacy	different	Offline related search integration from ba80c208.
+191	true	6007d4c03e0f7dfe40f1ae0a768d1af6218e949d	codex/fsrs-review-after-privacy	codex/crash-privacy-after-focus	different	Optional FSRS synthetic replay integration.
+190	true	b78e1836b715c44d4280ae2d0ae41ae845ba7a91	codex/crash-privacy-after-focus	codex/focus-midnight-fixtures	different	Crash metadata privacy integration of #159.
+189	false	517dd6f8eb31c4733072bf8e5d7afa11395b8681	codex/focus-midnight-fixtures	claude/gallant-volta-orla5n	different	Midnight fixture follow-up to #187.
+184	true	fc1b3378b39f3b9bb0028db9a70274fcb09384c1	codex/forecast-review-after-183	claude/gallant-volta-orla5n	different	Hold. Await real reviewed authority and backtest. No forecast efficacy claim.
+169	true	439dd50bdbb532ad24cc37ecf9bc31e5c46d1a8c	dot/next-mains-pyq-coverage	claude/gallant-volta-orla5n	different	Restricted to existing source draft. Local native Mains diagnostic has no authorization here for paper processing or promotion.
+168	true	5c1c17c7c87d29a6bb8056ab82db8be01f732556	dot/next-pyq-prelims-coverage-metadata	claude/gallant-volta-orla5n	different	Standalone nominal metadata diagnostic. Draft lacks an app entry point and real coverage proof.
+167	false	7523e3a0b5eae6e8a527ff0870f8f93e0ca17efb	spark/bug-main-sidecar	claude/gallant-volta-orla5n	different	Hold original. Sidecar cleanup in #185, fail-closed replacement in #188. Do not reintroduce raw recovery files.
+162	true	e0ea182382cde6c54db30b1f7f5a3b929e33fc71	dot/hindi-interview-registry-dec27	dot/hindi-topper-method-release-dec27	ancestor	Already included via #182. Historical draft still targets another branch.
+161	true	fd21d16d689f83e719851b5b31f72f0d6e20d208	chatgpt/student-journey-lecture-portability	claude/gallant-volta-orla5n	different	Partial fixture. Native lecture path on Ubuntu and Windows and seven-day journey remain unproved.
+160	true	e0ec1259a80d4529d65b9f8d69d3eca250351626	chatgpt/feature-reaudit-20261227	claude/gallant-volta-orla5n	noncode-only	Historical feature audit on an earlier default. No product change.
+159	true	b158d7296da349c354d09a460fdb9a1f1620279d	chatgpt/crash-report-privacy-dec27	claude/gallant-volta-orla5n	different	Source in #190. Check branch ancestry before replay.
+156	true	476e82f5bcca0d56e8eb57123214d586dc0e8794	dot/next-pyq-ocr-repair	dot/next-pyq-corpus	different	Bounded OCR preview on #49. Use combined PYQ review only. No real Hindi or whole-paper evidence.
+155	true	517a5292de97a4aacf29e909842e6b50073f142d	spark/mcp-oauth-integration-v3	spark/mcp-oauth-build-v3	different	Hold. Depends on #154. Fake-only authentication with guard enabled. No expanded credential access.
+154	true	211cc6e56bf494e3cdce3cd78638d764ee0e13e2	spark/mcp-oauth-build-v3	claude/gallant-volta-orla5n	different	Hold. Guarded fake-only authentication build, no reviewed live integration proof.
+153	true	494b510f1e0eb17c6ce3bb5edc17559f2e15d91a	spark/mcp-oauth-integration-v2	spark/mcp-oauth-build-v2	different	Superseded by #155. No active OAuth integration.
+152	true	703bbb26e84bfe59f7e54161c11c806a4b36d129	spark/mcp-oauth-build-v2	claude/gallant-volta-orla5n	different	Superseded by #154. No active OAuth integration.
+77	true	157fb4865731db37dce7381555620594e30a7e95	dot/opencode-own-models	claude/gallant-volta-orla5n	different	Superseded by #133. Disabled inspection preview has no current provider proof.
+70	true	e5102c43431bae1c9ecb3559c5401713c23ed5eb	spark/next-official-sources	claude/gallant-volta-orla5n	different	Superseded in part. Source 3848bc74 is contained. Remaining test expectation diverges from the current story retention policy.
+66	true	911381cb5aa1ee468f5f8ec0039fbf500ed429ce	dot/next-integration	claude/gallant-volta-orla5n	different	Obsolete mixed stack. Its 0042 exam migration is present as 0048. Do not replay older schema, forecast or updater work.
+59	true	a3f58bcb063dce1a6e8e914fd1508731ce4ea2d7	dot/next-local-model-adapters	dot/next-library-index	different	Superseded by #192. Old index migrations collide with the existing schema.
+58	true	cdf2a1e99bb91abefa86637f7ffb45371b38bab2	dot/next-pyq-local-cache	dot/next-pyq-review-v2	different	Local cache registration stacked on #56. Use combined integration only.
+56	true	9f6dd215289be3386b4e3a6dbbf4375c06ac15ad	dot/next-pyq-review-v2	dot/next-pyq-corpus	different	Companion review stack on #49. Temporary 0040 conflicts with quote bank. Use combined integration only.
+55	true	bf1b2cfe4339c2eebcb05081116fddde524c0204	dot/next-library-index	dot/next-semantic-search	different	Superseded by #192. Old migration 0040 collides with quote bank.
+52	true	175e3041e898376733d7796dc44ef0b6ded69681	dot/next-semantic-search	claude/gallant-volta-orla5n	different	Superseded by the cumulative offline search recovery in #192. Do not replay the old stack.
+51	true	241c82e5009ef095f62641eecbd160786201bbfd	dot/next-app-updater	claude/gallant-volta-orla5n	different	Hold. Manual release preflight draft depends on real release provenance and native path checks. No signing or installation.
+49	true	82c8c3975cd280ca7d7ddda8d048e5862fc5fc28	dot/next-pyq-corpus	claude/gallant-volta-orla5n	different	Private pinned booklet staging, part of combined PYQ review. No actual paper import.
