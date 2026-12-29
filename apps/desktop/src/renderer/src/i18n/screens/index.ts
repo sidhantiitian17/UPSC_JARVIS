@@ -79,10 +79,12 @@ import { MOD_PACKAGE_MESSAGES } from './mod-packages'
 import { GATE_SUPPLEMENT_MESSAGES } from './gate-supplements'
 import { BACKGROUND_PROGRESS_MESSAGES } from './background-progress'
 import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
+import { FORECAST_PREVIEW_MESSAGES } from './forecast-preview'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'topper-training': TOPPER_TRAINING_MESSAGES,
+  'forecast-preview': FORECAST_PREVIEW_MESSAGES,
   'browser-lecture': BROWSER_LECTURE_MESSAGES,
   foundations: FOUNDATIONS_MESSAGES,
   'topper-method': TOPPER_METHOD_MESSAGES,

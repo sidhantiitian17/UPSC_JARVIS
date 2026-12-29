@@ -52,6 +52,15 @@ describe('i18n catalogue parity', () => {
     assertParity('look', SCREEN_CATALOGUES['look'].en, SCREEN_CATALOGUES['look'].hi)
   })
 
+  it('registers the forecast preview catalogue so its EN/HI parity is checked', () => {
+    expect(SCREEN_CATALOGUES['forecast-preview']).toBeDefined()
+    assertParity(
+      'forecast-preview',
+      SCREEN_CATALOGUES['forecast-preview'].en,
+      SCREEN_CATALOGUES['forecast-preview'].hi
+    )
+  })
+
   it('falls back to English for unknown locales and translates known keys', () => {
     expect(readLocale('hi')).toBe('hi')
     expect(readLocale('en')).toBe('en')
