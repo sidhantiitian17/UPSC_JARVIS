@@ -138,6 +138,16 @@ def exact_native_question(
         or sum(int(m.group(1)) == number + 1 for m in markers) != 1
     ):
         return False
+    # Require a separated number and an English opening on the same line.
+    # Bare markers, decimals and explicit subparts cannot establish a whole question.
+    for marker in markers[i : i + 2]:
+        if not marker.group().endswith((" ", "\t")):
+            return False
+        opening = page[marker.end() :].split("\n", 1)[0]
+        if not re.match(r"[A-Za-z]{2,}\b", opening) or not re.search(r"[ \t]+[A-Za-z]+", opening):
+            return False
+    if re.search(r"(?im)(?:^|\s)(?:\([a-z0-9ivx]+\)|[a-z]\))(?=\s|$)", prompt):
+        return False
     segment = page[markers[i].start() : markers[i + 1].start()]
     body = page[markers[i].end() : markers[i + 1].start()]
     expected = f"{_flat(prompt)} (Answer in {limit} words) {marks}"

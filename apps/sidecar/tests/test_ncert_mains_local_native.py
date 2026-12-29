@@ -199,6 +199,20 @@ class LocalNativeProof(unittest.TestCase):
                     )
                 )
 
+    def test_real_crop_rejects_subparts_and_ambiguous_following_numbers(self):
+        body = local.NativeSourceIn(**self.body)
+        for prefix, following in (
+            ("(a) ", "5. Describe an imaginary pond."),
+            ("(ii) ", "5. Describe an imaginary pond."),
+            ("", "5.5 per cent of marks"),
+            ("", "5."),
+            ("", "5. (a) First part."),
+        ):
+            prompt = prefix + self.prompt
+            data = make_pdf([f"4. {prompt}\n(Answer in 150 words) 10\n{following}"])
+            with self.subTest(prefix=prefix, following=following), self.assertRaises(AnnotationConflict):
+                local._source_proof(data, body, prompt, 150, 10, display=True)
+
     def test_native_only_empty_and_clipped_glyphs_refused(self):
         body = local.NativeSourceIn(**self.body)
         with self.assertRaises(AnnotationConflict):

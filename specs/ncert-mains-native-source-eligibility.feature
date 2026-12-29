@@ -21,3 +21,8 @@ Feature: Exact local native English Mains source eligibility
     Then confirmation remains disabled until they affirm the comparison
     And a changed crop, question, recall gate or privacy state invalidates the preview
     And the renderer displays source eligibility only without an NCERT match or saved tag
+
+  Scenario: Reject ambiguous whole-question boundaries
+    Given a crop with a printed subpart or a following decimal or empty marker
+    When the local source is checked
+    Then eligibility is refused even when the saved prompt matches
