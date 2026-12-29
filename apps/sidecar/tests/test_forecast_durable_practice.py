@@ -32,6 +32,48 @@ class DurableTests(unittest.TestCase):
     def make(self, session="session-a"):
         return DurablePractice(self.conn, self.auth, session)
 
+    def test_autocommit_modes_refused_before_sql(self):
+        for mode in (True, False):
+            with self.subTest(mode=mode):
+                db = sqlite3.connect(":memory:", autocommit=mode)
+                with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+                    DurablePractice(db, self.auth, "session-a")
+                self.assertEqual(db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0], 0)
+                db.close()
+
+    def test_changed_autocommit_refused_before_preview_or_accept(self):
+        a = self.make()
+        preview = a.preview(SPEC, bank())
+        self.conn.autocommit = True
+        with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+            _ = a.exposure_count
+        with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+            a.preview(SPEC, bank())
+        with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+            a.accept(preview.token, preview.digest, confirmed=True)
+        self.conn.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
+        self.assertEqual(self.make().exposure_count, 0)
+
+    def test_accept_clock_cannot_disable_transaction_before_persisting(self):
+        count = 0
+
+        def clock():
+            nonlocal count
+            count += 1
+            if count == target[0]:
+                self.conn.autocommit = True
+            return 10.0
+
+        target = [999999]
+        self.auth = LocalScopeAuthority(self.scope, clock=clock)
+        a = self.make()
+        preview = a.preview(SPEC, bank())
+        target[0] = count + 2  # coordinator accept lease, after the durable BEGIN
+        with self.assertRaisesRegex(SessionRefusal, "invalid_store"):
+            a.accept(preview.token, preview.digest, confirmed=True)
+        self.conn.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
+        self.assertEqual(self.make().exposure_count, 0)
+
     def test_restart_retries_and_fresh_paper(self):
         first = self.make()
         preview = first.preview(SPEC, bank())
