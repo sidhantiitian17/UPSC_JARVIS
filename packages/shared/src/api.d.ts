@@ -5598,6 +5598,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ncert-tags/mains-native-source-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mains Native Source Confirm */
+        post: operations["mains_native_source_confirm_ncert_tags_mains_native_source_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/mains-native-source-preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mains Native Source Preflight */
+        post: operations["mains_native_source_preflight_ncert_tags_mains_native_source_preflight_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ncert-tags/mains-receipt-diagnostic": {
         parameters: {
             query?: never;
@@ -18135,6 +18169,183 @@ export interface components {
              * @description The name OpenCode gives the model, without the word free
              */
             title: string;
+        };
+        /** NativeConfirmIn */
+        NativeConfirmIn: {
+            /** Archive Revision */
+            archive_revision: string;
+            /** Confirmed */
+            confirmed: boolean;
+            crop: components["schemas"]["NativeCrop"];
+            /** Expected Digest */
+            expected_digest: string;
+            /**
+             * Language
+             * @constant
+             */
+            language: "en";
+            /** Mains Question Id */
+            mains_question_id: number;
+            /**
+             * Paper
+             * @constant
+             */
+            paper: "gs-1";
+            /** Paper Document Id */
+            paper_document_id: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /** Question Number */
+            question_number: number;
+            /** Question Page */
+            question_page: number;
+            /** Question Prompt Sha256 */
+            question_prompt_sha256: string;
+            /** Question Revision */
+            question_revision: number;
+            /** Subpart */
+            subpart: null;
+            /** Transcription Sha256 */
+            transcription_sha256: string;
+            /** Year */
+            year: number;
+        };
+        /** NativeConfirmedOut */
+        NativeConfirmedOut: {
+            /** Challenge Digest */
+            challenge_digest: string;
+            /** Crop Raster Sha256 */
+            crop_raster_sha256: string;
+            /**
+             * Eligible For Candidate Preview
+             * @default true
+             * @constant
+             */
+            eligible_for_candidate_preview: true;
+            /**
+             * Importable
+             * @default false
+             * @constant
+             */
+            importable: false;
+            /** Native Transcription Sha256 */
+            native_transcription_sha256: string;
+            /**
+             * Owner Reviewed
+             * @default false
+             * @constant
+             */
+            owner_reviewed: false;
+            /**
+             * Owner Verified
+             * @default false
+             * @constant
+             */
+            owner_verified: false;
+            /**
+             * Proof
+             * @default native-exact-whole-question
+             * @constant
+             */
+            proof: "native-exact-whole-question";
+            /**
+             * Status
+             * @default native-source-eligible
+             * @constant
+             */
+            status: "native-source-eligible";
+        };
+        /** NativeCrop */
+        NativeCrop: {
+            /** Bottom */
+            bottom: number;
+            /** Left */
+            left: number;
+            /** Right */
+            right: number;
+            /** Top */
+            top: number;
+        };
+        /** NativePreflightOut */
+        NativePreflightOut: {
+            /** Challenge Digest */
+            challenge_digest: string;
+            /** Crop Raster Sha256 */
+            crop_raster_sha256: string;
+            /**
+             * Eligible For Candidate Preview
+             * @default false
+             * @constant
+             */
+            eligible_for_candidate_preview: false;
+            /**
+             * Importable
+             * @default false
+             * @constant
+             */
+            importable: false;
+            /** Native Transcription Sha256 */
+            native_transcription_sha256: string;
+            /**
+             * Owner Reviewed
+             * @default false
+             * @constant
+             */
+            owner_reviewed: false;
+            /**
+             * Owner Verified
+             * @default false
+             * @constant
+             */
+            owner_verified: false;
+            /**
+             * Proof
+             * @default native-exact-whole-question
+             * @constant
+             */
+            proof: "native-exact-whole-question";
+            /**
+             * Status
+             * @default confirmation-required
+             * @constant
+             */
+            status: "confirmation-required";
+        };
+        /** NativeSourceIn */
+        NativeSourceIn: {
+            /** Archive Revision */
+            archive_revision: string;
+            crop: components["schemas"]["NativeCrop"];
+            /**
+             * Language
+             * @constant
+             */
+            language: "en";
+            /** Mains Question Id */
+            mains_question_id: number;
+            /**
+             * Paper
+             * @constant
+             */
+            paper: "gs-1";
+            /** Paper Document Id */
+            paper_document_id: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /** Question Number */
+            question_number: number;
+            /** Question Page */
+            question_page: number;
+            /** Question Prompt Sha256 */
+            question_prompt_sha256: string;
+            /** Question Revision */
+            question_revision: number;
+            /** Subpart */
+            subpart: null;
+            /** Transcription Sha256 */
+            transcription_sha256: string;
+            /** Year */
+            year: number;
         };
         /** NcertCheckedSpan */
         NcertCheckedSpan: {
@@ -39530,6 +39741,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NcertRecoveryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mains_native_source_confirm_ncert_tags_mains_native_source_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeConfirmedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mains_native_source_preflight_ncert_tags_mains_native_source_preflight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativePreflightOut"];
                 };
             };
             /** @description Validation Error */

@@ -22354,6 +22354,370 @@
         "title": "NativeChoice",
         "type": "object"
       },
+      "NativeConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Archive Revision",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/NativeCrop"
+          },
+          "expected_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Digest",
+            "type": "string"
+          },
+          "language": {
+            "const": "en",
+            "title": "Language",
+            "type": "string"
+          },
+          "mains_question_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Mains Question Id",
+            "type": "integer"
+          },
+          "paper": {
+            "const": "gs-1",
+            "title": "Paper",
+            "type": "string"
+          },
+          "paper_document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Paper Document Id",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "question_number": {
+            "maximum": 19.0,
+            "minimum": 1.0,
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "question_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Question Page",
+            "type": "integer"
+          },
+          "question_prompt_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Prompt Sha256",
+            "type": "string"
+          },
+          "question_revision": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "title": "Question Revision",
+            "type": "integer"
+          },
+          "subpart": {
+            "title": "Subpart",
+            "type": "null"
+          },
+          "transcription_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Transcription Sha256",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mains_question_id",
+          "question_revision",
+          "year",
+          "paper",
+          "language",
+          "question_number",
+          "question_prompt_sha256",
+          "paper_document_id",
+          "paper_sha256",
+          "question_page",
+          "archive_revision",
+          "subpart",
+          "crop",
+          "transcription_sha256",
+          "expected_digest",
+          "confirmed"
+        ],
+        "title": "NativeConfirmIn",
+        "type": "object"
+      },
+      "NativeConfirmedOut": {
+        "properties": {
+          "challenge_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Challenge Digest",
+            "type": "string"
+          },
+          "crop_raster_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Crop Raster Sha256",
+            "type": "string"
+          },
+          "eligible_for_candidate_preview": {
+            "const": true,
+            "default": true,
+            "title": "Eligible For Candidate Preview",
+            "type": "boolean"
+          },
+          "importable": {
+            "const": false,
+            "default": false,
+            "title": "Importable",
+            "type": "boolean"
+          },
+          "native_transcription_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native Transcription Sha256",
+            "type": "string"
+          },
+          "owner_reviewed": {
+            "const": false,
+            "default": false,
+            "title": "Owner Reviewed",
+            "type": "boolean"
+          },
+          "owner_verified": {
+            "const": false,
+            "default": false,
+            "title": "Owner Verified",
+            "type": "boolean"
+          },
+          "proof": {
+            "const": "native-exact-whole-question",
+            "default": "native-exact-whole-question",
+            "title": "Proof",
+            "type": "string"
+          },
+          "status": {
+            "const": "native-source-eligible",
+            "default": "native-source-eligible",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_digest",
+          "crop_raster_sha256",
+          "native_transcription_sha256"
+        ],
+        "title": "NativeConfirmedOut",
+        "type": "object"
+      },
+      "NativeCrop": {
+        "additionalProperties": false,
+        "properties": {
+          "bottom": {
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Bottom",
+            "type": "integer"
+          },
+          "left": {
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Left",
+            "type": "integer"
+          },
+          "right": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Right",
+            "type": "integer"
+          },
+          "top": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "left",
+          "bottom",
+          "right",
+          "top"
+        ],
+        "title": "NativeCrop",
+        "type": "object"
+      },
+      "NativePreflightOut": {
+        "properties": {
+          "challenge_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Challenge Digest",
+            "type": "string"
+          },
+          "crop_raster_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Crop Raster Sha256",
+            "type": "string"
+          },
+          "eligible_for_candidate_preview": {
+            "const": false,
+            "default": false,
+            "title": "Eligible For Candidate Preview",
+            "type": "boolean"
+          },
+          "importable": {
+            "const": false,
+            "default": false,
+            "title": "Importable",
+            "type": "boolean"
+          },
+          "native_transcription_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Native Transcription Sha256",
+            "type": "string"
+          },
+          "owner_reviewed": {
+            "const": false,
+            "default": false,
+            "title": "Owner Reviewed",
+            "type": "boolean"
+          },
+          "owner_verified": {
+            "const": false,
+            "default": false,
+            "title": "Owner Verified",
+            "type": "boolean"
+          },
+          "proof": {
+            "const": "native-exact-whole-question",
+            "default": "native-exact-whole-question",
+            "title": "Proof",
+            "type": "string"
+          },
+          "status": {
+            "const": "confirmation-required",
+            "default": "confirmation-required",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_digest",
+          "crop_raster_sha256",
+          "native_transcription_sha256"
+        ],
+        "title": "NativePreflightOut",
+        "type": "object"
+      },
+      "NativeSourceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Archive Revision",
+            "type": "string"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/NativeCrop"
+          },
+          "language": {
+            "const": "en",
+            "title": "Language",
+            "type": "string"
+          },
+          "mains_question_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Mains Question Id",
+            "type": "integer"
+          },
+          "paper": {
+            "const": "gs-1",
+            "title": "Paper",
+            "type": "string"
+          },
+          "paper_document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Paper Document Id",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "question_number": {
+            "maximum": 19.0,
+            "minimum": 1.0,
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "question_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Question Page",
+            "type": "integer"
+          },
+          "question_prompt_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Prompt Sha256",
+            "type": "string"
+          },
+          "question_revision": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "title": "Question Revision",
+            "type": "integer"
+          },
+          "subpart": {
+            "title": "Subpart",
+            "type": "null"
+          },
+          "transcription_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Transcription Sha256",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mains_question_id",
+          "question_revision",
+          "year",
+          "paper",
+          "language",
+          "question_number",
+          "question_prompt_sha256",
+          "paper_document_id",
+          "paper_sha256",
+          "question_page",
+          "archive_revision",
+          "subpart",
+          "crop",
+          "transcription_sha256"
+        ],
+        "title": "NativeSourceIn",
+        "type": "object"
+      },
       "NcertCheckedSpan": {
         "properties": {
           "book_sha256": {
@@ -66289,6 +66653,88 @@
           }
         },
         "summary": "Install",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/mains-native-source-confirm": {
+      "post": {
+        "operationId": "mains_native_source_confirm_ncert_tags_mains_native_source_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeConfirmedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mains Native Source Confirm",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/mains-native-source-preflight": {
+      "post": {
+        "operationId": "mains_native_source_preflight_ncert_tags_mains_native_source_preflight_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeSourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativePreflightOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mains Native Source Preflight",
         "tags": [
           "ncert-tags"
         ]
