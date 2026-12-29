@@ -20,13 +20,14 @@ existing exact Reader PDF page/span proof be reused. Do not reuse Prelims IDs or
 fabricate MCQ options. Do not infer the language or question ID from proximity.
 
 Synthetic tests only; no user profile, private records, source books, live OCR or
-actual native app validation. Before merging, regenerate both API artifacts on a
-clean writable checkout (repository root):
+actual native app validation. Coverage remains tentative: this diagnostic proves
+only that the endpoint stays held, not that any tagging coverage exists. The API
+artifacts were regenerated with `pnpm --filter @jarvis/shared gen:api` (no diff
+against the checkpoint artifacts) and the focused synthetic tests pass:
 ```
-pnpm --filter @jarvis/shared gen:api
 cd apps/sidecar
 uv run --locked pytest tests/test_ncert_mains_receipt_diagnostic.py tests/test_ncert_private_receipt.py
 ```
-Run hosted full verification and review generated contract diff. The branch is a
-diagnostic checkpoint, not ready for merge before generated artifacts and actual
-tests pass.
+Hosted full verification still decides merge readiness. Even after merge this
+remains a fail-closed diagnostic only: no owner-verified or owner-reviewed flag
+is set, and no candidate preview becomes available.
