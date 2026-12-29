@@ -33,7 +33,14 @@ export type ReviewCandidate = {
       | 'original-paper-bound-not-owner-compared'
       | 'legacy-source-receipt-only'
       | 'original-paper-replay-flag-only-not-owner-compared'
+      | 'source-crop-metadata-bound-not-owner-compared'
     localOwnerComparisonRequired: true
+  }
+  transcriptProvenance?: {
+    lane: 'machine-whitespace-exact' | 'manual-punctuation-proposal'
+    sourceCropSha256: string
+    sourceMetadataSha256: string
+    frozenReferenceSha256: string
   }
 }
 type Obj = Record<string, unknown>
