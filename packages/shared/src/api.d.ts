@@ -8099,6 +8099,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/personal/full": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full Schedule */
+        get: operations["full_schedule_review_personal_full_get"];
+        put?: never;
+        /** Set Full Schedule */
+        post: operations["set_full_schedule_review_personal_full_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/phone-export/eligible": {
         parameters: {
             query?: never;
@@ -15121,6 +15139,16 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** FullAction */
+        FullAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "preview" | "apply" | "rollback";
+            /** Receipt */
+            receipt?: string | null;
+        };
         /** FullCopyCreateIn */
         FullCopyCreateIn: {
             /** Lectures */
@@ -15408,6 +15436,49 @@ export interface components {
             wrong_deduction: string;
             /** Year */
             year: number;
+        };
+        /** FullView */
+        FullView: {
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            /** Candidate Brier */
+            candidate_brier?: number | null;
+            /** Candidate Loss */
+            candidate_loss?: number | null;
+            /** Candidate Train Loss */
+            candidate_train_loss?: number | null;
+            /** Current Brier */
+            current_brier?: number | null;
+            /** Current Loss */
+            current_loss?: number | null;
+            /** Default Brier */
+            default_brier?: number | null;
+            /** Default Loss */
+            default_loss?: number | null;
+            /** Default Train Loss */
+            default_train_loss?: number | null;
+            /**
+             * Heldout Cards
+             * @default 0
+             */
+            heldout_cards: number;
+            /** Parameters */
+            parameters?: number[] | null;
+            /**
+             * Reason
+             * @default Full-weight fit not active
+             */
+            reason: string;
+            /** Receipt */
+            receipt?: string | null;
+            /**
+             * Train Cards
+             * @default 0
+             */
+            train_cards: number;
         };
         /**
          * GateMix
@@ -43883,6 +43954,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonalSchedule"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    full_schedule_review_personal_full_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullView"];
+                };
+            };
+        };
+    };
+    set_full_schedule_review_personal_full_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullView"];
                 };
             };
             /** @description Validation Error */
