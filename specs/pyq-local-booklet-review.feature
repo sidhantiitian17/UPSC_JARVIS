@@ -58,3 +58,11 @@ Feature: Prepare a private Prelims booklet review from authorized local PDF byte
     When I erase the local companion review queue in Privacy
     Then accepting that preview must leave the question bank unchanged
     And a new preview requires the current device consent generation
+
+  Scenario: Inspect nominal coverage for just this private review
+    Given a local Prelims booklet report with separate English and Hindi slots
+    When I request --nominal-coverage during review-local-booklet
+    Then counts are shown per language for this invocation only
+    And explicit missing placeholders count as absent, while unprocessed OCR stays unprocessed
+    And the other papers are not supplied, without guessing what exists outside this run
+    And no text, paths, verified claims or new files are added to the diagnostic
