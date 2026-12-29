@@ -2,13 +2,32 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Final verified state · 29 December 2026, 01:10 UTC
+
+Default `claude/gallant-volta-orla5n` at [4fefb2430d0601492d16b0482ca7e4c310eab807](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/4fefb2430d0601492d16b0482ca7e4c310eab807) passed [all three post-merge jobs on attempt 2](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52411226539). The Windows retry used the unchanged commit and passed. The midnight fixture issue below is reproducible on both the previous and current default. No assertions, checks or source-path safeguards were relaxed.
+
+- #185 merged as `10610889b623039a72b9fe03dc7c6f3048ec2be0`. #186 merged as `a0db6e5e643cdb565629fb0a2c01d4827975a838`. #187 merged as `4fefb2430d0601492d16b0482ca7e4c310eab807`. Each fetched result matched the reviewed and tested tree. The hosted PR and source push runs for each passed all three jobs. See the integration table below for links.
+- GitHub confirms #157, #163, #166, #171, #173, #175, #176 and the previously integrated #180 are merged. #162 remains a historical stacked draft whose complete head is already an ancestor. Do not replay it. #184 remains an abstaining draft pending real authority, independent evidence review and backtesting.
+- The NCERT private receipt preview checks local source spans. Its separate suggestion ledger requires confirmation. This establishes neither corpus completeness nor semantic relevance, real OCR quality or native Windows visual verification.
+
+### Next independent review
+
+25 PRs are open, 22 of them drafts. The only non-drafts are #167, #188 and #189. Hold original #167 because an unreadable credential or session file could survive a purported deletion as a recovery copy. Its login and shutdown cleanup already landed in #185. The two new replacement and test-only PRs below were authored in this recovery pass and require an independent reviewer. Automatic Copilot review reported insufficient quota on both. Neither has been merged or marked approved.
+
+| PR | Head | Exact simulated and hosted test tree | PR and push checks |
+| --- | --- | --- | --- |
+| [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) | `d6704f07b65f8b473f2ce75791ab94fa39d47e81` | `2477e3b8784578eb21e09d8c367830fb8e4fdb5d` | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404242180) and [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404230523) |
+| [#189](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/189) | `8028fcb193f2362db1ebcf291d6f30b02d839d3d` | `79b3e7a11ae18fd399d13bfed6419647007b0127` | [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52417483842) and [3/3](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52417453374) |
+
+Review #188 first for fail-closed mutation behavior, including the original file remaining intact on a failed deletion and no recovery copy. Review #189 for same-day test setup and explicit rejection at midnight. Both target 4fefb243 and append to the roadmap. After independent clearance, the sole merger should re-fetch the default and PR heads, verify the live tree and jobs, merge one, preserve both log entries in the next integration and rerun the latter's checks. Earlier snapshots below are historical.
+
 ## Post-merge test investigation · 29 December 00:31 UTC
 
 Default is still 4fefb243. [Run 52411226539](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52411226539) passed Ubuntu verification and Electron smoke. The first Windows job 162123470215 crossed midnight and failed two existing Focus Guard tests. Both failures reproduced on the prior 8d466c3c and on 4fefb243 with local time at 00:03. Both controls passed later in the day. The fixture subtracts ten minutes before looking up today's plan, which can seed yesterday's date. The unchanged Windows job is rerunning as 162143234080.
 
 [#189](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/189) is a separate test-only checkpoint at `8028fcb193f2362db1ebcf291d6f30b02d839d3d`. It retains every existing assertion and adds a midnight boundary case. All nine tests passed locally near midnight, in UTC and in Asia/Kolkata. Hosted [PR](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52417483842) and [push](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52417453374) checks have started. Leave #188 and #189 for independent review. They are siblings on 4fefb243 and both append to the roadmap, so if one lands, reconcile the other separately and retest. The inventory below predates #189.
 
-## Confirmed integration · 23:48 UTC
+## Confirmed integrations · 28 December 23:48 UTC
 
 The fetched default `claude/gallant-volta-orla5n` is [4fefb2430d0601492d16b0482ca7e4c310eab807](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/4fefb2430d0601492d16b0482ca7e4c310eab807), tree `8e29b22a28c592f7c11893dbaa8b5c9c66e83603`. All seven repaired original PR heads, NCERT 64eb6ce5 and 1851cb27, and the prior corrected Topper stack are ancestors. The three new integrations add 44 commits and change 94 paths relative to 8d466c3c. No SQL or workflow changed. Regenerated contracts preserve the preceding 564 API paths and 1,053 schemas and add ten paths and 18 schemas. The first public handoff and earlier queue notes below are historical.
 
@@ -25,7 +44,7 @@ The hosted jobs covered Ubuntu verification, Windows verification and Ubuntu Ele
 
 ## Remaining review
 
-There are 24 open PRs, including 22 drafts. Keep original #167 out. It copies unreadable credentials, and the login and supervisor cleanup is already in #185. The independent audit of the original #167 flagged that risk. Its replacement [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) now targets default with head `d6704f07b65f8b473f2ce75791ab94fa39d47e81`, tree `2477e3b8784578eb21e09d8c367830fb8e4fdb5d`. Both hosted events passed and the local merge simulation matched. An independent reviewer still needs to check this new alternative. Copilot returned a quota message, not an approval. Review that unreadable writes and deletes report failure, leave the original intact, do not persist a second copy or leak file contents, and retain valid store behavior. Compare the four changed paths against 8f2a74b3, then refetch current default and exact checks before a head-pinned merge. Do not replay #162 or #180. #184 remains an abstaining forecast draft without the required real evidence, review and backtest. Never mark owner acceptance or publish a release from this handoff.
+Before the separate midnight regression PR, there were 24 open PRs including 22 drafts. Keep original #167 out. It copies unreadable credentials, and the login and supervisor cleanup is already in #185. The independent audit of the original #167 flagged that risk. Its replacement [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) now targets default with head `d6704f07b65f8b473f2ce75791ab94fa39d47e81`, tree `2477e3b8784578eb21e09d8c367830fb8e4fdb5d`. Both hosted events passed and the local merge simulation matched. An independent reviewer still needs to check this new alternative. Copilot returned a quota message, not an approval. Review that unreadable writes and deletes report failure, leave the original intact, do not persist a second copy or leak file contents, and retain valid store behavior. Compare the four changed paths against 8f2a74b3, then refetch current default and exact checks before a head-pinned merge. Do not replay #162 or #180. #184 remains an abstaining forecast draft without the required real evidence, review and backtest. Never mark owner acceptance or publish a release from this handoff.
 
 The [#187 default run](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52411226539) is still in progress.
 
