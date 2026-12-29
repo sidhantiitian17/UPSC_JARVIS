@@ -4,11 +4,15 @@ This function is not an importer or a verifier of provenance. The authority
 object must be passed exclusively by a trusted local owner-approved registry
 resolver, never constructed from a request or OCR output. No network or writes.
 """
+
+from __future__ import annotations
+
+import json
+import re
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 from urllib.parse import urlsplit
-import re
+
 
 @dataclass(frozen=True)
 class Authority:
@@ -24,6 +28,7 @@ class Authority:
     booklet_origin: str
     owner_approved: bool
     key_rows_sha256: str
+    question_binding: Binding
 
 @dataclass(frozen=True)
 class Question:
@@ -37,6 +42,8 @@ class Question:
     paper: str
     hold_flags: tuple[str, ...]
     source_order_approved: bool
+    source_url: str
+    status: str
 
 @dataclass(frozen=True)
 class Binding:
@@ -44,23 +51,29 @@ class Binding:
     number: int
     revision_sha256: str
     options_sha256: str
+    source_order_approved: bool
+    status: str
+
 
 def _official(url: str) -> bool:
+    if not isinstance(url, str) or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        return False
     try:
         u = urlsplit(url)
         return (u.scheme == "https" and u.netloc.lower() in {"upsc.gov.in", "www.upsc.gov.in"}
-                and u.path.lower().endswith(".pdf") and not u.fragment)
+                and u.path.lower().endswith(".pdf") and not u.query and not u.fragment)
     except (ValueError, AttributeError):
         return False
 
+
 def _digest(s: str) -> bool:
     return isinstance(s, str) and re.fullmatch(r"[a-f0-9]{64}", s) is not None
+
 
 def eligibility(
     *,
     authority: Authority,
     question: Question,
-    owner_binding: Binding,
     key_bytes: bytes,
     booklet_bytes: bytes,
     key_rows: tuple[tuple[int, str, str], ...],
@@ -72,42 +85,98 @@ def eligibility(
     this function never parses PDF text or attests the transcript is correct.
     A result of eligible means only that consistency checks passed.
     """
-    if not authority.owner_approved or not authority.key_final:
+    if not isinstance(authority, Authority) or not isinstance(question, Question):
+        return "invalid_record"
+    if authority.owner_approved is not True or authority.key_final is not True:
         return "authority_or_final_missing"
     if not _official(authority.key_origin) or not _official(authority.booklet_origin):
         return "invalid_original_origin"
     if authority.archive_capture is not None:
-        try:
-            archive = urlsplit(authority.archive_capture)
-        except ValueError:
-            return "archive_not_approved"
-        if not authority.archive_owner_approved or archive.scheme != "https" or archive.netloc != "web.archive.org":
+        if (
+            authority.archive_owner_approved is not True
+            or not isinstance(authority.archive_capture, str)
+            or not re.fullmatch(
+                r"https://web\.archive\.org/web/\d{14}(?:id_)?/" + re.escape(authority.key_origin),
+                authority.archive_capture,
+            )
+        ):
             return "archive_not_approved"
     totals = {"gs-paper-1": 100, "csat": 80}
+    if (
+        type(authority.year) is not int
+        or not 1900 <= authority.year <= 9999
+        or not isinstance(authority.paper, str)
+    ):
+        return "unsupported_scope"
     total = totals.get(authority.paper)
     if total is None or authority.series not in ("A", "B", "C", "D"):
         return "unsupported_scope"
-    if (question.year, question.paper, question.series) != (authority.year, authority.paper, authority.series):
+    if type(question.year) is not int:
         return "scope_mismatch"
-    if not _digest(authority.key_sha256) or sha256(key_bytes).hexdigest() != authority.key_sha256:
+    authority_scope = (authority.year, authority.paper, authority.series)
+    if (question.year, question.paper, question.series) != authority_scope:
+        return "scope_mismatch"
+    if (
+        not isinstance(key_bytes, bytes)
+        or not _digest(authority.key_sha256)
+        or sha256(key_bytes).hexdigest() != authority.key_sha256
+    ):
         return "key_bytes_mismatch"
-    if (not _digest(authority.booklet_sha256) or sha256(booklet_bytes).hexdigest() != authority.booklet_sha256
-            or question.booklet_sha256 != authority.booklet_sha256):
+    if (
+        not isinstance(booklet_bytes, bytes)
+        or not _digest(authority.booklet_sha256)
+        or sha256(booklet_bytes).hexdigest() != authority.booklet_sha256
+        or question.booklet_sha256 != authority.booklet_sha256
+    ):
         return "booklet_bytes_mismatch"
-    if question.hold_flags or not question.source_order_approved:
+    if question.source_url != authority.booklet_origin:
+        return "source_url_mismatch"
+    if (
+        not isinstance(question.hold_flags, tuple)
+        or question.hold_flags
+        or question.source_order_approved is not True
+        or question.status not in ("parsed", "verified")
+    ):
         return "question_ambiguous"
     if type(question.number) is not int or not 1 <= question.number <= total:
         return "invalid_number"
-    if question_ids_at_number != (question.id,) or not question.id:
+    paper_id = "GS1" if authority.paper == "gs-paper-1" else "CSAT"
+    expected_id = f"PRE-{authority.year}-{paper_id}-{question.number:03d}"
+    if question.id != expected_id or question_ids_at_number != (expected_id,):
         return "duplicate_or_missing_question"
-    if (owner_binding.question_id, owner_binding.number, owner_binding.revision_sha256, owner_binding.options_sha256) != (
-        question.id, question.number, question.revision_sha256, question.options_sha256
-    ) or not _digest(question.revision_sha256) or not _digest(question.options_sha256):
+    owner_binding = authority.question_binding
+    if (
+        not isinstance(owner_binding, Binding)
+        or owner_binding.source_order_approved is not True
+        or type(owner_binding.number) is not int
+    ):
         return "question_binding_mismatch"
-    seen = {}
-    for number, series, choice in key_rows:
-        if (type(number) is not int or not 1 <= number <= total or number in seen
-                or series != authority.series or choice not in ("A", "B", "C", "D", "X")):
+    if (
+        owner_binding.status != question.status
+        or owner_binding.question_id != question.id
+        or owner_binding.number != question.number
+        or owner_binding.revision_sha256 != question.revision_sha256
+        or owner_binding.options_sha256 != question.options_sha256
+        or not _digest(question.revision_sha256)
+        or not _digest(question.options_sha256)
+    ):
+        return "question_binding_mismatch"
+    seen: dict[int, str] = {}
+    if not isinstance(key_rows, tuple):
+        return "invalid_or_ambiguous_key_rows"
+    for row in key_rows:
+        if not isinstance(row, tuple) or len(row) != 3:
+            return "invalid_or_ambiguous_key_rows"
+        number, series, choice = row
+        if (
+            not isinstance(series, str)
+            or not isinstance(choice, str)
+            or type(number) is not int
+            or not 1 <= number <= total
+            or number in seen
+            or series != authority.series
+            or choice not in ("A", "B", "C", "D", "X")
+        ):
             return "invalid_or_ambiguous_key_rows"
         seen[number] = choice
     if len(seen) != total:
