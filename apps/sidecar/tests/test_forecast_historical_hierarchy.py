@@ -2,7 +2,13 @@ import unittest
 from dataclasses import replace
 
 from jarvis.forecast.historical_hierarchy import (
-    Edition, Locator, Node, PaperTree, Review, preview, tree_digest,
+    Edition,
+    Locator,
+    Node,
+    PaperTree,
+    Review,
+    preview,
+    tree_digest,
 )
 
 
@@ -60,20 +66,20 @@ class HierarchyTests(unittest.TestCase):
         self.assertFalse(self.show(paper).valid)
 
     def test_continuation_exact_pages(self):
-        l = replace(self.leaf1, locators=(self.leaf1.locators[0], Locator(3, "en", (0, 300, 500, 400))))
-        paper = replace(self.paper, root=replace(self.root, children=(l, self.or_node)))
+        leaf = replace(self.leaf1, locators=(self.leaf1.locators[0], Locator(3, "en", (0, 300, 500, 400))))
+        paper = replace(self.paper, root=replace(self.root, children=(leaf, self.or_node)))
         self.assertTrue(self.show(paper).valid)
-        l = replace(l, locators=(l.locators[0], Locator(4, "en", (0, 300, 500, 400))))
-        paper = replace(self.paper, root=replace(self.root, children=(l, self.or_node)))
+        leaf = replace(leaf, locators=(leaf.locators[0], Locator(4, "en", (0, 300, 500, 400))))
+        paper = replace(self.paper, root=replace(self.root, children=(leaf, self.or_node)))
         self.assertFalse(self.show(paper).valid)
 
     def test_bad_language_bbox_and_missing_marks(self):
-        for l in (
+        for leaf in (
             replace(self.leaf1, marks=None),
             replace(self.leaf1, locators=(Locator(2, "hi", (0, 0, 500, 100)),)),
             replace(self.leaf1, locators=(Locator(2, "en", (500, 0, 10, 100)),)),
         ):
-            paper = replace(self.paper, root=replace(self.root, children=(l, self.or_node)))
+            paper = replace(self.paper, root=replace(self.root, children=(leaf, self.or_node)))
             self.assertFalse(self.show(paper).valid)
 
     def test_untrusted_epoch_and_digest(self):
@@ -85,7 +91,7 @@ class HierarchyTests(unittest.TestCase):
             Review(p.edition, "epoch", tree_digest(p), False, True),
             Review(p.edition, "epoch", tree_digest(p), True, False),
         ):
-            self.assertFalse(self.show(resolve=lambda: review).valid)
+            self.assertFalse(self.show(resolve=lambda review=review: review).valid)
 
     def test_total_and_no_double_marks(self):
         self.assertFalse(self.show(replace(self.paper, total_marks=300)).valid)
