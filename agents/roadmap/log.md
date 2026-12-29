@@ -362,3 +362,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P07-500 ready-for-review | Use canonical temporary roots for NCERT fixtures on Windows and retain strict production path checks |
 | 2026-12-29 | WU-P01-903 ready-for-review | Refuse unreadable credential changes without recovery copies or false deletion success |
 | 2026-12-29 | WU-P03-902 ready-for-review | Keep Focus Guard fixtures on the sample day and assert that midnight ends the previous plan |
+| 2026-12-29 | WU-P02-736 ready-for-review | Exercise optional FSRS fit with 1,000 synthetic histories and verify unchanged cards, stale refusal and rollback |
