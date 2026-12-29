@@ -4,8 +4,6 @@ from datetime import date
 from fractions import Fraction
 from unittest import TestCase
 
-from test_forecast_backtest import PAPER, THEMES, audit, evidence, trial
-
 from jarvis.forecast.blueprints import PAPER_IDS
 from jarvis.forecast.prospective_control import (
     ExamDatePin,
@@ -14,6 +12,7 @@ from jarvis.forecast.prospective_control import (
     score_no_signal,
     seal_prospective,
 )
+from tests.test_forecast_backtest import PAPER, THEMES, audit, evidence, trial
 
 PIN = "a" * 64
 SEED = "b" * 64
