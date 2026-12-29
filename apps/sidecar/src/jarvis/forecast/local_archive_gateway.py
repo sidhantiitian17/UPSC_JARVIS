@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .registry_candidate import LocalReceiptRegistry, Receipt
-from .trusted_archive import ArchiveAttestation, ArchiveRead, MAX_ARCHIVE_BYTES, MAX_CHUNKS
+from .trusted_archive import MAX_ARCHIVE_BYTES, MAX_CHUNKS, ArchiveAttestation, ArchiveRead
 
 _SHA = re.compile(r"[a-f0-9]{64}")
 
