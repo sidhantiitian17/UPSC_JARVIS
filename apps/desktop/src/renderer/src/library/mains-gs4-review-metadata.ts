@@ -422,6 +422,8 @@ export function parseMainsGs4Review(text: string): Gs4Review {
     editions = new Map<string, string>(),
     paragraphs = new Map<string, string>(),
     rows: Gs4ReviewRow[] = []
+  let minimumProposals = 0
+  const sampled = { 'review-priority': 0, low: 0 }
   for (const row of t.semantic_rows) {
     const r = obj(row)
     exact(r, [...SOURCE, ...CANDIDATE])
@@ -453,6 +455,15 @@ export function parseMainsGs4Review(text: string): Gs4Review {
       (r.lexical_support !== 'low' && r.lexical_support !== 'review-priority') ||
       !LABELS.includes(r.label as MainsLabel) ||
       !note(r.reason, 500)
+    )
+      bad()
+    // Each distinct nonempty query supplies one sample at its declared rank.
+    minimumProposals += r.rank
+    sampled[r.lexical_support]++
+    if (
+      minimumProposals > t.proposal_count ||
+      sampled.low > lexical.low ||
+      sampled['review-priority'] > lexical['review-priority']
     )
       bad()
     seen.add(scope)

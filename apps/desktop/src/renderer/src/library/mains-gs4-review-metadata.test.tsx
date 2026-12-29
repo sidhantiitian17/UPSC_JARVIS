@@ -301,3 +301,11 @@ it('rejects non-string lexical support even if coercion would produce an allowed
   rows(x)[0].lexical_support = ['low']
   expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
 })
+it('rejects ranks and sampled support exceeding declared totals', () => {
+  const x = fixture()
+  for (const row of rows(x)) row.rank = 12
+  expect(() => parseMainsGs4Review(JSON.stringify(x))).toThrow()
+  const y = fixture()
+  rows(y)[0].lexical_support = 'review-priority'
+  expect(() => parseMainsGs4Review(JSON.stringify(y))).toThrow()
+})

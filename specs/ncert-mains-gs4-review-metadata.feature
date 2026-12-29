@@ -11,3 +11,7 @@ Feature: Local read-only Mains GS-IV English EN24 receipt view
     Given a duplicate or mismatched source, crop, score, rank or paragraph identity
     When the metadata is selected
     Then the receipt is refused without opening a source or saving anything
+
+  Scenario: Bound the sample by the declared totals
+    Then the minimum proposals implied by ranks cannot exceed the proposal count
+    And no sampled support category can exceed its declared total
