@@ -72,6 +72,7 @@ import {
   SidecarLaunchError,
   resolveSidecarCommand,
   startSidecar,
+  verifySidecarHandshake,
   type RunningSidecar
 } from './sidecar'
 import { superviseSidecar } from './sidecar-supervisor'
@@ -261,6 +262,16 @@ function bootSidecar(): void {
     },
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
+      // Fresh identity proof before the token or any saved secret is sent to
+      // this listener (audit M3); on failure the supervisor stops the engine.
+      // A few tries so a momentarily busy engine is not mistaken for an impostor.
+      let proven = false
+      for (let attempt = 0; attempt < 5 && !proven; attempt++) {
+        proven = await verifySidecarHandshake(running.baseUrl, running.token)
+        if (!proven) await new Promise((r) => setTimeout(r, 250))
+      }
+      if (!proven)
+        throw new Error('the local engine could not prove its identity; no secrets were sent')
       sidecar = running
       const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
       proxy = createApiProxy(proxyOptions)

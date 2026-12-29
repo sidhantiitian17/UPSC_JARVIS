@@ -1,3 +1,4 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 import { isAbsolute, join } from 'path'
 import { accessSync, constants, existsSync, statSync } from 'fs'
 
@@ -6,6 +7,11 @@ export type ChildLike = {
   once: (event: 'exit', cb: (code: number | null) => void) => void
   /** the launch itself failed (for example the command does not exist); no 'exit' follows */
   onError?: (cb: (error: Error) => void) => void
+  /**
+   * The loopback port the sidecar bound itself (it is started with port 0)
+   * and announced on stdout, a pipe only this process reads (audit M3).
+   */
+  announcedPort: Promise<number>
 }
 
 export type SidecarDeps = {
@@ -14,11 +20,41 @@ export type SidecarDeps = {
     args: string[],
     opts: { env: Record<string, string>; cwd?: string }
   ) => ChildLike
-  findFreePort: () => Promise<number>
   makeToken: () => string
-  fetchHealth: (baseUrl: string, token: string) => Promise<boolean>
+  /** true only when the listener proves it holds the token; the token is never sent */
+  verifyHandshake: (baseUrl: string, token: string) => Promise<boolean>
   sleep: (ms: number) => Promise<void>
   now: () => number
+}
+
+/**
+ * Challenge-response identity proof (audit M3): send a fresh random
+ * challenge, accept only the HMAC that the holder of the per-launch token
+ * can produce. The token itself is never sent to an unverified listener,
+ * so an impostor local process that grabbed a port learns nothing.
+ */
+export async function verifySidecarHandshake(
+  baseUrl: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  try {
+    const challenge = randomBytes(32).toString('hex')
+    const r = await fetchImpl(`${baseUrl}/handshake`, {
+      headers: { 'X-Jarvis-Challenge': challenge },
+      signal: AbortSignal.timeout(1000)
+    })
+    if (!r.ok) return false
+    const body = (await r.json().catch(() => null)) as { proof?: unknown } | null
+    if (typeof body?.proof !== 'string') return false
+    const expected = createHmac('sha256', token)
+      .update(`jarvis-sidecar-handshake:${challenge}`)
+      .digest()
+    const supplied = Buffer.from(body.proof, 'hex')
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+  } catch {
+    return false
+  }
 }
 
 export type SidecarConfig = {
@@ -54,20 +90,33 @@ function launchError(command: string, error: Error): Error {
 
 const POLL_MS = 250
 
-/** Starts the sidecar on a random loopback port with a per-launch token (passed by env, never argv). */
+/**
+ * Starts the sidecar with a per-launch token (passed by env, never argv).
+ * The sidecar binds port 0 itself and announces the OS-assigned port on
+ * stdout, so no freed port is ever raced for (audit M3); startup resolves
+ * only after the listener proves it holds the token via handshake.
+ */
 export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promise<RunningSidecar> {
   const timeoutMs = cfg.timeoutMs ?? 30000
-  const port = await deps.findFreePort()
   if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   const token = deps.makeToken()
-  const baseUrl = `http://127.0.0.1:${port}`
-  const child = deps.spawn(cfg.command, cfg.args(port), {
+  const child = deps.spawn(cfg.command, cfg.args(0), {
     // The sidecar stops itself when this process is gone (force-kill cannot run the stop path below).
     env: { ...(cfg.baseEnv ?? {}), JARVIS_TOKEN: token, JARVIS_PARENT_PID: String(process.pid) },
     cwd: cfg.cwd
   })
   let exited: number | null | undefined
   let failed: Error | undefined
+  let announced: number | undefined
+  let announceFailed: Error | undefined
+  child.announcedPort.then(
+    (port) => {
+      announced = port
+    },
+    (error: unknown) => {
+      announceFailed = error instanceof Error ? error : new Error(String(error))
+    }
+  )
   let stopped = false
   let exitListener: ((code: number | null) => void) | undefined
   child.once('exit', (code) => {
@@ -97,14 +146,20 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
       checkCancelled()
       if (failed) throw launchError(cfg.command, failed)
       if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
-      const healthy = await deps.fetchHealth(baseUrl, token)
-      checkCancelled()
-      if (healthy) break
+      if (announceFailed)
+        throw new Error(`sidecar did not announce its port: ${announceFailed.message}`)
+      if (announced !== undefined) {
+        if (!Number.isInteger(announced) || announced < 1 || announced > 65535)
+          throw new Error(`sidecar announced an invalid port: ${announced}`)
+        const baseUrl = `http://127.0.0.1:${announced}`
+        const verified = await deps.verifyHandshake(baseUrl, token)
+        checkCancelled()
+        if (verified) return { baseUrl, token, stop, onExit }
+      }
       if (deps.now() - start >= timeoutMs)
         throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
       await deps.sleep(POLL_MS)
     }
-    return { baseUrl, token, stop, onExit }
   } catch (error) {
     stop()
     throw error
