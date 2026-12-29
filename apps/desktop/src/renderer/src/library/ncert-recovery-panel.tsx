@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  parseNcertReviewQueue,
+  REVIEW_MAX_BYTES,
+  REVIEW_PAGE_SIZE,
+  type ReviewCandidate
+} from './ncert-review-queue'
+import {
   api,
   getPyqPapers,
   listDocuments,
@@ -32,6 +38,16 @@ const en = {
   receiptNotice:
     'Choose exactly one local question and PDF. Preview only: no tags are saved or verified.',
   receiptOpen: 'Preview private candidate in Reader',
+  queueFile: 'Open private review queue (JSON)',
+  queueNotice:
+    'Choose a candidate, select its matching local PDF, and load the paper questions. No tag is saved; Reader checks local evidence before opening.',
+  queueCount: '{count} review candidates',
+  queueNext: 'Next candidates',
+  queuePrevious: 'Previous candidates',
+  queueUse: 'Use {year} Q{number} · {book} · page {page}',
+  queueEmpty: 'No selectable review candidates.',
+  queueError: 'Invalid or oversized private review queue.',
+  queueSelected: 'Selected candidate: {year} Q{number} · {book} · page {page}',
   confirm: 'I am authorized to use these local materials and want to save tentative tags.',
   save: 'Save these suggestions',
   refresh: 'Check saved tags',
@@ -71,6 +87,16 @@ const copy: ScreenCatalogue<keyof typeof en> = {
     receiptNotice:
       'एक स्थानीय सवाल और PDF चुनें। केवल पूर्वावलोकन: कोई टैग सहेजा या सत्यापित नहीं होगा।',
     receiptOpen: 'Reader में निजी सुझाव देखें',
+    queueFile: 'निजी समीक्षा सूची खोलें (JSON)',
+    queueNotice:
+      'एक सुझाव और उसकी स्थानीय PDF चुनें, फिर पेपर के सवाल लोड करें। कोई टैग नहीं सहेजा जाएगा; Reader स्थानीय प्रमाण जाँचेगा।',
+    queueCount: '{count} समीक्षा सुझाव',
+    queueNext: 'अगले सुझाव',
+    queuePrevious: 'पिछले सुझाव',
+    queueUse: '{year} Q{number} · {book} · पृष्ठ {page} चुनें',
+    queueEmpty: 'चुनने के लिए कोई समीक्षा सुझाव नहीं है।',
+    queueError: 'निजी समीक्षा सूची अमान्य या बहुत बड़ी है।',
+    queueSelected: 'चुना सुझाव: {year} Q{number} · {book} · पृष्ठ {page}',
     confirm:
       'मुझे इन स्थानीय सामग्रियों के उपयोग की अनुमति है और मैं अस्थायी टैग सहेजना चाहता हूँ।',
     save: 'ये सुझाव सहेजें',
@@ -146,6 +172,11 @@ function ActivePanel(): React.JSX.Element {
   const [saved, setSaved] = useState<Saved | null>(null)
   const [confirmed, setConfirmed] = useState(false)
   const [receipt, setReceipt] = useState('')
+  const [reviewQueue, setReviewQueue] = useState<ReviewCandidate[] | null>(null)
+  const [queuePage, setQueuePage] = useState(0)
+  const [queueCandidate, setQueueCandidate] = useState<ReviewCandidate | null>(null)
+  const [queueError, setQueueError] = useState(false)
+  const queueRead = useRef(0)
   const [opened, setOpened] = useState<{
     passage: CheckedPassage
     question: LocalQuestion | null
@@ -168,6 +199,7 @@ function ActivePanel(): React.JSX.Element {
       })
     const cancelPending = (): void => {
       epoch.current += 1
+      queueRead.current += 1
     }
     return cancelPending
   }, [])
@@ -205,6 +237,55 @@ function ActivePanel(): React.JSX.Element {
   const paper = papers[paperIndex]
   const request = { document_id: doc, question_ids: selected }
 
+  async function loadReviewQueue(file: File | undefined): Promise<void> {
+    const token = ++queueRead.current
+    invalidate()
+    setReviewQueue(null)
+    setQueueCandidate(null)
+    setReceipt('')
+    setQueuePage(0)
+    setQueueError(false)
+    if (!file) return
+    try {
+      if (file.size > REVIEW_MAX_BYTES) throw new Error('Queue too large')
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(new Error('File read failed'))
+        reader.onload = () => {
+          try {
+            if (!(reader.result instanceof ArrayBuffer)) throw new Error('File read failed')
+            resolve(new TextDecoder('utf-8', { fatal: true }).decode(reader.result))
+          } catch (error) {
+            reject(error)
+          }
+        }
+        reader.readAsArrayBuffer(file)
+      })
+      const candidates = parseNcertReviewQueue(text)
+      if (token === queueRead.current) setReviewQueue(candidates)
+    } catch {
+      if (token === queueRead.current) setQueueError(true)
+    }
+  }
+
+  function chooseQueueCandidate(candidate: ReviewCandidate): void {
+    invalidate()
+    setQueueCandidate(candidate)
+    setReceipt(JSON.stringify(candidate.receipt))
+    const next = papers.findIndex((p) => p.year === candidate.year && p.paper === 'gs-paper-1')
+    if (next !== paperIndex) {
+      setPaperIndex(next)
+      setRoster([])
+      setSelected([])
+    } else {
+      const row = roster.find(
+        (r) =>
+          r.year === candidate.year && r.paper === 'gs-paper-1' && r.number === candidate.number
+      )
+      setSelected(row ? [row.question_id] : [])
+    }
+  }
+
   function loadRoster(): void {
     if (!paper) return
     setRoster([])
@@ -217,7 +298,18 @@ function ActivePanel(): React.JSX.Element {
         `/ncert-tags/roster?year=${paper.year}&paper=${encodeURIComponent(paper.paper)}`
       )
       if (!Array.isArray(result.rows) || result.rows.length > 100) throw new Error('Roster changed')
-      if (live()) setRoster(result.rows)
+      if (live()) {
+        setRoster(result.rows)
+        if (queueCandidate) {
+          const matches = result.rows.filter(
+            (r) =>
+              r.year === queueCandidate.year &&
+              r.paper === 'gs-paper-1' &&
+              r.number === queueCandidate.number
+          )
+          setSelected(matches.length === 1 ? [matches[0].question_id] : [])
+        }
+      }
     })
   }
 
@@ -263,6 +355,21 @@ function ActivePanel(): React.JSX.Element {
         })
       )
         throw new Error('Invalid receipt metadata')
+      if (queueCandidate) {
+        const matches = roster.filter(
+          (r) =>
+            r.question_id === selected[0] &&
+            r.year === queueCandidate.year &&
+            r.paper === 'gs-paper-1' &&
+            r.number === queueCandidate.number
+        )
+        if (
+          matches.length !== 1 ||
+          paper?.year !== queueCandidate.year ||
+          paper?.paper !== 'gs-paper-1'
+        )
+          throw new Error('Queue selection changed')
+      }
       const request = { ...fields, document_id: doc, question_id: selected[0] }
       const result = await api<{
         classification: string
@@ -475,6 +582,66 @@ function ActivePanel(): React.JSX.Element {
         {t('preview')}
       </Button>
       <section className="space-y-2">
+        <p>{t('queueNotice')}</p>
+        <label className="block">
+          {t('queueFile')}
+          <input
+            type="file"
+            accept=".json,application/json"
+            disabled={busy}
+            onChange={(e) => {
+              void loadReviewQueue(e.currentTarget.files?.[0])
+              e.currentTarget.value = ''
+            }}
+          />
+        </label>
+        {queueError && <p role="alert">{t('queueError')}</p>}
+        {reviewQueue !== null && (
+          <>
+            <p>{t('queueCount', { count: reviewQueue.length })}</p>
+            {queueCandidate && (
+              <p>
+                {t('queueSelected', {
+                  year: queueCandidate.year,
+                  number: queueCandidate.number,
+                  book: queueCandidate.bookCode,
+                  page: queueCandidate.receipt.page
+                })}
+              </p>
+            )}
+            {reviewQueue.length === 0 ? (
+              <p>{t('queueEmpty')}</p>
+            ) : (
+              <ul className="max-h-64 overflow-auto space-y-1">
+                {reviewQueue
+                  .slice(queuePage * REVIEW_PAGE_SIZE, (queuePage + 1) * REVIEW_PAGE_SIZE)
+                  .map((candidate, i) => (
+                    <li key={queuePage * REVIEW_PAGE_SIZE + i}>
+                      <Button disabled={busy} onClick={() => chooseQueueCandidate(candidate)}>
+                        {t('queueUse', {
+                          year: candidate.year,
+                          number: candidate.number,
+                          book: candidate.bookCode,
+                          page: candidate.receipt.page
+                        })}
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <Button disabled={busy || queuePage === 0} onClick={() => setQueuePage((p) => p - 1)}>
+                {t('queuePrevious')}
+              </Button>
+              <Button
+                disabled={busy || (queuePage + 1) * REVIEW_PAGE_SIZE >= reviewQueue.length}
+                onClick={() => setQueuePage((p) => p + 1)}
+              >
+                {t('queueNext')}
+              </Button>
+            </div>
+          </>
+        )}
         <p>{t('receiptNotice')}</p>
         <label className="block">
           {t('receipt')}
@@ -485,6 +652,7 @@ function ActivePanel(): React.JSX.Element {
             disabled={busy}
             onChange={(e) => {
               invalidate()
+              setQueueCandidate(null)
               setReceipt(e.target.value)
             }}
           />
