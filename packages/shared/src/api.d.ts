@@ -5598,6 +5598,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ncert-tags/mains-receipt-diagnostic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mains Receipt Diagnostic */
+        post: operations["mains_receipt_diagnostic_ncert_tags_mains_receipt_diagnostic_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ncert-tags/open": {
         parameters: {
             query?: never;
@@ -17248,6 +17265,91 @@ export interface components {
             question_revision: number;
             /** Topic */
             topic: string;
+        };
+        /** MainsEnglishReceiptDiagnostic */
+        MainsEnglishReceiptDiagnostic: {
+            /**
+             * Importable
+             * @default false
+             * @constant
+             */
+            importable: false;
+            /**
+             * Owner Reviewed
+             * @default false
+             * @constant
+             */
+            owner_reviewed: false;
+            /**
+             * Owner Verified
+             * @default false
+             * @constant
+             */
+            owner_verified: false;
+            /**
+             * Reason
+             * @default trusted-local-english-crop-binding-unavailable
+             * @constant
+             */
+            reason: "trusted-local-english-crop-binding-unavailable";
+            /**
+             * Status
+             * @default held
+             * @constant
+             */
+            status: "held";
+            /**
+             * Suggestion Available
+             * @default false
+             * @constant
+             */
+            suggestion_available: false;
+        };
+        /**
+         * MainsEnglishReceiptIn
+         * @description Private metadata only. Digests of external OCR remain untrusted.
+         */
+        MainsEnglishReceiptIn: {
+            /** Archive Revision */
+            archive_revision: string;
+            /** Book Document Id */
+            book_document_id: number;
+            /** Crop Rgb Sha256 */
+            crop_rgb_sha256: string;
+            /**
+             * Language
+             * @constant
+             */
+            language: "en";
+            /** Mains Question Id */
+            mains_question_id: number;
+            /** Ocr Text Sha256 */
+            ocr_text_sha256: string;
+            /** Page */
+            page: number;
+            /**
+             * Paper
+             * @constant
+             */
+            paper: "gs-1";
+            /** Paper Document Id */
+            paper_document_id: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /** Paragraph Text Sha256 */
+            paragraph_text_sha256: string;
+            /** Pdf Sha256 */
+            pdf_sha256: string;
+            /** Question Number */
+            question_number: number;
+            /** Question Page */
+            question_page: number;
+            /** Question Prompt Sha256 */
+            question_prompt_sha256: string;
+            /** Question Revision */
+            question_revision: number;
+            /** Year */
+            year: number;
         };
         /** MainsEvidenceOut */
         MainsEvidenceOut: {
@@ -39428,6 +39530,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NcertRecoveryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mains_receipt_diagnostic_ncert_tags_mains_receipt_diagnostic_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MainsEnglishReceiptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsEnglishReceiptDiagnostic"];
                 };
             };
             /** @description Validation Error */

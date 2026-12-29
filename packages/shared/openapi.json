@@ -19911,6 +19911,168 @@
         "title": "MainsBankSource",
         "type": "object"
       },
+      "MainsEnglishReceiptDiagnostic": {
+        "properties": {
+          "importable": {
+            "const": false,
+            "default": false,
+            "title": "Importable",
+            "type": "boolean"
+          },
+          "owner_reviewed": {
+            "const": false,
+            "default": false,
+            "title": "Owner Reviewed",
+            "type": "boolean"
+          },
+          "owner_verified": {
+            "const": false,
+            "default": false,
+            "title": "Owner Verified",
+            "type": "boolean"
+          },
+          "reason": {
+            "const": "trusted-local-english-crop-binding-unavailable",
+            "default": "trusted-local-english-crop-binding-unavailable",
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "const": "held",
+            "default": "held",
+            "title": "Status",
+            "type": "string"
+          },
+          "suggestion_available": {
+            "const": false,
+            "default": false,
+            "title": "Suggestion Available",
+            "type": "boolean"
+          }
+        },
+        "title": "MainsEnglishReceiptDiagnostic",
+        "type": "object"
+      },
+      "MainsEnglishReceiptIn": {
+        "additionalProperties": false,
+        "description": "Private metadata only. Digests of external OCR remain untrusted.",
+        "properties": {
+          "archive_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Archive Revision",
+            "type": "string"
+          },
+          "book_document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Book Document Id",
+            "type": "integer"
+          },
+          "crop_rgb_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Crop Rgb Sha256",
+            "type": "string"
+          },
+          "language": {
+            "const": "en",
+            "title": "Language",
+            "type": "string"
+          },
+          "mains_question_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Mains Question Id",
+            "type": "integer"
+          },
+          "ocr_text_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Ocr Text Sha256",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "paper": {
+            "const": "gs-1",
+            "title": "Paper",
+            "type": "string"
+          },
+          "paper_document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Paper Document Id",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "paragraph_text_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paragraph Text Sha256",
+            "type": "string"
+          },
+          "pdf_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Pdf Sha256",
+            "type": "string"
+          },
+          "question_number": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "question_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Question Page",
+            "type": "integer"
+          },
+          "question_prompt_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Prompt Sha256",
+            "type": "string"
+          },
+          "question_revision": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "title": "Question Revision",
+            "type": "integer"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mains_question_id",
+          "question_revision",
+          "year",
+          "paper",
+          "language",
+          "question_number",
+          "question_prompt_sha256",
+          "paper_document_id",
+          "paper_sha256",
+          "question_page",
+          "archive_revision",
+          "crop_rgb_sha256",
+          "ocr_text_sha256",
+          "book_document_id",
+          "pdf_sha256",
+          "page",
+          "paragraph_text_sha256"
+        ],
+        "title": "MainsEnglishReceiptIn",
+        "type": "object"
+      },
       "MainsEvidenceOut": {
         "additionalProperties": false,
         "properties": {
@@ -66127,6 +66289,47 @@
           }
         },
         "summary": "Install",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/mains-receipt-diagnostic": {
+      "post": {
+        "operationId": "mains_receipt_diagnostic_ncert_tags_mains_receipt_diagnostic_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MainsEnglishReceiptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsEnglishReceiptDiagnostic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mains Receipt Diagnostic",
         "tags": [
           "ncert-tags"
         ]
