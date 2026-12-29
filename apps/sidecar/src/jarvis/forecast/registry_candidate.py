@@ -44,14 +44,19 @@ class LocalReceiptRegistry:
     Persisted epoch and date are MAC bound. Any revocation invalidates the
     whole prior epoch (conservative). Trusted callback must separately prove
     role-specific authority; signatures alone do not prove content authenticity.
+    Callbacks must not write to this connection or control its transactions.
+    Detected changes fail closed. A callback that commits independently can
+    defeat rollback; this is not a sandbox for untrusted callbacks.
     """
     def __init__(self, conn, key, profile, clock, authorize):
         if (not isinstance(conn, sqlite3.Connection) or conn.in_transaction
+                or type(getattr(conn, "autocommit", -1)) is bool
                 or type(key) is not bytes or len(key) < 32
                 or not isinstance(profile, str) or not _ID.fullmatch(profile)
                 or not callable(clock) or not callable(authorize)):
             raise Refused("invalid_host")
         self.conn, self.key, self.profile, self.clock, self.authorize = conn, key, profile, clock, authorize
+        self._poisoned = False
         with self.conn:
             self.conn.execute("BEGIN IMMEDIATE")
             self.conn.execute(
@@ -73,7 +78,7 @@ class LocalReceiptRegistry:
         return hmac.new(self.key, _canonical([domain, value]), hashlib.sha256).hexdigest()
     def _today(self):
         try:
-            value = self.clock()
+            value = self._host_call(self.clock)
             if not isinstance(value, datetime) or value.tzinfo is None:
                 raise ValueError
             return value.astimezone(UTC).date().isoformat()
@@ -102,15 +107,43 @@ class LocalReceiptRegistry:
             "ON CONFLICT(id) DO UPDATE SET state=excluded.state,mac=excluded.mac",
             (_canonical(state).decode("ascii"), self._mac("epoch-v1", state)),
         )
+    def _host_call(self, callback, *args):
+        if not self.conn.in_transaction or type(getattr(self.conn, "autocommit", -1)) is bool:
+            self._poisoned = True
+            raise Refused("transaction_lost")
+        # A random savepoint must still exist afterwards: commit/rollback and
+        # reopening a transaction cannot silently preserve this boundary.
+        marker = "registry_guard_" + secrets.token_hex(16)
+        changes = self.conn.total_changes
+        version = self.conn.execute("PRAGMA schema_version").fetchone()[0]
+        self.conn.execute(f"SAVEPOINT {marker}")
+        try:
+            value = callback(*args)
+        finally:
+            try:
+                if not self.conn.in_transaction or type(getattr(self.conn, "autocommit", -1)) is bool:
+                    raise Refused("transaction_lost")
+                self.conn.execute(f"RELEASE SAVEPOINT {marker}")
+            except (Refused, sqlite3.Error) as e:
+                self._poisoned = True
+                raise Refused("transaction_lost") from e
+            if self.conn.total_changes != changes:
+                raise Refused("callback_mutation")
+            if self.conn.execute("PRAGMA schema_version").fetchone()[0] != version:
+                raise Refused("callback_mutation")
+        return value
+
     def _allowed(self, action, intent):
         try:
-            if self.authorize(action, intent) is not True:
+            if self._host_call(self.authorize, action, intent) is not True:
                 raise Refused("authority_denied")
         except Refused:
             raise
         except Exception as e:
             raise Refused("authority_denied") from e
     def _begin(self):
+        if self._poisoned or type(getattr(self.conn, "autocommit", -1)) is bool:
+            raise Refused("unsupported_transaction_mode")
         if self.conn.in_transaction:
             raise Refused("outer_transaction")
         self.conn.execute("BEGIN IMMEDIATE")
@@ -144,8 +177,8 @@ class LocalReceiptRegistry:
         if not isinstance(ref,str) or not _ID.fullmatch(ref):
             return None
         self._begin()
-        with self.conn:
-            try:
+        try:
+            with self.conn:
                 state=self._state()
                 row = self.conn.execute(
                     "SELECT meta,payload,mac FROM registry_receipt WHERE ref=?", (ref,)
@@ -159,14 +192,19 @@ class LocalReceiptRegistry:
                     return None
                 self._allowed("read",dict(meta))
                 if state!=self._state():
-                    return None
+                    raise Refused("authority_changed")
                 day=self._today()
                 if day < state["last_day"]:
-                    return None
+                    raise Refused("clock_rollback")
+                current = self.conn.execute(
+                    "SELECT meta,payload,mac FROM registry_receipt WHERE ref=?", (ref,)
+                ).fetchone()
+                if current != row:
+                    raise Refused("receipt_changed")
                 self._save_state(state["epoch"],day)
                 return Receipt(**meta)
-            except (ValueError,TypeError,KeyError,sqlite3.Error):
-                return None
+        except (ValueError, TypeError, KeyError, sqlite3.Error):
+            return None
     def revoke(self):
         self._begin()
         with self.conn:
