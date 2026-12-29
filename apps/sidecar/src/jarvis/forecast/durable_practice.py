@@ -27,6 +27,14 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("ascii")).hexdigest()
 
 
+def _require_connection(conn: sqlite3.Connection, *, transaction: bool) -> None:
+    # SQLite's connection context manager commits/rolls back only in the
+    # supported legacy mode. Explicit Boolean autocommit modes are refused.
+    mode = getattr(conn, "autocommit", -1)
+    if type(mode) is not int or mode != -1 or conn.in_transaction is not transaction:
+        raise SessionRefusal("invalid_store")
+
+
 class DurablePractice:
     """Owner-scoped adapter to the exact process-local coordinator prototype.
 
@@ -44,12 +52,14 @@ class DurablePractice:
             or not session_id.isprintable()
         ):
             raise SessionRefusal("invalid_store")
+        _require_connection(conn, transaction=False)
         self.conn, self.auth, self.session_id = conn, authority, session_id
         self._lock = threading.RLock()
         self._coordinator: PracticeCoordinator | None = None
         self._start: tuple[int, str] | None = None
         with self.auth._lease() as snapshot:
             self.scope, self.generation = snapshot.scope, snapshot.generation
+        _require_connection(self.conn, transaction=False)
         with self.conn:
             self.conn.execute("BEGIN IMMEDIATE")
             self.conn.execute(
@@ -69,10 +79,12 @@ class DurablePractice:
         return self.scope.profile_id, self.scope.privacy_generation
 
     def _check(self) -> None:
+        _require_connection(self.conn, transaction=False)
         with self.auth._lease() as snapshot:
             if (snapshot.scope, snapshot.generation) != (self.scope, self.generation):
                 self._coordinator = None
                 raise SessionRefusal("scope_changed")
+        _require_connection(self.conn, transaction=False)
 
     def _state(self) -> tuple[int, str, ExposureLedger]:
         row = self.conn.execute(
@@ -149,6 +161,13 @@ class DurablePractice:
                         self._coordinator = None
                         raise SessionRefusal("ledger_changed")
                     receipt = worker.accept(token, digest, confirmed=True)
+                    # The trusted process-local coordinator invokes its clock
+                    # inside acceptance. Recheck the transaction before writes.
+                    try:
+                        _require_connection(self.conn, transaction=True)
+                    except SessionRefusal:
+                        self._coordinator = None
+                        raise
                     updated = worker._ledger
                     if (
                         receipt.exposure_count != len(updated.ids)
