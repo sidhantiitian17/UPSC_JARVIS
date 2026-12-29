@@ -197,3 +197,122 @@ it('switches Hindi and English without querying', async () => {
   expect(screen.getByLabelText('Offline related question')).toBeInTheDocument()
   expect(posts()).toEqual([])
 })
+
+const batch = (n: number): Reply => ({
+  status: 200,
+  body: {
+    ...index,
+    revision: String(n).repeat(64),
+    processed_chunks: n * 2,
+    computed_this_batch: 2,
+    ready: n === 3
+  }
+})
+async function startIndex() {
+  const view = render(app())
+  await open()
+  await userEvent.click(screen.getByRole('button', { name: 'Check local search status' }))
+  const all = await screen.findByRole('button', { name: 'Prepare all remaining batches' })
+  expect(posts()).toHaveLength(0)
+  return { view, all }
+}
+
+it('runs serial batches only on request and uses the latest receipt after stopping', async () => {
+  const { all } = await startIndex()
+  let finish!: (r: Reply) => void
+  api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+  )
+  await userEvent.click(all)
+  expect(posts()).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Stop after this batch' }))
+  await act(async () => finish(batch(1)))
+  expect(posts()).toHaveLength(1)
+  expect(screen.getByText('2 of 6 passages prepared.')).toBeVisible()
+  api.mockResolvedValueOnce(batch(2)).mockResolvedValueOnce(batch(3))
+  await userEvent.click(screen.getByRole('button', { name: 'Prepare all remaining batches' }))
+  expect(await screen.findByText('Local vector index ready.')).toBeVisible()
+  expect(posts().map((r) => r.body?.expected_revision)).toEqual([
+    index.revision,
+    '1'.repeat(64),
+    '2'.repeat(64)
+  ])
+  expect(
+    posts().every((r) => r.path === '/ask/related-index/prepare' && r.body?.confirmed === true)
+  ).toBe(true)
+})
+
+it('does not continue single-batch mode after an incomplete response', async () => {
+  await startIndex()
+  api.mockResolvedValueOnce(batch(1))
+  await userEvent.click(screen.getByRole('button', { name: 'Prepare one local batch' }))
+  expect(await screen.findByText('2 of 6 passages prepared.')).toBeVisible()
+  expect(posts()).toHaveLength(1)
+})
+
+it.each(['privacy', 'recall', 'close', 'unmount'])(
+  'stops a pending sequence on %s',
+  async (reason) => {
+    const { view, all } = await startIndex()
+    let finish!: (r: Reply) => void
+    api.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    await userEvent.click(all)
+    if (reason === 'close')
+      await userEvent.click(screen.getByRole('button', { name: 'Close offline search' }))
+    else if (reason === 'unmount') view.unmount()
+    else {
+      if (reason === 'recall') gate.annotationsLocked = true
+      else gate.privacyRevision++
+      view.rerender(app())
+    }
+    await act(async () => finish(batch(1)))
+    expect(posts()).toHaveLength(1)
+  }
+)
+
+it.each([
+  { status: 409, body: {} },
+  { status: 503, body: { error: 'sidecar-not-ready' } },
+  { status: 200, body: { ...index, computed_this_batch: 2, processed_chunks: 2 } },
+  { status: 200, body: { ...index, revision: sha, computed_this_batch: 1, processed_chunks: 2 } },
+  { status: 200, body: { ...index, revision: sha, computed_this_batch: 0 } },
+  {
+    status: 200,
+    body: {
+      ...index,
+      revision: sha,
+      computed_this_batch: 2,
+      processed_chunks: 2,
+      model_fingerprint: 'c'.repeat(12)
+    }
+  }
+])('requires a fresh check after rejection or inconsistent progress %#', async (response) => {
+  const { all } = await startIndex()
+  api.mockResolvedValueOnce(response)
+  await userEvent.click(all)
+  expect(await screen.findByText(/Could not check the local search/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Prepare all remaining batches' })).toBeNull()
+  expect(posts()).toHaveLength(1)
+})
+
+it.each([{ ready: true }, { over_budget: true }, { model_fingerprint: null }])(
+  'keeps preparation unavailable for status %#',
+  async (override) => {
+    render(app())
+    await open()
+    api.mockResolvedValueOnce({ status: 200, body: { ...index, ...override } })
+    await userEvent.click(screen.getByRole('button', { name: 'Check local search status' }))
+    await screen.findByText('0 of 6 passages prepared.')
+    expect(screen.queryByRole('button', { name: 'Prepare all remaining batches' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Prepare one local batch' })).toBeNull()
+    expect(posts()).toHaveLength(0)
+  }
+)

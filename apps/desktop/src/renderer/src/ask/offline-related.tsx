@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useLayoutEffect, useId, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -15,6 +15,29 @@ type Index = components['schemas']['IndexStatus']
 type Props = {
   openingCandidate: (passage: Passage) => CheckedPassage | null
   open: (passage: CheckedPassage, selectedQuote: string | null) => void
+}
+
+function validBatch(before: Index, after: Index): boolean {
+  const count = after.computed_this_batch
+  return (
+    Number.isSafeInteger(count) &&
+    count >= 0 &&
+    count <= 256 &&
+    (count > 0 || after.ready) &&
+    Number.isSafeInteger(after.total_chunks) &&
+    after.total_chunks === before.total_chunks &&
+    after.total_chunks <= 25000 &&
+    Number.isSafeInteger(after.processed_chunks) &&
+    after.processed_chunks >= 0 &&
+    after.processed_chunks === before.processed_chunks + count &&
+    after.processed_chunks <= after.total_chunks &&
+    after.ready === (after.processed_chunks === after.total_chunks) &&
+    after.over_budget === false &&
+    after.model_fingerprint === before.model_fingerprint &&
+    typeof after.revision === 'string' &&
+    /^[a-f0-9]{64}$/.test(after.revision) &&
+    after.revision !== before.revision
+  )
 }
 
 export function OfflineRelated(props: Props): React.JSX.Element {
@@ -49,12 +72,15 @@ function Workspace({ openingCandidate, open }: Props): React.JSX.Element {
   const [index, setIndex] = useState<Index | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [sequence, setSequence] = useState<'idle' | 'running' | 'stopping'>('idle')
+  const stop = useRef(false)
   const pending = useRef(false)
   const alive = useRef(true)
-  useEffect(() => {
+  useLayoutEffect(() => {
     alive.current = true
     return () => {
       alive.current = false
+      stop.current = true
     }
   }, [])
   const book = books?.books.find((value) => String(value.document_id) === selectedId)
@@ -76,14 +102,14 @@ function Workspace({ openingCandidate, open }: Props): React.JSX.Element {
         }
       : null
 
-  const run = <T,>(work: () => Promise<T>, accept: (value: T) => void): void => {
+  const run = <T,>(work: () => Promise<T>, accept?: (value: T) => void): void => {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setFailed(false)
     void work()
       .then((value) => {
-        if (alive.current) accept(value)
+        if (alive.current) accept?.(value)
       })
       .catch(() => {
         if (alive.current) setFailed(true)
@@ -148,25 +174,36 @@ function Workspace({ openingCandidate, open }: Props): React.JSX.Element {
     setIndex(null)
     run(() => api<Index>('GET', '/ask/related-index'), setIndex)
   }
-  const prepare = (): void => {
+  const prepare = (all: boolean): void => {
     if (pending.current || !index || index.ready || index.over_budget || !index.model_fingerprint)
       return
-    const before = index
-    setIndex(null)
-    run(
-      () =>
-        api<Index>('POST', '/ask/related-index/prepare', {
-          confirmed: true,
-          expected_revision: before.revision
-        }),
-      (next) => {
-        if (!next.ready && (next.computed_this_batch <= 0 || next.revision === before.revision)) {
-          setFailed(true)
-          return
+    const initial = index
+    stop.current = false
+    if (all) setSequence('running')
+    run(async () => {
+      let current = initial
+      try {
+        while (alive.current && !stop.current) {
+          // A startup retry could otherwise write after Stop or a privacy remount.
+          const next = await api<Index>(
+            'POST',
+            '/ask/related-index/prepare',
+            { confirmed: true, expected_revision: current.revision },
+            false
+          )
+          if (!alive.current) return
+          if (!validBatch(current, next)) throw new Error('Invalid local index progress')
+          setIndex(next)
+          if (next.ready || !all) return
+          current = next
         }
-        setIndex(next)
+      } catch (error) {
+        if (alive.current) setIndex(null)
+        throw error
+      } finally {
+        if (alive.current) setSequence('idle')
       }
-    )
+    })
   }
   return (
     <div className="flex flex-col gap-3">
@@ -315,9 +352,27 @@ function Workspace({ openingCandidate, open }: Props): React.JSX.Element {
             </p>
             <p>{t('progress', { n: index.processed_chunks, total: index.total_chunks })}</p>
             {index.model_fingerprint && !index.ready && !index.over_budget && (
-              <Button type="button" disabled={busy} onClick={prepare}>
-                {t('prepare')}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={busy} onClick={() => prepare(false)}>
+                  {t('prepare')}
+                </Button>
+                {sequence === 'idle' ? (
+                  <Button type="button" disabled={busy} onClick={() => prepare(true)}>
+                    {t('prepareAll')}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={sequence === 'stopping'}
+                    onClick={() => {
+                      stop.current = true
+                      setSequence('stopping')
+                    }}
+                  >
+                    {t(sequence === 'running' ? 'stop' : 'stopping')}
+                  </Button>
+                )}
+              </div>
             )}
           </>
         )}
