@@ -372,3 +372,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P08-014 ready-for-review | Wait for the synthetic sidecar and verify the short link reaches the watch page |
 | 2026-12-29 | WU-P08-015 ready-for-review | Remove inherited renderer overrides for the isolated lecture smoke and check extension trust |
 | 2026-12-29 | WU-P08-016 ready-for-review | Use a canonical temporary lecture vault and check the saved Markdown |
+| 2026-12-29 | WU-P04-904 ready-for-review | Keep the forecast preview abstaining and bind synthetic checks to the original gateway |
