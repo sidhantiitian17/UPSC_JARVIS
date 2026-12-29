@@ -7,13 +7,13 @@ from pydantic import Field
 
 from jarvis.ask.service import AskError
 from jarvis.doubt import service
-from jarvis.routers.ext.ask import AskIn
+from jarvis.routers.ext.ask import AskQuestionIn
 from jarvis.state import AppState
 
 Term = Annotated[str, Field(pattern=service.TERM)]
 
 
-class DoubtIn(AskIn):
+class DoubtIn(AskQuestionIn):
     chat_id: None = None  # a doubt is always its own question
 
 

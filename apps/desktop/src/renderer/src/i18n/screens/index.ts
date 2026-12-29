@@ -5,6 +5,7 @@ import { FOUNDATIONS_MESSAGES } from './foundations'
 import { TOPPER_METHOD_MESSAGES } from './topper-method'
 import { FSRS_FULL_MESSAGES } from './fsrs-full'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
+import { OFFLINE_SEARCH_MESSAGES } from './offline-search'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
 import { CSAT_MESSAGES } from './csat'
 import { DIGEST_EVIDENCE_MESSAGES } from './digest-evidence'
@@ -87,6 +88,7 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'topper-method': TOPPER_METHOD_MESSAGES,
   'fsrs-full': FSRS_FULL_MESSAGES,
   'ask-books': ASK_BOOKS_MESSAGES,
+  'offline-search': OFFLINE_SEARCH_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
   csat: CSAT_MESSAGES,
   'digest-evidence': DIGEST_EVIDENCE_MESSAGES,
