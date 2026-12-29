@@ -4,14 +4,13 @@ from dataclasses import replace
 from datetime import date
 from unittest import TestCase
 
-from test_forecast_trusted_archive import EPOCH, NOW, PROFILE, SCOPE, fixture
-
 from jarvis.forecast.blueprints import PaperSpec, SectionSpec, SourceRef
 from jarvis.forecast.english_intake import (
     BlueprintReviewFixture,
     blueprint_binding,
     plan_english_intake,
 )
+from tests.test_forecast_trusted_archive import EPOCH, NOW, PROFILE, SCOPE, fixture
 
 YEARS = (2020, 2022)
 
