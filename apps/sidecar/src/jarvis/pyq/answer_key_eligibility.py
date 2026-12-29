@@ -11,6 +11,7 @@ import json
 import re
 from dataclasses import dataclass
 from hashlib import sha256
+from typing import Protocol
 from urllib.parse import urlsplit
 
 
@@ -29,6 +30,8 @@ class Authority:
     owner_approved: bool
     key_rows_sha256: str
     question_binding: Binding
+    key_byte_count: int
+    booklet_byte_count: int
 
 @dataclass(frozen=True)
 class Question:
@@ -70,7 +73,61 @@ def _digest(s: str) -> bool:
     return isinstance(s, str) and re.fullmatch(r"[a-f0-9]{64}", s) is not None
 
 
-def eligibility(
+def _pdf_bytes(value: bytes, count: int) -> bool:
+    # A PDF header is a structural preflight, not proof of authenticity.
+    return (
+        type(count) is int
+        and count > 0
+        and isinstance(value, bytes)
+        and len(value) == count
+        and re.match(rb"%PDF-(?:1\.[0-7]|2\.0)(?:\r\n|\r|\n)", value) is not None
+    )
+
+
+class AuthorityResolver(Protocol):
+    """Host-owned registry port. It must return only independently approved receipts."""
+
+    def resolve(self, question_id: str) -> Authority | None: ...
+
+
+class EligibilityGuard:
+    """Bind a trusted resolver at host construction, not from per-request inputs.
+
+    This is a source-only prototype, not production authentication. A trusted host
+    must create and retain the guard and never deserialize a resolver from a request.
+    """
+
+    def __init__(self, resolver: AuthorityResolver):
+        self._resolver = resolver
+
+    def evaluate(
+        self,
+        *,
+        question: Question,
+        key_bytes: bytes,
+        booklet_bytes: bytes,
+        key_rows: tuple[tuple[int, str, str], ...],
+        question_ids_at_number: tuple[str, ...],
+    ) -> str:
+        if not isinstance(question, Question) or not isinstance(question.id, str):
+            return "invalid_record"
+        try:
+            authority = self._resolver.resolve(question.id)
+        except Exception:
+            return "trusted_authority_unavailable"
+        if not isinstance(authority, Authority):
+            return "trusted_authority_unavailable"
+        return _consistency(
+            authority=authority,
+            question=question,
+            key_bytes=key_bytes,
+            booklet_bytes=booklet_bytes,
+            key_rows=key_rows,
+            question_ids_at_number=question_ids_at_number,
+        )
+
+
+def _consistency(
     *,
     authority: Authority,
     question: Question,
@@ -117,13 +174,13 @@ def eligibility(
     if (question.year, question.paper, question.series) != authority_scope:
         return "scope_mismatch"
     if (
-        not isinstance(key_bytes, bytes)
+        not _pdf_bytes(key_bytes, authority.key_byte_count)
         or not _digest(authority.key_sha256)
         or sha256(key_bytes).hexdigest() != authority.key_sha256
     ):
         return "key_bytes_mismatch"
     if (
-        not isinstance(booklet_bytes, bytes)
+        not _pdf_bytes(booklet_bytes, authority.booklet_byte_count)
         or not _digest(authority.booklet_sha256)
         or sha256(booklet_bytes).hexdigest() != authority.booklet_sha256
         or question.booklet_sha256 != authority.booklet_sha256
