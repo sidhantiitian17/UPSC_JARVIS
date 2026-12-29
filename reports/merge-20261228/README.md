@@ -2,6 +2,13 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Follow-up on 29 December, UTC
+
+- #188 merged as 169152efe7f8f5f227414b6074ccc945b392370d, tree 2477e3b8784578eb21e09d8c367830fb8e4fdb5d. Independently source-reviewed d6704f07 passed 52404242180 and 52404230523. Default push 52423229792 pending at checkpoint. Unreadable stores block mutations without making an extra raw recovery file. Original #167 stays excluded. Native DPAPI and filesystem crash behavior remain unverified.
+- #189 reviewed 8028fcb1 passed 52417483842 and 52417453374. Incorporating 169152ef required combining only additive log rows. Fixture and production bytes unchanged from review. New tip 517dd6f8eb31c4733072bf8e5d7afa11395b8681, runs 52423279714 and 52423272942. Real clock races and DST transitions remain outside fixture proof.
+- Stacked drafts #190 b78e1836b715c44d4280ae2d0ae41ae845ba7a91 includes #159 metadata-only crash reporting, #191 6007d4c03e0f7dfe40f1ae0a768d1af6218e949d includes 9ad0db06 optional FSRS replay. Local synthetic 1,000-card eligibility, stale receipt rejection, explicit apply and rollback preserved all existing schedules. No learner performance claim. Retarget sequentially after predecessor merges and verify tree equality and hosted checks anew.
+- Offline Ask recovery ba80c208 has duplicate migration IDs on today's base. Reassign only the two incoming index migrations after 0054 and prove preservation before any integration. #184 remains on hold.
+
 ## Final verified state · 29 December 2026, 01:10 UTC
 
 Default `claude/gallant-volta-orla5n` at [4fefb2430d0601492d16b0482ca7e4c310eab807](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/4fefb2430d0601492d16b0482ca7e4c310eab807) passed [all three post-merge jobs on attempt 2](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52411226539). The Windows retry used the unchanged commit and passed. The midnight fixture issue below is reproducible on both the previous and current default. No assertions, checks or source-path safeguards were relaxed.
