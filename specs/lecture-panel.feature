@@ -35,3 +35,9 @@ Feature: Lecture desk
     When an override points at an unrelated Python script or a remote path
     Then the launcher refuses it before starting an interpreter
     And the packaged launcher and ordinary executable overrides stay unchanged
+
+  Scenario: Follow the synthetic short link before authorizing a lecture
+    Given the isolated source sidecar is ready and the guest uses only synthetic HTTPS pages
+    When I open the short link in Focus Browser
+    Then the guest reaches the expected watch address before the source check
+    And the unapproved lecture stays muted

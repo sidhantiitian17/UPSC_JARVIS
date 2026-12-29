@@ -369,3 +369,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P02-739 ready-for-review | Declare the offline batch test helper result type for lint |
 | 2026-12-27 | WU-P08-012 ready-for-review | Student-journey prerequisite: two deterministic launch-contract failures RED then GREEN (locked uv interpreter and relative fixture refusal), ordinary launch unchanged; Node checks and scoped Vitest green. Full native lecture smoke and seven-day cross-module journey remain pending. |
 | 2026-12-29 | WU-P08-013 ready-for-review | Restrict source Python fixtures and exercise isolated lecture smoke on Windows and Ubuntu |
+| 2026-12-29 | WU-P08-014 ready-for-review | Wait for the synthetic sidecar and verify the short link reaches the watch page |

@@ -30,11 +30,21 @@ try {
   })
   const win = await app.firstWindow()
   win.setDefaultTimeout(10000)
-  await win.getByRole('link', { name: 'Focus Browser' }).click()
+  await win.waitForFunction(async () => (await window.jarvis.status()).ready)
+  await win
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Focus Browser' })
+    .click()
   await app.evaluate(({ session }) => {
     session.fromPartition('focus-browser').protocol.handle('https', (request) =>
-      request.url.includes('youtu.be/')
-        ? Response.redirect('https://www.youtube.com/watch?v=fixture0001')
+      request.url === 'https://youtu.be/fixture0001'
+        ? // Keep both navigations inside the intercepted guest. A protocol-level
+          // redirect can abort Electron's initial loadURL instead of committing it.
+          new Response(
+            `<script>addEventListener('load', () => setTimeout(() =>
+              location.replace('https://www.youtube.com/watch?v=fixture0001'), 0))</script>`,
+            { headers: { 'Content-Type': 'text/html' } }
+          )
         : new Response(
             request.url.includes('youtube.com')
               ? `<title>Fundamental Rights</title><meta name="description" content="UPSC Polity">
@@ -66,6 +76,12 @@ try {
   const click = (name) => win.getByRole('button', { name, exact: true }).click()
   await open('https://youtu.be/fixture0001')
   await win.getByText('@study', { exact: true }).waitFor()
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.getURL()
+    ),
+    'https://www.youtube.com/watch?v=fixture0001'
+  )
   await click('Check relevance')
   await win.getByText(/Allow this source/).waitFor()
   assert.equal(
