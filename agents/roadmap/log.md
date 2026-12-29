@@ -379,3 +379,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P04-951 ready-for-review | Refuse printed subparts and ambiguous native Mains page boundaries |
 | 2026-12-29 | WU-P04-952 ready-for-review | Reject impossible GS-IV sample ranks and lexical counts |
 | 2026-12-29 | WU-P04-953 ready-for-review | Reject embedded subpart markers even without surrounding spaces |
+| 2026-12-29 | WU-P10-954 ready-for-review | Check frozen Windows candidate and create unsigned test artifact from pinned 5c3b19e |
