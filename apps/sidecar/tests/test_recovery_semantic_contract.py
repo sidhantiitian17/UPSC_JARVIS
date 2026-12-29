@@ -31,16 +31,23 @@ def test_upgrade_preserves_book(tmp_path, start_version):
     )
     before = list(map(tuple, conn.execute("select * from document")))
     history = list(map(tuple, conn.execute("select * from schema_migrations order by version")))
-    assert migrate(conn) == 56
+    assert migrate(conn, target=56) == 56
+    assert migrate(conn) == 57
+    assert conn.execute("select count(*) from pyq_companion_review").fetchone()[0] == 0
     assert list(map(tuple, conn.execute("select * from document"))) == before
     upgraded = list(map(tuple, conn.execute("select * from schema_migrations order by version")))
     assert upgraded[:start_version] == history
     assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
     assert conn.execute("pragma foreign_key_check").fetchall() == []
+    assert migrate(conn, target=56) == 56
+    assert conn.execute("select count(*) from related_index_entry").fetchone()[0] == 0
+    assert not conn.execute("select 1 from sqlite_master where name='pyq_companion_review'").fetchall()
     assert migrate(conn, target=54) == 54
     assert list(map(tuple, conn.execute("select * from document"))) == before
     assert not conn.execute("select 1 from sqlite_master where name like 'related_index_%'").fetchall()
-    assert migrate(conn) == 56
+    assert migrate(conn, target=56) == 56
+    assert migrate(conn) == 57
+    assert conn.execute("select count(*) from pyq_companion_review").fetchone()[0] == 0
     assert list(map(tuple, conn.execute("select * from document"))) == before
     assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
     assert conn.execute("pragma foreign_key_check").fetchall() == []
