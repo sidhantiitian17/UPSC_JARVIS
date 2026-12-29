@@ -5,10 +5,19 @@ from datetime import date
 
 from jarvis.forecast.contracts import Evidence, TrendRow
 from jarvis.forecast.evidence_adapter import (
-    AdaptedHistory, ArchivePin, OwnerReview, PaperScope, TaxonomySnapshot,
+    AdaptedHistory,
+    ArchivePin,
+    OwnerReview,
+    PaperScope,
+    TaxonomySnapshot,
 )
 from jarvis.forecast.static_provenance import (
-    BookEdition, ParagraphPin, StaticLink, edition_binding, link_binding, project,
+    BookEdition,
+    ParagraphPin,
+    StaticLink,
+    edition_binding,
+    link_binding,
+    project,
 )
 from jarvis.forecast.trusted_archive import ProfileEpoch, Resolution
 
