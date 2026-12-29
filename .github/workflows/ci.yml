@@ -51,6 +51,16 @@ jobs:
         working-directory: apps/sidecar
         run: uv sync --frozen --extra telegram
 
+      - name: Build source app for Windows lecture smoke
+        if: runner.os == 'Windows'
+        run: pnpm --filter desktop exec electron-vite build
+
+      - name: Lecture smoke with temporary profile and synthetic pages
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        timeout-minutes: 3
+        run: node e2e/lecture-smoke.mjs
+
       - name: Lint, typecheck, unit tests (JS + Python)
         run: node scripts/verify.mjs
 
@@ -101,6 +111,11 @@ jobs:
         working-directory: apps/desktop
         timeout-minutes: 2
         run: xvfb-run -a node e2e/focus-browser-smoke.mjs
+
+      - name: Lecture smoke with temporary profile and synthetic pages
+        working-directory: apps/desktop
+        timeout-minutes: 3
+        run: xvfb-run -a node e2e/lecture-smoke.mjs
 
       - name: Background progress smoke
         working-directory: apps/desktop

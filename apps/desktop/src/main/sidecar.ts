@@ -167,10 +167,41 @@ export function resolveSidecarCommand(
       }
     }
   }
-  if (env.JARVIS_SIDECAR_BIN) {
-    return { command: env.JARVIS_SIDECAR_BIN, args: (p) => ['--port', String(p)] }
-  }
   const project = join(appDir, '..', 'sidecar')
+  const override = env.JARVIS_SIDECAR_BIN
+  if (override) {
+    // Source smoke fixtures must not depend on a Unix shebang or Windows file association.
+    if (override.toLowerCase().endsWith('.py')) {
+      const fixtures = [
+        'lecture_fixture.py',
+        'syllabus_cover_fixture.py',
+        'interview_room_fixture.py'
+      ]
+      if (
+        !isAbsolute(override) ||
+        override.startsWith('//') ||
+        override.startsWith('\\') ||
+        !fixtures.some((name) => override === join(appDir, 'e2e', name))
+      )
+        throw new Error(
+          'Source JARVIS_SIDECAR_BIN must be the absolute path to a known Python fixture'
+        )
+      return {
+        command: 'uv',
+        args: (p) => [
+          'run',
+          '--locked',
+          '--project',
+          project,
+          'python',
+          override,
+          '--port',
+          String(p)
+        ]
+      }
+    }
+    return { command: override, args: (p) => ['--port', String(p)] }
+  }
   return {
     command: 'uv',
     args: (p) => ['run', '--project', project, 'python', '-m', 'jarvis', '--port', String(p)]

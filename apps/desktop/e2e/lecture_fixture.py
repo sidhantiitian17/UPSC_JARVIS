@@ -8,14 +8,23 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import uvicorn
-
-from jarvis.main import build_uvicorn_config, load_token, parse_args
+from jarvis.main import (
+    _stop_after_parent_gone,
+    build_uvicorn_config,
+    load_token,
+    parse_args,
+)
+from jarvis.parent_watch import parent_pid_from_env, start_parent_watch
 
 root = Path(os.environ["JARVIS_DATA_DIR"])
 assert root.name.startswith("jarvis-lecture-")
+# Windows temp paths may use a short name. Match the canonical folder
+# selected in Settings without relaxing the real writer's identity guard.
+vault = root.resolve(strict=True) / "smoke-vault"
+vault.mkdir()
 config = build_uvicorn_config(parse_args(sys.argv[1:]).port, load_token(os.environ))
 state = config.app.state.jarvis
-state.conn.execute("insert or replace into setting values ('vault_path',?)", (json.dumps(str(root)),))
+state.conn.execute("insert or replace into setting values ('vault_path',?)", (json.dumps(str(vault)),))
 
 
 def fixture(task, messages, **kwargs):
@@ -27,4 +36,8 @@ def fixture(task, messages, **kwargs):
 
 
 state.study_llm = fixture
-uvicorn.Server(config).run()
+server = uvicorn.Server(config)
+parent = parent_pid_from_env(os.environ)
+if parent is not None:
+    start_parent_watch(parent, lambda: _stop_after_parent_gone(server))
+server.run()

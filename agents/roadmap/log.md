@@ -367,3 +367,8 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P04-903 ready-for-review | Integrate private PYQ preview after schema 56, revoke erased receipts and wait for successful cited page renders |
 | 2026-12-29 | WU-P02-738 ready-for-review | Add explicit offline index batches and stop on privacy changes or stale progress |
 | 2026-12-29 | WU-P02-739 ready-for-review | Declare the offline batch test helper result type for lint |
+| 2026-12-27 | WU-P08-012 ready-for-review | Student-journey prerequisite: two deterministic launch-contract failures RED then GREEN (locked uv interpreter and relative fixture refusal), ordinary launch unchanged; Node checks and scoped Vitest green. Full native lecture smoke and seven-day cross-module journey remain pending. |
+| 2026-12-29 | WU-P08-013 ready-for-review | Restrict source Python fixtures and exercise isolated lecture smoke on Windows and Ubuntu |
+| 2026-12-29 | WU-P08-014 ready-for-review | Wait for the synthetic sidecar and verify the short link reaches the watch page |
+| 2026-12-29 | WU-P08-015 ready-for-review | Remove inherited renderer overrides for the isolated lecture smoke and check extension trust |
+| 2026-12-29 | WU-P08-016 ready-for-review | Use a canonical temporary lecture vault and check the saved Markdown |
