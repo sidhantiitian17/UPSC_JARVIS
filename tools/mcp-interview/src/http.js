@@ -41,10 +41,59 @@ import { normalizeSetupForContract } from "./daf-alignment.js";
 import { APP_VERSION } from "./version.js";
 import { authenticateOAuth, oauthConfigured, protectedResourceMetadata, SCOPES } from "./oauth.js";
 import {
-  validateConsentBody, consentCurrent, consentMissingGroups, CONSENT_VERSION,
+  validateConsentBody, consentCurrent, consentMissingGroups,
+  presentFieldGroups, CONSENT_VERSION,
 } from "./consent.js";
 
 export const MAX_BODY_BYTES = 256 * 1024;
+
+// Streaming capped JSON body reader (audit M2, 2026-12-29): the cap is
+// enforced WHILE reading, so a streamed/chunked body with no (or a
+// lying) content-length cannot make the handler buffer or parse more
+// than maxBytes; on overflow the stream is cancelled and the caller
+// answers 413 before any parse/validation. Memory stays bounded by
+// maxBytes + one chunk. Returns { value } on success, { tooLarge }
+// over the cap, { parseError } for empty/invalid JSON.
+export async function readJsonBodyCapped(request, maxBytes) {
+  // Fast path only: a truthful oversize header is refused unread.
+  // The streaming count below is the actual enforcement.
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) {
+    return { tooLarge: true };
+  }
+  let text;
+  if (request.body?.getReader) {
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    text = new TextDecoder().decode(bytes);
+  } else {
+    // No readable stream (test doubles): still cap before parse.
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength > maxBytes) return { tooLarge: true };
+    text = new TextDecoder().decode(bytes);
+  }
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return { parseError: true };
+  }
+}
 
 // Monotonic per-process setup sequence: breaks "latest waiting setup" ties
 // when two setups land in the same millisecond (app_setup_at_ms alone
@@ -243,18 +292,17 @@ export function createFetchHandler(store) {
       if (accept && !accept.includes("application/json") && !accept.includes("*/*")) {
         return json({ error: "accept must include application/json" }, 406);
       }
-      if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+      const mcpBody = await readJsonBodyCapped(request, MAX_BODY_BYTES);
+      if (mcpBody.tooLarge) {
         return json({ error: "request body too large" }, 413);
       }
-      let msg;
-      try {
-        msg = await request.json();
-      } catch {
+      if (mcpBody.parseError) {
         return json(
           { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
           400,
         );
       }
+      const msg = mcpBody.value;
       // Batch arrays are not supported by this skeleton; fail loudly.
       if (Array.isArray(msg)) {
         return json(
@@ -297,8 +345,14 @@ export function createFetchHandler(store) {
             withdrawn_at: record?.withdrawn_at ?? null });
         }
         if (request.method === "PUT") {
-          let body; try { body = await request.json(); } catch {
-            return json({ error: "invalid json" }, 400); }
+          const consentBody = await readJsonBodyCapped(request, MAX_BODY_BYTES);
+          if (consentBody.tooLarge) {
+            return json({ error: "request body too large" }, 413);
+          }
+          if (consentBody.parseError) {
+            return json({ error: "invalid json" }, 400);
+          }
+          const body = consentBody.value;
           const { record, error } = validateConsentBody(body);
           if (error) return json({ error }, 400);
           // Serialized with setup PUT / withdrawal: a grant can never
@@ -348,16 +402,17 @@ export function createFetchHandler(store) {
 
       if (url.pathname === "/app/setup") {
         if (request.method !== "PUT") return json({ error: "PUT only" }, 405);
-        if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {
+        // Byte cap enforced while streaming, before parse (M2); this
+        // replaces the old content-length + post-parse stringify
+        // checks, which a chunked body bypassed into unbounded parse.
+        const setupBody = await readJsonBodyCapped(request, APP_MAX_BYTES);
+        if (setupBody.tooLarge) {
           return json({ error: "request body too large" }, 413);
         }
-        let body;
-        try { body = await request.json(); } catch {
+        if (setupBody.parseError) {
           return json({ error: "invalid json" }, 400);
         }
-        if (JSON.stringify(body).length > APP_MAX_BYTES) {
-          return json({ error: "request body too large" }, 413);
-        }
+        const body = setupBody.value;
         // DAF alignment adapter (tolerant default): free-text
         // optional/service normalize before the strict validator;
         // advanced mock gate is OFF by default (app parity), a
@@ -375,12 +430,25 @@ export function createFetchHandler(store) {
         // unit (Dot review): two owners PUTting the same interview_id
         // cannot both pass the owner check, and a consent withdrawal
         // cannot slip between the consent check and the store.
-        // Consent gate: "own" needs a current consent record covering
-        // every field group present. The trial guard in
-        // deploy/worker.js still refuses "own" on shared endpoints
-        // until sign-off; this is the second lock, not a lift.
+        // Consent gate (audit M1, 2026-12-29): keyed on personal
+        // field-group PRESENCE, never on the candidate label alone.
+        // The server cannot tell invented DAF from real DAF, so any
+        // setup carrying daf/profile/syllabus_coverage/
+        // preparation_level/topics needs a current consent record
+        // covering every group present — labelled "fake", "own", or
+        // unlabelled. The "own" label can only ADD the gate (an own
+        // setup with no personal groups is still gated), never remove
+        // it. The invented-trial flow is preserved consent-first: the
+        // app PUTs /app/consent covering the groups it will send,
+        // then the fake setup. A setup with no personal groups needs
+        // no consent. Open-localhost mode (no explicit owner) stays
+        // ungated for local development with fake data. The trial
+        // guard in deploy/worker.js still refuses "own" on shared
+        // endpoints until sign-off; this is the second lock, not a
+        // lift, and the trial guard stays ON.
         const putResult = await serialized(async () => {
-        if (setup.candidate === "own" && auth.owner_explicit) {
+        if (auth.owner_explicit &&
+            (setup.candidate === "own" || presentFieldGroups(setup).length > 0)) {
           const record = store.getConsent
             ? await store.getConsent(auth.owner_id) : null;
           if (!consentCurrent(record)) {

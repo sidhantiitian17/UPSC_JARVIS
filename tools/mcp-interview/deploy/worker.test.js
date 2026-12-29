@@ -3,6 +3,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DurableStore, InterviewTrialDO, trialGuard } from "./worker.js";
+import { CONSENT_VERSION } from "../src/consent.js";
+
+// Consent-first (audit M1): a setup carrying personal field groups
+// needs a consent record whatever its candidate label says, so the
+// trial flow grants consent before PUTting the fake setup.
+const grantConsent = (doInstance, token) =>
+  doInstance.fetch(new Request("https://x.workers.dev/app/consent", {
+    method: "PUT",
+    headers: { "content-type": "application/json",
+      authorization: `Bearer ${token}` },
+    body: JSON.stringify({ version: CONSENT_VERSION }),
+  }));
 
 function fakeStorage() {
   const map = new Map();
@@ -126,6 +138,7 @@ test("trialGuard: fake candidate + unlabelled daf.name accepted; own/missing sti
     rubric: { scale: "0-100", criteria: [{ id: "facts", title: "Facts", looks_at: "Accuracy" }] },
     rules: ["Ask one question at a time."],
   };
+  assert.equal((await grantConsent(doInstance, "tok-a")).status, 200);
   const put = await doInstance.fetch(new Request("https://x.workers.dev/app/setup", {
     method: "PUT",
     headers: { "content-type": "application/json", authorization: "Bearer tok-a" },
@@ -159,7 +172,9 @@ test("DO handler: candidate \"own\"/missing setup returns 422 and saves nothing"
     `https://x.workers.dev/app/now?interview_id=${id}`,
     { headers: { authorization: "Bearer tok-a" } }));
   assert.equal(now.status, 404);
-  // Trial-mode app sends candidate "fake": accepted and stored.
+  // Trial-mode app grants consent, then sends candidate "fake":
+  // accepted and stored (consent-first, audit M1).
+  assert.equal((await grantConsent(doInstance, "tok-a")).status, 200);
   assert.equal((await put({ ...base, candidate: "fake" })).status, 200);
   assert.ok(storage.map.size > 0);
 });
@@ -181,6 +196,7 @@ test("DO handler: setup -> MCP get -> speaker -> now, auth enforced", async () =
       method: "PUT", headers, body: JSON.stringify(setup),
     }));
   assert.equal((await put({ "content-type": "application/json" })).status, 401);
+  assert.equal((await grantConsent(doInstance, "tok-a")).status, 200);
   assert.equal(
     (await put({ "content-type": "application/json", authorization: "Bearer tok-a" })).status,
     200,
@@ -229,6 +245,8 @@ test("DO alarm: PUT setup sets alarm; alarm() deletes expired setup+speaker+resu
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
     body: JSON.stringify(mkSetup(id)),
   }));
+  assert.equal((await grantConsent(doInstance, "tok-a")).status, 200);
+  assert.equal((await grantConsent(doInstance, "tok-b")).status, 200);
   const oldId = "d".repeat(32);
   const newId = "e".repeat(32);
   const before = Date.now();
@@ -288,9 +306,12 @@ test("DO alarm: setAlarm failure fails PUT closed (nothing stored); missing time
     headers: { "content-type": "application/json", authorization: "Bearer tok-a" },
     body: JSON.stringify(setup),
   }));
+  assert.equal((await grantConsent(doInstance, "tok-a")).status, 200);
   storage.failSetAlarm = true;
   assert.equal((await put()).status, 500);
-  assert.equal(storage.map.size, 0, "no setup stored without an alarm");
+  assert.equal([...storage.map.keys()]
+    .filter((k) => k.startsWith("session:")).length, 0,
+    "no setup stored without an alarm");
   storage.failSetAlarm = false;
   assert.equal((await put()).status, 200);
   assert.ok(await storage.getAlarm(), "retry arms the alarm");
