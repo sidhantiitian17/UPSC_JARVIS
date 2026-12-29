@@ -39,6 +39,7 @@
 // never from this file or wrangler.toml.
 
 import { createFetchHandler } from "../src/http.js";
+import { authenticateOAuth, oauthConfigured, SCOPES } from "../src/oauth.js";
 import { serialized } from "../src/tools.js";
 import {
   APP_MAX_BYTES, APP_TTL_MS, isExpiredAppSession,
@@ -117,29 +118,64 @@ export class DurableStore {
     return (await this.storage.get(`result-by-session:${id}`)) ?? null;
   }
   async putResult(result) {
-    await this.storage.put(`result-by-session:${result.session_id}`, result);
+    // One multi-key put (transactional in DO storage): the by-session
+    // and by-key indexes can never disagree after a crash mid-write.
+    const entries = { [`result-by-session:${result.session_id}`]: result };
     if (result.idempotency_key) {
-      await this.storage.put(`result-by-key:${result.idempotency_key}`, result);
+      entries[`result-by-key:${result.idempotency_key}`] = result;
     }
+    await this.storage.put(entries);
     return result;
   }
-  async #deleteResultsFor(sessionId) {
-    await this.storage.delete(`result-by-session:${sessionId}`);
+  async #resultKeysFor(sessionId) {
+    const keys = [`result-by-session:${sessionId}`];
     const byKey = await this.storage.list({ prefix: "result-by-key:" });
     for (const [key, result] of byKey) {
-      if (result?.session_id === sessionId) await this.storage.delete(key);
+      if (result?.session_id === sessionId) keys.push(key);
     }
+    return keys;
   }
   async clearSpeakerAndResults(sessionId) {
-    await this.storage.delete(`speaker:${sessionId}`);
-    await this.#deleteResultsFor(sessionId);
+    // One multi-key delete: speaker + results go together.
+    await this.storage.delete(
+      [`speaker:${sessionId}`, ...await this.#resultKeysFor(sessionId)]);
   }
   async deleteSession(sessionId) {
     const existed = (await this.getSession(sessionId)) !== null;
-    await this.storage.delete(`session:${sessionId}`);
-    await this.storage.delete(`speaker:${sessionId}`);
-    await this.#deleteResultsFor(sessionId);
+    await this.storage.delete([
+      `session:${sessionId}`, `speaker:${sessionId}`,
+      ...await this.#resultKeysFor(sessionId),
+    ]);
     return existed;
+  }
+  // Consent records: outside the 24h purge, keyed by owner, no DAF
+  // values (same contract as InMemoryStore in src/store.js). Without
+  // these the deployed Worker 404s /app/consent and 501s delete-all
+  // while in-memory tests stay green (Dot review of #152).
+  async getConsent(ownerId) {
+    return (await this.storage.get(`consent:${ownerId}`)) ?? null;
+  }
+  async putConsent(ownerId, record) {
+    await this.storage.put(`consent:${ownerId}`, record);
+    return record;
+  }
+  async deleteConsent(ownerId) {
+    return this.storage.delete(`consent:${ownerId}`);
+  }
+  // Delete-all for one owner (consent withdrawal / account deletion):
+  // only that owner's sessions/speaker/results; the consent record is
+  // kept here as the audit trail (DELETE /app/data/all removes it via
+  // deleteConsent). Re-arms the alarm afterwards so a deleted owner's
+  // early expiry cannot leave a stale alarm behind.
+  async deleteAllForOwner(ownerId) {
+    let deleted = 0;
+    for (const session of await this.listSessions()) {
+      if ((session.owner_id ?? "local") === ownerId) {
+        if (await this.deleteSession(session.session_id)) deleted++;
+      }
+    }
+    await this.scheduleExpiryAlarm();
+    return deleted;
   }
 }
 
@@ -231,7 +267,21 @@ async function readBodyCapped(request, maxBytes) {
 // unauthenticated caller can never make the worker buffer/parse a body.
 export async function trialGuardRequest(request, env) {
   const url = new URL(request.url);
-  const hasAuth = Boolean(env?.MCP_OWNER_TOKENS || env?.MCP_TEST_TOKEN);
+  // Partial OAuth config fails closed, exactly as src/http.js does:
+  // any OAUTH_* setting without an issuer is a misconfiguration.
+  const partialOAuth = !oauthConfigured(env) && env &&
+    Object.entries(env).some(([k, v]) =>
+      k.startsWith("OAUTH_") && v !== undefined && v !== null && v !== "");
+  if (partialOAuth) {
+    return { response: json({ error: "misconfigured" }, 503) };
+  }
+  // When OAuth is configured the guard authenticates with the same
+  // resource-server validation as src/http.js instead of the legacy
+  // trial-token check (Dot review: deployment path must not stay on
+  // the legacy gate). The fake-only candidate check is unchanged:
+  // OAuth proves who is calling, it never lifts the trial guard.
+  const hasAuth = oauthConfigured(env) ||
+    Boolean(env?.MCP_OWNER_TOKENS || env?.MCP_TEST_TOKEN);
   if (!hasAuth) {
     // Never serve the open-localhost mode on a public workers.dev URL.
     return { response: json(
@@ -240,7 +290,13 @@ export async function trialGuardRequest(request, env) {
     ) };
   }
   if (url.pathname === "/app/setup" && request.method === "PUT") {
-    if (!bearerAccepted(request, env)) {
+    if (oauthConfigured(env)) {
+      const auth = await authenticateOAuth(request, env, SCOPES.setup);
+      if (!auth.ok) {
+        return { response: json(
+          { error: auth.error ?? "unauthorized" }, auth.status ?? 401) };
+      }
+    } else if (!bearerAccepted(request, env)) {
       return { response: json({ error: "unauthorized" }, 401) };
     }
     if (Number(request.headers.get("content-length") ?? 0) > APP_MAX_BYTES) {

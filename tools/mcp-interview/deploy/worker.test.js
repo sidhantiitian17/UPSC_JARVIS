@@ -10,8 +10,19 @@ function fakeStorage() {
   return {
     map,
     async get(k) { return map.get(k); },
-    async put(k, v) { map.set(k, structuredClone(v)); },
-    async delete(k) { return map.delete(k); },
+    // Real DO storage: put(object) is one transactional multi-key
+    // write, delete(array) one multi-key delete. Mirror both shapes.
+    async put(k, v) {
+      if (k && typeof k === "object") {
+        for (const [key, value] of Object.entries(k)) {
+          map.set(key, structuredClone(value));
+        }
+      } else map.set(k, structuredClone(v));
+    },
+    async delete(k) {
+      if (Array.isArray(k)) return k.filter((key) => map.delete(key)).length;
+      return map.delete(k);
+    },
     async list({ prefix }) {
       return new Map([...map].filter(([k]) => k.startsWith(prefix)));
     },

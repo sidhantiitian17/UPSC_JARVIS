@@ -39,6 +39,10 @@ import {
 } from "./app-contract.js";
 import { normalizeSetupForContract } from "./daf-alignment.js";
 import { APP_VERSION } from "./version.js";
+import { authenticateOAuth, oauthConfigured, protectedResourceMetadata, SCOPES } from "./oauth.js";
+import {
+  validateConsentBody, consentCurrent, consentMissingGroups, CONSENT_VERSION,
+} from "./consent.js";
 
 export const MAX_BODY_BYTES = 256 * 1024;
 
@@ -90,7 +94,20 @@ function ownerTokenMap(env) {
 // owner_explicit }. owner_explicit distinguishes an authenticated owner
 // (no waiting setup -> SETUP_NOT_FOUND) from the open localhost flow
 // (legacy fake-setup fallback). See header comment for the three modes.
-function authContext(request, env) {
+async function authContext(request, env, requiredScope) {
+  // Fail closed on partial OAuth config: any OAUTH_* setting present
+  // without an issuer is a misconfiguration (503), never a silent
+  // fallback to legacy token / open localhost mode.
+  const partialOAuth = !oauthConfigured(env) && env &&
+    Object.entries(env).some(([k, v]) =>
+      k.startsWith("OAUTH_") && v !== undefined && v !== null && v !== "");
+  if (partialOAuth) {
+    return { ok: false, status: 503, error: "misconfigured" };
+  }
+  if (oauthConfigured(env)) {
+    const auth = await authenticateOAuth(request, env, requiredScope);
+    return auth.ok ? auth : { ok: false, status: auth.status, error: auth.error };
+  }
   const configuredOwner = env?.MCP_OWNER_ID;
   if (configuredOwner !== undefined && !validOwnerId(configuredOwner)) {
     return { ok: false }; // malformed owner config: fail closed
@@ -123,7 +140,8 @@ function authContext(request, env) {
     owner_explicit: configuredOwner !== undefined,
   };
 }
-const authorized = (request, env) => authContext(request, env).ok;
+const authorized = async (request, env) => (await authContext(request, env)).ok;
+const authFail = (auth) => json({ error: auth.error ?? "unauthorized" }, auth.status ?? 401);
 
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 function originAllowed(request, env) {
@@ -134,10 +152,23 @@ function originAllowed(request, env) {
   return extra.includes(origin);
 }
 
+// CORS: exact-origin allowlist, echoed origin (never *), real preflight.
+// Origin is defence-in-depth, never authentication.
+function corsHeaders(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin || !originAllowed(request, env)) return {};
+  return { "access-control-allow-origin": origin, "vary": "Origin" };
+}
+function withCors(request, env, response) {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(corsHeaders(request, env))) headers.set(k, v);
+  return new Response(response.body, { status: response.status, headers });
+}
+
 export function createFetchHandler(store) {
   return async function fetchHandler(request, env = {}) {
     try {
-      return await route(request, env);
+      return withCors(request, env, await route(request, env));
     } catch {
       return json({ error: "internal" }, 500); // never leak internals
     }
@@ -146,6 +177,21 @@ export function createFetchHandler(store) {
   async function route(request, env = {}) {
     const url = new URL(request.url);
     if (!originAllowed(request, env)) return json({ error: "forbidden origin" }, 403);
+    if (request.method === "OPTIONS" &&
+        (url.pathname === "/mcp" || url.pathname.startsWith("/app/"))) {
+      const origin = request.headers.get("origin");
+      if (!origin) return json({ error: "origin required" }, 403);
+      return new Response(null, { status: 204, headers: {
+        "cache-control": "no-store",
+        "access-control-allow-methods": "GET, PUT, POST, DELETE, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type, MCP-Protocol-Version",
+        "access-control-max-age": "600",
+      } });
+    }
+    if (url.pathname === "/.well-known/oauth-protected-resource" &&
+        request.method === "GET") {
+      return json(protectedResourceMetadata(env, request.url));
+    }
 
     if (url.pathname === "/health" && request.method === "GET") {
       // Version is public on purpose: identifies the live build
@@ -156,8 +202,8 @@ export function createFetchHandler(store) {
 
     if (url.pathname === "/mcp") {
       if (request.method !== "POST") return json({ error: "POST only" }, 405);
-      const auth = authContext(request, env);
-      if (!auth.ok) return json({ error: "unauthorized" }, 401);
+      const auth = await authContext(request, env);
+      if (!auth.ok) return authFail(auth);
       const proto = request.headers.get("mcp-protocol-version");
       if (proto && !SUPPORTED_PROTOCOL_VERSIONS.includes(proto)) {
         return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Unsupported MCP-Protocol-Version" } }, 400);
@@ -188,6 +234,11 @@ export function createFetchHandler(store) {
           400,
         );
       }
+      if (auth.scopes && msg.method === "tools/call") {
+        const need = msg.params?.name === "get_interview_setup"
+          ? SCOPES.read : SCOPES.write;
+        if (!auth.scopes.has(need)) return json({ error: "insufficient scope" }, 403);
+      }
       // The header carries the version negotiated at initialize; it gates
       // post-2025-03-26 result fields (structuredContent) in the dispatcher.
       const response = await handleMcpMessage(store, msg, {
@@ -203,8 +254,69 @@ export function createFetchHandler(store) {
 
     // ---- Contract v1 app routes (PR #86 docs/interview-room-protocol.md) ----
     if (url.pathname.startsWith("/app/")) {
-      const auth = authContext(request, env);
-      if (!auth.ok) return json({ error: "unauthorized" }, 401);
+      const scope = url.pathname === "/app/consent" ? SCOPES.consent
+        : url.pathname.startsWith("/app/data") ? SCOPES.delete : SCOPES.setup;
+      const auth = await authContext(request, env, scope);
+      if (!auth.ok) return authFail(auth);
+
+      if (url.pathname === "/app/consent") {
+        if (!store.getConsent) return json({ error: "not found" }, 404);
+        if (request.method === "GET") {
+          const record = await store.getConsent(auth.owner_id);
+          return json({ ok: true, version: CONSENT_VERSION,
+            consented: consentCurrent(record),
+            granted_at: record?.granted_at ?? null,
+            withdrawn_at: record?.withdrawn_at ?? null });
+        }
+        if (request.method === "PUT") {
+          let body; try { body = await request.json(); } catch {
+            return json({ error: "invalid json" }, 400); }
+          const { record, error } = validateConsentBody(body);
+          if (error) return json({ error }, 400);
+          // Serialized with setup PUT / withdrawal: a grant can never
+          // interleave halfway through a revocation (Dot review).
+          await serialized(() => store.putConsent(auth.owner_id, {
+            ...record, granted_at: new Date().toISOString(), withdrawn_at: null }));
+          return json({ ok: true, version: CONSENT_VERSION, consented: true });
+        }
+        if (request.method === "DELETE") {
+          // Withdrawal = stop sends + delete-all, one action, idempotent.
+          // The whole read-mark-delete runs inside the serialized lock:
+          // a concurrent "own" setup PUT either lands first (and is
+          // deleted here) or sees the withdrawn record and is refused.
+          // It can never slip in between mark and delete-all.
+          const deleted = await serialized(async () => {
+            const prev = await store.getConsent(auth.owner_id);
+            await store.putConsent(auth.owner_id, {
+              version: prev?.version ?? CONSENT_VERSION,
+              scope_of_fields: prev?.scope_of_fields ?? [],
+              granted_at: prev?.granted_at ?? null,
+              withdrawn_at: new Date().toISOString() });
+            return store.deleteAllForOwner
+              ? store.deleteAllForOwner(auth.owner_id) : 0;
+          });
+          return json({ ok: true, consented: false, deleted });
+        }
+        return json({ error: "GET, PUT or DELETE only" }, 405);
+      }
+      if (url.pathname === "/app/data/all") {
+        if (request.method !== "DELETE") return json({ error: "DELETE only" }, 405);
+        // No delete-all implementation = 501, never a fake ok/deleted:0.
+        // A store that keeps consent records must also be able to delete
+        // them, or delete-all would leave personal data behind.
+        if (!store.deleteAllForOwner ||
+            (store.getConsent && !store.deleteConsent)) {
+          return json({ error: "delete-all not implemented" }, 501);
+        }
+        const deleted = await serialized(async () => {
+          const n = await store.deleteAllForOwner(auth.owner_id);
+          // Delete-all means ALL: the consent record goes too (unlike
+          // consent withdrawal, which keeps a withdrawn_at audit record).
+          if (store.deleteConsent) await store.deleteConsent(auth.owner_id);
+          return n;
+        });
+        return json({ ok: true, deleted });
+      }
 
       if (url.pathname === "/app/setup") {
         if (request.method !== "PUT") return json({ error: "PUT only" }, 405);
@@ -231,7 +343,32 @@ export function createFetchHandler(store) {
           throw err;
         }
         const id = setup.interview_id;
-        await serialized(async () => {
+        // Consent gate + owner check + mutation are ONE serialized
+        // unit (Dot review): two owners PUTting the same interview_id
+        // cannot both pass the owner check, and a consent withdrawal
+        // cannot slip between the consent check and the store.
+        // Consent gate: "own" needs a current consent record covering
+        // every field group present. The trial guard in
+        // deploy/worker.js still refuses "own" on shared endpoints
+        // until sign-off; this is the second lock, not a lift.
+        const putResult = await serialized(async () => {
+        if (setup.candidate === "own" && auth.owner_explicit) {
+          const record = store.getConsent
+            ? await store.getConsent(auth.owner_id) : null;
+          if (!consentCurrent(record)) {
+            return json({ error: "CONSENT_REQUIRED" }, 403);
+          }
+          const missing = consentMissingGroups(record, setup);
+          if (missing.length) {
+            return json(
+              { error: `CONSENT_SCOPE: consent does not cover ${missing.join(", ")}` },
+              403);
+          }
+        }
+        const existing = await store.getSession(id);
+        if (existing && (existing.owner_id ?? LOCAL_OWNER_ID) !== auth.owner_id) {
+          return json({ error: "not there yet" }, 404); // no mutation
+        }
           // Claude #130: an old setup may carry a real daf.name, so it
           // must not persist. A new setup deletes every OTHER app setup
           // of the same owner (with its speaker + results), and sweeps
@@ -273,9 +410,10 @@ export function createFetchHandler(store) {
               instructions: setup.rules.join("\n"),
             },
           });
-        });
         return json({ ok: true, interview_id: id,
           ...(aligned.warnings.length ? { warnings: aligned.warnings } : {}) });
+        });
+        return putResult;
       }
 
       const interviewId = url.searchParams.get("interview_id");
@@ -285,7 +423,14 @@ export function createFetchHandler(store) {
         if (request.method !== "DELETE") return json({ error: "DELETE only" }, 405);
         // Any 2xx, also when there was nothing (contract) — cleanup must
         // never fail the app, even for an id we never saw.
-        const deleted = await serialized(() => store.deleteSession(interviewId));
+        // Owner check + delete atomic: a setup replaced by another
+        // owner between check and delete must never be deleted here.
+        const deleted = await serialized(async () => {
+          const victim = await store.getSession(interviewId);
+          const mine = !victim ||
+            (victim.owner_id ?? LOCAL_OWNER_ID) === auth.owner_id;
+          return mine ? store.deleteSession(interviewId) : false;
+        });
         return json({ ok: true, deleted });
       }
       if (url.pathname !== "/app/now" && url.pathname !== "/app/result") {
@@ -296,9 +441,20 @@ export function createFetchHandler(store) {
         return json({ error: "interview_id must be 32 hex digits" }, 400);
       }
       const session = await store.getSession(interviewId);
-      if (!session?.app_setup) return json({ error: "not there yet" }, 404);
+      if (!session?.app_setup ||
+          (session.owner_id ?? LOCAL_OWNER_ID) !== auth.owner_id) {
+        return json({ error: "not there yet" }, 404);
+      }
       if (isExpiredAppSession(session)) {
-        await serialized(() => store.deleteSession(interviewId));
+        // Recheck inside the lock: never delete a fresh replacement
+        // that landed after the read above.
+        await serialized(async () => {
+          const current = await store.getSession(interviewId);
+          if (current && isExpiredAppSession(current) &&
+              (current.owner_id ?? LOCAL_OWNER_ID) === auth.owner_id) {
+            await store.deleteSession(interviewId);
+          }
+        });
         return json({ error: "not there yet" }, 404);
       }
 
@@ -323,9 +479,15 @@ export function createFetchHandler(store) {
     }
 
     if (url.pathname === "/state" && request.method === "GET") {
-      if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
+      const auth = await authContext(request, env, SCOPES.read);
+      if (!auth.ok) return authFail(auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
+      const ownerSession = await store.getSession(sessionId);
+      if (ownerSession && auth.owner_explicit &&
+          (ownerSession.owner_id ?? LOCAL_OWNER_ID) !== auth.owner_id) {
+        return json({ current_member_id: null, question: "", seq: 0, updated_at: null });
+      }
       const state = await store.getSpeakerState(sessionId);
       if (!state) {
         // No speaker set yet (or unknown session): panel shows idle board.
@@ -335,10 +497,17 @@ export function createFetchHandler(store) {
     }
 
     if (url.pathname === "/session" && request.method === "DELETE") {
-      if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
+      const auth = await authContext(request, env, SCOPES.delete);
+      if (!auth.ok) return authFail(auth);
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || sessionId.length > 128) return json({ error: "session_id query param required" }, 400);
-      const deleted = await store.deleteSession(sessionId);
+      // Owner check + delete atomic, same lock as every mutation.
+      const deleted = await serialized(async () => {
+        const ownerSession = await store.getSession(sessionId);
+        const mine = !ownerSession || !auth.owner_explicit ||
+          (ownerSession.owner_id ?? LOCAL_OWNER_ID) === auth.owner_id;
+        return mine ? store.deleteSession(sessionId) : false;
+      });
       return json({ ok: true, deleted });
     }
 
