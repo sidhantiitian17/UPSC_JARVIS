@@ -65,12 +65,13 @@ scoped search refuses it rather than falling back to a different book. Opening
 a result still repeats the reader's existing checks. A pending recall check
 blocks the offline search and scope picker.
 
-## Prepared whole-library index (next wave)
+## Prepared whole-library index
 
 If the unscoped corpus is too large for the synchronous 512-chunk comparison,
-choose **Check local vector index**, then **Prepare next local batch**. This
-action explicitly processes up to 256 native PDF paragraphs. Repeat until
-the status shows complete. The prepared index supports at most 25,000 native
+choose **Check local search status**, then **Prepare one local batch** for up to
+256 native PDF paragraphs. To finish the whole library, choose **Prepare all
+remaining batches** and leave the panel open. Each batch waits for the previous
+one and uses the revision it returned. The prepared index supports at most 25,000 native
 indexed paragraphs, stores compact float32 vectors and source/edition hashes
 in SQLite, and ranks via a bounded streaming scan (six leading candidates,
 not an in-memory corpus matrix). Oversized or unknown-vocabulary paragraphs
@@ -200,8 +201,11 @@ Float32 receipts additionally carry an integrity checksum over the model
 fingerprint, exact source digest and vector bytes; malformed/corrupt/swapped
 cached vector blobs are refused. This is a consistency check, not
 cryptographic authenticity against a writer who can rewrite the entire local
-database. Stop preparing simply by not requesting another batch; a discrete
-batch is not interrupted mid-transaction. **Prepare one local batch** issues one bounded request with current revision after an explicit owner click. No automatic loop. Privacy/recall remount discards stale results. On errors, check fresh status before resuming. A privacy erase after that batch
+database. **Stop after this batch** lets the pending transaction finish and
+prevents the next request. Choose a preparation button again to resume.
+Closing the panel or entering a privacy or recall lock stops the sequence.
+After an error or inconsistent progress, check status again before resuming.
+A privacy erase after that batch
 clears its records, and a delayed request carrying an older revision cannot
 publish new records.
 
