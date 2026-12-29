@@ -1,9 +1,5 @@
 pr	draft	head	branch	base	comparison	assessment
-193	true	e251e580142a974873dc71621cadb465d253a8a2	codex/pyq-local-after-search	codex/semantic-after-fsrs	different	Combined local PYQ integration. Require independent review, integrated CI and exact merge tree before promotion.
-192	true	42421d2ca68d72fdf51c200d366609fdaa46605c	codex/semantic-after-fsrs	codex/fsrs-review-after-privacy	different	Offline related search integration from ba80c208.
-191	true	6007d4c03e0f7dfe40f1ae0a768d1af6218e949d	codex/fsrs-review-after-privacy	codex/crash-privacy-after-focus	different	Optional FSRS synthetic replay integration.
-190	true	b78e1836b715c44d4280ae2d0ae41ae845ba7a91	codex/crash-privacy-after-focus	codex/focus-midnight-fixtures	different	Crash metadata privacy integration of #159.
-189	false	517dd6f8eb31c4733072bf8e5d7afa11395b8681	codex/focus-midnight-fixtures	claude/gallant-volta-orla5n	different	Midnight fixture follow-up to #187.
+193	true	e251e580142a974873dc71621cadb465d253a8a2	codex/pyq-local-after-search	claude/gallant-volta-orla5n	different	Combined local PYQ integration. Require independent review, integrated CI and exact merge tree before promotion.
 184	true	fc1b3378b39f3b9bb0028db9a70274fcb09384c1	codex/forecast-review-after-183	claude/gallant-volta-orla5n	different	Hold. Await real reviewed authority and backtest. No forecast efficacy claim.
 169	true	439dd50bdbb532ad24cc37ecf9bc31e5c46d1a8c	dot/next-mains-pyq-coverage	claude/gallant-volta-orla5n	different	Restricted to existing source draft. Local native Mains diagnostic has no authorization here for paper processing or promotion.
 168	true	5c1c17c7c87d29a6bb8056ab82db8be01f732556	dot/next-pyq-prelims-coverage-metadata	claude/gallant-volta-orla5n	different	Standalone nominal metadata diagnostic. Draft lacks an app entry point and real coverage proof.
@@ -11,7 +7,6 @@ pr	draft	head	branch	base	comparison	assessment
 162	true	e0ea182382cde6c54db30b1f7f5a3b929e33fc71	dot/hindi-interview-registry-dec27	dot/hindi-topper-method-release-dec27	ancestor	Already included via #182. Historical draft still targets another branch.
 161	true	fd21d16d689f83e719851b5b31f72f0d6e20d208	chatgpt/student-journey-lecture-portability	claude/gallant-volta-orla5n	different	Partial fixture. Native lecture path on Ubuntu and Windows and seven-day journey remain unproved.
 160	true	e0ec1259a80d4529d65b9f8d69d3eca250351626	chatgpt/feature-reaudit-20261227	claude/gallant-volta-orla5n	noncode-only	Historical feature audit on an earlier default. No product change.
-159	true	b158d7296da349c354d09a460fdb9a1f1620279d	chatgpt/crash-report-privacy-dec27	claude/gallant-volta-orla5n	different	Source in #190. Check branch ancestry before replay.
 156	true	476e82f5bcca0d56e8eb57123214d586dc0e8794	dot/next-pyq-ocr-repair	dot/next-pyq-corpus	different	Bounded OCR preview on #49. Use combined PYQ review only. No real Hindi or whole-paper evidence.
 155	true	517a5292de97a4aacf29e909842e6b50073f142d	spark/mcp-oauth-integration-v3	spark/mcp-oauth-build-v3	different	Hold. Depends on #154. Fake-only authentication with guard enabled. No expanded credential access.
 154	true	211cc6e56bf494e3cdce3cd78638d764ee0e13e2	spark/mcp-oauth-build-v3	claude/gallant-volta-orla5n	different	Hold. Guarded fake-only authentication build, no reviewed live integration proof.

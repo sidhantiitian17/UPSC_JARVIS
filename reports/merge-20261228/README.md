@@ -2,6 +2,30 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Verified merges through #192 · 29 December 02:02 UTC
+
+- [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) [169152efe7f8f5f227414b6074ccc945b392370d](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/169152efe7f8f5f227414b6074ccc945b392370d) · refuse unreadable store mutations
+- [#189](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/189) [ed1795b71aa363e18e5b433eba2b99827ca31353](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/ed1795b71aa363e18e5b433eba2b99827ca31353) · midnight test fixture
+- [#190](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/190) [5031cddd3e276a0a5f7a996a9bc7f826f392e12d](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/5031cddd3e276a0a5f7a996a9bc7f826f392e12d) · metadata-only crash reporting including #159
+- [#191](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/191) [105af53175ecbd8072c50a7531318c16f1859a55](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/105af53175ecbd8072c50a7531318c16f1859a55) · optional FSRS replay
+- [#192](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/192) [18d4164d34b7c46ddb8e8d6a041a552017517a0e](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/18d4164d34b7c46ddb8e8d6a041a552017517a0e) · offline related search
+
+Every final commit had the expected parent pair and matched the exact preflight tree. For each row below, both the PR and push CI passed Windows verification, Ubuntu verification and Ubuntu Electron smoke. GitGuardian passed. Independent source checks of the originating changes do not represent formal GitHub approvals. The focus fixture rejoin changed only how two work-log rows were combined. The crash privacy and FSRS runtime files matched the reviewed source. The earlier schema is intact through 0054. Offline search adds 0055 and 0056.
+
+| PR | Head | Tested tree | PR / push runs |
+| --- | --- | --- | --- |
+| [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) | `d6704f07b65f8b473f2ce75791ab94fa39d47e81` | `2477e3b8784578eb21e09d8c367830fb8e4fdb5d` | [52404242180](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404242180) / [52404230523](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52404230523) |
+| [#189](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/189) | `517dd6f8eb31c4733072bf8e5d7afa11395b8681` | `765798785cbd438852a624532b7e45da757a0c3b` | [52423279714](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423279714) / [52423272942](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423272942) |
+| [#190](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/190) | `b78e1836b715c44d4280ae2d0ae41ae845ba7a91` | `f2b3f6234d0705b514ba24493955598736183170` | [52423610163](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423610163) / [52423583197](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423583197) |
+| [#191](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/191) | `6007d4c03e0f7dfe40f1ae0a768d1af6218e949d` | `f611c37b380de048b8f2576eb779b8c99e8d51ac` | [52423950599](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423950599) / [52423930954](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52423930954) |
+| [#192](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/192) | `42421d2ca68d72fdf51c200d366609fdaa46605c` | `a35a07ce5bf2ed6f7a44a9d058cf7538cf588e92` | [52424979481](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52424979481) / [52424948000](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52424948000) |
+
+The #188 default run 52423229792 also passed. GitHub cancelled the duplicate default runs 52428566734, 52428952283 and 52429319064 as the queue advanced. Latest default run [52429704035](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52429704035) was in progress at this checkpoint.
+
+The scan shows 23 open PRs, 22 drafts. #167 is the only non-draft and remains unsafe. 229 of 297 branch tips are ancestors, five more have equivalent non-merge patches and two have identical touched paths. [Branch comparison](current-branches.tsv) and [PR dispositions](current-queue.tsv) are snapshots. The new cafdfbe7 experimental helpers are deliberately separate from app imports and scoring.
+
+**Next review** is [#193](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/193), retargeted to default. The tip e251e580142a974873dc71621cadb465d253a8a2 combines the prior private PYQ drafts. Keep on hold until an independent reviewer checks the new render and erasure safeguards and the integrated CI and tree are reconfirmed. #184 remains blocked on authority and real evaluation. No real corpus, account, device or release actions.
+
 ## Current queue snapshot · 29 December 01:34 UTC
 
 Default is 169152efe7f8f5f227414b6074ccc945b392370d. Each GitHub test merge ref matched its parent pair and the independently computed tree. Hosted verification is running. Before a merge, check the exact head and default again, including tree equality after retargeting a stacked PR.
