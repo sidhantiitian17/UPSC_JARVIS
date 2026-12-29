@@ -203,12 +203,16 @@ class LocalNativeProof(unittest.TestCase):
         body = local.NativeSourceIn(**self.body)
         for prefix, following in (
             ("(a) ", "5. Describe an imaginary pond."),
+            ("Explain both:(a) ", "5. Describe an imaginary pond."),
+            ("Explain the following: (a)Apple (b)Plum. ", "5. Describe an imaginary pond."),
             ("(ii) ", "5. Describe an imaginary pond."),
             ("", "5.5 per cent of marks"),
             ("", "5."),
             ("", "5. (a) First part."),
         ):
             prompt = prefix + self.prompt
+            digest = prompt_digest(prompt)
+            body = body.model_copy(update={"question_prompt_sha256": digest, "transcription_sha256": digest})
             data = make_pdf([f"4. {prompt}\n(Answer in 150 words) 10\n{following}"])
             with self.subTest(prefix=prefix, following=following), self.assertRaises(AnnotationConflict):
                 local._source_proof(data, body, prompt, 150, 10, display=True)

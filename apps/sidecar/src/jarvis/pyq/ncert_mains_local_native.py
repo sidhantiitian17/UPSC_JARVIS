@@ -146,7 +146,7 @@ def exact_native_question(
         opening = page[marker.end() :].split("\n", 1)[0]
         if not re.match(r"[A-Za-z]{2,}\b", opening) or not re.search(r"[ \t]+[A-Za-z]+", opening):
             return False
-    if re.search(r"(?im)(?:^|\s)(?:\([a-z0-9ivx]+\)|[a-z]\))(?=\s|$)", prompt):
+    if re.search(r"(?i)\(\s*(?:[a-z]|[ivx]+|[0-9]+)\s*\)|(?:^|[\s:;])[a-z]\)", prompt):
         return False
     segment = page[markers[i].start() : markers[i + 1].start()]
     body = page[markers[i].end() : markers[i + 1].start()]
