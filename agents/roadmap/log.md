@@ -380,3 +380,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P04-952 ready-for-review | Reject impossible GS-IV sample ranks and lexical counts |
 | 2026-12-29 | WU-P04-953 ready-for-review | Reject embedded subpart markers even without surrounding spaces |
 | 2026-12-29 | WU-P04-954 ready-for-review | Seed an empty Windows bank from 22 pinned Prelims papers and preserve existing edits |
+| 2026-12-29 | WU-P04-955 ready-for-review | Test fresh packaged Prelims practice before unsigned candidate upload |
