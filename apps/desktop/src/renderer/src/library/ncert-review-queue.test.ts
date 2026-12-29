@@ -458,3 +458,119 @@ it('admits explicit later addition scopes only with the exact newer metadata sha
     expect(() => parseNcertReviewQueue(JSON.stringify(additions([invalid], { scope })))).toThrow()
   }
 })
+
+const v7Schemas = [
+  ['private-gs1-en-2017-19-round3-positive-only-review-manual-additions-v1', 2018, true],
+  ['private-gs1-en-2020-24-26-round4-positive-only-review-manual-additions-v1', 2024, false],
+  ['private-english-2017-19-priority-round4-dec29-positive-review-additions-v1', 2019, true],
+  ['private-english-2020-24-26-priority-round5-dec29-positive-review-additions-v1', 2026, false]
+] as const
+function v7Row(year: number, early: boolean): Record<string, unknown> {
+  const receipt = { ...compact, external_question_id: `UPSC-CSE-PRELIMS-${year}-GS1-EN-012` }
+  const row = additionRow({ year, question_id: receipt.external_question_id, receipt })
+  delete row.question_source_proof
+  if (!early) {
+    delete row.chapter_manifest_sha256
+    delete row.priority_features
+  }
+  return row
+}
+function v7File(schema: string, rows: Record<string, unknown>[]): Record<string, unknown> {
+  return {
+    ...base,
+    schema,
+    answer_key_used: false,
+    auto_tag: false,
+    count: rows.length,
+    review_only: true,
+    source_review_sha256: hash,
+    rows
+  }
+}
+describe('explicit V7 positive metadata variants', () => {
+  it.each(v7Schemas)(
+    'accepts %s with conservative claimed source status',
+    (schema, year, early) => {
+      const row = v7Row(year, early)
+      const result = parseNcertReviewQueue(JSON.stringify(v7File(schema, [row])))
+      expect(result).toEqual([
+        {
+          receipt: row.receipt,
+          bookCode: 'demo1',
+          year,
+          number: 12,
+          independentReview: 'partial-direct',
+          sourceProof: {
+            nativeChapterAnchorReplayed: true,
+            questionTextIndexBound: true,
+            questionOriginalReplayStatus: 'original-paper-replay-flag-only-not-owner-compared',
+            localOwnerComparisonRequired: true
+          }
+        }
+      ])
+      expect(
+        parseNcertReviewQueue(
+          JSON.stringify(
+            v7File(schema, [
+              {
+                ...row,
+                judgment: 'T',
+                direct_partial_not_answer_verified: false,
+                positive_topic_only: true
+              }
+            ])
+          )
+        )[0].independentReview
+      ).toBe('topic-context')
+    }
+  )
+  it.each(v7Schemas)(
+    'fails closed %s on tamper, held, scope, and owner elevation',
+    (schema, year, early) => {
+      const row = v7Row(year, early)
+      for (const override of [
+        { owner_verified: true },
+        { owner_reviewed: true },
+        { importable: true },
+        { question_owner_compared: true },
+        { microtheme_id: 'unverified' },
+        { judgment: 'R' },
+        { judgment: 'U' },
+        { direct_partial_not_answer_verified: false },
+        { exact_chapter_bytes_and_native_anchor_replay: false },
+        { question_exact_text_index_bound: false },
+        { question_bytes_hash_and_page_verified: false },
+        { source_pdf_sha256: 'b'.repeat(64) },
+        { question_page: 4 },
+        { question_text_sha256: 'b'.repeat(64) },
+        { query_sha256: 'b'.repeat(64) },
+        { exact_anchor: { ...additionAnchor, page: 9 } },
+        { paragraph_id: 'invalid' },
+        { candidate_receipt_sha256: 'invalid' },
+        { raw_text: 'unsafe' },
+        { ...v7Row(2025, early) },
+        { ...v7Row(2016, early) }
+      ]) {
+        expect(() =>
+          parseNcertReviewQueue(JSON.stringify(v7File(schema, [{ ...row, ...override }])))
+        ).toThrow()
+      }
+      for (const override of [
+        { count: 2 },
+        { owner_verified: true },
+        { answer_key_used: true },
+        { auto_tag: true },
+        { source_review_sha256: 'bad' },
+        { schema: 'unknown' },
+        { unexpected: true }
+      ])
+        expect(() =>
+          parseNcertReviewQueue(JSON.stringify({ ...v7File(schema, [row]), ...override }))
+        ).toThrow()
+      expect(() => parseNcertReviewQueue(JSON.stringify(v7File(schema, [row, row])))).toThrow()
+      expect(() =>
+        parseNcertReviewQueue(JSON.stringify(v7File(schema, [v7Row(year, !early)])))
+      ).toThrow()
+    }
+  )
+})
