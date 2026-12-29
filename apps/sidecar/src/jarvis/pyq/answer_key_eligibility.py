@@ -127,21 +127,15 @@ class EligibilityGuard:
         )
 
 
-def _consistency(
+def _context_reason(
     *,
     authority: Authority,
     question: Question,
     key_bytes: bytes,
     booklet_bytes: bytes,
-    key_rows: tuple[tuple[int, str, str], ...],
     question_ids_at_number: tuple[str, ...],
-) -> str:
-    """Return a reason code only. Rows must be source-transcribed independently.
-
-    The trusted authority pins the independently approved transcript hash;
-    this function never parses PDF text or attests the transcript is correct.
-    A result of eligible means only that consistency checks passed.
-    """
+) -> str | None:
+    """Common exact-source consistency checks; not an authentication boundary."""
     if not isinstance(authority, Authority) or not isinstance(question, Question):
         return "invalid_record"
     if authority.owner_approved is not True or authority.key_final is not True:
@@ -218,6 +212,34 @@ def _consistency(
         or not _digest(question.options_sha256)
     ):
         return "question_binding_mismatch"
+    return None
+
+
+def _consistency(
+    *,
+    authority: Authority,
+    question: Question,
+    key_bytes: bytes,
+    booklet_bytes: bytes,
+    key_rows: tuple[tuple[int, str, str], ...],
+    question_ids_at_number: tuple[str, ...],
+) -> str:
+    """Return a reason code only. Rows must be source-transcribed independently.
+
+    The trusted authority pins the independently approved transcript hash;
+    this function never parses PDF text or attests the transcript is correct.
+    A result of eligible means only that consistency checks passed.
+    """
+    reason = _context_reason(
+        authority=authority,
+        question=question,
+        key_bytes=key_bytes,
+        booklet_bytes=booklet_bytes,
+        question_ids_at_number=question_ids_at_number,
+    )
+    if reason is not None:
+        return reason
+    total = {"gs-paper-1": 100, "csat": 80}[authority.paper]
     seen: dict[int, str] = {}
     if not isinstance(key_rows, tuple):
         return "invalid_or_ambiguous_key_rows"
