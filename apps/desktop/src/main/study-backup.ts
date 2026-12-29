@@ -30,10 +30,10 @@ type FlowDeps<Context> = {
   write: (path: string) => Promise<WriteResult>
 }
 
-/** A chooser must return a new ordinary absolute ZIP pathname, never UNC or a device/stream path. */
+/** Check the syntax of an ordinary absolute file path, never UNC or a device/stream path. */
 export function isLocalFilePath(
   value: string,
-  extension: '.zip' | '.db' | '.tsv',
+  extension: '.zip' | '.db' | '.tsv' | '.exe',
   platform = process.platform
 ): boolean {
   if (
