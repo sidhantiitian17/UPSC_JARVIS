@@ -107,3 +107,58 @@ describe('bounded metadata-only NCERT review queue', () => {
     expect(() => parseNcertReviewQueue(' '.repeat(8 * 1024 * 1024 + 1))).toThrow()
   })
 })
+
+it('accepts only positive independently reviewed shortlist rows without elevating owner status', () => {
+  const row = {
+    ...base,
+    auto_tag: false,
+    review_only: true,
+    book_code: 'demo1',
+    microtheme_id: null,
+    external_question_id: compact.external_question_id,
+    year: 2018,
+    number: 12,
+    local_question_owner_comparison_required: true,
+    native_chapter_anchor_replayed: true,
+    question_pdf_local_bytes_replayed: false,
+    question_text_index_bound: true,
+    judgment_code: 'synthetic_partial',
+    review_classification: 'partial_direct_proposition',
+    receipt: compact
+  }
+  const shortlist = {
+    ...base,
+    auto_tag: false,
+    review_only: true,
+    answer_key_used: false,
+    schema: 'private-ncert-positive-manual-review-shortlist-en-2016-21-v1',
+    rows: [row]
+  }
+  expect(parseNcertReviewQueue(JSON.stringify(shortlist))).toEqual([
+    {
+      receipt: compact,
+      bookCode: 'demo1',
+      year: 2018,
+      number: 12,
+      independentReview: 'partial-direct'
+    }
+  ])
+  expect(
+    parseNcertReviewQueue(
+      JSON.stringify({
+        ...shortlist,
+        rows: [{ ...row, review_classification: 'substantive_topic_context' }]
+      })
+    )[0].independentReview
+  ).toBe('topic-context')
+  for (const bad of [
+    { ...row, review_classification: 'irrelevant' },
+    { ...row, review_classification: 'unresolved' },
+    { ...row, owner_verified: true },
+    { ...row, local_question_owner_comparison_required: false },
+    { ...row, auto_tag: true },
+    { ...row, number: 13 }
+  ]) {
+    expect(() => parseNcertReviewQueue(JSON.stringify({ ...shortlist, rows: [bad] }))).toThrow()
+  }
+})

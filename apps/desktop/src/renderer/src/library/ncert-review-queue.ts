@@ -25,6 +25,7 @@ export type ReviewCandidate = {
   bookCode: string
   year: number
   number: number
+  independentReview?: 'partial-direct' | 'topic-context'
 }
 type Obj = Record<string, unknown>
 function bad(): never {
@@ -96,7 +97,13 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
     seen = new Set<string>()
   flags(value, true)
   let total = 0
-  function add(v: Obj, receipt: CompactReceipt, bookCode: unknown, held: boolean): void {
+  function add(
+    v: Obj,
+    receipt: CompactReceipt,
+    bookCode: unknown,
+    held: boolean,
+    independentReview?: ReviewCandidate['independentReview']
+  ): void {
     flags(v)
     if (typeof bookCode !== 'string' || !BOOK.test(bookCode) || v.microtheme_id !== null) bad()
     const { year, number } = candidateIdentity(receipt)
@@ -108,7 +115,14 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
     ].join(':')
     if (seen.has(id) || ++total > MAX_ROWS) bad()
     seen.add(id)
-    if (!held) result.push({ receipt, bookCode, year, number })
+    if (!held)
+      result.push({
+        receipt,
+        bookCode,
+        year,
+        number,
+        ...(independentReview ? { independentReview } : {})
+      })
   }
   if (value.schema === 'private-reader-compact-2016-19-en-v1') {
     keys(value, [
@@ -270,6 +284,89 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
           bad()
         add(pr, receipt, pr.book_code, false)
       }
+    }
+  } else if (value.schema === 'private-ncert-positive-manual-review-shortlist-en-2016-21-v1') {
+    keys(value, [
+      'answer_key_used',
+      'auto_tag',
+      'counts',
+      'importable',
+      'interpretation',
+      'owner_reviewed',
+      'owner_verified',
+      'per_year',
+      'question_original_2016_note',
+      'question_original_bytes_replayed_count',
+      'reader_contract',
+      'review_only',
+      'review_sources',
+      'rows',
+      'schema',
+      'scope',
+      'source_chapter_exact_anchor_replay_count'
+    ])
+    if (value.answer_key_used !== false || value.auto_tag !== false) bad()
+    for (const row of list(value.rows)) {
+      const r = object(row)
+      flags(r, true)
+      keys(r, [
+        'auto_tag',
+        'book_code',
+        'candidate_receipt_sha256',
+        'chapter_manifest_sha256',
+        'edition',
+        'exact_anchor',
+        'external_question_id',
+        'importable',
+        'independent_review_receipt_sha256',
+        'index_sha256',
+        'judgment_code',
+        'local_question_owner_comparison_required',
+        'microtheme_id',
+        'native_chapter_anchor_replayed',
+        'number',
+        'owner_reviewed',
+        'owner_verified',
+        'paragraph_id',
+        'question_pdf_local_bytes_replayed',
+        'question_text_index_bound',
+        'receipt',
+        'review_classification',
+        'review_only',
+        'year'
+      ])
+      if (
+        r.auto_tag !== false ||
+        r.native_chapter_anchor_replayed !== true ||
+        r.question_text_index_bound !== true ||
+        r.local_question_owner_comparison_required !== true ||
+        typeof r.question_pdf_local_bytes_replayed !== 'boolean'
+      )
+        bad()
+      const receipt = compactReceipt(r.receipt)
+      const { year, number } = candidateIdentity(receipt)
+      if (
+        year > 2021 ||
+        year !== r.year ||
+        number !== r.number ||
+        receipt.external_question_id !== r.external_question_id ||
+        (year === 2017 && number <= 5)
+      )
+        bad()
+      if (
+        r.review_classification !== 'partial_direct_proposition' &&
+        r.review_classification !== 'substantive_topic_context'
+      )
+        bad()
+      add(
+        r,
+        receipt,
+        r.book_code,
+        false,
+        r.review_classification === 'partial_direct_proposition'
+          ? 'partial-direct'
+          : 'topic-context'
+      )
     }
   } else bad()
   return result
