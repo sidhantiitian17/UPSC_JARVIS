@@ -5,6 +5,7 @@ They do not retain authenticated source crop/language/transcript receipts.
 No caller-supplied digest can fill that gap. This is diagnostic only,
 not a candidate preview or passage authorization.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -24,8 +25,9 @@ Positive = Annotated[int, Field(ge=1, le=100_000)]
 Number = Annotated[int, Field(ge=1, le=20)]
 
 
-class MainsEnglishReceiptIn(BaseModel):
-    """Private metadata only. Digests of external OCR remain untrusted."""
+class MainsEnglishPaperIn(BaseModel):
+    """Shared, owner-imported whole-question English GS-I identity."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
     mains_question_id: Positive
     question_revision: int = Field(ge=0, le=0)
@@ -38,6 +40,11 @@ class MainsEnglishReceiptIn(BaseModel):
     paper_sha256: Hash
     question_page: Positive
     archive_revision: Hash
+
+
+class MainsEnglishReceiptIn(MainsEnglishPaperIn):
+    """Private metadata only. Digests of external OCR remain untrusted."""
+
     crop_rgb_sha256: Hash
     ocr_text_sha256: Hash
     book_document_id: Positive
@@ -66,14 +73,10 @@ def prompt_digest(prompt: str) -> str:
     return hashlib.sha256(" ".join(unicodedata.normalize("NFC", prompt).split()).encode("utf-8")).hexdigest()
 
 
-def diagnostic(conn: sqlite3.Connection, receipt: MainsEnglishReceiptIn) -> MainsEnglishReceiptDiagnostic:
-    """Validate local imported row and historical paper, then explicitly hold.
-
-    Never read the requested book passage, emit raw prompt or mutate any
-    row. Even matching caller crop/ocr hashes do not prove saved text came
-    from that English crop. Only a future locally established crop receipt
-    could permit the existing Reader exact span proof to run.
-    """
+def validate_local_paper(
+    conn: sqlite3.Connection, receipt: MainsEnglishPaperIn
+) -> question_bank.MainsQuestionOut:
+    """Validate local identity and exact historical association, not a source crop."""
     q = question_bank.get_question(conn, receipt.mains_question_id)
     if (
         q.origin != "official-pdf"
@@ -101,9 +104,12 @@ def diagnostic(conn: sqlite3.Connection, receipt: MainsEnglishReceiptIn) -> Main
             or current.document_sha256 != receipt.paper_sha256
         ):
             _reject()
-        exact = archive_association.preview(conn, archive_association.Select(
-            year=receipt.year, slot="gs-1", choice="", document_id=receipt.paper_document_id
-        ))
+        exact = archive_association.preview(
+            conn,
+            archive_association.Select(
+                year=receipt.year, slot="gs-1", choice="", document_id=receipt.paper_document_id
+            ),
+        )
         if (
             exact.status != "historical-match"
             or exact.revision != receipt.archive_revision
@@ -114,6 +120,12 @@ def diagnostic(conn: sqlite3.Connection, receipt: MainsEnglishReceiptIn) -> Main
     except archive_association.Conflict:
         _reject()
 
+    return q
+
+
+def diagnostic(conn: sqlite3.Connection, receipt: MainsEnglishReceiptIn) -> MainsEnglishReceiptDiagnostic:
+    """Keep the external OCR diagnostic held; no caller digest authenticates a crop."""
+    validate_local_paper(conn, receipt)
     # Deliberately no success path. Historical-match proves an exact local
     # PDF and owner-imported row, not the language/crop/transcript binding.
     # Do not call ncert_receipt.preview: its protocol is Prelims-only.
