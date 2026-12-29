@@ -136,7 +136,8 @@ class DurablePractice:
                             raise SessionRefusal("digest_mismatch")
                         receipt = Receipt(**json.loads(old[1]))
                         if (
-                            receipt.preview_digest != digest or receipt.exposure_count < receipt.accepted_items
+                            receipt.preview_digest != digest
+                            or receipt.exposure_count < receipt.accepted_items
                         ):
                             raise SessionRefusal("invalid_store")
                         return receipt
