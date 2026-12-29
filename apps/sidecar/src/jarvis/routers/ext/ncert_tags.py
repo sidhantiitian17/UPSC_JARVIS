@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library.annotations import AnnotationConflict
 from jarvis.library.compare import ComparedPassage
-from jarvis.pyq import ncert_receipt
+from jarvis.pyq import ncert_mains_receipt, ncert_receipt
 from jarvis.pyq import ncert_tags as tags
 from jarvis.state import AppState
 
@@ -132,6 +132,11 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/receipt-preview", response_model=NcertReceiptOut)
     def receipt_preview(body: ncert_receipt.ReceiptIn, response: Response):
         return call(response, ncert_receipt.preview, body)
+
+    @router.post("/mains-receipt-diagnostic",
+                 response_model=ncert_mains_receipt.MainsEnglishReceiptDiagnostic)
+    def mains_receipt_diagnostic(body: ncert_mains_receipt.MainsEnglishReceiptIn, response: Response):
+        return call(response, ncert_mains_receipt.diagnostic, body)
 
     @router.get("/roster", response_model=NcertRecoveryRosterOut)
     def roster(year: int, paper: str, response: Response):
