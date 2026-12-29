@@ -9,6 +9,22 @@ const BOOK = /^[a-zA-Z0-9_-]{1,16}$/
 // Explicit observed review-only metadata variants; early/later have different source fields.
 const V7_SCOPES = new Map<string, { years: number[]; early: boolean }>([
   [
+    'private-english-2017-19-priority-round5-dec29-positive-review-additions-v1',
+    { years: [2017, 2018, 2019], early: true }
+  ],
+  [
+    'private-english-2020-24-26-priority-round6-dec29-positive-review-additions-v1',
+    { years: [2020, 2021, 2022, 2023, 2024, 2026], early: false }
+  ],
+  [
+    'private-english-2017-19-priority-round6-dec29-positive-review-additions-v1',
+    { years: [2017, 2018, 2019], early: true }
+  ],
+  [
+    'private-english-2022-24-26-priority-round7-dec29-positive-review-additions-v1',
+    { years: [2022, 2023, 2024, 2026], early: false }
+  ],
+  [
     'private-gs1-en-2017-19-round3-positive-only-review-manual-additions-v1',
     { years: [2017, 2018, 2019], early: true }
   ],

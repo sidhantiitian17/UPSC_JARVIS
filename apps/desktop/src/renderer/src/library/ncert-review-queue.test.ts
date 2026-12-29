@@ -460,6 +460,10 @@ it('admits explicit later addition scopes only with the exact newer metadata sha
 })
 
 const v7Schemas = [
+  ['private-english-2017-19-priority-round5-dec29-positive-review-additions-v1', 2018, true],
+  ['private-english-2020-24-26-priority-round6-dec29-positive-review-additions-v1', 2020, false],
+  ['private-english-2017-19-priority-round6-dec29-positive-review-additions-v1', 2017, true],
+  ['private-english-2022-24-26-priority-round7-dec29-positive-review-additions-v1', 2022, false],
   ['private-gs1-en-2017-19-round3-positive-only-review-manual-additions-v1', 2018, true],
   ['private-gs1-en-2020-24-26-round4-positive-only-review-manual-additions-v1', 2024, false],
   ['private-english-2017-19-priority-round4-dec29-positive-review-additions-v1', 2019, true],
@@ -573,4 +577,12 @@ describe('explicit V7 positive metadata variants', () => {
       ).toThrow()
     }
   )
+})
+
+it('V9 late scope rejects 2020/21 even when other metadata is internally consistent', () => {
+  const schema = 'private-english-2022-24-26-priority-round7-dec29-positive-review-additions-v1'
+  for (const year of [2020, 2021])
+    expect(() =>
+      parseNcertReviewQueue(JSON.stringify(v7File(schema, [v7Row(year, false)])))
+    ).toThrow()
 })
