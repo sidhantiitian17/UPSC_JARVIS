@@ -121,7 +121,10 @@ class ReceiptBridge:
 
     def owner_review_matches(self, epoch: ProfileEpoch, scope: PaperScope, review: OwnerReview) -> bool:
         try:
-            if not isinstance(review, OwnerReview) or review.reviewed is not True or review.verified is not True:
+            if (
+                not isinstance(review, OwnerReview)
+                or review.reviewed is not True or review.verified is not True
+            ):
                 return False
             if not self._matches(StaticAttestation(
                 epoch, scope, "static_link_review", review.version, review.binding_sha256,
