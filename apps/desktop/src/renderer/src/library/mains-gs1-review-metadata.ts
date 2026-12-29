@@ -177,7 +177,7 @@ function verifyTotal(
 /** JSON.parse discards repeated keys. Detect them before projecting metadata.
  * Bounded recursion and token count also refuse pathological nesting.
  */
-function strictJson(text: string): unknown {
+export function strictJson(text: string): unknown {
   let pos = 0,
     nodes = 0
   const ws = (): void => {

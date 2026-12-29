@@ -9,6 +9,15 @@ import {
   type MainsLabel,
   type MainsReview
 } from './mains-gs1-review-metadata'
+import { parseMainsGs4Review, type Gs4Review } from './mains-gs4-review-metadata'
+
+function parseReview(text: string): MainsReview | Gs4Review {
+  try {
+    return parseMainsGs1Review(text)
+  } catch {
+    return parseMainsGs4Review(text)
+  }
+}
 
 const LABEL: Record<MainsLabel, string> = {
   D: 'Partial direct support — not verified',
@@ -24,7 +33,7 @@ export function MainsGs1ReviewPanel(): React.JSX.Element | null {
 }
 
 function LocalPanel(): React.JSX.Element {
-  const [review, setReview] = useState<MainsReview | null>(null)
+  const [review, setReview] = useState<MainsReview | Gs4Review | null>(null)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
   const [page, setPage] = useState(0)
@@ -79,7 +88,7 @@ function LocalPanel(): React.JSX.Element {
       try {
         const data = r.result
         if (!(data instanceof ArrayBuffer) || data.byteLength !== file.size) throw Error()
-        const result = parseMainsGs1Review(new TextDecoder('utf-8', { fatal: true }).decode(data))
+        const result = parseReview(new TextDecoder('utf-8', { fatal: true }).decode(data))
         if (token === generation.current) setReview(result)
       } catch {
         if (token === generation.current) setError(true)
@@ -101,11 +110,11 @@ function LocalPanel(): React.JSX.Element {
   }
   return (
     <Card className="space-y-3 p-4 min-w-0">
-      <h3 className="font-medium">Mains GS-I • private review metadata (English)</h3>
+      <h3 className="font-medium">Mains GS-I / GS-IV • private review metadata (English)</h3>
       <p className="text-sm text-muted">
-        Read-only receipt viewer for the supported English GS-I metadata schemas. The labels are
-        imported metadata claims, not local source proof, owner review or answer verification. No
-        question or paragraph text is opened, and no tag is saved.
+        Read-only receipt viewer for the supported English GS-I and GS-IV EN24 metadata schemas. The
+        labels are imported metadata claims, not local source proof, owner review or answer
+        verification. No question or paragraph text is opened, and no tag is saved.
       </p>
       <label className="block text-sm">
         Choose private Mains review JSON
@@ -134,6 +143,13 @@ function LocalPanel(): React.JSX.Element {
       {review && (
         <>
           <p className="text-sm">{review.rows.length} metadata rows in this receipt</p>
+          {'excludedScopeCount' in review && (
+            <p className="text-xs text-muted">
+              {review.excludedScopeCount} excluded source scopes from {review.sourceScopeCount}{' '}
+              scored scopes. Exclusions remain held; scores are receipt claims, not a local source
+              check.
+            </p>
+          )}
           <p className="text-xs text-muted">
             D {review.counts.D} · T {review.counts.T} · R {review.counts.R} · U {review.counts.U}.
             These counts cover only this receipt, not question or book coverage.
@@ -145,21 +161,44 @@ function LocalPanel(): React.JSX.Element {
               .slice(page * MAINS_REVIEW_PAGE_SIZE, (page + 1) * MAINS_REVIEW_PAGE_SIZE)
               .map((row) => (
                 <li
-                  key={`${row.year}:${row.printedNumber}:${row.edition}:${row.bookPage}:${row.paragraphId}`}
+                  key={`${row.paper}:${row.year}:${row.printedNumber}:${row.paper === 'GS-IV' ? row.subpart : ''}:${row.edition}:${row.bookPage}:${row.paragraphId}`}
                   className="rounded border border-line p-2 min-w-0"
                 >
                   <p className="text-sm font-medium">
                     {row.paper} {row.year} Q{row.printedNumber}
+                    {row.paper === 'GS-IV' ? row.subpart : ''}
                   </p>
                   <p className="text-sm">{LABEL[row.label]}</p>
+                  {row.paper === 'GS-IV' && (
+                    <p className="text-xs text-muted">
+                      Source physical page {row.sourcePhysicalPage} ·{' '}
+                      {row.conventionOnly ? 'Convention-only exact score' : 'Strict exact score'}{' '}
+                      (declared, not verified)
+                    </p>
+                  )}
                   <p className="text-xs break-words">
                     {row.edition} · book page {row.bookPage} · retrieval rank {row.rank}
                   </p>
                   <details className="text-xs">
                     <summary>Declared source and paragraph identity hashes</summary>
                     <dl className="space-y-1">
-                      <dt>Printed question slot</dt>
-                      <dd className="break-all">{row.sourceSlotHash}</dd>
+                      {row.paper === 'GS-I' ? (
+                        <>
+                          <dt>Printed question slot</dt>
+                          <dd className="break-all">{row.sourceSlotHash}</dd>
+                        </>
+                      ) : (
+                        <>
+                          <dt>Source frame PPM SHA-256</dt>
+                          <dd className="break-all">{row.framePpmSha256}</dd>
+                          <dt>Source frame RGB SHA-256</dt>
+                          <dd className="break-all">{row.frameRgbSha256}</dd>
+                          <dt>Frozen reference SHA-256</dt>
+                          <dd className="break-all">{row.referenceSha256}</dd>
+                          <dt>Raw OCR receipt SHA-256</dt>
+                          <dd className="break-all">{row.rawSha256}</dd>
+                        </>
+                      )}
                       <dt>Original paper SHA-256</dt>
                       <dd className="break-all">{row.paperSha256}</dd>
                       <dt>External crop RGB SHA-256</dt>
