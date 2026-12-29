@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { type RenderResult, act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -208,7 +208,7 @@ const batch = (n: number): Reply => ({
     ready: n === 3
   }
 })
-async function startIndex() {
+async function startIndex(): Promise<{ view: RenderResult; all: HTMLElement }> {
   const view = render(app())
   await open()
   await userEvent.click(screen.getByRole('button', { name: 'Check local search status' }))

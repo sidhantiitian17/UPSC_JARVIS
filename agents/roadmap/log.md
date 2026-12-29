@@ -366,3 +366,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P02-737 ready-for-review | Integrate offline related search after schema 54 with scoped source checks and migration regression tests |
 | 2026-12-29 | WU-P04-903 ready-for-review | Integrate private PYQ preview after schema 56, revoke erased receipts and wait for successful cited page renders |
 | 2026-12-29 | WU-P02-738 ready-for-review | Add explicit offline index batches and stop on privacy changes or stale progress |
+| 2026-12-29 | WU-P02-739 ready-for-review | Declare the offline batch test helper result type for lint |
