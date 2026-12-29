@@ -46,6 +46,8 @@ const en = {
   queuePrevious: 'Previous candidates',
   queueUse: 'Use {year} Q{number} · {book} · page {page}',
   queueEmpty: 'No selectable review candidates.',
+  queueDirect: 'Independent review label: partial proposition support (not owner verified)',
+  queueTopic: 'Independent review label: topic context (not owner verified)',
   queueError: 'Invalid or oversized private review queue.',
   queueSelected: 'Selected candidate: {year} Q{number} · {book} · page {page}',
   confirm: 'I am authorized to use these local materials and want to save tentative tags.',
@@ -95,6 +97,8 @@ const copy: ScreenCatalogue<keyof typeof en> = {
     queuePrevious: 'पिछले सुझाव',
     queueUse: '{year} Q{number} · {book} · पृष्ठ {page} चुनें',
     queueEmpty: 'चुनने के लिए कोई समीक्षा सुझाव नहीं है।',
+    queueDirect: 'स्वतंत्र समीक्षा का लेबल: कथन का आंशिक समर्थन (मालिक से सत्यापित नहीं)',
+    queueTopic: 'स्वतंत्र समीक्षा का लेबल: विषय संदर्भ (मालिक से सत्यापित नहीं)',
     queueError: 'निजी समीक्षा सूची अमान्य या बहुत बड़ी है।',
     queueSelected: 'चुना सुझाव: {year} Q{number} · {book} · पृष्ठ {page}',
     confirm:
@@ -607,6 +611,17 @@ function ActivePanel(): React.JSX.Element {
                   book: queueCandidate.bookCode,
                   page: queueCandidate.receipt.page
                 })}
+                {queueCandidate.independentReview && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {t(
+                      queueCandidate.independentReview === 'partial-direct'
+                        ? 'queueDirect'
+                        : 'queueTopic'
+                    )}
+                  </>
+                )}
               </p>
             )}
             {reviewQueue.length === 0 ? (
@@ -625,6 +640,15 @@ function ActivePanel(): React.JSX.Element {
                           page: candidate.receipt.page
                         })}
                       </Button>
+                      {candidate.independentReview && (
+                        <p className="text-xs text-muted">
+                          {t(
+                            candidate.independentReview === 'partial-direct'
+                              ? 'queueDirect'
+                              : 'queueTopic'
+                          )}
+                        </p>
+                      )}
                     </li>
                   ))}
               </ul>
