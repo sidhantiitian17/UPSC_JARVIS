@@ -382,3 +382,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-29 | WU-P04-954 ready-for-review | Seed an empty Windows bank from 22 pinned Prelims papers and preserve existing edits |
 | 2026-12-29 | WU-P04-955 ready-for-review | Test fresh packaged Prelims practice before unsigned candidate upload |
 | 2026-12-29 | WU-P04-956 ready-for-review | Poll packaged engine readiness explicitly as in backup smoke |
+| 2026-12-29 | WU-P04-957 ready-for-review | Click the visible PYQ navigation link in compact Windows layouts |

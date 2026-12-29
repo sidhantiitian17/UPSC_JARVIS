@@ -105,7 +105,7 @@ jobs:
             assert.equal(papers.body.length,22)
             console.log('22 packaged papers available')
             const button = name=>win.getByRole('button',{name,exact:true})
-            await win.click('nav[aria-label="Main"] >> text=PYQ Lab')
+            await win.click('nav[aria-label="Main"] a[href="#/pyq"]')
             await button('Practice lab & original papers').click()
             await button('Question practice').click()
             await win.getByLabel('Questions',{exact:true}).fill('2')
