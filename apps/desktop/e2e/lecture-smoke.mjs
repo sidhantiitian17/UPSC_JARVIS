@@ -3,7 +3,7 @@
 // Linux: xvfb-run -a node e2e/lecture-smoke.mjs [optional screenshot folder]
 // Windows: node e2e/lecture-smoke.mjs [optional screenshot folder]
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -113,6 +113,12 @@ try {
   await win.getByLabel('Lecture note').fill('Article 14: equality before the law')
   await click('Save to vault')
   await win.getByText(/Saved at/).waitFor()
+  const vault = path.join(userData, 'smoke-vault')
+  const notes = readdirSync(vault).filter((file) => file.endsWith('.md'))
+  assert.equal(notes.length, 1)
+  const saved = readFileSync(path.join(vault, notes[0]), 'utf8')
+  assert.ok(saved.includes('Article 14: equality before the law'))
+  assert.ok(saved.includes('https://www.youtube.com/watch?v=fixture0001&t='))
   await win.getByText(/Watched: [1-9]/).waitFor()
   assert.equal(
     await app.evaluate(({ BrowserWindow }) =>

@@ -47,3 +47,9 @@ Feature: Lecture desk
     When the isolated lecture smoke starts
     Then only the built renderer determines the trusted document
     And a read-only Focus Browser extension call succeeds before guest navigation
+
+  Scenario: Verify a real note inside the synthetic vault
+    Given a temporary lecture profile whose path may include a Windows short name
+    When the synthetic student saves a timestamped note
+    Then the fixture uses an existing canonical vault inside that profile
+    And one Markdown file contains the study text and a link to the expected lecture
