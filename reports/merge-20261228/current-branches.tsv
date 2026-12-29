@@ -42,7 +42,7 @@ codex/forecast-review-after-183	fc1b3378b39f3b9bb0028db9a70274fcb09384c1	184	dif
 codex/fsrs-review-after-privacy	6007d4c03e0f7dfe40f1ae0a768d1af6218e949d		ancestor	0	7	1	0	0	0	0	0
 codex/integration-reviewed-9a14add9	2e437b7a223f1e9c9e40e7247a7425918408a30a		ancestor	0	75	1	0	0	0	0	0
 codex/interview-registry-after-181	bcbb0cd14653d285bc5bdca7341deeb910c2e375		ancestor	0	73	1	0	0	0	0	0
-codex/merge-handoff-9a14add9	4b8fb8ac673be11659f0fba218abbeb6e17b52ba		noncode-only	16	92	1	5	5	0	0	16
+codex/merge-handoff-9a14add9	c725d5198fa65717588c92f136ce4a8469af10d6		noncode-only	17	92	1	5	5	0	0	17
 codex/ncert-preview-after-fixes	8f2a74b3014d1724618eef62d777dc856b4c717b		ancestor	0	22	1	0	0	0	0	0
 codex/pyq-local-after-search	e251e580142a974873dc71621cadb465d253a8a2	193	different	10	4	1	29	29	24	0	8
 codex/pyq-practice	79cb1a9b6a8e0aa6e37c2e2e681ff298b8e8122a		ancestor	0	1002	1	0	0	0	0	0
@@ -85,7 +85,7 @@ dot/feature-app-zoom	d20f2a55bb9e732a0f46720b8959f828f31b5528		identical-paths	1
 dot/hindi-ask-reader-dec26	30851ea7ca8dd79062347a4397b2bd1455948078		ancestor	0	386	1	0	0	0	0	0
 dot/hindi-foundations-release-dec27	c826b7e9ee41468b19d68089c0adb1d1ad20687e		ancestor	0	101	1	0	0	0	0	0
 dot/hindi-interview	6e2d003fae8519a95ac1fb805866950324f5ea4b		ancestor	0	385	1	0	0	0	0	0
-dot/hindi-interview-registry-dec27	e0ea182382cde6c54db30b1f7f5a3b929e33fc71	162	ancestor	0	98	1	0	0	0	0	0
+dot/hindi-interview-registry-dec27	e0ea182382cde6c54db30b1f7f5a3b929e33fc71		ancestor	0	98	1	0	0	0	0	0
 dot/hindi-interview-release-20261227	3abd899156de28b709e3a999a3204c12fa5056aa		ancestor	0	137	1	0	0	0	0	0
 dot/hindi-planner-remaining	cd37348f817693f9f7cf01ae948374aad437dd66		ancestor	0	438	1	0	0	0	0	0
 dot/hindi-release-proof-dec26	0770ab50a660d025b917d83c50c78df7b6da4a95		ancestor	0	140	1	0	0	0	0	0
@@ -118,6 +118,9 @@ dot/jarvis-wave5-reading-planning-20261224	eb0f0f5f93911e3c9c5b4ef67d0f7d276a5c8
 dot/jarvis-wave6-recall-recovery-20261224	f75db1ecd4f52180e48fcb85ccafd0a6dce3e860		ancestor	0	995	1	0	0	0	0	0
 dot/jarvis-wave8-experience-mods-20261224	4c03f0562414d7b780c0e7ac7eb23e435455390e		ancestor	0	994	1	0	0	0	0	0
 dot/jarvis-wave9-grounded-agent-20261224	eee6c3431ab27f59ee927ae409a1aee3c38e05c3		ancestor	0	993	1	0	0	0	0	0
+dot/ncert-candidate-recall-v3-dec29	1b182cb1613353853554e92f77ff2522d997ef25		different	4	11	1	8	8	6	0	4
+dot/ncert-evidence-ranker-v2-dec29	3b751ac55a8f0d7a9e28f14226770b6fd2546da6		different	4	11	1	8	8	6	0	4
+dot/ncert-pilot-guards-dec29	6b7e1f9844ad01aa07e3d020fcce41f8da7116a3		different	11	0	1	11	11	8	0	11
 dot/ncert-private-receipt-multi-span	64eb6ce5c6636ce9f12bddbe35d510457e0f15fc		ancestor	0	267	1	0	0	0	0	0
 dot/ncert-private-receipt-reader-preview	1851cb275d35eb2cc0e362f71580da8b6ae3935a		ancestor	0	268	1	0	0	0	0	0
 dot/ncert-review-helpers-dec29	cafdfbe71ea1fd7a835437bf1454730b9b95aad3		different	1	11	1	5	5	4	0	1
@@ -126,20 +129,23 @@ dot/next-app-updater	241c82e5009ef095f62641eecbd160786201bbfd	51	different	2	555
 dot/next-brain-eval	810611aa7805255eba22044f8d079a92d0a13e9f		ancestor	0	554	1	0	0	0	0	0
 dot/next-durability	42e059f972fcab54a5b3de89f9665008c77eeb56		ancestor	0	554	1	0	0	0	0	0
 dot/next-exam-simulator	72598c656ace4cad19716f6ddaef9c94faafa499		ancestor	0	554	1	0	0	0	0	0
-dot/next-integration	911381cb5aa1ee468f5f8ec0039fbf500ed429ce	66	different	6	519	3	60	40	33	0	5
-dot/next-library-index	bf1b2cfe4339c2eebcb05081116fddde524c0204	55	different	2	555	1	18	14	12	0	2
+dot/next-integration	911381cb5aa1ee468f5f8ec0039fbf500ed429ce		different	6	519	3	60	40	33	0	5
+dot/next-library-index	bf1b2cfe4339c2eebcb05081116fddde524c0204		different	2	555	1	18	14	12	0	2
 dot/next-local-model-adapters	a3f58bcb063dce1a6e8e914fd1508731ce4ea2d7	59	different	4	555	1	27	13	11	0	4
 dot/next-mains-pyq-coverage	439dd50bdbb532ad24cc37ecf9bc31e5c46d1a8c	169	different	1	103	1	2	2	2	0	1
-dot/next-pyq-corpus	82c8c3975cd280ca7d7ddda8d048e5862fc5fc28	49	different	2	555	1	7	7	5	0	2
-dot/next-pyq-local-cache	cdf2a1e99bb91abefa86637f7ffb45371b38bab2	58	different	4	555	1	23	23	19	0	4
-dot/next-pyq-ocr-repair	476e82f5bcca0d56e8eb57123214d586dc0e8794	156	different	6	555	1	9	9	7	0	6
+dot/next-pyq-corpus	82c8c3975cd280ca7d7ddda8d048e5862fc5fc28		different	2	555	1	7	7	5	0	2
+dot/next-pyq-local-cache	cdf2a1e99bb91abefa86637f7ffb45371b38bab2		different	4	555	1	23	23	19	0	4
+dot/next-pyq-ocr-repair	476e82f5bcca0d56e8eb57123214d586dc0e8794		different	6	555	1	9	9	7	0	6
 dot/next-pyq-prelims-coverage-metadata	5c1c17c7c87d29a6bb8056ab82db8be01f732556	168	different	1	103	1	2	2	2	0	1
-dot/next-pyq-review-v2	9f6dd215289be3386b4e3a6dbbf4375c06ac15ad	56	different	3	555	1	20	20	17	0	3
-dot/next-semantic-search	175e3041e898376733d7796dc44ef0b6ded69681	52	different	1	555	1	12	10	8	0	1
+dot/next-pyq-review-v2	9f6dd215289be3386b4e3a6dbbf4375c06ac15ad		different	3	555	1	20	20	17	0	3
+dot/next-semantic-search	175e3041e898376733d7796dc44ef0b6ded69681		different	1	555	1	12	10	8	0	1
 dot/ontology-converter-proof-20261224	b00fb8bbfdc5f12a021cfe6ef1754e96520a6266		different	1	967	1	4	4	3	0	1
-dot/opencode-own-models	157fb4865731db37dce7381555620594e30a7e95	77	different	1	470	1	8	8	7	0	1
+dot/opencode-own-models	157fb4865731db37dce7381555620594e30a7e95		different	1	470	1	8	8	7	0	1
+dot/prediction-archive-registry-dec29	2d0a05e24dba244d353df5fd4546a8a159124d31		different	11	64	1	49	49	45	0	9
+dot/prediction-comparison-gate-dec29	fa8e05a006add0e8d01d4368da5caa1d06d51217		different	12	64	1	50	50	45	0	10
 dot/prediction-evidence-adapter	c52b3da395113a43fcc0017dde94f89c0bd8f173		different	2	94	1	8	8	8	0	2
 dot/prediction-exposure-schedule	ae7b6042f96bfa477180fe8374a198e87298d0ca		different	3	94	1	31	31	27	0	3
+dot/prediction-freshness-dec29	33294bd9a737e70e88c1cb13bf0f63c2160df8df		different	12	64	1	48	48	44	0	10
 dot/prediction-generation-guard	4f6a1372436ed8163ae1fbf0ad1defb5cc9c69b9		different	1	94	1	2	2	2	0	1
 dot/prediction-historical-blueprints	22e0da9207957f810005cfbe4da30a7ab538e822		different	2	94	1	29	29	25	0	2
 dot/prediction-integrated-preview	03d752d5030e48c29ec7831bafe6c0b33658d17c		different	1	94	1	27	27	23	0	1
@@ -251,7 +257,7 @@ integration/wave6	112ddbeea331dd228f94401ca57f812f5ae940fa		ancestor	0	790	1	0	0
 integration/wave7	b8c56c49cda7761c15a361a6245143b237b426b0		different	8	771	6	74	52	43	0	2
 integration/wave8	0c14d82184aaa2199eb3c9a4603b3c327640e183		ancestor	0	744	1	0	0	0	0	0
 spark/bug-data-fsrs	2e1652d2211f0889cd3aea92a0d1d9399deb3c47		ancestor	0	102	1	0	0	0	0	0
-spark/bug-main-sidecar	7523e3a0b5eae6e8a527ff0870f8f93e0ca17efb	167	different	2	103	1	6	2	2	0	2
+spark/bug-main-sidecar	7523e3a0b5eae6e8a527ff0870f8f93e0ca17efb		different	2	103	1	6	2	2	0	2
 spark/bug-mcp-interview	cbc6a19c2b8b317a9b39a7f317ba68bf090a4722		ancestor	0	102	1	0	0	0	0	0
 spark/bug-renderer	1d216d34d06a1495bccf71e3527258320fae4d09		ancestor	0	102	1	0	0	0	0	0
 spark/bug-shared	939682d77b9e8be5036cb69e47114266b827860e		ancestor	0	102	1	0	0	0	0	0
@@ -274,14 +280,14 @@ spark/mcp-daf-alignment	91abd80ff89f44f80a808529c091bd79e1538283		ancestor	0	189
 spark/mcp-do-alarm	dccb867eb0d7d031e932f8a63a9a51c83cafdee4		ancestor	0	183	1	0	0	0	0	0
 spark/mcp-greeting-text	7d138bdc76235e51fb6216a026f80f23ea37f5e8		ancestor	0	164	1	0	0	0	0	0
 spark/mcp-oauth-build	303d06ac2b907e6ec829c16d093b9f3fda196480		different	1	165	1	7	7	7	0	1
-spark/mcp-oauth-build-v2	703bbb26e84bfe59f7e54161c11c806a4b36d129	152	different	1	131	1	8	8	8	0	1
+spark/mcp-oauth-build-v2	703bbb26e84bfe59f7e54161c11c806a4b36d129		different	1	131	1	8	8	8	0	1
 spark/mcp-oauth-build-v3	211cc6e56bf494e3cdce3cd78638d764ee0e13e2	154	different	1	113	1	12	12	12	0	1
 spark/mcp-oauth-integration	461d40321fc657fd7ef791c55507bb64cf3a4b70		different	2	165	1	13	13	13	0	2
-spark/mcp-oauth-integration-v2	494b510f1e0eb17c6ce3bb5edc17559f2e15d91a	153	different	2	131	1	15	15	15	0	2
+spark/mcp-oauth-integration-v2	494b510f1e0eb17c6ce3bb5edc17559f2e15d91a		different	2	131	1	15	15	15	0	2
 spark/mcp-oauth-integration-v3	517a5292de97a4aacf29e909842e6b50073f142d	155	different	3	113	1	17	17	17	0	3
 spark/next-library-ocr	0af796ce43fdab26708aae004a988f2d30d6ff5a		ancestor	0	509	1	0	0	0	0	0
 spark/next-mains-coach	f39514dfaa51458f313576770bf0fc7ebc7c0870		ancestor	0	507	1	0	0	0	0	0
-spark/next-official-sources	e5102c43431bae1c9ecb3559c5401713c23ed5eb	70	different	1	507	1	1	1	1	0	1
+spark/next-official-sources	e5102c43431bae1c9ecb3559c5401713c23ed5eb		different	1	507	1	1	1	1	0	1
 spark/next-pyq-trainers	303a9d4132e3b9543e07e754c59b17493965f15d		ancestor	0	508	1	0	0	0	0	0
 spark/next-study-brain	aa3fa4adc229bdde6d63764a3cc1911be27c56fb		ancestor	0	509	1	0	0	0	0	0
 spark/save-and-check-essay	cf050bb6ca54b90d64c22294b4edce97c5bb6467		ancestor	0	349	1	0	0	0	0	0

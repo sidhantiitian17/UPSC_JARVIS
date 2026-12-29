@@ -1,0 +1,6 @@
+candidate_ref	exact_tip	pr	containing_merge	identical_tree	commits_outside_default	status
+codex/integration-reviewed-9a14add9	2e437b7a223f1e9c9e40e7247a7425918408a30a	181	9c00aa827e1620abbd21cea9aa99a6ad1e1ba8c2	bc575458b6e4766e80991d93d13ff10437de3b8f	0	Proposal only. No deletion. Require owner confirmation and repeat live checks.
+codex/interview-registry-after-181	bcbb0cd14653d285bc5bdca7341deeb910c2e375	182	1a1047173a5c1169b7b45a5eb8b5af5814dd08be	9e83d75211d2795281c422713dae6dda65916ff2	0	Proposal only. No deletion. Require owner confirmation and repeat live checks.
+codex/topper-combined-after-182	55c2bd8f7f59534c668d0800373a1cf6fd3458f9	183	8d466c3c6049460da76203b967c4870b6ddcc9e1	2a7f1afddc09311d6d5d6217824f82e26a61e8b6	0	Proposal only. No deletion. Require owner confirmation and repeat live checks.
+codex/crash-privacy-after-focus	b78e1836b715c44d4280ae2d0ae41ae845ba7a91	190	5031cddd3e276a0a5f7a996a9bc7f826f392e12d	f2b3f6234d0705b514ba24493955598736183170	0	Proposal only. No deletion. Require owner confirmation and repeat live checks.
+codex/fsrs-review-after-privacy	6007d4c03e0f7dfe40f1ae0a768d1af6218e949d	191	105af53175ecbd8072c50a7531318c16f1859a55	f611c37b380de048b8f2576eb779b8c99e8d51ac	0	Proposal only. No deletion. Require owner confirmation and repeat live checks.

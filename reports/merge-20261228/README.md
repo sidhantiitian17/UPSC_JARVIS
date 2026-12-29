@@ -2,6 +2,32 @@
 
 This evidence branch is for handoff only. Keep it out of the product merge queue.
 
+## Current state · 29 December 2026, 06:33 UTC
+
+Default `claude/gallant-volta-orla5n` remains [18d4164d34b7c46ddb8e8d6a041a552017517a0e](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/18d4164d34b7c46ddb8e8d6a041a552017517a0e), tree `a35a07ce5bf2ed6f7a44a9d058cf7538cf588e92`. The final default [run 52429704035](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52429704035) passed on attempt one. Windows verification, Ubuntu verification and Ubuntu Electron smoke all succeeded. Interactive Windows use and real corpus accuracy remain outside these checks.
+
+| Record | Result |
+| --- | --- |
+| [Integrated PRs](integrated.tsv) | 11 merges from #181 through #192 excluding #184. Each integrated head is reachable and has exactly its merge commit's tree. |
+| [Closed as superseded](closed-superseded.tsv) | 13 PRs closed with a replacement note. All 13 source branches retained their exact original tip. #167's raw recovery behavior was excluded. |
+| [Open PRs and reasons](current-queue.tsv) | 10 drafts. #193 needs independent safety review. #184 awaits real authority and backtesting. #59 retains distinct multi-batch controls absent from #192. |
+| [Branch inventory](current-branches.tsv) | 303 remote heads at scan time. 229 are ancestors, five have equivalent non-merge patches, two have identical touched paths, five differ only in documentation and 62 have other differences. The handoff ref advances with this report. |
+| [Potential branch cleanup](branch-proposal.tsv) | Five merged integration references only. Nothing was deleted. |
+
+### Next review
+
+[Draft #193](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/193) consolidates #49, #56, #58 and #156. Head `e251e580142a974873dc71621cadb465d253a8a2` passed [PR 52426062328](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52426062328), [push 52426034827](https://github.com/sidhantiitian17/UPSC_JARVIS/actions/runs/52426034827) and GitGuardian. GitHub retained the original stacked test base 42421d2c, tree-identical to 18d4164d. Independent merge simulation against current default reproduced the tested tree `5b116b7edd5174589f00efce937fae4ea9ac17e5`.
+
+Review the successful page render requirement, clearing consent when a booklet reopens, receipt invalidation on privacy erasure, and incoming migration 0057. Confirm the tests for failed renders and replay after erasure. Recheck current default, head, trees and CI after independent review. No real import or owner confirmation was performed. The newer NCERT and prediction helper branches are separate experiments and have no production acceptance here.
+
+### Branch cleanup proposal only
+
+Each proposed reference exactly equals the second parent of its listed merge. The source and merge trees match, no commits are outside the current default, and none is an open PR head or base. The proposal excludes original source branches, recovery references, backups, the handoff, ongoing drafts and the #193 test base. Keep everything unless the owner confirms specific references. Recheck the live tip, reachability, active use and open PR dependencies before any action. Discard any candidate whose tip or role changes.
+
+## Previous checkpoints
+
+The entries below describe earlier states of the queue. Use the current tables above for decisions.
+
 ## Verified merges through #192 · 29 December 02:02 UTC
 
 - [#188](https://github.com/sidhantiitian17/UPSC_JARVIS/pull/188) [169152efe7f8f5f227414b6074ccc945b392370d](https://github.com/sidhantiitian17/UPSC_JARVIS/commit/169152efe7f8f5f227414b6074ccc945b392370d) · refuse unreadable store mutations
