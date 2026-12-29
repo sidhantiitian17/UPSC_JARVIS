@@ -135,7 +135,9 @@ class DurablePractice:
                         if not hmac.compare_digest(digest, old[0]):
                             raise SessionRefusal("digest_mismatch")
                         receipt = Receipt(**json.loads(old[1]))
-                        if receipt.preview_digest != digest or receipt.exposure_count < receipt.accepted_items:
+                        if (
+                            receipt.preview_digest != digest or receipt.exposure_count < receipt.accepted_items
+                        ):
                             raise SessionRefusal("invalid_store")
                         return receipt
                     worker = self._coordinator
