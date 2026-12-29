@@ -214,3 +214,41 @@ it('filters by paper, year, marks and origin, and keeps an official question off
     })
   )
 })
+
+it('offers the native source check only from the chosen supported GS-I bank row', async () => {
+  const supported = {
+    ...question,
+    origin: 'official-pdf',
+    paper: 'gs-1',
+    year: 2021,
+    source_url: 'https://upsc.gov.in/invented.pdf',
+    source_sha256: 'e'.repeat(64),
+    source_page: 2,
+    source_number: '5',
+    word_limit: 250
+  }
+  const unsupported = { ...supported, id: 3, prompt: 'Another invented topic.', paper: 'gs-2' }
+  const api = vi.fn(async ({ path }: { path: string }) => {
+    if (path.startsWith('/mains/questions'))
+      return { status: 200, body: { items: [supported, unsupported], next_before_id: null } }
+    return { status: 404, body: null }
+  })
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  render(<QuestionBank practiceDisabled={false} onPractice={vi.fn()} />)
+  const first = within((await screen.findByText(supported.prompt)).closest('li')!)
+  const second = within(screen.getByText(unsupported.prompt).closest('li')!)
+  expect(first.getByRole('button', { name: 'Check local Mains source' })).toBeVisible()
+  expect(second.queryByRole('button', { name: 'Check local Mains source' })).toBeNull()
+  expect(api.mock.calls).toHaveLength(1)
+  await userEvent.click(first.getByRole('button', { name: 'Check local Mains source' }))
+  expect(await first.findByRole('alert')).toHaveTextContent('held')
+  expect(api).toHaveBeenCalledWith({
+    method: 'POST',
+    path: '/mains/archive/association/status',
+    body: { year: 2021, slot: 'gs-1', choice: '' }
+  })
+  expect(second.queryByRole('region', { name: 'Local Mains source eligibility' })).toBeNull()
+  expect(api.mock.calls.some(([request]) => request.path.includes('native-source-confirm'))).toBe(
+    false
+  )
+})

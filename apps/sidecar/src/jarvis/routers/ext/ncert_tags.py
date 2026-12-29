@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library.annotations import AnnotationConflict
 from jarvis.library.compare import ComparedPassage
-from jarvis.pyq import ncert_mains_receipt, ncert_receipt
+from jarvis.pyq import ncert_mains_local_native, ncert_mains_receipt, ncert_receipt
 from jarvis.pyq import ncert_tags as tags
 from jarvis.state import AppState
 
@@ -133,10 +133,23 @@ def build_router(state: AppState) -> APIRouter:
     def receipt_preview(body: ncert_receipt.ReceiptIn, response: Response):
         return call(response, ncert_receipt.preview, body)
 
-    @router.post("/mains-receipt-diagnostic",
-                 response_model=ncert_mains_receipt.MainsEnglishReceiptDiagnostic)
+    @router.post(
+        "/mains-receipt-diagnostic", response_model=ncert_mains_receipt.MainsEnglishReceiptDiagnostic
+    )
     def mains_receipt_diagnostic(body: ncert_mains_receipt.MainsEnglishReceiptIn, response: Response):
         return call(response, ncert_mains_receipt.diagnostic, body)
+
+    @router.post("/mains-native-source-preflight", response_model=ncert_mains_local_native.NativePreflightOut)
+    def mains_native_source_preflight(body: ncert_mains_local_native.NativeSourceIn, response: Response):
+        return call(response, ncert_mains_local_native.preflight, body)
+
+    @router.post("/mains-native-source-crop", response_model=ncert_mains_local_native.NativeCropDisplayOut)
+    def mains_native_source_crop(body: ncert_mains_local_native.NativeCropDisplayIn, response: Response):
+        return call(response, ncert_mains_local_native.crop_display, body)
+
+    @router.post("/mains-native-source-confirm", response_model=ncert_mains_local_native.NativeConfirmedOut)
+    def mains_native_source_confirm(body: ncert_mains_local_native.NativeConfirmIn, response: Response):
+        return call(response, ncert_mains_local_native.confirm, body)
 
     @router.get("/roster", response_model=NcertRecoveryRosterOut)
     def roster(year: int, paper: str, response: Response):

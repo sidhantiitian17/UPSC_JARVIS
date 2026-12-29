@@ -9,6 +9,7 @@ import { Card } from '../components/ui/card'
 import { IntroConclusionDrill } from './intro-conclusion-drill'
 import { SourceQuestionBuilder } from './source-question-builder'
 import { CaSavedSources } from './ca-saved-sources'
+import { NativeSourceEligibility } from './native-source-eligibility'
 import { QuestionGenerator } from './question-generator'
 import {
   onBankChange,
@@ -543,6 +544,11 @@ export function QuestionBank({
                   </Button>
                 </div>
               )}
+              {question.origin === 'official-pdf' &&
+                question.paper === 'gs-1' &&
+                confirmDelete?.id !== question.id &&
+                !editor &&
+                !practiceDisabled && <NativeSourceEligibility question={question} />}
               {confirmDelete?.id !== question.id && !editor && (
                 <CaSavedSources
                   key={`source:${question.id}:${question.revision}`}
