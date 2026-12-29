@@ -1,6 +1,6 @@
 # English Mains GS-I metadata viewer
 
-The Study screen includes a separate auto-discovered **Mains GS-I · private review
+The Study screen includes a separate auto-discovered **Mains GS-I / GS-IV · private review
 metadata (English)** panel. Open one local JSON receipt explicitly. This is a
 metadata-only view, not a source or tagging workflow.
 
@@ -23,9 +23,7 @@ invalidates prior view and late file reads.
 
 Actual linking requires independent local proof of the original question
 identity/revision, source page/crop/transcript and exact NCERT page/paragraph
-binding. These receipts alone do not supply that proof. GS-IV/GS-II/GS-III,
-subparts, other years/schemas, and scanned question provenance are unsupported
-in this viewer. The existing Prelims receipt/parser is unchanged.
+binding. These receipts alone do not supply that proof. GS-II/GS-III, GS-I subparts, other GS-I years/schemas and scanned question provenance remain unsupported. The separately scoped [GS-IV EN24 metadata](NCERT-MAINS-GS4-REVIEW-METADATA.md) view does not establish scanned source proof or make a tag saveable. The existing Prelims receipt/parser is unchanged.
 
 Tests use invented receipt metadata. No PDFs, source texts, real question
 identities or private receipts are committed. Hosted CI, native Windows and
