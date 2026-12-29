@@ -6,6 +6,25 @@ const HASH = /^[a-f0-9]{64}$/
 const QUESTION = /^UPSC-CSE-PRELIMS-(20[0-9]{2})-GS1-EN-([0-9]{3})$/
 const ORIGIN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/
 const BOOK = /^[a-zA-Z0-9_-]{1,16}$/
+// Explicit observed review-only metadata variants; early/later have different source fields.
+const V7_SCOPES = new Map<string, { years: number[]; early: boolean }>([
+  [
+    'private-gs1-en-2017-19-round3-positive-only-review-manual-additions-v1',
+    { years: [2017, 2018, 2019], early: true }
+  ],
+  [
+    'private-gs1-en-2020-24-26-round4-positive-only-review-manual-additions-v1',
+    { years: [2020, 2021, 2022, 2023, 2024, 2026], early: false }
+  ],
+  [
+    'private-english-2017-19-priority-round4-dec29-positive-review-additions-v1',
+    { years: [2017, 2018, 2019], early: true }
+  ],
+  [
+    'private-english-2020-24-26-priority-round5-dec29-positive-review-additions-v1',
+    { years: [2020, 2021, 2022, 2023, 2024, 2026], early: false }
+  ]
+])
 const HASHES = [
   'question_text_sha256',
   'question_version_id',
@@ -135,6 +154,7 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
   if (text.length > REVIEW_MAX_BYTES || new TextEncoder().encode(text).length > REVIEW_MAX_BYTES)
     bad()
   const value = object(JSON.parse(text))
+  const v7 = typeof value.schema === 'string' ? V7_SCOPES.get(value.schema) : undefined
   const result: ReviewCandidate[] = [],
     seen = new Set<string>()
   flags(value, true)
@@ -440,49 +460,57 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
           : 'topic-context'
       )
     }
-  } else if (value.schema === 'private-reader-positive-manual-review-additions-v1') {
+  } else if (value.schema === 'private-reader-positive-manual-review-additions-v1' || v7) {
     exactKeys(value, [
       'schema',
-      'scope',
+      ...(v7
+        ? []
+        : [
+            'scope',
+            'direct_partial',
+            'topic_only',
+            'question_legacy_receipt_only',
+            'question_original_pdf_replay',
+            'requires_owner_local_question_compare',
+            'requires_reader_local_preview'
+          ]),
       'answer_key_used',
       'auto_tag',
       'count',
-      'direct_partial',
-      'topic_only',
       'importable',
       'owner_reviewed',
       'owner_verified',
-      'question_legacy_receipt_only',
-      'question_original_pdf_replay',
-      'requires_owner_local_question_compare',
-      'requires_reader_local_preview',
       'review_only',
       'rows',
       'source_review_sha256'
     ])
     // Same schema version has three observed, explicit scope variants. Unknown
     // scope labels fail closed; widening a future batch requires a scoped test.
-    const early = value.scope === 'new 2016-19 round2 only, not prior consolidated batches'
-    const years = early
-      ? [2016, 2017, 2018, 2019]
-      : value.scope === 'new 2022,2023,2024,2026 round2 only; no 2025 or prior consolidated'
-        ? [2022, 2023, 2024, 2026]
-        : value.scope === 'distinct six-year round3 only, excluding 2025 and all prior samples'
-          ? [2020, 2021, 2022, 2023, 2024, 2026]
-          : []
+    const early =
+      v7?.early ?? value.scope === 'new 2016-19 round2 only, not prior consolidated batches'
+    const years = v7
+      ? v7.years
+      : early
+        ? [2016, 2017, 2018, 2019]
+        : value.scope === 'new 2022,2023,2024,2026 round2 only; no 2025 or prior consolidated'
+          ? [2022, 2023, 2024, 2026]
+          : value.scope === 'distinct six-year round3 only, excluding 2025 and all prior samples'
+            ? [2020, 2021, 2022, 2023, 2024, 2026]
+            : []
     const rows = list(value.rows)
     if (
       !years.length ||
       value.answer_key_used !== false ||
       value.auto_tag !== false ||
-      value.requires_owner_local_question_compare !== true ||
-      value.requires_reader_local_preview !== true ||
       !hash(value.source_review_sha256) ||
       value.count !== rows.length ||
-      !count(value.direct_partial) ||
-      !count(value.topic_only) ||
-      !count(value.question_legacy_receipt_only) ||
-      !count(value.question_original_pdf_replay)
+      (!v7 &&
+        (value.requires_owner_local_question_compare !== true ||
+          value.requires_reader_local_preview !== true ||
+          !count(value.direct_partial) ||
+          !count(value.topic_only) ||
+          !count(value.question_legacy_receipt_only) ||
+          !count(value.question_original_pdf_replay)))
     )
       bad()
     let direct = 0,
@@ -496,8 +524,14 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         'book_code',
         'candidate_receipt_sha256',
         ...(early
-          ? ['chapter_manifest_sha256', 'question_source_proof', 'priority_features']
-          : ['ranking_features']),
+          ? [
+              'chapter_manifest_sha256',
+              'priority_features',
+              ...(v7 ? [] : ['question_source_proof'])
+            ]
+          : v7
+            ? []
+            : ['ranking_features']),
         'direct_partial_not_answer_verified',
         'edition',
         'exact_anchor',
@@ -555,7 +589,9 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         bad()
       const replayed = r.question_bytes_hash_and_page_verified
       if (
-        (early &&
+        (v7 && !replayed) ||
+        (!v7 &&
+          early &&
           r.question_source_proof !==
             (replayed
               ? 'original_pdf_bytes_and_page_bounds'
@@ -614,37 +650,39 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         bad()
       // Validate the bounded numeric diagnostics but never project any ranking feature,
       // code, filename or source text into the review candidate.
-      const features = object(early ? r.priority_features : r.ranking_features)
-      exactKeys(features, [
-        'exact_named_anchor',
-        'local_clause_score',
-        'local_matched_terms',
-        'local_option_relation',
-        'local_phrase_coverage',
-        'named_anchor_count',
-        'paragraph_token_count',
-        'stem_coverage',
-        'support'
-      ])
-      if (
-        typeof features.exact_named_anchor !== 'boolean' ||
-        ![
-          features.local_option_relation,
-          features.local_phrase_coverage,
-          features.stem_coverage
-        ].every(unit) ||
-        typeof features.local_clause_score !== 'number' ||
-        !Number.isFinite(features.local_clause_score) ||
-        features.local_clause_score < 0 ||
-        features.local_clause_score > (early ? 1 : 2) ||
-        ![
-          features.local_matched_terms,
-          features.named_anchor_count,
-          features.paragraph_token_count
-        ].every(count) ||
-        (features.support !== 'review-priority' && features.support !== 'low')
-      )
-        bad()
+      if (!v7 || early) {
+        const features = object(early ? r.priority_features : r.ranking_features)
+        exactKeys(features, [
+          'exact_named_anchor',
+          'local_clause_score',
+          'local_matched_terms',
+          'local_option_relation',
+          'local_phrase_coverage',
+          'named_anchor_count',
+          'paragraph_token_count',
+          'stem_coverage',
+          'support'
+        ])
+        if (
+          typeof features.exact_named_anchor !== 'boolean' ||
+          ![
+            features.local_option_relation,
+            features.local_phrase_coverage,
+            features.stem_coverage
+          ].every(unit) ||
+          typeof features.local_clause_score !== 'number' ||
+          !Number.isFinite(features.local_clause_score) ||
+          features.local_clause_score < 0 ||
+          features.local_clause_score > (early ? 1 : 2) ||
+          ![
+            features.local_matched_terms,
+            features.named_anchor_count,
+            features.paragraph_token_count
+          ].every(count) ||
+          (features.support !== 'review-priority' && features.support !== 'low')
+        )
+          bad()
+      }
       if (isDirect) direct++
       else topic++
       if (replayed) original++
@@ -653,7 +691,7 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
         nativeChapterAnchorReplayed: true,
         questionTextIndexBound: true,
         questionOriginalReplayStatus: replayed
-          ? early
+          ? early && !v7
             ? 'original-paper-bound-not-owner-compared'
             : 'original-paper-replay-flag-only-not-owner-compared'
           : 'legacy-source-receipt-only',
@@ -661,10 +699,11 @@ export function parseNcertReviewQueue(text: string): ReviewCandidate[] {
       })
     }
     if (
-      direct !== value.direct_partial ||
-      topic !== value.topic_only ||
-      legacy !== value.question_legacy_receipt_only ||
-      original !== value.question_original_pdf_replay
+      !v7 &&
+      (direct !== value.direct_partial ||
+        topic !== value.topic_only ||
+        legacy !== value.question_legacy_receipt_only ||
+        original !== value.question_original_pdf_replay)
     )
       bad()
   } else bad()
