@@ -22560,6 +22560,166 @@
         "title": "NativeCrop",
         "type": "object"
       },
+      "NativeCropDisplayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Archive Revision",
+            "type": "string"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/NativeCrop"
+          },
+          "expected_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Digest",
+            "type": "string"
+          },
+          "language": {
+            "const": "en",
+            "title": "Language",
+            "type": "string"
+          },
+          "mains_question_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Mains Question Id",
+            "type": "integer"
+          },
+          "paper": {
+            "const": "gs-1",
+            "title": "Paper",
+            "type": "string"
+          },
+          "paper_document_id": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Paper Document Id",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "question_number": {
+            "maximum": 19.0,
+            "minimum": 1.0,
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "question_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Question Page",
+            "type": "integer"
+          },
+          "question_prompt_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Question Prompt Sha256",
+            "type": "string"
+          },
+          "question_revision": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "title": "Question Revision",
+            "type": "integer"
+          },
+          "subpart": {
+            "title": "Subpart",
+            "type": "null"
+          },
+          "transcription_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Transcription Sha256",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mains_question_id",
+          "question_revision",
+          "year",
+          "paper",
+          "language",
+          "question_number",
+          "question_prompt_sha256",
+          "paper_document_id",
+          "paper_sha256",
+          "question_page",
+          "archive_revision",
+          "subpart",
+          "crop",
+          "transcription_sha256",
+          "expected_digest"
+        ],
+        "title": "NativeCropDisplayIn",
+        "type": "object"
+      },
+      "NativeCropDisplayOut": {
+        "properties": {
+          "challenge_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Challenge Digest",
+            "type": "string"
+          },
+          "content_type": {
+            "const": "image/png",
+            "default": "image/png",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "crop_raster_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Crop Raster Sha256",
+            "type": "string"
+          },
+          "eligible_for_candidate_preview": {
+            "const": false,
+            "default": false,
+            "title": "Eligible For Candidate Preview",
+            "type": "boolean"
+          },
+          "height": {
+            "maximum": 2880.0,
+            "minimum": 1.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "png_base64": {
+            "maxLength": 2800000,
+            "title": "Png Base64",
+            "type": "string"
+          },
+          "png_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Png Sha256",
+            "type": "string"
+          },
+          "width": {
+            "maximum": 2880.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge_digest",
+          "crop_raster_sha256",
+          "width",
+          "height",
+          "png_sha256",
+          "png_base64"
+        ],
+        "title": "NativeCropDisplayOut",
+        "type": "object"
+      },
       "NativePreflightOut": {
         "properties": {
           "challenge_digest": {
@@ -66694,6 +66854,47 @@
           }
         },
         "summary": "Mains Native Source Confirm",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/mains-native-source-crop": {
+      "post": {
+        "operationId": "mains_native_source_crop_ncert_tags_mains_native_source_crop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeCropDisplayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeCropDisplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mains Native Source Crop",
         "tags": [
           "ncert-tags"
         ]

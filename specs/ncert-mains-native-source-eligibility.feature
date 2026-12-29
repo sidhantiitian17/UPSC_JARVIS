@@ -14,3 +14,10 @@ Feature: Exact local native English Mains source eligibility
     Then the request is refused
     And the external OCR diagnostic remains held
     And no row or NCERT passage is changed or opened
+
+  Scenario: Explicit renderer comparison only
+    Given a user opens an eligible saved English GS-I question
+    When the exact challenge-bound original crop has loaded
+    Then confirmation remains disabled until they affirm the comparison
+    And a changed crop, question, recall gate or privacy state invalidates the preview
+    And the renderer displays source eligibility only without an NCERT match or saved tag

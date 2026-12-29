@@ -9,12 +9,15 @@ Image-only pages, ambiguous boundaries and unsupported layout stay held.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import math
 import re
 import sqlite3
+import struct
 import unicodedata
+import zlib
 from typing import Literal
 
 import pypdfium2 as pdfium
@@ -29,6 +32,8 @@ MAX_PDF = 32 * 1024 * 1024
 MAX_PAGE_SIDE_PT = 1440
 MAX_CHARS = 20_000
 RENDER_SCALE = 2
+MAX_DISPLAY_PIXELS = 2_000_000
+MAX_DISPLAY_BYTES = 2_100_000
 _NUMBER = re.compile(r"(?m)^[ \t]*(?:Q\s*\.?\s*)?(\d{1,2})[.)][ \t]*")
 
 
@@ -52,6 +57,21 @@ class NativeSourceIn(MainsEnglishPaperIn):
 class NativeConfirmIn(NativeSourceIn):
     expected_digest: Hash
     confirmed: bool
+
+
+class NativeCropDisplayIn(NativeSourceIn):
+    expected_digest: Hash
+
+
+class NativeCropDisplayOut(BaseModel):
+    challenge_digest: Hash
+    crop_raster_sha256: Hash
+    content_type: Literal["image/png"] = "image/png"
+    width: int = Field(ge=1, le=MAX_PAGE_SIDE_PT * RENDER_SCALE)
+    height: int = Field(ge=1, le=MAX_PAGE_SIDE_PT * RENDER_SCALE)
+    png_sha256: Hash
+    png_base64: str = Field(max_length=2_800_000)
+    eligible_for_candidate_preview: Literal[False] = False
 
 
 class NativePreflightOut(BaseModel):
@@ -124,9 +144,29 @@ def exact_native_question(
     return _flat(body) == expected and _flat(crop) == _flat(segment)
 
 
+def _png_gray(w: int, h: int, rows: list[bytes]) -> bytes:
+    # Use only stdlib and an exact filter-zero grayscale encoding. No source
+    # image path, file write, image processing or external dependency.
+    if w * h > MAX_DISPLAY_PIXELS or len(rows) != h or any(len(row) != w for row in rows):
+        _reject()
+
+    def chunk(kind: bytes, value: bytes) -> bytes:
+        return struct.pack(">I", len(value)) + kind + value + struct.pack(">I", zlib.crc32(kind + value))
+
+    body = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + row for row in rows)))
+        + chunk(b"IEND", b"")
+    )
+    if len(body) > MAX_DISPLAY_BYTES:
+        _reject()
+    return body
+
+
 def _source_proof(
-    data: bytes, body: NativeSourceIn, prompt: str, limit: int | None, marks: int
-) -> tuple[str, str]:
+    data: bytes, body: NativeSourceIn, prompt: str, limit: int | None, marks: int, *, display: bool = False
+) -> tuple[str, str, tuple[bytes, int, int] | None]:
     """Native text and grayscale raster of the same byte-verified bounded crop."""
     with pdfium.PdfDocument(data) as pdf:
         if not 1 <= body.question_page <= len(pdf) <= 200:
@@ -200,20 +240,31 @@ def _source_proof(
                     _reject()
                 digest = hashlib.sha256(f"pdfium-gray-v1:{bw}:{bh}:".encode())
                 nonwhite = False
+                if display and bw * bh > MAX_DISPLAY_PIXELS:
+                    _reject()
+                rows = []
                 for y in range(bh):
                     row = pixels[y * bitmap.stride : y * bitmap.stride + bw]
                     digest.update(row)
+                    if display:
+                        rows.append(row)
                     nonwhite = nonwhite or min(row) < 250
                 if not nonwhite:
                     _reject()
-                return native_digest, digest.hexdigest()
+                return (
+                    native_digest,
+                    digest.hexdigest(),
+                    (_png_gray(bw, bh, rows), bw, bh) if display else None,
+                )
             finally:
                 bitmap.close()
         finally:
             page.close()
 
 
-def preflight(conn: sqlite3.Connection, body: NativeSourceIn) -> NativePreflightOut:
+def _recheck(
+    conn: sqlite3.Connection, body: NativeSourceIn, *, display: bool = False
+) -> tuple[NativePreflightOut, tuple[bytes, int, int] | None]:
     q = validate_local_paper(conn, body)
     doc = get_document(conn, body.paper_document_id)
     if not doc or doc["kind"] != "pdf" or doc["scanned"] or doc["sha256"] != body.paper_sha256:
@@ -221,7 +272,7 @@ def preflight(conn: sqlite3.Connection, body: NativeSourceIn) -> NativePreflight
     try:
         local_source_path(doc["path"], canonical=True)
         data = _verified_bytes(doc["path"], body.paper_sha256, MAX_PDF)
-        native, raster = _source_proof(data, body, q.prompt, q.word_limit, q.marks)
+        native, raster, image = _source_proof(data, body, q.prompt, q.word_limit, q.marks, display=display)
     except (OSError, ValueError, RuntimeError, pdfium.PdfiumError, UnicodeError):
         _reject()
     identity = {
@@ -237,6 +288,25 @@ def preflight(conn: sqlite3.Connection, body: NativeSourceIn) -> NativePreflight
     ).hexdigest()
     return NativePreflightOut(
         challenge_digest=challenge, crop_raster_sha256=raster, native_transcription_sha256=native
+    ), image
+
+
+def preflight(conn: sqlite3.Connection, body: NativeSourceIn) -> NativePreflightOut:
+    return _recheck(conn, body)[0]
+
+
+def crop_display(conn: sqlite3.Connection, body: NativeCropDisplayIn) -> NativeCropDisplayOut:
+    proof, image = _recheck(conn, body, display=True)
+    if body.expected_digest != proof.challenge_digest or image is None:
+        _reject()
+    png, width, height = image
+    return NativeCropDisplayOut(
+        challenge_digest=proof.challenge_digest,
+        crop_raster_sha256=proof.crop_raster_sha256,
+        width=width,
+        height=height,
+        png_sha256=hashlib.sha256(png).hexdigest(),
+        png_base64=base64.b64encode(png).decode("ascii"),
     )
 
 

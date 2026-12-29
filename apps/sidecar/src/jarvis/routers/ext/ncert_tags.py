@@ -143,6 +143,10 @@ def build_router(state: AppState) -> APIRouter:
     def mains_native_source_preflight(body: ncert_mains_local_native.NativeSourceIn, response: Response):
         return call(response, ncert_mains_local_native.preflight, body)
 
+    @router.post("/mains-native-source-crop", response_model=ncert_mains_local_native.NativeCropDisplayOut)
+    def mains_native_source_crop(body: ncert_mains_local_native.NativeCropDisplayIn, response: Response):
+        return call(response, ncert_mains_local_native.crop_display, body)
+
     @router.post("/mains-native-source-confirm", response_model=ncert_mains_local_native.NativeConfirmedOut)
     def mains_native_source_confirm(body: ncert_mains_local_native.NativeConfirmIn, response: Response):
         return call(response, ncert_mains_local_native.confirm, body)

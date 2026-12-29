@@ -5615,6 +5615,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ncert-tags/mains-native-source-crop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mains Native Source Crop */
+        post: operations["mains_native_source_crop_ncert_tags_mains_native_source_crop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ncert-tags/mains-native-source-preflight": {
         parameters: {
             query?: never;
@@ -18265,6 +18282,71 @@ export interface components {
             right: number;
             /** Top */
             top: number;
+        };
+        /** NativeCropDisplayIn */
+        NativeCropDisplayIn: {
+            /** Archive Revision */
+            archive_revision: string;
+            crop: components["schemas"]["NativeCrop"];
+            /** Expected Digest */
+            expected_digest: string;
+            /**
+             * Language
+             * @constant
+             */
+            language: "en";
+            /** Mains Question Id */
+            mains_question_id: number;
+            /**
+             * Paper
+             * @constant
+             */
+            paper: "gs-1";
+            /** Paper Document Id */
+            paper_document_id: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /** Question Number */
+            question_number: number;
+            /** Question Page */
+            question_page: number;
+            /** Question Prompt Sha256 */
+            question_prompt_sha256: string;
+            /** Question Revision */
+            question_revision: number;
+            /** Subpart */
+            subpart: null;
+            /** Transcription Sha256 */
+            transcription_sha256: string;
+            /** Year */
+            year: number;
+        };
+        /** NativeCropDisplayOut */
+        NativeCropDisplayOut: {
+            /** Challenge Digest */
+            challenge_digest: string;
+            /**
+             * Content Type
+             * @default image/png
+             * @constant
+             */
+            content_type: "image/png";
+            /** Crop Raster Sha256 */
+            crop_raster_sha256: string;
+            /**
+             * Eligible For Candidate Preview
+             * @default false
+             * @constant
+             */
+            eligible_for_candidate_preview: false;
+            /** Height */
+            height: number;
+            /** Png Base64 */
+            png_base64: string;
+            /** Png Sha256 */
+            png_sha256: string;
+            /** Width */
+            width: number;
         };
         /** NativePreflightOut */
         NativePreflightOut: {
@@ -39774,6 +39856,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NativeConfirmedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mains_native_source_crop_ncert_tags_mains_native_source_crop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeCropDisplayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeCropDisplayOut"];
                 };
             };
             /** @description Validation Error */

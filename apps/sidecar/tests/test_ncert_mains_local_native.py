@@ -209,3 +209,58 @@ class LocalNativeProof(unittest.TestCase):
         self.conn.execute("update mains_question set marks=15")
         with self.assertRaises(AnnotationConflict):
             local.preflight(self.conn, body)
+
+    def test_exact_crop_display_is_private_bounded_and_challenge_bound(self):
+        import base64
+        import struct
+        import zlib
+
+        app = FastAPI()
+        app.include_router(build_router(SimpleNamespace(conn=self.conn, lock=RLock())))
+        before = self.conn.total_changes
+        with TestClient(app) as client:
+            p = client.post("/ncert-tags/mains-native-source-preflight", json=self.body).json()
+            body = {**self.body, "expected_digest": p["challenge_digest"]}
+            r = client.post("/ncert-tags/mains-native-source-crop", json=body)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.headers["cache-control"], "no-store")
+            d = r.json()
+            self.assertEqual(d["challenge_digest"], p["challenge_digest"])
+            self.assertEqual(d["crop_raster_sha256"], p["crop_raster_sha256"])
+            self.assertEqual(d["content_type"], "image/png")
+            self.assertFalse(d["eligible_for_candidate_preview"])
+            png = base64.b64decode(d["png_base64"], validate=True)
+            self.assertEqual(hashlib.sha256(png).hexdigest(), d["png_sha256"])
+            self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+            pos = 8
+            pixels = b""
+            while pos < len(png):
+                size = struct.unpack(">I", png[pos : pos + 4])[0]
+                kind = png[pos + 4 : pos + 8]
+                payload = png[pos + 8 : pos + size + 8]
+                self.assertEqual(
+                    zlib.crc32(kind + payload), struct.unpack(">I", png[pos + size + 8 : pos + size + 12])[0]
+                )
+                if kind == b"IHDR":
+                    w, h, depth, color, _, _, _ = struct.unpack(">IIBBBBB", payload)
+                    self.assertEqual((depth, color), (8, 0))
+                if kind == b"IDAT":
+                    pixels += payload
+                pos += 12 + size
+            self.assertEqual((w, h), (d["width"], d["height"]))
+            raw = zlib.decompress(pixels)
+            self.assertEqual(len(raw), (w + 1) * h)
+            self.assertTrue(all(raw[y * (w + 1)] == 0 for y in range(h)))
+            digest = hashlib.sha256(f"pdfium-gray-v1:{w}:{h}:".encode())
+            for y in range(h):
+                digest.update(raw[y * (w + 1) + 1 : (y + 1) * (w + 1)])
+            self.assertEqual(digest.hexdigest(), p["crop_raster_sha256"])
+            self.assertEqual(
+                client.post(
+                    "/ncert-tags/mains-native-source-crop", json={**body, "expected_digest": "0" * 64}
+                ).status_code,
+                409,
+            )
+            self.gate.return_value = 1
+            self.assertEqual(client.post("/ncert-tags/mains-native-source-crop", json=body).status_code, 409)
+        self.assertEqual(self.conn.total_changes, before)
