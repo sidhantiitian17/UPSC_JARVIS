@@ -300,3 +300,122 @@ it('localizes journal load refusal before preferences load without retrying or w
     { method: 'GET', path: '/pyq/lab/journal' }
   ])
 })
+
+it('shows the NCERT page tag beside a question, honestly labelled, and hides it while a test runs', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  expect(
+    await screen.findByText(/NCERT page tags \(machine draft, not owner-verified\): 437 tagged/)
+  ).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('searchbox'), 'place 1')
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  expect(card).toHaveTextContent('Geography · Machine draft — not owner-verified')
+  expect(
+    within(card).getByText(
+      'Class 11 · Fundamental of Physical Geography (kegy2) · kegy211.pdf · PDF page 6 · paragraph 2 · line 29'
+    )
+  ).toBeInTheDocument()
+  expect(within(card).getByText(/Why this page matters:/)).toBeInTheDocument()
+  await click('Start timed test')
+  expect(screen.queryByText('NCERT source')).toBeNull()
+  await click('Submit')
+  expect(await screen.findByText('NCERT source')).toBeInTheDocument()
+})
+
+it('says plainly when a question has no NCERT source', async () => {
+  override = (r) =>
+    r.path.startsWith('/pyq/questions')
+      ? {
+          status: 200,
+          body: [
+            question(2, {
+              id: 'PRE-2016-GS1-002',
+              year: 2016,
+              stem: 'Which index measures hunger?'
+            })
+          ]
+        }
+      : undefined
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'hunger')
+  const card = await screen.findByRole('article', { name: 'GS 2016 Q2' })
+  expect(within(card).getByText('No NCERT source found for this question.')).toBeInTheDocument()
+  expect(card).toHaveTextContent('Why no source:')
+  expect(card).toHaveTextContent('Global Hunger Index')
+  expect(within(card).queryByText(/PDF page/)).toBeNull()
+})
+
+it('jumps from a PYQ to its exact NCERT page when the chapter PDF is in the library', async () => {
+  override = (r) =>
+    r.path === '/library/documents'
+      ? {
+          status: 200,
+          body: [
+            {
+              id: 7,
+              title: 'kegy211',
+              path: '/ncert/class-11/kegy211.pdf',
+              page_count: 20,
+              scanned: false,
+              chunks: 40,
+              last_page: 1
+            }
+          ]
+        }
+      : undefined
+  const opened: { documentId: number; page: number }[] = []
+  render(
+    <PracticeLab
+      onBack={() => undefined}
+      initialQuestionId="PRE-2024-GS1-001"
+      onOpenNcertPage={(request) => opened.push(request)}
+    />
+  )
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  await waitFor(() => expect(opened).toEqual([{ documentId: 7, page: 6 }]))
+})
+
+it('never fakes the NCERT page when only the whole book, or nothing, is in the library', async () => {
+  let docs: object[] = [
+    {
+      id: 8,
+      title: 'Fundamental of Physical Geography',
+      path: '/books/kegy2.pdf',
+      page_count: 200,
+      scanned: false,
+      chunks: 400,
+      last_page: 1
+    }
+  ]
+  override = (r) => (r.path === '/library/documents' ? { status: 200, body: docs } : undefined)
+  const opened: { documentId: number; page: number }[] = []
+  render(
+    <PracticeLab
+      onBack={() => undefined}
+      initialQuestionId="PRE-2024-GS1-001"
+      onOpenNcertPage={(request) => opened.push(request)}
+    />
+  )
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  expect(await within(card).findByText(/chapter PDF kegy211\.pdf is not/)).toBeVisible()
+  expect(opened).toEqual([])
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open the book (page not exact)' })
+  )
+  expect(opened).toEqual([{ documentId: 8, page: 1 }])
+  docs = []
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  expect(
+    await within(card).findByText(/not in the library yet\. Import kegy211\.pdf/)
+  ).toBeVisible()
+  expect(opened).toHaveLength(1)
+})

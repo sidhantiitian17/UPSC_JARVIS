@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest'
+import {
+  findNcertDocument,
+  matchNcertDocument,
+  ncertIdentityOfDocument,
+  ncertReference,
+  ncertTagCounts,
+  ncertTagFor,
+  ncertTagSearchText,
+  ncertTagSources,
+  pyqLabel,
+  tagsForNcertChapter,
+  tagsForNcertPage
+} from './ncert-page-tags'
+import bundle from './ncert-page-tags.json'
+
+it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
+  expect(ncertTagSources).toEqual([
+    { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
+    { file: 'mains-gs-ocr-page-tagged.jsonl', rows: 403, tagged: 106, no_ncert_source: 297 }
+  ])
+  expect(ncertTagCounts()).toEqual({ total: 1066, tagged: 437, noSource: 629 })
+})
+
+it('never claims owner verification or a page it does not have', () => {
+  for (const tag of Object.values(bundle.tags)) {
+    expect(tag.owner_verified).toBe(false)
+    expect(tag.match_reason.length).toBeGreaterThan(0)
+    if (tag.status === 'tagged') {
+      expect(tag.book_title).toBeTruthy()
+      expect(tag.pdf_page).toBeGreaterThan(0)
+      expect(tag.paragraph_index_on_page).toBeGreaterThan(0)
+      expect(tag.line_end).toBeGreaterThanOrEqual(tag.line_start ?? 0)
+    } else {
+      expect(tag.status).toBe('no_ncert_source')
+      expect(tag.book_title).toBeNull()
+      expect(tag.pdf_page).toBeNull()
+      expect(tag.paragraph_index_on_page).toBeNull()
+      expect(tag.line_start).toBeNull()
+    }
+  }
+})
+
+it('formats the full page, paragraph and line reference', () => {
+  const tag = ncertTagFor('PRE-2024-GS1-001')
+  expect(tag).toMatchObject({ status: 'tagged', subject: 'Geography', owner_verified: false })
+  expect(ncertReference(tag!, false)).toBe(
+    'Class 11 · Fundamental of Physical Geography (kegy2) · kegy211.pdf · PDF page 6 · paragraph 2 · line 29'
+  )
+  expect(ncertTagSearchText(tag)).toContain('Fundamental of Physical Geography')
+})
+
+it('says plainly when there is no NCERT source and for unknown questions', () => {
+  const tag = ncertTagFor('PRE-2016-GS1-002')
+  expect(tag?.status).toBe('no_ncert_source')
+  expect(ncertReference(tag!, false)).toBe('No NCERT source found for this question.')
+  expect(ncertTagFor('PRE-1999-GS1-001')).toBeUndefined()
+  expect(ncertTagSearchText(undefined)).toBe('')
+})
+
+it('lists the PYQs tagged to one exact NCERT page, in paragraph and line order', () => {
+  const page = tagsForNcertPage('hecu113.pdf', 15)
+  expect(page).toHaveLength(7)
+  expect(page.every(({ tag }) => tag.pdf_page === 15)).toBe(true)
+  const positions = page.map(
+    ({ tag }) => (tag.paragraph_index_on_page ?? 0) * 1000 + (tag.line_start ?? 0)
+  )
+  expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  expect(tagsForNcertChapter('kegy211.pdf')).toHaveLength(6)
+  expect(tagsForNcertPage('kegy211.pdf', 6).map(({ questionId }) => questionId)).toContain(
+    'PRE-2024-GS1-001'
+  )
+  expect(tagsForNcertPage('kegy211.pdf', 999)).toEqual([])
+  expect(pyqLabel('PRE-2024-GS1-001')).toBe('Prelims 2024 GS-I Q1')
+  expect(pyqLabel('MAIN-2024-GS1-001')).toBe('MAIN-2024-GS1-001')
+})
+
+it('matches library documents to chapters exactly and books only as books', () => {
+  const tag = ncertTagFor('PRE-2024-GS1-001')!
+  const chapter = { id: 7, title: 'kegy211', path: 'C:\\NCERT\\Class 11\\kegy211.pdf' }
+  const book = { id: 8, title: 'Fundamental of Physical Geography', path: '/books/kegy2.pdf' }
+  const other = { id: 9, title: 'Some novel', path: '/books/novel.pdf' }
+  expect(matchNcertDocument(chapter, tag)).toBe('chapter')
+  expect(matchNcertDocument(book, tag)).toBe('book')
+  expect(matchNcertDocument(other, tag)).toBeNull()
+  expect(findNcertDocument([book, chapter], tag)).toEqual({ kind: 'chapter', document: chapter })
+  expect(findNcertDocument([book], tag)).toEqual({ kind: 'book', document: book })
+  expect(findNcertDocument([other], tag)).toEqual({ kind: 'none' })
+  expect(ncertIdentityOfDocument(chapter)).toEqual({ kind: 'chapter', chapterFile: 'kegy211.pdf' })
+  expect(ncertIdentityOfDocument(book)).toEqual({ kind: 'book', ncertCode: 'kegy2' })
+  expect(ncertIdentityOfDocument(other)).toBeNull()
+})

@@ -3,11 +3,13 @@ import {
   getPyqPapers,
   getPyqQuestions,
   getSyllabusTree,
+  listDocuments,
   type PyqQuestion,
   type SyllabusNode
 } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
+import { useGate } from '../../gate/gate-host'
 import { useLocale } from '../../i18n/locale-context'
 import { usePyqLabText } from '../../i18n/screens/pyq-lab'
 import { Clock } from './clock'
@@ -28,6 +30,14 @@ import {
   type MockResult,
   type Picks
 } from './lab-model'
+import {
+  findNcertDocument,
+  ncertReference,
+  ncertTagCounts,
+  ncertTagFor,
+  ncertTagSearchText,
+  type NcertPageTag
+} from './ncert-page-tags'
 import { OriginalPapers } from './original-papers'
 import { SheetMock, type Sheet } from './sheet-mock'
 import { SheetReview } from './sheet-review'
@@ -92,7 +102,16 @@ async function loadBank(): Promise<LabQuestion[]> {
         draft !== null ||
         (q.status !== 'failed' && q.options.length === 4 && q.stem.trim().length > 0),
       paths,
-      search: [q.id, q.raw_text, q.stem, ...q.options, ...paths.flat()].join(' ').toLowerCase()
+      search: [
+        q.id,
+        q.raw_text,
+        q.stem,
+        ...q.options,
+        ...paths.flat(),
+        ncertTagSearchText(ncertTagFor(q.id))
+      ]
+        .join(' ')
+        .toLowerCase()
     }
   })
 }
@@ -103,17 +122,30 @@ const without = (picks: Picks, id: string): Picks => {
   return next
 }
 
-export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Element {
+export type NcertJumpResult = { text: string; bookId?: number } | null
+
+export function PracticeLab({
+  onBack,
+  initialQuestionId,
+  onOpenNcertPage
+}: {
+  onBack: () => void
+  /** Deep link from the NCERT reader: open practice on this exact question. */
+  initialQuestionId?: string
+  /** Test seam; defaults to the gate's reader request (opens the Study reader). */
+  onOpenNcertPage?: (request: { documentId: number; page: number }) => void
+}): React.JSX.Element {
   const { locale } = useLocale()
+  const { requestReader } = useGate()
   const text = usePyqLabText()
   const { data, error, update, reload } = useJournal()
   const [bank, setBank] = useState<LabQuestion[] | null>(null)
   const [bankError, setBankError] = useState(false)
   const [bankTry, setBankTry] = useState(0)
-  const [view, setView] = useState<View>('Papers')
+  const [view, setView] = useState<View>(initialQuestionId ? 'Practice' : 'Papers')
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [paper, setPaper] = useState('GS')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuestionId ?? '')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [random, setRandom] = useState<LabQuestion[] | null>(null)
   const [test, setTest] = useState<Test | null>(null)
@@ -147,6 +179,48 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
     ].join(' ')
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
   const running = test !== null && !test.reviewing
+
+  // PYQ -> NCERT: jump to the exact tagged page when the chapter PDF is in
+  // the library. A whole-book match or a missing chapter is said plainly;
+  // the chapter-internal pdf_page is never passed off as a book page.
+  async function openNcert(tag: NcertPageTag): Promise<NcertJumpResult> {
+    if (tag.status !== 'tagged' || tag.pdf_page === null) return null
+    let docs
+    try {
+      docs = await listDocuments()
+    } catch {
+      return {
+        text: tr(
+          'Could not load the library to find this NCERT chapter.',
+          'यह NCERT अध्याय खोजने के लिए लाइब्रेरी नहीं खुली।'
+        )
+      }
+    }
+    const found = findNcertDocument(docs, tag)
+    if (found.kind === 'chapter') {
+      ;(onOpenNcertPage ?? requestReader)({
+        documentId: found.document.id,
+        page: tag.pdf_page
+      })
+      return null
+    }
+    if (found.kind === 'book')
+      return {
+        bookId: found.document.id,
+        text: tr(
+          `The book “${found.document.title}” is in the library, but the chapter PDF ${tag.chapter_file} is not, so the exact page cannot open yet. Import the chapter PDF for page ${tag.pdf_page}, paragraph ${tag.paragraph_index_on_page}.`,
+          `पुस्तक “${found.document.title}” लाइब्रेरी में है, लेकिन अध्याय PDF ${tag.chapter_file} नहीं है, इसलिए सटीक पृष्ठ अभी नहीं खुल सकता। पृष्ठ ${tag.pdf_page}, अनुच्छेद ${tag.paragraph_index_on_page} के लिए अध्याय PDF आयात करें।`
+        )
+      }
+    return {
+      text: tr(
+        `This NCERT chapter is not in the library yet. Import ${tag.chapter_file} (Class ${tag.class} ${tag.book_title}) and this button will open page ${tag.pdf_page}, paragraph ${tag.paragraph_index_on_page}.`,
+        `यह NCERT अध्याय अभी लाइब्रेरी में नहीं है। ${tag.chapter_file} (कक्षा ${tag.class} ${tag.book_title}) आयात करें, फिर यह बटन पृष्ठ ${tag.pdf_page}, अनुच्छेद ${tag.paragraph_index_on_page} खोलेगा।`
+      )
+    }
+  }
+  const openNcertBook = (documentId: number): void =>
+    (onOpenNcertPage ?? requestReader)({ documentId, page: 1 })
 
   const pool = useMemo(
     () =>
@@ -451,6 +525,12 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
                 </Card>
               </fieldset>
 
+              <p className="text-sm text-muted">
+                {tr(
+                  `NCERT page tags (machine draft, not owner-verified): ${ncertTagCounts().tagged} tagged · ${ncertTagCounts().noSource} with no NCERT source · ${ncertTagCounts().total} questions`,
+                  `NCERT पृष्ठ टैग (मशीन मसौदा, मालिक-सत्यापित नहीं): ${ncertTagCounts().tagged} टैग किए गए · ${ncertTagCounts().noSource} बिना NCERT स्रोत · ${ncertTagCounts().total} प्रश्न`
+                )}
+              </p>
               {test && (
                 <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
                   {running ? (
@@ -518,6 +598,8 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
                       return { notes }
                     })
                   }
+                  onOpenNcert={openNcert}
+                  onOpenNcertBook={openNcertBook}
                 />
               ))}
               {limit < results.length && (
@@ -578,7 +660,9 @@ function QuestionCard({
   onAnswer,
   onRetry,
   onSave,
-  onNote
+  onNote,
+  onOpenNcert,
+  onOpenNcertBook
 }: {
   q: LabQuestion
   pick?: Choice
@@ -591,8 +675,12 @@ function QuestionCard({
   onRetry: () => void
   onSave: () => void
   onNote: (text: string) => void
+  onOpenNcert: (tag: NcertPageTag) => Promise<NcertJumpResult>
+  onOpenNcertBook: (documentId: number) => void
 }): React.JSX.Element {
+  const [jump, setJump] = useState<NcertJumpResult>(null)
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  const tag = ncertTagFor(q.id)
   const key = keyFor(q)
   const reveal = !running && (reviewing || pick !== undefined)
   const name = `${paperKind(q.paper)} ${q.year} Q${q.number}`
@@ -667,6 +755,53 @@ function QuestionCard({
           <br />
           <b>{tr('Needs review before practice.', 'अभ्यास से पहले समीक्षा ज़रूरी है।')}</b>
         </p>
+      )}
+      {!running && tag && (
+        <div className="flex flex-col gap-1 rounded-lg border border-line p-3 text-sm">
+          <p>
+            <b>{tr('NCERT source', 'NCERT स्रोत')}</b>
+            {' · '}
+            {tag.subject}
+            {' · '}
+            {tag.owner_verified
+              ? tr('Owner-verified', 'मालिक-सत्यापित')
+              : tr('Machine draft — not owner-verified', 'मशीन मसौदा — मालिक-सत्यापित नहीं')}
+          </p>
+          <p>{ncertReference(tag, hindi)}</p>
+          {tag.anchor_short && (
+            <p lang="en" className="text-muted">
+              “{tag.anchor_short}”
+            </p>
+          )}
+          <p>
+            <b>
+              {tag.status === 'tagged'
+                ? tr('Why this page matters: ', 'यह पृष्ठ क्यों महत्वपूर्ण है: ')
+                : tr('Why no source: ', 'स्रोत क्यों नहीं: ')}
+            </b>
+            <span lang="en">{tag.match_reason}</span>
+          </p>
+          {tag.status === 'tagged' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => void onOpenNcert(tag).then(setJump)}>
+                {tr(
+                  `Open NCERT page ${tag.pdf_page} in the reader`,
+                  `रीडर में NCERT पृष्ठ ${tag.pdf_page} खोलें`
+                )}
+              </Button>
+              {jump?.bookId !== undefined && (
+                <Button onClick={() => onOpenNcertBook(jump.bookId!)}>
+                  {tr('Open the book (page not exact)', 'पुस्तक खोलें (पृष्ठ सटीक नहीं)')}
+                </Button>
+              )}
+            </div>
+          )}
+          {jump && (
+            <p role="status" className="text-muted">
+              {jump.text}
+            </p>
+          )}
+        </div>
       )}
       {!running && (
         <details className="text-sm">
