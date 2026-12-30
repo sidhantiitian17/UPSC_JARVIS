@@ -1,0 +1,84 @@
+name: Windows UNSIGNED pre-release
+on:
+  push:
+    branches: ['spark/windows-unsigned-prerelease']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-unsigned-prerelease
+  cancel-in-progress: false
+jobs:
+  windows-unsigned-prerelease:
+    name: windows UNSIGNED pre-release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/spark/windows-unsigned-prerelease'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Freeze and inventory the Windows x64 sidecar
+        working-directory: apps/sidecar
+        run: uv run --locked --python 3.12 --group package --extra telegram --extra audio python ../desktop/build/windows_stage.py stage
+      - name: Build desktop app
+        run: pnpm --filter desktop build
+      - name: Build UNSIGNED NSIS installer
+        working-directory: apps/desktop
+        shell: pwsh
+        env:
+          JARVIS_UNSIGNED_PRERELEASE_BUILD: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          pnpm exec electron-builder --win nsis --x64 --publish never --config electron-builder.unsigned-prerelease.yml
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed" }
+      - name: Verify unsigned, rename, hash
+        id: installer
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem apps/desktop/dist -Filter *.exe -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one installer" }
+          $signature = Get-AuthenticodeSignature $installers[0].FullName
+          if ($signature.Status -ne 'NotSigned') { throw "Expected NotSigned" }
+          $unsignedName = $installers[0].Name -replace '-setup\.exe$', '-UNSIGNED-setup.exe'
+          if ($unsignedName -eq $installers[0].Name) { $unsignedName = "UNSIGNED-$($installers[0].Name)" }
+          $unsignedPath = Join-Path $installers[0].DirectoryName $unsignedName
+          Move-Item $installers[0].FullName $unsignedPath
+          $hash = (Get-FileHash $unsignedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "path=apps/desktop/dist/$unsignedName" | Add-Content $env:GITHUB_OUTPUT
+          "name=$unsignedName" | Add-Content $env:GITHUB_OUTPUT
+          "sha256=$hash" | Add-Content $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: upsc-jarvis-windows-UNSIGNED-prerelease-${{ github.sha }}
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Publish GitHub pre-release UNSIGNED
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALLER_PATH: ${{ steps.installer.outputs.path }}
+          INSTALLER_NAME: ${{ steps.installer.outputs.name }}
+          INSTALLER_SHA256: ${{ steps.installer.outputs.sha256 }}
+        run: |
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $tag = "v1.0.0-unsigned-prerelease.$shortSha"
+          $title = "UPSC JARVIS 1.0.0 - UNSIGNED Windows pre-release (not code-signed)"
+          $notes = "UNSIGNED pre-release - NOT code-signed. File $env:INSTALLER_NAME SHA-256 $env:INSTALLER_SHA256 Authenticode NotSigned. SmartScreen warning expected. Testing only."
+          gh release create $tag $env:INSTALLER_PATH --prerelease --target $env:GITHUB_SHA --title $title --notes $notes --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed" }
