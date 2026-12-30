@@ -1,10 +1,16 @@
 import { expect, it } from 'vitest'
 import {
+  findNcertDocument,
+  matchNcertDocument,
+  ncertIdentityOfDocument,
   ncertReference,
   ncertTagCounts,
   ncertTagFor,
   ncertTagSearchText,
-  ncertTagSources
+  ncertTagSources,
+  pyqLabel,
+  tagsForNcertChapter,
+  tagsForNcertPage
 } from './ncert-page-tags'
 import bundle from './ncert-page-tags.json'
 
@@ -49,4 +55,37 @@ it('says plainly when there is no NCERT source and for unknown questions', () =>
   expect(ncertReference(tag!, false)).toBe('No NCERT source found for this question.')
   expect(ncertTagFor('PRE-1999-GS1-001')).toBeUndefined()
   expect(ncertTagSearchText(undefined)).toBe('')
+})
+
+it('lists the PYQs tagged to one exact NCERT page, in paragraph and line order', () => {
+  const page = tagsForNcertPage('hecu113.pdf', 15)
+  expect(page).toHaveLength(7)
+  expect(page.every(({ tag }) => tag.pdf_page === 15)).toBe(true)
+  const positions = page.map(
+    ({ tag }) => (tag.paragraph_index_on_page ?? 0) * 1000 + (tag.line_start ?? 0)
+  )
+  expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  expect(tagsForNcertChapter('kegy211.pdf')).toHaveLength(6)
+  expect(tagsForNcertPage('kegy211.pdf', 6).map(({ questionId }) => questionId)).toContain(
+    'PRE-2024-GS1-001'
+  )
+  expect(tagsForNcertPage('kegy211.pdf', 999)).toEqual([])
+  expect(pyqLabel('PRE-2024-GS1-001')).toBe('Prelims 2024 GS-I Q1')
+  expect(pyqLabel('MAIN-2024-GS1-001')).toBe('MAIN-2024-GS1-001')
+})
+
+it('matches library documents to chapters exactly and books only as books', () => {
+  const tag = ncertTagFor('PRE-2024-GS1-001')!
+  const chapter = { id: 7, title: 'kegy211', path: 'C:\\NCERT\\Class 11\\kegy211.pdf' }
+  const book = { id: 8, title: 'Fundamental of Physical Geography', path: '/books/kegy2.pdf' }
+  const other = { id: 9, title: 'Some novel', path: '/books/novel.pdf' }
+  expect(matchNcertDocument(chapter, tag)).toBe('chapter')
+  expect(matchNcertDocument(book, tag)).toBe('book')
+  expect(matchNcertDocument(other, tag)).toBeNull()
+  expect(findNcertDocument([book, chapter], tag)).toEqual({ kind: 'chapter', document: chapter })
+  expect(findNcertDocument([book], tag)).toEqual({ kind: 'book', document: book })
+  expect(findNcertDocument([other], tag)).toEqual({ kind: 'none' })
+  expect(ncertIdentityOfDocument(chapter)).toEqual({ kind: 'chapter', chapterFile: 'kegy211.pdf' })
+  expect(ncertIdentityOfDocument(book)).toEqual({ kind: 'book', ncertCode: 'kegy2' })
+  expect(ncertIdentityOfDocument(other)).toBeNull()
 })

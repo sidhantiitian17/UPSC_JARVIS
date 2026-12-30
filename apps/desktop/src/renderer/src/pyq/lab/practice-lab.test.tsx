@@ -345,3 +345,77 @@ it('says plainly when a question has no NCERT source', async () => {
   expect(card).toHaveTextContent('Global Hunger Index')
   expect(within(card).queryByText(/PDF page/)).toBeNull()
 })
+
+it('jumps from a PYQ to its exact NCERT page when the chapter PDF is in the library', async () => {
+  override = (r) =>
+    r.path === '/library/documents'
+      ? {
+          status: 200,
+          body: [
+            {
+              id: 7,
+              title: 'kegy211',
+              path: '/ncert/class-11/kegy211.pdf',
+              page_count: 20,
+              scanned: false,
+              chunks: 40,
+              last_page: 1
+            }
+          ]
+        }
+      : undefined
+  const opened: { documentId: number; page: number }[] = []
+  render(
+    <PracticeLab
+      onBack={() => undefined}
+      initialQuestionId="PRE-2024-GS1-001"
+      onOpenNcertPage={(request) => opened.push(request)}
+    />
+  )
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  await waitFor(() => expect(opened).toEqual([{ documentId: 7, page: 6 }]))
+})
+
+it('never fakes the NCERT page when only the whole book, or nothing, is in the library', async () => {
+  let docs: object[] = [
+    {
+      id: 8,
+      title: 'Fundamental of Physical Geography',
+      path: '/books/kegy2.pdf',
+      page_count: 200,
+      scanned: false,
+      chunks: 400,
+      last_page: 1
+    }
+  ]
+  override = (r) => (r.path === '/library/documents' ? { status: 200, body: docs } : undefined)
+  const opened: { documentId: number; page: number }[] = []
+  render(
+    <PracticeLab
+      onBack={() => undefined}
+      initialQuestionId="PRE-2024-GS1-001"
+      onOpenNcertPage={(request) => opened.push(request)}
+    />
+  )
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  expect(await within(card).findByText(/chapter PDF kegy211\.pdf is not/)).toBeVisible()
+  expect(opened).toEqual([])
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open the book (page not exact)' })
+  )
+  expect(opened).toEqual([{ documentId: 8, page: 1 }])
+  docs = []
+  await userEvent.click(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  )
+  expect(
+    await within(card).findByText(/not in the library yet\. Import kegy211\.pdf/)
+  ).toBeVisible()
+  expect(opened).toHaveLength(1)
+})

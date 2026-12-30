@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
   getPyqPapers,
@@ -257,14 +258,39 @@ function Editor({
   )
 }
 
-export function PyqScreen({
-  originalQuestionId,
-  originalRevision,
-  onBackFromOriginal
-}: {
+type PyqScreenProps = {
   originalQuestionId?: string
   originalRevision?: string
   onBackFromOriginal?: () => void
+}
+
+/** Router-safe wrapper: the NCERT reader deep-links /pyq?labQuestion=<id>. */
+export function PyqScreen(props: PyqScreenProps = {}): React.JSX.Element {
+  const inRouter = useInRouterContext()
+  return inRouter ? <RoutedPyqScreen {...props} /> : <PyqScreenInner {...props} />
+}
+
+function RoutedPyqScreen(props: PyqScreenProps): React.JSX.Element {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  return (
+    <PyqScreenInner
+      {...props}
+      labQuestionId={searchParams.get('labQuestion') ?? undefined}
+      onClearLabQuestion={() => navigate('/pyq')}
+    />
+  )
+}
+
+function PyqScreenInner({
+  originalQuestionId,
+  originalRevision,
+  onBackFromOriginal,
+  labQuestionId,
+  onClearLabQuestion
+}: PyqScreenProps & {
+  labQuestionId?: string
+  onClearLabQuestion?: () => void
 } = {}): React.JSX.Element {
   const text = usePyqWorkspaceText()
   const [papers, setPapers] = useState<PyqPaper[] | null>(null)
@@ -400,7 +426,17 @@ export function PyqScreen({
     }
     return repairOpen ? <RepairPanel onBack={back} /> : <AnswerKeyPanel onBack={back} />
   }
-  if (labOpen) return <PracticeLab onBack={() => setLabOpen(false)} />
+  if (labOpen || labQuestionId)
+    return (
+      <PracticeLab
+        key={labQuestionId ?? 'lab'}
+        initialQuestionId={labQuestionId}
+        onBack={() => {
+          setLabOpen(false)
+          if (labQuestionId) onClearLabQuestion?.()
+        }}
+      />
+    )
   if (bookletsOpen) return <BookletShelf onBack={() => setBookletsOpen(false)} />
   if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
   if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />

@@ -70,3 +70,109 @@ export function ncertReference(tag: NcertPageTag, hindi: boolean): string {
     lines
   ].join(' · ')
 }
+
+export type TaggedQuestion = { questionId: string; tag: NcertPageTag }
+
+const byPosition = (a: TaggedQuestion, b: TaggedQuestion): number =>
+  (a.tag.pdf_page ?? 0) - (b.tag.pdf_page ?? 0) ||
+  (a.tag.paragraph_index_on_page ?? 0) - (b.tag.paragraph_index_on_page ?? 0) ||
+  (a.tag.line_start ?? 0) - (b.tag.line_start ?? 0) ||
+  a.questionId.localeCompare(b.questionId)
+
+/** Every tagged PYQ pointing into one NCERT chapter file, in page/paragraph/line order. */
+export function tagsForNcertChapter(chapterFile: string): TaggedQuestion[] {
+  return Object.entries(tags)
+    .filter(([, tag]) => tag.status === 'tagged' && tag.chapter_file === chapterFile)
+    .map(([questionId, tag]) => ({ questionId, tag }))
+    .sort(byPosition)
+}
+
+/** The PYQs tagged to one exact NCERT chapter page — the reader's page markers. */
+export function tagsForNcertPage(chapterFile: string, pdfPage: number): TaggedQuestion[] {
+  return tagsForNcertChapter(chapterFile).filter(({ tag }) => tag.pdf_page === pdfPage)
+}
+
+/** Every tagged PYQ pointing into one NCERT book, whatever the chapter. */
+export function tagsForNcertBook(ncertCode: string): TaggedQuestion[] {
+  return Object.entries(tags)
+    .filter(([, tag]) => tag.status === 'tagged' && tag.ncert_code === ncertCode)
+    .map(([questionId, tag]) => ({ questionId, tag }))
+    .sort(
+      (a, b) =>
+        (a.tag.chapter_file ?? '').localeCompare(b.tag.chapter_file ?? '') || byPosition(a, b)
+    )
+}
+
+/** "Prelims 2024 GS-I Q1" for PRE-2024-GS1-001; unknown id shapes stay verbatim. */
+export function pyqLabel(questionId: string): string {
+  const match = /^PRE-(\d{4})-(GS1|CSAT)-0*(\d+)$/.exec(questionId)
+  if (!match) return questionId
+  return `Prelims ${match[1]} ${match[2] === 'GS1' ? 'GS-I' : 'CSAT'} Q${match[3]}`
+}
+
+export type NcertDocumentLike = { id: number; title: string; path: string }
+
+/**
+ * How a library document matches a tag. "chapter" means the document is the
+ * tagged chapter PDF itself, so pdf_page is an exact page in it. "book"
+ * means only the book code matches (e.g. a merged whole-book PDF): the
+ * chapter-internal pdf_page must not be treated as a page of that document.
+ */
+export type NcertDocumentMatch = 'chapter' | 'book' | null
+
+function nameTokens(doc: NcertDocumentLike): string[] {
+  const base = doc.path.split(/[\\/]/).pop() ?? ''
+  return `${base} ${doc.title}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+export function matchNcertDocument(
+  doc: NcertDocumentLike,
+  tag: Pick<NcertPageTag, 'ncert_code' | 'chapter_file'>
+): NcertDocumentMatch {
+  if (!tag.chapter_file || !tag.ncert_code) return null
+  const tokens = nameTokens(doc)
+  const chapterStem = tag.chapter_file.replace(/\.pdf$/i, '').toLowerCase()
+  if (tokens.includes(chapterStem)) return 'chapter'
+  if (tokens.includes(tag.ncert_code.toLowerCase())) return 'book'
+  return null
+}
+
+/** Which NCERT chapter/book a library document is, if the tags know it. */
+export function ncertIdentityOfDocument(
+  doc: NcertDocumentLike
+): { kind: 'chapter'; chapterFile: string } | { kind: 'book'; ncertCode: string } | null {
+  const tokens = nameTokens(doc)
+  const chapters = new Set<string>()
+  const books = new Set<string>()
+  for (const tag of Object.values(tags)) {
+    if (tag.status !== 'tagged') continue
+    if (tag.chapter_file) chapters.add(tag.chapter_file)
+    if (tag.ncert_code) books.add(tag.ncert_code)
+  }
+  for (const chapterFile of chapters)
+    if (tokens.includes(chapterFile.replace(/\.pdf$/i, '').toLowerCase()))
+      return { kind: 'chapter', chapterFile }
+  for (const ncertCode of books)
+    if (tokens.includes(ncertCode.toLowerCase())) return { kind: 'book', ncertCode }
+  return null
+}
+
+/**
+ * Find the library document a PYQ's NCERT tag jumps to. An exact chapter
+ * PDF wins; a whole-book match is reported as such, never as an exact page.
+ */
+export function findNcertDocument(
+  docs: NcertDocumentLike[],
+  tag: NcertPageTag
+): { kind: 'chapter' | 'book'; document: NcertDocumentLike } | { kind: 'none' } {
+  let book: NcertDocumentLike | undefined
+  for (const doc of docs) {
+    const match = matchNcertDocument(doc, tag)
+    if (match === 'chapter') return { kind: 'chapter', document: doc }
+    if (match === 'book' && !book) book = doc
+  }
+  return book ? { kind: 'book', document: book } : { kind: 'none' }
+}

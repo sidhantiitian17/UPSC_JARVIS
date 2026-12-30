@@ -28,3 +28,24 @@ Feature: NCERT page, paragraph and line tags in PYQ Lab
     Then its rows merge into the bundled tags by question id without dropping existing rows
     And a conflicting row for an existing question id is refused instead of silently replacing it
     And malformed rows, unknown statuses and tagged rows missing a page reference are refused
+
+  Scenario: The NCERT reader shows the PYQs tagged to the page being read
+    Given the owner opens a tagged NCERT chapter PDF in the library reader
+    When they read a page that PYQs are tagged to
+    Then those PYQs are listed on that page with subject, paragraph and line references
+    And page markers show every page of the chapter that has tagged PYQs, with counts
+    And choosing a marker opens that page, and a page with no tagged PYQ says so
+    And each listed PYQ links back to that exact question in PYQ Lab
+    And a book the tags do not know shows no PYQ panel at all
+
+  Scenario: A PYQ jumps to its exact NCERT page
+    Given a tagged question whose chapter PDF is in the library
+    When the owner presses "Open NCERT page" on the question
+    Then the reader opens that chapter document on the tagged PDF page
+    And the reader's page-wise list there includes this question
+
+  Scenario: The jump never fakes a page it cannot open
+    Given only the whole-book PDF is in the library, or the chapter is absent
+    When the owner presses "Open NCERT page"
+    Then the screen says the chapter PDF is missing and names the file to import
+    And the chapter-internal page is never opened as if it were a whole-book page

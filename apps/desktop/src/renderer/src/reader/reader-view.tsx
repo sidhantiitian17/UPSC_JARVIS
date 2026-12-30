@@ -15,6 +15,7 @@ import { usePageMarks } from './use-page-marks'
 import { PageStrip } from './page-strip'
 import { usePageStrip } from './use-page-strip'
 import { RangePyqs } from './range-pyqs'
+import { NcertPagePyqs } from './ncert-page-pyqs'
 import { usePageTime } from './use-page-time'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
@@ -470,6 +471,7 @@ export function ReaderView({
       </header>
 
       {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
+      {pdf && !locked && <NcertPagePyqs doc={doc} page={page} onOpenPage={goTo} />}
       {canMark && !sessionRunning && !gate.privacyPending && !gate.privacyUncertain && (
         <RangePyqs
           key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}:${gate.privacyRevision}:${gate.gateRevision}`}
