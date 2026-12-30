@@ -22,17 +22,25 @@ it('bundles the imported Prelims and Mains GS OCR page tags with honest counts',
     { file: 'prelims-gap119-import.jsonl', rows: 119, tagged: 47, no_ncert_source: 72 },
     { file: 'prelims-missing129-import.jsonl', rows: 129, tagged: 25, no_ncert_source: 104 },
     { file: 'mains-gs1-gs4-split-import.jsonl', rows: 307, tagged: 101, no_ncert_source: 206 },
-    { file: 'essay-sociology-ocr-split-import.jsonl', rows: 414, tagged: 112, no_ncert_source: 302 }
+    { file: 'essay-sociology-ocr-split-import.jsonl', rows: 414, tagged: 112, no_ncert_source: 302 },
+    { file: 'prelims18-recovered-tagged.jsonl', rows: 18, tagged: 6, no_ncert_source: 12 },
+    { file: 'mains-recovered64-tagged.jsonl', rows: 55, tagged: 10, no_ncert_source: 45 }
   ])
-  // 1337 + 171 + 119 + 129 + 307 - 132 removed chunk parents = 1931;
-  // tagged 622 + 128 + 47 + 25 + 101 - 9 removed tagged parents = 914.
-  expect(ncertTagCounts()).toEqual({ total: 2345, tagged: 1026, noSource: 1319 })
+  // Previous bundle: 2345 total, 1026 tagged. Recovered Prelims 18
+  // (6 tagged) + recovered Mains 55 (10 tagged) add 73 rows, 16 tagged.
+  expect(ncertTagCounts()).toEqual({ total: 2418, tagged: 1042, noSource: 1376 })
   // Multi-question chunk parents are gone; their split sub-questions
   // (dot-suffix ids) carry the tags instead.
   expect(ncertTagFor('MAINS-2016-GS2-SEQ03')).toBeUndefined()
   expect(ncertTagFor('MAINS-2016-GS2-SEQ03.a')?.status).toBe('no_ncert_source')
   expect(ncertTagFor('MAINS-2016-GS1-SEQ01')).toBeUndefined()
   expect(ncertTagFor('MAINS-2016-GS1-SEQ01.a')?.status).toBe('tagged')
+  // Recovered rows: tagged ones carry a page reference, the rest say
+  // plainly that no NCERT source was found.
+  expect(ncertTagFor('PRE-2019-GS1-004')).toMatchObject({ status: 'tagged', owner_verified: false })
+  expect(ncertTagFor('PRE-2016-GS1-033')?.status).toBe('no_ncert_source')
+  expect(ncertTagFor('MAINS-2016-GS1-Q06')).toMatchObject({ status: 'tagged', owner_verified: false })
+  expect(ncertTagFor('MAINS-2019-GS2-Q01')?.status).toBe('no_ncert_source')
 })
 
 it('never claims owner verification or a page it does not have', () => {
