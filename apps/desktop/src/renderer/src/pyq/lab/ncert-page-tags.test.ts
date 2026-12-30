@@ -17,9 +17,13 @@ import bundle from './ncert-page-tags.json'
 it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
   expect(ncertTagSources).toEqual([
     { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
-    { file: 'mains-gs-ocr-page-tagged.jsonl', rows: 403, tagged: 106, no_ncert_source: 297 }
+    { file: 'mains-gs-ocr-page-tagged-v3.jsonl', rows: 693, tagged: 242, no_ncert_source: 451 }
   ])
-  expect(ncertTagCounts()).toEqual({ total: 1066, tagged: 437, noSource: 629 })
+  expect(ncertTagCounts()).toEqual({ total: 1356, tagged: 573, noSource: 783 })
+  // Multi-question chunk parents are gone; their split sub-questions
+  // (dot-suffix ids) carry the tags instead.
+  expect(ncertTagFor('MAINS-2016-GS2-SEQ03')).toBeUndefined()
+  expect(ncertTagFor('MAINS-2016-GS2-SEQ03.a')?.status).toBe('no_ncert_source')
 })
 
 it('never claims owner verification or a page it does not have', () => {
