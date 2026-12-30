@@ -31,3 +31,11 @@ Feature: Continuous integration
     Given the CI workflow runs on ubuntu
     When the app has been built
     Then the navigation and external mock import smoke tests also run under a virtual display
+
+  Scenario: Windows signing is manual, fail-closed and never publishes a release
+    Given the Windows SignPath signing workflow
+    Then it runs only when the owner dispatches it manually from the default branch
+    And it fails before building when the SignPath secret or variables are absent
+    And the unsigned installer is only a short-lived workflow artifact submitted to SignPath
+    And the signed installer is verified and kept as a workflow artifact, never a GitHub release
+    And the generic Windows build commands still refuse unverified packages
