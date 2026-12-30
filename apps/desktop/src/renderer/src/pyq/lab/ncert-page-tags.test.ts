@@ -14,11 +14,12 @@ import {
 } from './ncert-page-tags'
 import bundle from './ncert-page-tags.json'
 
-it('bundles the imported Prelims page tags with honest counts', () => {
+it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
   expect(ncertTagSources).toEqual([
-    { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 }
+    { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
+    { file: 'mains-gs-ocr-page-tagged.jsonl', rows: 403, tagged: 106, no_ncert_source: 297 }
   ])
-  expect(ncertTagCounts()).toEqual({ total: 663, tagged: 331, noSource: 332 })
+  expect(ncertTagCounts()).toEqual({ total: 1066, tagged: 437, noSource: 629 })
 })
 
 it('never claims owner verification or a page it does not have', () => {

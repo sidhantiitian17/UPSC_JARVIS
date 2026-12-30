@@ -305,7 +305,7 @@ it('shows the NCERT page tag beside a question, honestly labelled, and hides it 
   render(<PracticeLab onBack={() => undefined} />)
   await click('Question practice')
   expect(
-    await screen.findByText(/NCERT page tags \(machine draft, not owner-verified\): 331 tagged/)
+    await screen.findByText(/NCERT page tags \(machine draft, not owner-verified\): 437 tagged/)
   ).toBeInTheDocument()
   await userEvent.type(screen.getByRole('searchbox'), 'place 1')
   const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
