@@ -6,8 +6,11 @@ import { addLookPictures, readLookPictures } from '../look-pictures'
 
 const register: MainExtension = ({ handle }) => {
   const folder = (): string => join(app.getPath('userData'), 'look')
+  // A package built with the owner's pictures staged carries them in resources/look; absent in dev.
+  const bundled = (): string | undefined =>
+    app.isPackaged ? join(process.resourcesPath, 'look') : undefined
   let open = false
-  handle('pictures', () => readLookPictures(folder()))
+  handle('pictures', () => readLookPictures(folder(), bundled()))
   handle('add', async (window): Promise<AddedPictures | null> => {
     if (open || !window.isVisible() || !window.isFocused()) return null
     open = true
@@ -19,7 +22,7 @@ const register: MainExtension = ({ handle }) => {
       })
       if (picked.canceled) return null
       const unused = addLookPictures(folder(), picked.filePaths)
-      return { pictures: readLookPictures(folder()), unused }
+      return { pictures: readLookPictures(folder(), bundled()), unused }
     } finally {
       open = false
     }

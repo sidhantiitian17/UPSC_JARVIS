@@ -2,7 +2,8 @@ import { copyFileSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync } 
 import { basename, join, resolve } from 'path'
 import type { LookPictures } from '@jarvis/shared/src/ipc-ext/look'
 
-/** The emblem and the academy's photos are the owner's own files. They are never part of the app. */
+/** The emblem and the academy's photos are the owner's own files, never committed. A package the owner
+ * builds for himself may carry them beside the app (the look-stage folder); picked files still win. */
 const NAMES = ['emblem', 'kaanch', 'graphite'] as const
 const MAX_BYTES = 3 * 1024 * 1024
 const KINDS: [extension: string, type: string, is: (file: Buffer) => boolean][] = [
@@ -34,9 +35,11 @@ function read(folder: string, name: string): string | undefined {
   return undefined
 }
 
-export function readLookPictures(folder: string): LookPictures {
+export function readLookPictures(folder: string, bundled?: string): LookPictures {
   return Object.fromEntries(
-    NAMES.map((name) => [name, read(folder, name)]).filter(([, picture]) => picture)
+    NAMES.map((name) => [name, read(folder, name) ?? (bundled && read(bundled, name))]).filter(
+      ([, picture]) => picture
+    )
   )
 }
 

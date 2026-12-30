@@ -58,3 +58,18 @@ it('keeps a picture that is picked from the folder itself', () => {
   expect(addLookPictures(folder, [join(folder, 'emblem.svg')])).toEqual([])
   expect(readdirSync(folder)).toEqual(['emblem.svg'])
 })
+
+it('falls back to the pictures bundled with the package, and picked files win', () => {
+  const bundled = join(folder, 'bundled')
+  const picked = join(folder, 'picked')
+  mkdirSync(bundled)
+  mkdirSync(picked)
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0])
+  writeFileSync(join(bundled, 'graphite.jpg'), jpg)
+  writeFileSync(join(bundled, 'kaanch.jpg'), jpg)
+  writeFileSync(join(picked, 'kaanch.png'), Buffer.from('.PNG picked', 'latin1'))
+  const pictures = readLookPictures(picked, bundled)
+  expect(pictures.graphite).toMatch(/^data:image\/jpeg;base64,/)
+  expect(pictures.kaanch).toMatch(/^data:image\/png;base64,/)
+  expect(readLookPictures(join(folder, 'missing'), join(folder, 'also-missing'))).toEqual({})
+})
