@@ -300,3 +300,48 @@ it('localizes journal load refusal before preferences load without retrying or w
     { method: 'GET', path: '/pyq/lab/journal' }
   ])
 })
+
+it('shows the NCERT page tag beside a question, honestly labelled, and hides it while a test runs', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  expect(
+    await screen.findByText(/NCERT page tags \(machine draft, not owner-verified\): 331 tagged/)
+  ).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('searchbox'), 'place 1')
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  expect(card).toHaveTextContent('Geography · Machine draft — not owner-verified')
+  expect(
+    within(card).getByText(
+      'Class 11 · Fundamental of Physical Geography (kegy2) · kegy211.pdf · PDF page 6 · paragraph 2 · line 29'
+    )
+  ).toBeInTheDocument()
+  expect(within(card).getByText(/Why this page matters:/)).toBeInTheDocument()
+  await click('Start timed test')
+  expect(screen.queryByText('NCERT source')).toBeNull()
+  await click('Submit')
+  expect(await screen.findByText('NCERT source')).toBeInTheDocument()
+})
+
+it('says plainly when a question has no NCERT source', async () => {
+  override = (r) =>
+    r.path.startsWith('/pyq/questions')
+      ? {
+          status: 200,
+          body: [
+            question(2, {
+              id: 'PRE-2016-GS1-002',
+              year: 2016,
+              stem: 'Which index measures hunger?'
+            })
+          ]
+        }
+      : undefined
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'hunger')
+  const card = await screen.findByRole('article', { name: 'GS 2016 Q2' })
+  expect(within(card).getByText('No NCERT source found for this question.')).toBeInTheDocument()
+  expect(card).toHaveTextContent('Why no source:')
+  expect(card).toHaveTextContent('Global Hunger Index')
+  expect(within(card).queryByText(/PDF page/)).toBeNull()
+})

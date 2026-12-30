@@ -28,6 +28,7 @@ import {
   type MockResult,
   type Picks
 } from './lab-model'
+import { ncertReference, ncertTagCounts, ncertTagFor, ncertTagSearchText } from './ncert-page-tags'
 import { OriginalPapers } from './original-papers'
 import { SheetMock, type Sheet } from './sheet-mock'
 import { SheetReview } from './sheet-review'
@@ -92,7 +93,16 @@ async function loadBank(): Promise<LabQuestion[]> {
         draft !== null ||
         (q.status !== 'failed' && q.options.length === 4 && q.stem.trim().length > 0),
       paths,
-      search: [q.id, q.raw_text, q.stem, ...q.options, ...paths.flat()].join(' ').toLowerCase()
+      search: [
+        q.id,
+        q.raw_text,
+        q.stem,
+        ...q.options,
+        ...paths.flat(),
+        ncertTagSearchText(ncertTagFor(q.id))
+      ]
+        .join(' ')
+        .toLowerCase()
     }
   })
 }
@@ -451,6 +461,12 @@ export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Eleme
                 </Card>
               </fieldset>
 
+              <p className="text-sm text-muted">
+                {tr(
+                  `NCERT page tags (machine draft, not owner-verified): ${ncertTagCounts().tagged} tagged · ${ncertTagCounts().noSource} with no NCERT source · ${ncertTagCounts().total} questions`,
+                  `NCERT पृष्ठ टैग (मशीन मसौदा, मालिक-सत्यापित नहीं): ${ncertTagCounts().tagged} टैग किए गए · ${ncertTagCounts().noSource} बिना NCERT स्रोत · ${ncertTagCounts().total} प्रश्न`
+                )}
+              </p>
               {test && (
                 <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
                   {running ? (
@@ -593,6 +609,7 @@ function QuestionCard({
   onNote: (text: string) => void
 }): React.JSX.Element {
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  const tag = ncertTagFor(q.id)
   const key = keyFor(q)
   const reveal = !running && (reviewing || pick !== undefined)
   const name = `${paperKind(q.paper)} ${q.year} Q${q.number}`
@@ -667,6 +684,33 @@ function QuestionCard({
           <br />
           <b>{tr('Needs review before practice.', 'अभ्यास से पहले समीक्षा ज़रूरी है।')}</b>
         </p>
+      )}
+      {!running && tag && (
+        <div className="flex flex-col gap-1 rounded-lg border border-line p-3 text-sm">
+          <p>
+            <b>{tr('NCERT source', 'NCERT स्रोत')}</b>
+            {' · '}
+            {tag.subject}
+            {' · '}
+            {tag.owner_verified
+              ? tr('Owner-verified', 'मालिक-सत्यापित')
+              : tr('Machine draft — not owner-verified', 'मशीन मसौदा — मालिक-सत्यापित नहीं')}
+          </p>
+          <p>{ncertReference(tag, hindi)}</p>
+          {tag.anchor_short && (
+            <p lang="en" className="text-muted">
+              “{tag.anchor_short}”
+            </p>
+          )}
+          <p>
+            <b>
+              {tag.status === 'tagged'
+                ? tr('Why this page matters: ', 'यह पृष्ठ क्यों महत्वपूर्ण है: ')
+                : tr('Why no source: ', 'स्रोत क्यों नहीं: ')}
+            </b>
+            <span lang="en">{tag.match_reason}</span>
+          </p>
+        </div>
       )}
       {!running && (
         <details className="text-sm">
