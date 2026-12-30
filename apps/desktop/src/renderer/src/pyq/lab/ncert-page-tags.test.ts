@@ -14,12 +14,18 @@ import {
 } from './ncert-page-tags'
 import bundle from './ncert-page-tags.json'
 
-it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
+it('bundles the imported Prelims, Mains GS and Essay/Sociology OCR page tags with honest counts', () => {
   expect(ncertTagSources).toEqual([
     { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
-    { file: 'mains-gs-ocr-page-tagged-v4.jsonl', rows: 674, tagged: 291, no_ncert_source: 383 }
+    { file: 'mains-gs-ocr-page-tagged-v4.jsonl', rows: 674, tagged: 291, no_ncert_source: 383 },
+    {
+      file: 'essay-sociology-ocr-split-import.jsonl',
+      rows: 414,
+      tagged: 112,
+      no_ncert_source: 302
+    }
   ])
-  expect(ncertTagCounts()).toEqual({ total: 1337, tagged: 622, noSource: 715 })
+  expect(ncertTagCounts()).toEqual({ total: 1751, tagged: 734, noSource: 1017 })
   // Multi-question chunk parents are gone; their split sub-questions
   // (dot-suffix ids) carry the tags instead.
   expect(ncertTagFor('MAINS-2016-GS2-SEQ03')).toBeUndefined()
