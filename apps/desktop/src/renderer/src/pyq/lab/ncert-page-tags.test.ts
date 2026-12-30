@@ -17,13 +17,22 @@ import bundle from './ncert-page-tags.json'
 it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
   expect(ncertTagSources).toEqual([
     { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
-    { file: 'mains-gs-ocr-page-tagged-v4.jsonl', rows: 674, tagged: 291, no_ncert_source: 383 }
+    { file: 'mains-gs-ocr-page-tagged-v4.jsonl', rows: 674, tagged: 291, no_ncert_source: 383 },
+    { file: 'prelims-king171-new-import.jsonl', rows: 171, tagged: 128, no_ncert_source: 43 },
+    { file: 'prelims-gap119-import.jsonl', rows: 119, tagged: 47, no_ncert_source: 72 },
+    { file: 'prelims-missing129-import.jsonl', rows: 129, tagged: 25, no_ncert_source: 104 },
+    { file: 'mains-gs1-gs4-split-import.jsonl', rows: 307, tagged: 101, no_ncert_source: 206 },
+    { file: 'essay-sociology-ocr-split-import.jsonl', rows: 414, tagged: 112, no_ncert_source: 302 }
   ])
-  expect(ncertTagCounts()).toEqual({ total: 1337, tagged: 622, noSource: 715 })
+  // 1337 + 171 + 119 + 129 + 307 - 132 removed chunk parents = 1931;
+  // tagged 622 + 128 + 47 + 25 + 101 - 9 removed tagged parents = 914.
+  expect(ncertTagCounts()).toEqual({ total: 2345, tagged: 1026, noSource: 1319 })
   // Multi-question chunk parents are gone; their split sub-questions
   // (dot-suffix ids) carry the tags instead.
   expect(ncertTagFor('MAINS-2016-GS2-SEQ03')).toBeUndefined()
   expect(ncertTagFor('MAINS-2016-GS2-SEQ03.a')?.status).toBe('no_ncert_source')
+  expect(ncertTagFor('MAINS-2016-GS1-SEQ01')).toBeUndefined()
+  expect(ncertTagFor('MAINS-2016-GS1-SEQ01.a')?.status).toBe('tagged')
 })
 
 it('never claims owner verification or a page it does not have', () => {
@@ -64,7 +73,7 @@ it('says plainly when there is no NCERT source and for unknown questions', () =>
 
 it('lists the PYQs tagged to one exact NCERT page, in paragraph and line order', () => {
   const page = tagsForNcertPage('hecu113.pdf', 15)
-  expect(page).toHaveLength(8)
+  expect(page).toHaveLength(9)
   expect(page.every(({ tag }) => tag.pdf_page === 15)).toBe(true)
   const positions = page.map(
     ({ tag }) => (tag.paragraph_index_on_page ?? 0) * 1000 + (tag.line_start ?? 0)
