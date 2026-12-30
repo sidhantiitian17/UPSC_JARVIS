@@ -1,0 +1,10 @@
+# UNSIGNED Windows pre-release build only (windows-unsigned-prerelease CI job).
+# Inherits the full packaging definition from electron-builder.yml and swaps
+# the unconditional packaging hold for the workflow-gated check in
+# build/unsigned-prerelease-packaging-gate.cjs. The default config is
+# unchanged: generic builds still refuse, and electron-builder itself never
+# publishes (publish: null, --publish never); the CI job creates the GitHub
+# pre-release explicitly, labelled UNSIGNED.
+extends: electron-builder.yml
+beforePack: build/unsigned-prerelease-packaging-gate.cjs
+publish: null
