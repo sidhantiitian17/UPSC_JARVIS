@@ -54,7 +54,7 @@ from jarvis.routers import value_bank as value_bank_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.routers.ext import include_ext_routers
 from jarvis.security import MIN_TOKEN_LENGTH, handshake_proof, make_token_dependency, valid_challenge
-from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
+from jarvis.state import DEFAULT_PYQ, DEFAULT_SYLLABUS, PACKAGED_PYQ, AppState, ProviderBuilder
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology
 from jarvis.syllabus.strict_authority import note_failed_preflight
 
@@ -93,6 +93,18 @@ def create_app(
             note_failed_preflight(data_dir, error)
             raise
     state = AppState.create(data_dir, routing_path, provider_builder)
+
+    if DEFAULT_PYQ == PACKAGED_PYQ:
+        from jarvis.pyq.importer import seed_packaged_bank
+        from jarvis.pyq.service import PyqError
+
+        try:
+            seed_packaged_bank(state.conn, DEFAULT_PYQ)
+        except (OSError, PyqError):
+            # A damaged optional pack must not lock the owner out of other study data.
+            import logging
+
+            logging.getLogger(__name__).warning("Prelims bank unavailable. Repair the installation.")
 
     # No /docs, /redoc or /openapi.json: nothing is reachable without the token.
     app = FastAPI(

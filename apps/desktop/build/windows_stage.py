@@ -100,6 +100,15 @@ def main() -> None:
                 "ctranslate2",
                 "--collect-data",
                 "jarvis",
+                *[
+                    arg
+                    for year in range(2016, 2027)
+                    for paper in ("gs-paper-1", "csat")
+                    for arg in (
+                        "--add-data",
+                        f"{ROOT}/datasets/pyq/md/prelims/{year}/{paper}.md:jarvis/prelims_bank/prelims/{year}",
+                    )
+                ],
                 "src/jarvis/__main__.py",
             ],
             cwd=SIDECAR,

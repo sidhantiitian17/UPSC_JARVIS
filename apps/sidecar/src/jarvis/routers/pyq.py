@@ -40,7 +40,7 @@ from jarvis.pyq.service import (
 )
 from jarvis.pyq.tags import add_manual, decide, suggest_batch, suggest_tags
 from jarvis.pyq.trends import drift, trends
-from jarvis.state import DEFAULT_PYQ, AppState
+from jarvis.state import DEFAULT_PYQ, PACKAGED_PYQ, AppState
 from jarvis.syllabus.active_ontology import checked_roster
 
 
@@ -1111,7 +1111,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/import", response_model=ImportOut)
     def import_(body: ImportIn | None = None) -> dict:
         root = Path(body.root) if body and body.root else DEFAULT_PYQ
-        return guarded(lambda: import_dataset(state.conn, root))
+        return guarded(lambda: import_dataset(state.conn, root, bundled=root == PACKAGED_PYQ))
 
     @router.get("/repair-queue", response_model=RepairQueueOut)
     def repair_queue(
