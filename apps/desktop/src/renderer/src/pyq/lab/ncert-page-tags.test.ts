@@ -17,9 +17,13 @@ import bundle from './ncert-page-tags.json'
 it('bundles the imported Prelims and Mains GS OCR page tags with honest counts', () => {
   expect(ncertTagSources).toEqual([
     { file: 'prelims-page-tagged-combined.jsonl', rows: 663, tagged: 331, no_ncert_source: 332 },
-    { file: 'mains-gs-ocr-page-tagged.jsonl', rows: 403, tagged: 106, no_ncert_source: 297 }
+    { file: 'mains-gs-ocr-page-tagged-v4.jsonl', rows: 674, tagged: 291, no_ncert_source: 383 }
   ])
-  expect(ncertTagCounts()).toEqual({ total: 1066, tagged: 437, noSource: 629 })
+  expect(ncertTagCounts()).toEqual({ total: 1337, tagged: 622, noSource: 715 })
+  // Multi-question chunk parents are gone; their split sub-questions
+  // (dot-suffix ids) carry the tags instead.
+  expect(ncertTagFor('MAINS-2016-GS2-SEQ03')).toBeUndefined()
+  expect(ncertTagFor('MAINS-2016-GS2-SEQ03.a')?.status).toBe('no_ncert_source')
 })
 
 it('never claims owner verification or a page it does not have', () => {
@@ -60,7 +64,7 @@ it('says plainly when there is no NCERT source and for unknown questions', () =>
 
 it('lists the PYQs tagged to one exact NCERT page, in paragraph and line order', () => {
   const page = tagsForNcertPage('hecu113.pdf', 15)
-  expect(page).toHaveLength(7)
+  expect(page).toHaveLength(8)
   expect(page.every(({ tag }) => tag.pdf_page === 15)).toBe(true)
   const positions = page.map(
     ({ tag }) => (tag.paragraph_index_on_page ?? 0) * 1000 + (tag.line_start ?? 0)

@@ -3,6 +3,15 @@
 // Usage:
 //   node scripts/import-ncert-page-tags.mjs <tags.jsonl> [more.jsonl ...]
 //   node scripts/import-ncert-page-tags.mjs --out <path> <tags.jsonl> [...]
+//   node scripts/import-ncert-page-tags.mjs --replace --remove-ids <ids.txt> \
+//     --supersedes <old-file.jsonl> <tags.jsonl> [...]
+//
+// --replace lets a corrected row overwrite a different existing tag for
+// the same question (without it, conflicts are refused). --remove-ids
+// takes a file of question ids (one per line) or a comma-separated list
+// and drops those tags, e.g. multi-question chunk parents replaced by
+// split sub-questions whose ids carry a dot suffix (…SEQ03.a).
+// --supersedes drops a stale entry from the bundle's source list.
 //
 // Each JSONL row uses the generic page-tag schema, whatever the paper
 // (Prelims, Mains, CSAT, ...):
@@ -47,7 +56,7 @@ function validate(row, where) {
   if (row === null || typeof row !== 'object' || Array.isArray(row))
     fail(`${where}: row is not an object`)
   const id = row.question_id
-  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(id))
+  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]*(\.[a-z])?$/.test(id))
     fail(`${where}: bad question_id ${JSON.stringify(id)}`)
   if (typeof row.subject !== 'string' || !row.subject.trim())
     fail(`${where} ${id}: subject is required`)
@@ -77,11 +86,24 @@ function validate(row, where) {
 
 const args = process.argv.slice(2)
 let out = DEFAULT_OUT
+let replace = false
+const removeIds = []
+const supersedes = []
 const inputs = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--out') {
     if (!args[i + 1]) fail('--out needs a path')
     out = path.resolve(args[++i])
+  } else if (args[i] === '--replace') replace = true
+  else if (args[i] === '--remove-ids') {
+    if (!args[i + 1]) fail('--remove-ids needs a file or comma-separated ids')
+    const value = args[++i]
+    if (existsSync(value))
+      removeIds.push(...readFileSync(value, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
+    else removeIds.push(...value.split(',').map((l) => l.trim()).filter(Boolean))
+  } else if (args[i] === '--supersedes') {
+    if (!args[i + 1]) fail('--supersedes needs a source file name')
+    supersedes.push(path.basename(args[++i]))
   } else inputs.push(args[i])
 }
 if (!inputs.length) fail('give at least one .jsonl file to import')
@@ -94,6 +116,16 @@ if (bundle.schema_version !== 1 || typeof bundle.tags !== 'object')
 
 let added = 0
 let unchanged = 0
+let replaced = 0
+let removed = 0
+for (const id of removeIds) {
+  if (bundle.tags[id]) {
+    delete bundle.tags[id]
+    removed++
+  }
+}
+if (supersedes.length)
+  bundle.sources = bundle.sources.filter((s) => !supersedes.includes(s.file))
 for (const input of inputs) {
   const name = path.basename(input)
   const lines = readFileSync(input, 'utf8').split(/\r?\n/).filter((line) => line.trim())
@@ -108,9 +140,12 @@ for (const input of inputs) {
     const [id, tag] = validate(row, `${name}:${index + 1}`)
     if (tag.status === 'tagged') tagged++
     const existing = bundle.tags[id]
-    if (existing && JSON.stringify(existing) !== JSON.stringify(tag))
+    if (existing && JSON.stringify(existing) !== JSON.stringify(tag) && !replace)
       fail(`${name}:${index + 1}: ${id} already has a different tag; refusing to replace it`)
-    if (existing) unchanged++
+    if (existing && JSON.stringify(existing) !== JSON.stringify(tag)) {
+      bundle.tags[id] = tag
+      replaced++
+    } else if (existing) unchanged++
     else {
       bundle.tags[id] = tag
       added++
@@ -129,5 +164,5 @@ console.log(
     `(${all.filter((t) => t.status === 'tagged').length} tagged, ` +
     `${all.filter((t) => t.status === 'no_ncert_source').length} no NCERT source, ` +
     `${all.filter((t) => t.owner_verified).length} owner-verified); ` +
-    `${added} added, ${unchanged} unchanged`
+    `${added} added, ${replaced} replaced, ${removed} removed, ${unchanged} unchanged`
 )
