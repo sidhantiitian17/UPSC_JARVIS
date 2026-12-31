@@ -110,7 +110,10 @@ export function pyqLabel(questionId: string): string {
   return `Prelims ${match[1]} ${match[2] === 'GS1' ? 'GS-I' : 'CSAT'} Q${match[3]}`
 }
 
-export type NcertDocumentLike = { id: number; title: string; path: string }
+// Title/path are optional here on purpose: a document record missing either
+// (partial fixture, older record) must simply match no NCERT tag, never crash
+// the reader that renders page-wise PYQ markers for every opened book.
+export type NcertDocumentLike = { id: number; title?: string; path?: string }
 
 /**
  * How a library document matches a tag. "chapter" means the document is the
@@ -121,8 +124,8 @@ export type NcertDocumentLike = { id: number; title: string; path: string }
 export type NcertDocumentMatch = 'chapter' | 'book' | null
 
 function nameTokens(doc: NcertDocumentLike): string[] {
-  const base = doc.path.split(/[\\/]/).pop() ?? ''
-  return `${base} ${doc.title}`
+  const base = (doc.path ?? '').split(/[\\/]/).pop() ?? ''
+  return `${base} ${doc.title ?? ''}`
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
