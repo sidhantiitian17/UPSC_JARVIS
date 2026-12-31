@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
 import { LecturePanel } from '../lecture/lecture-panel'
+import { FocusBookmarks } from './focus-bookmarks'
 import { FullPageBar, FullScreenButton } from './full-page'
 import { FULL_PANE, useFullPage } from './use-full-page'
 
@@ -135,12 +136,14 @@ function StudyWeb(): React.JSX.Element {
     return () => cancelAnimationFrame(frame)
   }, [active, api])
 
-  async function open(): Promise<void> {
+  async function open(target?: string): Promise<void> {
     if (!api || !pane.current) return
+    const address = (target ?? url).trim()
+    if (target) setUrl(target)
     const id = ++request.current
     setState('loading')
     try {
-      const result = await api.open(url.trim(), measure(pane.current), pauseAds)
+      const result = await api.open(address, measure(pane.current), pauseAds)
       if (id === request.current) setState(result.kind)
     } catch {
       if (id === request.current) setState('unavailable')
@@ -150,6 +153,7 @@ function StudyWeb(): React.JSX.Element {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3 [&>*:not(:nth-last-child(-n+2))]:col-span-full">
       <h1 className="text-2xl font-semibold">{t('focusHeading')}</h1>
+      <FocusBookmarks currentUrl={url} onOpen={(target) => void open(target)} />
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(event) => {
