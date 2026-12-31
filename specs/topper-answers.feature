@@ -1,6 +1,6 @@
 Feature: Topper's answers, organised by topper, rank and year
   Links to Mains answer copies that coaching institutes and toppers have published. The app keeps an index,
-  never the PDFs. The copies come from institute test series, not from UPSC's own exam booklets.
+  never the PDFs; a copy is fetched only transiently, to read it in the app or to evaluate against it. The copies come from institute test series, not from UPSC's own exam booklets.
 
   # Finding a topper
   Scenario: Browse the index without a download
@@ -40,10 +40,27 @@ Feature: Topper's answers, organised by topper, rank and year
     And a topper who is new in a downloaded index is called not compared, never not matched
 
   # Opening
-  Scenario: Open a copy at its publisher
+  Scenario: Read a copy inside the app
     When I open a copy, or a question in it
-    Then my own browser opens the publisher's page, at the right PDF page where the link allows it
-    And the page number is shown beside the link, because some sites ignore it
+    Then the copy opens in a reader inside the app, at the right page for a question
+    And the reader's header shows the topper's name, AIR rank, year, paper and source
+    And I can turn pages, zoom, and close the reader back to where I was
+    And opening it at the publisher in my own browser is still offered as a fallback
+    And the PDF is fetched for reading only: it is not kept, saved or shared by the app
+  Scenario: The publisher will not serve the copy to the app
+    Given the publisher refuses the app, asks for a sign-in, or serves a web page instead of the PDF
+    Then the reader says so plainly, with no attempt to get around the refusal
+    And opening it at the publisher in my own browser is still offered
+  Scenario: Only known publishers are ever contacted
+    Then a copy is fetched only from a publisher host already in the index
+    And a redirect to any other host is refused, except Google Drive's own download hosts for a Drive copy
+    And the fetch has a size and time limit, and stops if the offline switch goes on
+  Scenario: The agent reads a copy to evaluate my answer
+    Given I have uploaded my own answer for evaluation
+    When the agent needs a similar topper answer for comparison
+    Then it can read that copy's text through the same guarded fetch, page by page, with its source named
+    And the text is used for that evaluation only and is not stored or redistributed
+    And a scanned handwritten copy with no readable text is reported as such, never invented
   Scenario: A link that no longer works
     Given the index knows that the publisher no longer serves a file
     Then the copy says so with the date and is not offered as an ordinary open link
@@ -82,7 +99,7 @@ Feature: Topper's answers, organised by topper, rank and year
     Then my saved list is in the privacy panel with its count, and deleting it leaves the Library alone
   Scenario: The offline switch
     Given the offline switch is on
-    Then no link is checked and no index is downloaded, and the app says why
+    Then no link is checked, no copy is fetched for reading or evaluation, and no index is downloaded, and the app says why
     And browsing, my saved list and an index already here still work
     When the switch goes on during a download
     Then the download stops and the old index stays in use

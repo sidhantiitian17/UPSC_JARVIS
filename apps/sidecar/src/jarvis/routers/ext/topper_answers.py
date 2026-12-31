@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
@@ -9,10 +10,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from jarvis.library.extract import ExtractError, extract_pages
 from jarvis.library.service import LibraryError
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
-from jarvis.toppers import links, questions, shelf
+from jarvis.toppers import fetch, links, questions, shelf
 from jarvis.toppers.catalogue import DATA, Catalogue, Copy, Entry, LinkState, RankState
 from jarvis.toppers.store import Store, UpdateState
 
@@ -69,6 +71,9 @@ class TopperPage(BaseModel):
 class PublishedCopy(BaseModel):
     key: str
     label: str
+    topper: str = ""
+    rank: int | None = None
+    year: int | None = None
     url: str
     host: str
     paper: str
@@ -124,11 +129,44 @@ class LinkAnswer(BaseModel):
     answer: links.Answer
 
 
+class CopyOpen(BaseModel):
+    """One copy fetched for reading in the app. Transient: the app stores nothing."""
+
+    copy_: PublishedCopy = Field(serialization_alias="copy")
+    base64: str
+    size_bytes: int
+
+
+class ReadIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page_from: int = Field(default=1, ge=1, le=2000)
+    page_to: int | None = Field(default=None, ge=1, le=2000)
+    max_chars: int = Field(default=60_000, ge=1000, le=200_000)
+
+
+class CopyPageText(BaseModel):
+    page: int
+    text: str
+
+
+class CopyRead(BaseModel):
+    """A copy's text for one evaluation, with its source. Transient: never stored."""
+
+    copy_: PublishedCopy = Field(serialization_alias="copy")
+    pages_total: int
+    pages: list[CopyPageText]
+    truncated: bool
+    has_text: bool
+    attribution: str
+    note: str
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/topper-answers", tags=["topper-answers"])
     blocked = state.ai_policy.network_blocked
     store = Store(state.data_dir, blocked)
     checking = Lock()
+    fetching = Lock()
     checked: dict[str, links.Answer] = {}
 
     def copy_out(copy: Copy, saved: dict[str, dict]) -> PublishedCopy:
@@ -136,6 +174,9 @@ def build_router(state: AppState) -> APIRouter:
         return PublishedCopy(
             key=copy.key,
             label=copy.label,
+            topper=copy.topper,
+            rank=copy.rank,
+            year=copy.year,
             url=copy.url,
             host=copy.host,
             paper=copy.subject or copy.paper,
@@ -242,6 +283,68 @@ def build_router(state: AppState) -> APIRouter:
         finally:
             checking.release()
         return LinkAnswer(answer=checked[key])
+
+    def fetched(copy: Copy) -> bytes:
+        """The copy's PDF, transiently. One fetch at a time; offline stops it."""
+        if reason := blocked():
+            raise HTTPException(503, REASONS[reason])
+        if not fetching.acquire(blocking=False):
+            raise HTTPException(429, "Another copy is being fetched. Try again in a moment.")
+        try:
+            hosts = {c.host for c in store.catalogue().copies.values()}
+            return fetch.fetch_pdf(copy.url, hosts, blocked)
+        except links.Stopped as error:
+            raise HTTPException(503, REASONS["offline"]) from error
+        except fetch.FetchError as error:
+            raise HTTPException(502, str(error)) from error
+        finally:
+            fetching.release()
+
+    @router.post("/copies/{key}/open")
+    def open_copy(key: str) -> CopyOpen:
+        copy = known(key)
+        body = fetched(copy)
+        return CopyOpen(
+            copy_=copy_out(copy, saved_rows()),
+            base64=base64.b64encode(body).decode(),
+            size_bytes=len(body),
+        )
+
+    @router.post("/copies/{key}/read")
+    def read_copy(key: str, body: ReadIn) -> CopyRead:
+        """Text of a copy for evaluating the owner's answer against it. Not stored."""
+        copy = known(key)
+        try:
+            pages = extract_pages(fetched(copy))
+        except ExtractError as error:
+            raise HTTPException(502, "This copy's PDF could not be read.") from error
+        if body.page_from > len(pages):
+            raise HTTPException(422, f"This copy has {len(pages)} pages.")
+        last = min(body.page_to or len(pages), len(pages), body.page_from + 39)
+        chosen, used, truncated = [], 0, last < len(pages)
+        for number in range(body.page_from, last + 1):
+            text = pages[number - 1]
+            if used + len(text) > body.max_chars:
+                text, truncated = text[: body.max_chars - used], True
+            chosen.append(CopyPageText(page=number, text=text))
+            used += len(text)
+            if truncated and used >= body.max_chars:
+                break
+        has_text = any(page.text.strip() for page in chosen)
+        return CopyRead(
+            copy_=copy_out(copy, saved_rows()),
+            pages_total=len(pages),
+            pages=chosen,
+            truncated=truncated,
+            has_text=has_text,
+            attribution=f"{copy.label} — published by {copy.source} ({copy.host}); read via {copy.url}",
+            note=(
+                "Use this only to evaluate the owner's answer in this sitting; do not store or share it."
+                if has_text
+                else "No readable text in these pages: this is a scanned handwritten copy, "
+                "so its content cannot be read as text here. Do not invent what it says."
+            ),
+        )
 
     @router.get("/saved")
     def saved_copies() -> SavedCopies:

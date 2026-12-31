@@ -7701,6 +7701,29 @@
         "title": "CopyList",
         "type": "object"
       },
+      "CopyOpen": {
+        "description": "One copy fetched for reading in the app. Transient: the app stores nothing.",
+        "properties": {
+          "base64": {
+            "title": "Base64",
+            "type": "string"
+          },
+          "copy": {
+            "$ref": "#/components/schemas/PublishedCopy"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "copy",
+          "base64",
+          "size_bytes"
+        ],
+        "title": "CopyOpen",
+        "type": "object"
+      },
       "CopyOut": {
         "properties": {
           "annotation": {
@@ -7772,6 +7795,70 @@
           "created_at"
         ],
         "title": "CopyOut",
+        "type": "object"
+      },
+      "CopyPageText": {
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "text"
+        ],
+        "title": "CopyPageText",
+        "type": "object"
+      },
+      "CopyRead": {
+        "description": "A copy's text for one evaluation, with its source. Transient: never stored.",
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "copy": {
+            "$ref": "#/components/schemas/PublishedCopy"
+          },
+          "has_text": {
+            "title": "Has Text",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/CopyPageText"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "pages_total": {
+            "title": "Pages Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "copy",
+          "pages_total",
+          "pages",
+          "truncated",
+          "has_text",
+          "attribution",
+          "note"
+        ],
+        "title": "CopyRead",
         "type": "object"
       },
       "CorpusPerspective": {
@@ -29334,6 +29421,17 @@
             "title": "Questions",
             "type": "integer"
           },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
           "saved": {
             "default": false,
             "title": "Saved",
@@ -29343,9 +29441,25 @@
             "title": "Source",
             "type": "string"
           },
+          "topper": {
+            "default": "",
+            "title": "Topper",
+            "type": "string"
+          },
           "url": {
             "title": "Url",
             "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -30508,6 +30622,40 @@
           "revision"
         ],
         "title": "Read",
+        "type": "object"
+      },
+      "ReadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "max_chars": {
+            "default": 60000,
+            "maximum": 200000.0,
+            "minimum": 1000.0,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "page_from": {
+            "default": 1,
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Page From",
+            "type": "integer"
+          },
+          "page_to": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page To"
+          }
+        },
+        "title": "ReadIn",
         "type": "object"
       },
       "ReadResults": {
@@ -78996,6 +79144,101 @@
           }
         },
         "summary": "Check Link",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/copies/{key}/open": {
+      "post": {
+        "operationId": "open_copy_topper_answers_copies__key__open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyOpen"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Copy",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/copies/{key}/read": {
+      "post": {
+        "description": "Text of a copy for evaluating the owner's answer against it. Not stored.",
+        "operationId": "read_copy_topper_answers_copies__key__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Copy",
         "tags": [
           "topper-answers"
         ]

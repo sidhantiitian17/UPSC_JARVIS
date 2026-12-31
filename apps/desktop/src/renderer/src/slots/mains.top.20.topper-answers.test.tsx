@@ -50,6 +50,9 @@ const copy = {
   label: 'Asha Rao · AIR 1 · CSE 2024 · GS1 · copy 1',
   url: 'https://copies.example.org/a.pdf',
   host: 'copies.example.org',
+  topper: 'Asha Rao',
+  rank: 1,
+  year: 2024,
   paper: 'GS1',
   source: 'Inst A',
   questions: 20,
@@ -216,12 +219,18 @@ describe("Topper's answers", () => {
       name: /Discuss cooperative federalism in India/
     })
     expect(within(hit).getByText('Same question')).toBeInTheDocument()
-    expect(within(hit).getByRole('link', { name: /page 4/ })).toHaveAttribute(
+    // The copy itself reads inside the app, at the question's page.
+    expect(within(hit).getByRole('button', { name: /Read in Jarvis:.*page 4/ })).toBeInTheDocument()
+    expect(within(hit).getAllByRole('link', { name: 'at the publisher' })[0]).toHaveAttribute(
       'href',
       copy.url + '#page=4'
     )
     // Drive ignores a page in the address, so only the number is shown.
-    expect(within(hit).getByRole('link', { name: /page 9/ })).toHaveAttribute('href', drive.url)
+    expect(within(hit).getByRole('button', { name: /Read in Jarvis:.*page 9/ })).toBeInTheDocument()
+    expect(within(hit).getAllByRole('link', { name: 'at the publisher' })[1]).toHaveAttribute(
+      'href',
+      drive.url
+    )
     expect(screen.getByText(/read by software/i)).toBeInTheDocument()
   })
 
