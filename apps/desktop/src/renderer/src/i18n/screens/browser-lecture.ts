@@ -48,7 +48,10 @@ const en = {
   search: 'Search',
   chooseLecture: 'Choose a lecture and approve it before playing.',
   chooseSong: 'Choose a song. Music continues on other screens.',
-  jarvisFeed: 'JARVIS feed'
+  jarvisFeed: 'JARVIS feed',
+  bookmarks: 'Bookmarks',
+  saveBookmark: 'Save bookmark',
+  removeBookmark: 'Remove bookmark {name}'
 } as const
 
 const hi: Record<keyof typeof en, string> = {
@@ -98,7 +101,10 @@ const hi: Record<keyof typeof en, string> = {
   search: 'खोजें',
   chooseLecture: 'लेक्चर चुनें और चलाने से पहले अनुमति दें।',
   chooseSong: 'गाना चुनें। दूसरी स्क्रीन पर भी संगीत चलता रहेगा।',
-  jarvisFeed: 'JARVIS फ़ीड'
+  jarvisFeed: 'JARVIS फ़ीड',
+  bookmarks: 'बुकमार्क',
+  saveBookmark: 'बुकमार्क सहेजें',
+  removeBookmark: 'बुकमार्क {name} हटाएँ'
 }
 
 export const BROWSER_LECTURE_MESSAGES: ScreenCatalogue<keyof typeof en> = { en, hi }
