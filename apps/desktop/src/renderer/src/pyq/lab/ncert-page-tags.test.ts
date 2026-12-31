@@ -96,6 +96,14 @@ it('lists the PYQs tagged to one exact NCERT page, in paragraph and line order',
   expect(pyqLabel('MAIN-2024-GS1-001')).toBe('MAIN-2024-GS1-001')
 })
 
+it('labels Mains, Essay and Sociology ids readably instead of raw ids', () => {
+  expect(pyqLabel('MAINS-2016-GS1-Q06')).toBe('Mains 2016 GS-I Q6')
+  expect(pyqLabel('MAINS-2016-GS1-SEQ01.a')).toBe('Mains 2016 GS-I Q1.a')
+  expect(pyqLabel('MAINS-2020-SOCIOLOGY-II-SEQ03.b')).toBe('Mains 2020 Sociology-II Q3.b')
+  expect(pyqLabel('MAINS-2019-ESSAY-SEQ02')).toBe('Mains 2019 Essay Q2')
+  expect(pyqLabel('PRE-2024-GS1-001')).toBe('Prelims 2024 GS-I Q1')
+})
+
 it('matches library documents to chapters exactly and books only as books', () => {
   const tag = ncertTagFor('PRE-2024-GS1-001')!
   const chapter = { id: 7, title: 'kegy211', path: 'C:\\NCERT\\Class 11\\kegy211.pdf' }
@@ -112,10 +120,15 @@ it('matches library documents to chapters exactly and books only as books', () =
   expect(ncertIdentityOfDocument(other)).toBeNull()
 })
 
-it('labels Mains, Essay and Sociology ids readably instead of raw ids', () => {
-  expect(pyqLabel('MAINS-2016-GS1-Q06')).toBe('Mains 2016 GS-I Q6')
-  expect(pyqLabel('MAINS-2016-GS1-SEQ01.a')).toBe('Mains 2016 GS-I Q1.a')
-  expect(pyqLabel('MAINS-2020-SOCIOLOGY-II-SEQ03.b')).toBe('Mains 2020 Sociology-II Q3.b')
-  expect(pyqLabel('MAINS-2019-ESSAY-SEQ02')).toBe('Mains 2019 Essay Q2')
-  expect(pyqLabel('PRE-2024-GS1-001')).toBe('Prelims 2024 GS-I Q1')
+it('treats a document without path or title as no NCERT match instead of crashing', () => {
+  const tag = ncertTagFor('PRE-2024-GS1-001')!
+  const bare = { id: 10 }
+  expect(matchNcertDocument(bare, tag)).toBeNull()
+  expect(ncertIdentityOfDocument(bare)).toBeNull()
+  expect(findNcertDocument([bare], tag)).toEqual({ kind: 'none' })
+  // A title alone can still identify the chapter.
+  expect(ncertIdentityOfDocument({ id: 11, title: 'kegy211' })).toEqual({
+    kind: 'chapter',
+    chapterFile: 'kegy211.pdf'
+  })
 })

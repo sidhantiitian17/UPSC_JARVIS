@@ -107,6 +107,10 @@ Private one-ZIP export and restore to a distinct new database in desktop Setting
 ## Licence
 Abhi tay nahi. Public karne se pehle dependencies ke licenses (aur model weights ke terms) `docs/02-REPO-BOM.md` mein dobara check karo.
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
 ## PYQ review and answer provenance
 
 Imported questions remain **parsed** until reviewed in the app. A declared answer in a Markdown
