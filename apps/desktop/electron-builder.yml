@@ -8,6 +8,7 @@ files:
   - '!**/.vscode/*'
   - '!src/*'
   - '!build/windows-x64-stage/**'
+  - '!build/look-stage/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!pdf-decoders.vite.ts'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
@@ -24,6 +25,13 @@ extraResources:
     to: notices
   - from: build/windows-x64-stage/build-info.json
     to: build-info.json
+  # Owner's look pictures, staged locally for a personal package only (gitignored, never committed).
+  # The committed .gitkeep keeps the folder present so a build without the pictures still works.
+  - from: build/look-stage
+    to: look
+    filter:
+      - '**/*'
+      - '!.gitkeep'
 win:
   executableName: UPSC-JARVIS
   target:

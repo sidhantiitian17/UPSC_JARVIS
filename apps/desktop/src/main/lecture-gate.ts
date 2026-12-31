@@ -144,6 +144,25 @@ export class LectureGate {
     }
     return mayPlay(page, id, this.shortsOn, () => this.id === id && !page.isDestroyed())
   }
+  /**
+   * The owner approves this one video themselves, with no Study AI involved: a motivation
+   * video, or any lecture while no AI is set up. The Shorts setting still holds, and the
+   * approval dies with the video, exactly like an AI approval.
+   */
+  async approve(): Promise<string> {
+    if (this.view.webContents.isDestroyed() || !this.id) return 'Page changed'
+    if (!(await this.allowed().catch(() => false))) return mayBeShort
+    const epoch = this.epoch
+    const page = this.view.webContents
+    const same = (): boolean => epoch === this.epoch && !page.isDestroyed()
+    const stays = same() && (await mayPlay(page, this.id, this.shortsOn, same).catch(() => false))
+    if (!same()) return 'Page changed'
+    if (!stays) return mayBeShort
+    this.unlocked = true
+    this.guard()
+    this.sync()
+    return 'Approved by you'
+  }
   async check(api: ExtensionContext['api']): Promise<string> {
     if (this.view.webContents.isDestroyed()) return 'Page changed'
     if (!(await this.allowed().catch(() => false))) return mayBeShort

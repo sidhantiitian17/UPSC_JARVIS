@@ -58,6 +58,9 @@ TIMEOUT = 150.0
 CHECK_TIMEOUT = 20.0
 MAX_LINE = 4 * 1024 * 1024
 MAX_OUTPUT = 16 * 1024 * 1024
+USAGE_MAX_OUTPUT = 256 * 1024
+USAGE_TIMEOUT = 20.0
+MAX_USAGE_BUCKETS = 20
 MODEL = r"^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,79}$"
 FOLDERS = ".upsc-jarvis-plans"  # in the owner's home folder, so no sign-in is in this app's data
 MAX_NAME = 40
@@ -206,6 +209,7 @@ class Plan:
     status_args: tuple[str, ...]
     sign_in_args: tuple[str, ...]
     sign_out_args: tuple[str, ...]
+    usage_args: tuple[str, ...]  # empty where the program does not report what is left
     adds: str  # what the program sends or keeps by itself
     reader: type[Reader] | None  # None for an agent of its own, which is never used as a bare model
 
@@ -234,6 +238,7 @@ PLANS: dict[PlanName, Plan] = {
         status_args=("auth", "status"),
         sign_in_args=("auth", "login"),
         sign_out_args=("auth", "logout"),
+        usage_args=(),
         adds="Claude Code adds the date, the kind of computer and the path of the empty folder it runs in.",
         reader=ClaudeReader,
     ),
@@ -249,6 +254,7 @@ PLANS: dict[PlanName, Plan] = {
         status_args=("login", "status"),
         sign_in_args=("login",),
         sign_out_args=("logout",),
+        usage_args=(),
         adds="Codex adds the date, time zone, the path of the empty folder it runs in and your own "
         "AGENTS.md notes for Codex, if you wrote any.",
         reader=ChatGptReader,
@@ -265,6 +271,7 @@ PLANS: dict[PlanName, Plan] = {
         status_args=("login", "--status"),
         sign_in_args=("login",),
         sign_out_args=("logout",),
+        usage_args=("usage", "--json"),
         adds="Antigravity is the agent here: it adds its own instructions, the date, the kind of computer "
         "and the path of the empty folder it runs in, and may ask Google several times for one message. "
         "Google's terms let it use what is sent to improve its services, and people there may read it. "
@@ -480,6 +487,7 @@ def _run(
     timeout: float,
     stopped: Callable[[], bool] = lambda: False,
     on_line: Callable[[bytes], None],
+    max_output: int = MAX_OUTPUT,
 ) -> int:
     """Run to the end on this thread, or end the whole tree on stop, time or too much output."""
     process = _start(argv, cwd, env, subprocess.PIPE if text else subprocess.DEVNULL)
@@ -519,7 +527,7 @@ def _run(
             if line is None:
                 break
             size += len(line)
-            if size > MAX_OUTPUT:
+            if size > max_output:
                 raise ProviderError("bad_response", "too much output")
             on_line(line)
         try:
@@ -532,9 +540,16 @@ def _run(
         _running.discard(process)
 
 
-def _text(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
+def _text(
+    argv: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    *,
+    timeout: float = CHECK_TIMEOUT,
+    max_output: int = MAX_OUTPUT,
+) -> tuple[int, str]:
     out: list[bytes] = []
-    code = _run(argv, cwd, env, timeout=CHECK_TIMEOUT, on_line=out.append)
+    code = _run(argv, cwd, env, timeout=timeout, on_line=out.append, max_output=max_output)
     return code, b"".join(out).decode("utf-8", "replace")
 
 
@@ -600,19 +615,112 @@ def check(plan: Plan, path: Path, old: Saved | None = None) -> Saved:
 
 
 def open_sign_in(plan: Plan, path: Path, saved: Saved) -> bool:
-    """The company's own sign-in in its own window. False where the owner has to type the command."""
-    if not WINDOWS:
-        return False
+    """The company's own sign-in, started by the company program itself. False only where it could
+    not be started, so the owner has to type the command. Nothing of it is read here: on Windows it
+    gets its own console, and on Linux and macOS it is left detached to open the browser sign-in
+    itself. The sign-in stays in the program's own keeping, never in this app."""
     try:
-        subprocess.Popen(
-            [str(path), *plan.sign_in_args],
-            cwd=Path.home(),
-            env=env_of(plan, saved),
-            creationflags=subprocess.CREATE_NEW_CONSOLE,
-        )
+        if WINDOWS:
+            subprocess.Popen(
+                [str(path), *plan.sign_in_args],
+                cwd=Path.home(),
+                env=env_of(plan, saved),
+                creationflags=subprocess.CREATE_NEW_CONSOLE,
+            )
+        else:
+            subprocess.Popen(
+                [str(path), *plan.sign_in_args],
+                cwd=Path.home(),
+                env=env_of(plan, saved),
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
     except OSError:
         return False
     return True
+
+
+@dataclass(frozen=True)
+class UsageBucket:
+    """One limit of a plan: its name, how much of it is left, and when it resets. Nothing else
+    the program printed is kept, least of all any account detail."""
+
+    id: str
+    remaining_percent: float
+    reset_time: str | None = None
+
+
+_BUCKET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+
+
+def _reset_time(value: object) -> str | None:
+    if not isinstance(value, str) or len(value) > 64:
+        return None
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when.isoformat() if when.tzinfo is not None else None
+
+
+def _usage_buckets(text: str) -> list[UsageBucket] | None:
+    """command.data.groups[].buckets[], read defensively: anything that is not a plain bucket
+    name, a fraction between none and all, and a reset time is left out. None where the answer
+    is not of that shape at all."""
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return None
+    command = found.get("command") if isinstance(found, dict) else None
+    data = command.get("data") if isinstance(command, dict) else None
+    groups = data.get("groups") if isinstance(data, dict) else None
+    if not isinstance(groups, list):
+        return None
+    buckets: list[UsageBucket] = []
+    seen: set[str] = set()
+    for group in groups:
+        rows = group.get("buckets") if isinstance(group, dict) else None
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if len(buckets) >= MAX_USAGE_BUCKETS or not isinstance(row, dict):
+                continue
+            name, fraction = row.get("id"), row.get("remaining_fraction")
+            if not isinstance(name, str) or not _BUCKET_ID.match(name) or name in seen:
+                continue
+            if type(fraction) not in (int, float) or not 0 <= fraction <= 1:
+                continue
+            seen.add(name)
+            buckets.append(UsageBucket(name, round(fraction * 100, 1), _reset_time(row.get("reset_time"))))
+    return buckets
+
+
+def usage(plan: Plan, path: Path, saved: Saved) -> list[UsageBucket]:
+    """What is left of the plan, from the program's own usage report. Fixed words, a short wait
+    and a small answer; what it prints is classified into buckets, never kept or shown as it came."""
+    if not plan.usage_args:
+        raise PlanError(f"{plan.program} does not report what is left of the plan.")
+    env = env_of(plan, saved)
+    with _Room() as room:
+        try:
+            code, text = _text(
+                [str(path), *plan.usage_args],
+                room,
+                env,
+                timeout=USAGE_TIMEOUT,
+                max_output=USAGE_MAX_OUTPUT,
+            )
+        except ProviderError:
+            code, text = 1, ""
+    buckets = _usage_buckets(text) if code == 0 else None
+    if buckets is None:
+        raise PlanError(
+            f"{plan.program} did not report what is left. Sign in to it with your {plan.title} "
+            "plan, then try again."
+        )
+    return buckets
 
 
 def command(plan: Plan, args: tuple[str, ...], saved: Saved | None) -> str:

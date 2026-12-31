@@ -77,6 +77,40 @@ beforeEach(() => {
       return ok(folder)
     }
     if (path === '/library/ingest/check') return ok(folder)
+    if (path === '/library/drive-connect') {
+      if (method !== 'POST')
+        return ok({
+          connected: false,
+          folder: null,
+          source: 'local_synced_folder',
+          google_sign_in: 'not_used',
+          scan: null,
+          ingest: folder
+        })
+      folder = { ...folder, folder: body.folder, state: 'watching', enabled: true }
+      return ok({
+        connected: true,
+        folder: body.folder,
+        source: 'local_synced_folder',
+        google_sign_in: 'not_used',
+        scan: {
+          pdfs: 5,
+          ncert_pdfs: 4,
+          other_pdfs: 1,
+          limited: false,
+          books: [
+            {
+              ncert_class: 11,
+              ncert_code: 'kegy2',
+              files: 2,
+              chapter_files: ['kegy211.pdf', 'kegy212.pdf']
+            },
+            { ncert_class: 12, ncert_code: null, files: 1, chapter_files: [] }
+          ]
+        },
+        ingest: folder
+      })
+    }
     if (path === '/library/recently-removed') return ok([])
     if (path === '/settings') return ok({})
     if (path.startsWith('/library/search'))
@@ -145,6 +179,28 @@ it('pauses import and lets the owner choose a folder', async () => {
   expect(sent('PUT', '/settings')).toEqual([{ library_path: 'D:\\new' }])
   await userEvent.click(await screen.findByRole('button', { name: 'Pause import' }))
   expect(await screen.findByText(/Automatic import is paused/)).toBeInTheDocument()
+})
+
+it('connects a synced Drive folder in one pick and shows detected NCERT books', async () => {
+  folder = { ...folder, folder: null, state: 'no_folder' }
+  render(<LibraryScreen />)
+  expect(await screen.findByText(/Jarvis does not sign in to Google/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Connect Drive folder' }))
+  expect(sent('POST', '/library/drive-connect')).toEqual([{ folder: 'D:\\new' }])
+  expect(sent('PUT', '/settings')).toEqual([])
+  expect(
+    await screen.findByText(/5 PDFs found · 4 detected as NCERT · 1 other/)
+  ).toBeInTheDocument()
+  const books = screen.getByLabelText('Detected NCERT books')
+  expect(within(books).getByText(/Class 11/)).toHaveTextContent('kegy2')
+  expect(within(books).getByText(/Class 11/)).toHaveTextContent('2 chapter files')
+  // The real machine-drafted tag bundle joins by book code.
+  await waitFor(() =>
+    expect(within(books).getByText(/Class 11/)).toHaveTextContent(
+      /\d+ PYQs tagged to this book \(machine draft, not owner-verified\)/
+    )
+  )
+  expect(within(books).getByText(/Class 12/)).toHaveTextContent('no book code')
 })
 
 it('opens the page of a search result', async () => {

@@ -29,6 +29,34 @@ Feature: Library folder, book topics, removal and first run
     When the owner deletes "Library text" in Privacy
     Then the import list is cleared and import is paused, so the books do not come back by themselves
 
+  # Connect with Drive (local synced folder)
+  Scenario: The owner connects a synced Drive folder of NCERT books in one pick
+    Given Google Drive for desktop already syncs the owner's NCERT folder on this computer
+    When the owner picks that folder with "Connect Drive folder"
+    Then it becomes the library folder, automatic import turns on and a check starts at once
+    And PDFs in it and its sub-folders are imported by themselves, duplicates skipped by file hash
+    And the card says how many PDFs were found and how many were detected as NCERT
+    But Jarvis never asks for a Google sign-in: a cloud-only file must be synced or downloaded first
+
+  Scenario: NCERT books are detected from their file names
+    Given chapter PDFs named like "kegy211.pdf", a whole book named "keps2.pdf"
+      and a book named "NCERT Class 12 Indian Society.pdf"
+    When the connected folder is scanned by name only, without reading the PDFs
+    Then the chapter files give their class, book code and chapter file
+    And the whole book gives its class and book code, with no chapter claimed
+    And the named book gives its class with no book code invented
+    And a PDF with no NCERT code and no NCERT class in its name is not called NCERT
+
+  Scenario: Detected NCERT books show their page-wise PYQ tags
+    Given a detected book whose code the machine-drafted page tags know
+    Then the card shows how many PYQs are tagged into that book
+    And it says the tags are a machine draft, not owner-verified
+    And opening an imported chapter PDF still shows its page-wise PYQs in the reader
+
+  Scenario: Connecting a folder that is not there changes nothing
+    When the owner connects a folder that does not exist on this computer
+    Then connecting is refused with the reason and the old library folder stays
+
   # Moved files
   Scenario: A moved PDF is found again
     Given a book whose file is no longer at its old place

@@ -48,6 +48,10 @@ Google's terms let it use what is sent to improve its services, and people there
 
 There is no second Google account: its program has no setting for that.
 
+### Background jobs: whole agent tasks, headless
+
+Section 6 also permits "using the Antigravity CLI in headless mode" and calling the harness "as a tool or subagent from another harness" (read 31 December 2026). Background jobs use that, in `brain/agent/antigravity_tasks.py` (scenarios: `specs/antigravity-background-tasks.feature`): a named job — answer analysis, video relevance, concept explanation — is handed to `agy -p "<task>" --output-format json` as one whole task for Antigravity's own loop. It is never a bare model behind this app's loop, and no token is read, passed or stored; each owner signs in with their own account and the credentials stay in Antigravity's keeping. The task text comes only from the job's template plus its JSON input, the arguments are fixed with no shell, it runs in an empty folder with the sanitized environment, one job at a time, under a time and output limit, and the result is schema-validated or discarded. The same gate as the chat applies (signed in, lock test passed, switched on), usage is checked first through `agy usage --json`, and when Antigravity is signed out or its quota is used up the job falls back to the Gemini key, Ollama or OmniRoute route with a message that says so. Where the Google plan or the Antigravity chat is on screen it is labelled "Powered by Antigravity". Tested against a fake agy only; no real account or Ubuntu keyring yet.
+
 ## What happens with a message to Claude or ChatGPT
 
 1. The app prepares the same request it would send to any AI, in an empty temporary folder.
@@ -77,7 +81,7 @@ Cancel, the offline switch, a removed account and closing the app end the progra
 
 ## Sign-in and money
 
-The app never sees a password, code or token. "Sign in" opens the company's own command in its own window (Windows), or shows the command to type. Keys in this app's environment are not passed on, and a sign-in that is billed by use is refused, so a plan message cannot turn into an API bill. A used-up plan is said in plain words; another AI is not used in its place.
+The app never sees a password, code or token. "Sign in" opens the company's own command in its own window (Windows) or starts it detached so it opens its own browser sign-in (Linux and macOS), and only shows the command to type when it cannot be started. The Settings Antigravity card also checks `agy login --status` on Windows and Linux (Ubuntu), choosing the installed `agy.exe` or `agy` file with native confirmation; credentials stay in the operating system keyring. "What is left of my plan" asks Antigravity with fixed words (`agy usage --json`, short timeout, small answer cap) and shows only each limit's name, percent left and reset time; nothing else it prints, and no account detail, is kept or shown, and an unreadable answer is said in plain words. Keys in this app's environment are not passed on, and a sign-in that is billed by use is refused, so a plan message cannot turn into an API bill. A used-up plan is said in plain words; another AI is not used in its place.
 
 ## Two accounts of one company
 

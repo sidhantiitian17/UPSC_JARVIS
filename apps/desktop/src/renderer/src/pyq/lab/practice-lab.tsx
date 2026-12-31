@@ -36,6 +36,7 @@ import {
   ncertTagCounts,
   ncertTagFor,
   ncertTagSearchText,
+  pyqLabel,
   type NcertPageTag
 } from './ncert-page-tags'
 import { OriginalPapers } from './original-papers'
@@ -127,11 +128,14 @@ export type NcertJumpResult = { text: string; bookId?: number } | null
 export function PracticeLab({
   onBack,
   initialQuestionId,
+  initialView,
   onOpenNcertPage
 }: {
   onBack: () => void
   /** Deep link from the NCERT reader: open practice on this exact question. */
   initialQuestionId?: string
+  /** Deep link from the bundled-tags entry: land on question practice. */
+  initialView?: View
   /** Test seam; defaults to the gate's reader request (opens the Study reader). */
   onOpenNcertPage?: (request: { documentId: number; page: number }) => void
 }): React.JSX.Element {
@@ -142,7 +146,7 @@ export function PracticeLab({
   const [bank, setBank] = useState<LabQuestion[] | null>(null)
   const [bankError, setBankError] = useState(false)
   const [bankTry, setBankTry] = useState(0)
-  const [view, setView] = useState<View>(initialQuestionId ? 'Practice' : 'Papers')
+  const [view, setView] = useState<View>(initialQuestionId ? 'Practice' : (initialView ?? 'Papers'))
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [paper, setPaper] = useState('GS')
   const [query, setQuery] = useState(initialQuestionId ?? '')
@@ -152,6 +156,7 @@ export function PracticeLab({
   const [size, setSize] = useState('25')
   const [minutes, setMinutes] = useState('30')
   const [limit, setLimit] = useState(PAGE)
+  const [ncertOnly, setNcertOnly] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -231,6 +236,15 @@ export function PracticeLab({
     [bank, paper, view]
   )
 
+  const taggedInPool = pool.filter((q) => ncertTagFor(q.id)?.status === 'tagged').length
+  // Reader deep link for a Mains/Essay/Sociology PYQ: the Prelims bank has
+  // no such question, so show its bundled NCERT tag card instead of an
+  // empty list (the click must not be a dead end).
+  const deepMissing =
+    initialQuestionId !== undefined &&
+    bank !== null &&
+    !bank.some((q) => q.id === initialQuestionId)
+
   if (!data)
     return (
       <Card className="flex max-w-xl flex-col gap-3">
@@ -268,13 +282,15 @@ export function PracticeLab({
     reset()
     setFilters(NO_FILTERS)
     setQuery('')
+    setNcertOnly(false)
   }
 
   const [year, ...topics] = filters
   const term = query.trim().toLowerCase()
-  const selected = term !== '' || filters.some(Boolean)
+  const selected = term !== '' || filters.some(Boolean) || ncertOnly
   const filtered = pool.filter(
     (q) =>
+      (!ncertOnly || ncertTagFor(q.id)?.status === 'tagged') &&
       (!year || String(q.year) === year) &&
       matches(q.paths, topics) &&
       (q.search.includes(term) || (journal.notes[q.id] ?? '').toLowerCase().includes(term))
@@ -404,12 +420,23 @@ export function PracticeLab({
           ) : !bank ? (
             <p role="status">{tr('Loading questions…', 'प्रश्न खुल रहे हैं…')}</p>
           ) : bank.length === 0 ? (
-            <p>
-              {tr(
-                'No Prelims questions yet. Import the dataset in PYQ Lab first.',
-                'अभी प्रीलिम्स के प्रश्न नहीं हैं। पहले पीवाईक्यू लैब में डेटासेट आयात करें।'
+            <>
+              <p>
+                {tr(
+                  'No Prelims questions yet. Import the dataset in PYQ Lab first.',
+                  'अभी प्रीलिम्स के प्रश्न नहीं हैं। पहले पीवाईक्यू लैब में डेटासेट आयात करें।'
+                )}
+              </p>
+              {deepMissing && initialQuestionId && (
+                <DeepLinkTagCard
+                  questionId={initialQuestionId}
+                  tag={ncertTagFor(initialQuestionId)}
+                  hindi={hindi}
+                  onOpenNcert={openNcert}
+                  onOpenNcertBook={openNcertBook}
+                />
               )}
-            </p>
+            </>
           ) : (
             <>
               <fieldset disabled={test !== null} className="min-w-0">
@@ -428,6 +455,19 @@ export function PracticeLab({
                         {kind === 'GS' ? 'GS Paper I' : 'CSAT Paper II'}
                       </Button>
                     ))}
+                    <Button
+                      aria-pressed={ncertOnly}
+                      variant={ncertOnly ? 'secondary' : 'ghost'}
+                      onClick={() => {
+                        reset()
+                        setNcertOnly(!ncertOnly)
+                      }}
+                    >
+                      {tr(
+                        `NCERT-tagged only (${taggedInPool})`,
+                        `केवल NCERT-टैग किए (${taggedInPool})`
+                      )}
+                    </Button>
                   </div>
                   <input
                     type="search"
@@ -531,6 +571,15 @@ export function PracticeLab({
                   `NCERT पृष्ठ टैग (मशीन मसौदा, मालिक-सत्यापित नहीं): ${ncertTagCounts().tagged} टैग किए गए · ${ncertTagCounts().noSource} बिना NCERT स्रोत · ${ncertTagCounts().total} प्रश्न`
                 )}
               </p>
+              {deepMissing && initialQuestionId && (
+                <DeepLinkTagCard
+                  questionId={initialQuestionId}
+                  tag={ncertTagFor(initialQuestionId)}
+                  hindi={hindi}
+                  onOpenNcert={openNcert}
+                  onOpenNcertBook={openNcertBook}
+                />
+              )}
               {test && (
                 <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
                   {running ? (
@@ -612,6 +661,97 @@ export function PracticeLab({
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * Tag card for a reader deep link whose question is outside the Prelims
+ * practice bank (Mains/Essay/Sociology): the bundled NCERT reference and
+ * the same exact-page jump as a Prelims card, said plainly.
+ */
+function DeepLinkTagCard({
+  questionId,
+  tag,
+  hindi,
+  onOpenNcert,
+  onOpenNcertBook
+}: {
+  questionId: string
+  tag: NcertPageTag | undefined
+  hindi: boolean
+  onOpenNcert: (tag: NcertPageTag) => Promise<NcertJumpResult>
+  onOpenNcertBook: (documentId: number) => void
+}): React.JSX.Element {
+  const [jump, setJump] = useState<NcertJumpResult>(null)
+  const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  return (
+    <article
+      aria-label={pyqLabel(questionId)}
+      className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 text-sm"
+    >
+      <p>
+        <b>{pyqLabel(questionId)}</b>
+        {' · '}
+        {tr(
+          'This question is not in the Prelims practice bank, so its text is not shown here. Its bundled NCERT page tag is:',
+          'यह प्रश्न प्रीलिम्स अभ्यास बैंक में नहीं है, इसलिए उसका पाठ यहाँ नहीं दिखता। उसका बंडल NCERT पृष्ठ टैग है:'
+        )}
+      </p>
+      {!tag ? (
+        <p>
+          {tr(
+            'No bundled NCERT tag for this question.',
+            'इस प्रश्न के लिए कोई बंडल NCERT टैग नहीं है।'
+          )}
+        </p>
+      ) : (
+        <>
+          <p>
+            <b>{tr('NCERT source', 'NCERT स्रोत')}</b>
+            {' · '}
+            {tag.subject}
+            {' · '}
+            {tag.owner_verified
+              ? tr('Owner-verified', 'मालिक-सत्यापित')
+              : tr('Machine draft — not owner-verified', 'मशीन मसौदा — मालिक-सत्यापित नहीं')}
+          </p>
+          <p>{ncertReference(tag, hindi)}</p>
+          {tag.anchor_short && (
+            <p lang="en" className="text-muted">
+              “{tag.anchor_short}”
+            </p>
+          )}
+          <p>
+            <b>
+              {tag.status === 'tagged'
+                ? tr('Why this page matters: ', 'यह पृष्ठ क्यों महत्वपूर्ण है: ')
+                : tr('Why no source: ', 'स्रोत क्यों नहीं: ')}
+            </b>
+            <span lang="en">{tag.match_reason}</span>
+          </p>
+          {tag.status === 'tagged' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => void onOpenNcert(tag).then(setJump)}>
+                {tr(
+                  `Open NCERT page ${tag.pdf_page} in the reader`,
+                  `रीडर में NCERT पृष्ठ ${tag.pdf_page} खोलें`
+                )}
+              </Button>
+              {jump?.bookId !== undefined && (
+                <Button onClick={() => onOpenNcertBook(jump.bookId!)}>
+                  {tr('Open the book (page not exact)', 'पुस्तक खोलें (पृष्ठ सटीक नहीं)')}
+                </Button>
+              )}
+            </div>
+          )}
+          {jump && (
+            <p role="status" className="text-muted">
+              {jump.text}
+            </p>
+          )}
+        </>
+      )}
+    </article>
   )
 }
 

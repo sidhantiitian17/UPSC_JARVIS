@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { putSettings } from '../api/client'
 import {
   checkFolder,
+  connectDriveFolder,
+  getDriveConnect,
   getFolderImport,
   reason,
   setFolderImport,
+  type DriveConnect,
   type FolderImport
 } from '../api/library-folder'
 import { Button } from '../components/ui/button'
@@ -41,6 +44,8 @@ export function FolderImportCard({
   onChanged: () => void
 }): React.JSX.Element | null {
   const [data, setData] = useState<FolderImport | null>(null)
+  const [drive, setDrive] = useState<DriveConnect | null>(null)
+  const [pyqCounts, setPyqCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState<string | null>(null)
   const seen = useRef<string | null>(null)
 
@@ -70,12 +75,40 @@ export function FolderImportCard({
       }
     }
     void refresh()
+    // Detection summary for the connected folder, once per visit (names only).
+    getDriveConnect()
+      .then((next) => alive && setDrive(next))
+      .catch(() => undefined)
     const timer = window.setInterval(() => void refresh(), POLL_MS)
     return () => {
       alive = false
       window.clearInterval(timer)
     }
   }, [accept])
+
+  // Page-wise PYQ counts per detected book code. The tag bundle is large, so
+  // it loads only when a connected folder actually has detected NCERT books.
+  const driveCodes = (drive?.scan?.books ?? [])
+    .map((book) => book.ncert_code)
+    .filter((code): code is string => code !== null)
+    .join(',')
+  useEffect(() => {
+    if (!driveCodes) return
+    let alive = true
+    import('../pyq/lab/ncert-page-tags')
+      .then(({ tagsForNcertBook }) => {
+        if (!alive) return
+        setPyqCounts(
+          Object.fromEntries(
+            driveCodes.split(',').map((code) => [code, tagsForNcertBook(code).length])
+          )
+        )
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [driveCodes])
 
   if (!data) return null
 
@@ -95,7 +128,20 @@ export function FolderImportCard({
       await putSettings({ library_path: picked })
       return setFolderImport(true)
     })
+  const connectDrive = async (): Promise<void> => {
+    setError(null)
+    try {
+      const picked = await window.jarvis.pickFolder()
+      if (!picked) return
+      const next = await connectDriveFolder(picked)
+      setDrive(next)
+      accept(next.ingest)
+    } catch (e) {
+      setError(reason(e, 'Could not connect that folder. Nothing was changed.'))
+    }
+  }
   const failed = data.counts.failed ?? 0
+  const scan = drive?.connected ? drive.scan : null
 
   return (
     <Card className="flex flex-col gap-3">
@@ -112,6 +158,59 @@ export function FolderImportCard({
           {error}
         </p>
       )}
+      <section
+        aria-label="Connect with Drive"
+        className="flex flex-col gap-2 rounded-lg border border-line p-3"
+      >
+        <h3 className="font-semibold">Connect with Drive — NCERT books</h3>
+        <p className="text-sm text-muted">
+          Pick the Google Drive folder already synced on this computer (for example My Drive →
+          NCERT). One pick connects it: PDFs in its sub-folders too are added by themselves and
+          duplicates are skipped. Jarvis does not sign in to Google, so a cloud-only file must be
+          synced or downloaded first.
+        </p>
+        <div>
+          <Button onClick={() => void connectDrive()}>Connect Drive folder</Button>
+        </div>
+        {scan && (
+          <>
+            <p className="text-sm">
+              {scan.pdfs} {scan.pdfs === 1 ? 'PDF' : 'PDFs'} found · {scan.ncert_pdfs} detected as
+              NCERT · {scan.other_pdfs} other
+              {scan.limited && ' · more PDFs than Jarvis checks, choose a smaller folder'}
+            </p>
+            {scan.books.length > 0 && (
+              <ul aria-label="Detected NCERT books" className="flex flex-col gap-1 text-sm">
+                {scan.books.map((book) => (
+                  <li key={`${book.ncert_class}:${book.ncert_code ?? 'named'}`}>
+                    Class {book.ncert_class}
+                    {book.ncert_code ? (
+                      <>
+                        {' · '}
+                        <code>{book.ncert_code}</code>
+                        {' · '}
+                        {book.files} {book.files === 1 ? 'file' : 'files'}
+                        {book.chapter_files.length > 0 &&
+                          ` (${book.chapter_files.length} chapter ${
+                            book.chapter_files.length === 1 ? 'file' : 'files'
+                          })`}
+                        {pyqCounts[book.ncert_code] !== undefined &&
+                          ` · ${pyqCounts[book.ncert_code]} PYQs tagged to this book (machine draft, not owner-verified)`}
+                      </>
+                    ) : (
+                      <>
+                        {' · NCERT book named in the file name (no book code) · '}
+                        {book.files} {book.files === 1 ? 'file' : 'files'}
+                        {' · page-wise PYQ markers need a chapter or book-code file name'}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
       <div className="flex flex-wrap gap-2">
         <Button onClick={choose}>{data.folder ? 'Change folder' : 'Choose library folder'}</Button>
         {data.folder && (

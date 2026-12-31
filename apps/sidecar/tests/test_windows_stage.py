@@ -44,3 +44,10 @@ def test_packaging_hold_links_to_rehearsal():
     guide = "docs/packaged-sidecar.md"
     assert guide in message
     assert (ROOT / guide).is_file()
+
+
+def test_stage_collects_drop_in_modules():
+    # routers/ext, privacy/ext and brain actions/moments are discovered with pkgutil at
+    # runtime; without this the packaged sidecar silently 404s every drop-in route.
+    stage = (ROOT / "apps/desktop/build/windows_stage.py").read_text(encoding="utf-8")
+    assert '"--collect-submodules",\n                "jarvis",' in stage

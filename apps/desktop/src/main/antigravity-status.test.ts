@@ -1,5 +1,8 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { createStatusCheck, statusEnvironment } from './antigravity-status'
+import { createStatusCheck, inspectInstalledAgy, statusEnvironment } from './antigravity-status'
 
 const executable = 'C:\\Program Files\\Google\\agy.exe'
 const identity = 'known-file'
@@ -40,9 +43,16 @@ describe('bounded native CLI status', () => {
         PATH: 'bad',
         JARVIS_TOKEN: 'secret',
         GEMINI_API_KEY: 'key',
-        SYSTEMROOT: 'windows'
+        SYSTEMROOT: 'windows',
+        XDG_RUNTIME_DIR: '/run/user/1000',
+        DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'
       })
-    ).toEqual({ HOME: 'account', SYSTEMROOT: 'windows' })
+    ).toEqual({
+      HOME: 'account',
+      SYSTEMROOT: 'windows',
+      XDG_RUNTIME_DIR: '/run/user/1000',
+      DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'
+    })
     for (const [code, kind] of [
       [0, 'signed-in'],
       [1, 'signed-out'],
@@ -76,4 +86,48 @@ it('refuses a concurrent status request while the owner dialog is pending', asyn
   finish(null)
   expect(await first).toEqual({ kind: 'cancelled' })
   expect(run).not.toHaveBeenCalled()
+})
+
+describe('inspectInstalledAgy platform rules', () => {
+  it.skipIf(process.platform !== 'linux')(
+    'accepts an absolute Linux agy file and rejects symlink, wrong name and relative paths',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'jarvis-agy-inspect-'))
+      try {
+        const agy = join(dir, 'agy')
+        await writeFile(agy, '#!/bin/sh\n')
+        expect(await inspectInstalledAgy(agy, 'linux')).not.toBeNull()
+
+        const linkDir = join(dir, 'link')
+        await mkdir(linkDir)
+        const link = join(linkDir, 'agy')
+        await symlink(agy, link)
+        expect(await inspectInstalledAgy(link, 'linux')).toBeNull()
+
+        // A symlinked parent directory makes the real path differ from the chosen path.
+        const parentLink = join(dir, 'parent-link')
+        await symlink(dir, parentLink)
+        expect(await inspectInstalledAgy(join(parentLink, 'agy'), 'linux')).toBeNull()
+
+        const exe = join(dir, 'agy.exe')
+        await writeFile(exe, 'not linux')
+        expect(await inspectInstalledAgy(exe, 'linux')).toBeNull()
+        expect(await inspectInstalledAgy('agy', 'linux')).toBeNull()
+        expect(await inspectInstalledAgy(join(dir, 'AGY'), 'linux')).toBeNull()
+
+        const dirNamedAgy = join(dir, 'nested', 'agy')
+        await mkdir(dirNamedAgy, { recursive: true })
+        expect(await inspectInstalledAgy(dirNamedAgy, 'linux')).toBeNull()
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    }
+  )
+
+  it('keeps Windows agy.exe rules and rejects other platforms before touching disk', async () => {
+    expect(await inspectInstalledAgy('C:\\Program Files\\Google\\agy', 'win32')).toBeNull()
+    expect(await inspectInstalledAgy('agy.exe', 'win32')).toBeNull()
+    expect(await inspectInstalledAgy('\\\\server\\share\\agy.exe', 'win32')).toBeNull()
+    expect(await inspectInstalledAgy('/usr/local/bin/agy', 'darwin')).toBeNull()
+  })
 })

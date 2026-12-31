@@ -113,6 +113,7 @@ export function AgyBrainChat({
       </Button>
       {open && (
         <>
+          <p className="text-xs text-muted">Powered by Antigravity</p>
           <p className="text-sm text-muted">{MESSAGES[status]}</p>
           <Button disabled={pending} onClick={() => void refresh()}>
             Refresh Antigravity status

@@ -419,3 +419,46 @@ it('never fakes the NCERT page when only the whole book, or nothing, is in the l
   ).toBeVisible()
   expect(opened).toHaveLength(1)
 })
+
+it('lists NCERT-tagged questions from one click, without a search first', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await click(/NCERT-tagged only/)
+  const card = await screen.findByRole('article', { name: 'GS 2024 Q1' })
+  expect(
+    within(card).getByRole('button', { name: 'Open NCERT page 6 in the reader' })
+  ).toBeVisible()
+})
+
+it('shows a Mains tag card instead of an empty list when linked from the reader', async () => {
+  override = (r) =>
+    r.path === '/library/documents'
+      ? {
+          status: 200,
+          body: [
+            {
+              id: 11,
+              title: 'leps201',
+              path: '/ncert/class-12/leps201.pdf',
+              page_count: 30,
+              scanned: false,
+              chunks: 60,
+              last_page: 1
+            }
+          ]
+        }
+      : undefined
+  const opened: { documentId: number; page: number }[] = []
+  render(
+    <PracticeLab
+      onBack={() => undefined}
+      initialQuestionId="MAINS-2016-GS1-Q06"
+      onOpenNcertPage={(request) => opened.push(request)}
+    />
+  )
+  expect(await screen.findByText(/Mains 2016 GS-I Q6/)).toBeVisible()
+  expect(screen.getByText(/leps201\.pdf · PDF page 21 · paragraph 3/)).toBeVisible()
+  expect(screen.getByText(/not in the Prelims practice bank/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Open NCERT page 21 in the reader' }))
+  await waitFor(() => expect(opened).toEqual([{ documentId: 11, page: 21 }]))
+})

@@ -1466,3 +1466,26 @@ it('localizes the PYQ workspace and editor in place without changing the origina
   expect(screen.getByText('Saved.')).toBeVisible()
   expect(screen.getByRole('combobox', { name: 'Answer' })).toHaveValue('b')
 })
+
+it('opens PYQ Lab question practice directly from the bundled-tags deep link', async () => {
+  const api = setup({ papers: [paper()], questions: [q()] })
+  const fallback = api.getMockImplementation()!
+  api.mockImplementation((req) => {
+    if (req.path === '/pyq/lab/journal')
+      return Promise.resolve({
+        status: 200,
+        body: { version: 0, saved: [], answers: {}, notes: {}, history: [], hindi: false }
+      })
+    if (req.path === '/syllabus/tree') return Promise.resolve({ status: 200, body: [] })
+    return fallback(req)
+  })
+  render(
+    <MemoryRouter initialEntries={['/pyq?lab=1']}>
+      <Routes>
+        <Route path="/pyq" element={<PyqScreen />} />
+      </Routes>
+    </MemoryRouter>
+  )
+  expect(await screen.findByRole('heading', { name: 'PYQ practice lab' })).toBeVisible()
+  expect(await screen.findByRole('button', { name: /NCERT-tagged only/ })).toBeVisible()
+})

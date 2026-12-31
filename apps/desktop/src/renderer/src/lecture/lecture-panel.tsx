@@ -68,19 +68,24 @@ function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): Re
       clearTimeout(retry)
     }
   }, [])
-  async function update(next?: string[]): Promise<void> {
+  async function update(next?: string[], approve = false): Promise<void> {
     setBusy(true)
     try {
       if (next) {
         setSources(await api<string[]>('PUT', '/lectures/sources', next))
         setStatus('Sources saved')
-      } else setStatus(await browser.check())
+      } else setStatus(await (approve ? browser.approve() : browser.check()))
     } catch {
       setStatus('Could not update. Try again.')
     } finally {
       setBusy(false)
     }
   }
+  // Handles are not case-sensitive on YouTube, so an allowed "@drishtiiasvideos" is the
+  // "@DrishtiIASvideos" the page shows.
+  const allowed = (source: string): boolean =>
+    !!sources?.some((s) => s.toLowerCase() === source.toLowerCase())
+  const sourceAllowed = allowed(page.channel) || allowed(page.playlist)
   return (
     <>
       <h2 className="text-lg font-semibold">Lecture desk</h2>
@@ -90,17 +95,18 @@ function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): Re
       {!page.unlocked && (
         <>
           <p className="text-muted">
-            Playback is locked. Allow the channel or playlist, then send the title and description
-            to Study AI for a UPSC check.
+            Playback is locked. Allow the channel or playlist, then either send the title and
+            description to Study AI for a UPSC check, or approve this one video yourself — that
+            needs no AI and also covers a motivation video.
           </p>
           {sources && (
             <>
-              {page.channel && !sources.includes(page.channel) && (
+              {page.channel && !allowed(page.channel) && (
                 <Button disabled={busy} onClick={() => void update([...sources, page.channel])}>
                   Allow channel
                 </Button>
               )}
-              {page.playlist && !sources.includes(page.playlist) && (
+              {page.playlist && !allowed(page.playlist) && (
                 <Button disabled={busy} onClick={() => void update([...sources, page.playlist])}>
                   Allow playlist
                 </Button>
@@ -122,6 +128,15 @@ function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): Re
           <Button variant="primary" disabled={busy || !sources} onClick={() => void update()}>
             Check relevance
           </Button>
+          <Button
+            disabled={busy || !sources || (!sourceAllowed && !!(page.channel || page.playlist))}
+            onClick={() => void update(undefined, true)}
+          >
+            I approve this video — play it
+          </Button>
+          {sources && !sourceAllowed && (page.channel || page.playlist) && (
+            <p className="text-muted">Allow the channel or playlist first, then approve.</p>
+          )}
           <p role="status">{busy ? 'Working…' : status}</p>
         </>
       )}

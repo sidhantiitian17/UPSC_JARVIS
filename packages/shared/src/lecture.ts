@@ -14,6 +14,8 @@ export type LectureApi = {
   capture: () => Promise<string>
   lecture: () => Promise<LecturePage | null>
   check: () => Promise<string>
+  /** Unlock the open video on the owner's own approval, without Study AI. */
+  approve: () => Promise<string>
 }
 declare module './ipc-ext/index' {
   interface IpcExtensions {

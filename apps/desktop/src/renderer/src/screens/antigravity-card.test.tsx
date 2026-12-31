@@ -7,13 +7,36 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('keeps the status check disabled outside Windows', () => {
+it('keeps the status check disabled outside Windows and Linux', () => {
   const check = vi.fn()
-  vi.stubGlobal('jarvis', { platform: 'linux', checkAntigravityLogin: check })
+  vi.stubGlobal('jarvis', { platform: 'darwin', checkAntigravityLogin: check })
   render(<AntigravityCard />)
   const button = screen.getByRole('button', { name: /choose cli and check sign-in/i })
   expect(button).toBeDisabled()
   expect(check).not.toHaveBeenCalled()
+})
+
+it('enables the status check on Linux and explains sign-in outside JARVIS', async () => {
+  const check = vi.fn(async () => ({ kind: 'signed-out' as const }))
+  vi.stubGlobal('jarvis', { platform: 'linux', checkAntigravityLogin: check })
+  const user = userEvent.setup()
+  render(<AntigravityCard />)
+
+  expect(screen.getByText('Powered by Antigravity')).toBeInTheDocument()
+  expect(screen.getByText(/install the official.*cli/i)).toBeInTheDocument()
+  expect(screen.getByText(/own-plans card/i)).toBeInTheDocument()
+  expect(screen.getByText('agy login')).toBeInTheDocument()
+  expect(screen.getByText(/browser oauth/i)).toBeInTheDocument()
+  expect(screen.getByText(/operating system keyring/i)).toBeInTheDocument()
+  expect(screen.getByText(/never entered in jarvis/i)).toBeInTheDocument()
+  expect(screen.getByText(/ubuntu/i)).toBeInTheDocument()
+
+  const button = screen.getByRole('button', { name: /choose cli and check sign-in/i })
+  expect(button).toBeEnabled()
+  await user.click(button)
+  expect(check).toHaveBeenCalledExactlyOnceWith()
+  expect(await screen.findByRole('status')).toHaveTextContent(/reported signed out/i)
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
 
 it('reports the selected CLI status without exposing a prompt or study data', async () => {

@@ -664,11 +664,16 @@ app.whenReady().then(() => {
   const checkAntigravity = createStatusCheck({
     choose: async () => {
       const win = antigravityOwner
-      if (!win || win.isDestroyed() || process.platform !== 'win32') return null
+      if (!win || win.isDestroyed() || !['win32', 'linux'].includes(process.platform)) return null
       const result = await dialog.showOpenDialog(win, {
-        title: 'Choose your installed official Antigravity CLI (agy.exe)',
+        title:
+          process.platform === 'win32'
+            ? 'Choose your installed official Antigravity CLI (agy.exe)'
+            : 'Choose your installed official Antigravity CLI (agy)',
         properties: ['openFile'],
-        filters: [{ name: 'CLI executable', extensions: ['exe'] }]
+        ...(process.platform === 'win32'
+          ? { filters: [{ name: 'CLI executable', extensions: ['exe'] }] }
+          : {})
       })
       return result.canceled ? null : (result.filePaths[0] ?? null)
     },

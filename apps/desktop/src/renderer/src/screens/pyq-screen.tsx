@@ -277,6 +277,7 @@ function RoutedPyqScreen(props: PyqScreenProps): React.JSX.Element {
     <PyqScreenInner
       {...props}
       labQuestionId={searchParams.get('labQuestion') ?? undefined}
+      initialLabOpen={searchParams.get('lab') === '1'}
       onClearLabQuestion={() => navigate('/pyq')}
     />
   )
@@ -287,9 +288,12 @@ function PyqScreenInner({
   originalRevision,
   onBackFromOriginal,
   labQuestionId,
+  initialLabOpen,
   onClearLabQuestion
 }: PyqScreenProps & {
   labQuestionId?: string
+  /** Bundled NCERT-tags deep link (/pyq?lab=1): open Lab question practice. */
+  initialLabOpen?: boolean
   onClearLabQuestion?: () => void
 } = {}): React.JSX.Element {
   const text = usePyqWorkspaceText()
@@ -306,7 +310,7 @@ function PyqScreenInner({
   const [bookletsOpen, setBookletsOpen] = useState(false)
   const [repairOpen, setRepairOpen] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
-  const [labOpen, setLabOpen] = useState(false)
+  const [labOpen, setLabOpen] = useState(Boolean(initialLabOpen))
   const [privateMockOpen, setPrivateMockOpen] = useState(false)
   const [explorerOpen, setExplorerOpen] = useState(false)
   const [candidatesOpen, setCandidatesOpen] = useState(false)
@@ -429,11 +433,12 @@ function PyqScreenInner({
   if (labOpen || labQuestionId)
     return (
       <PracticeLab
-        key={labQuestionId ?? 'lab'}
+        key={labQuestionId ?? (initialLabOpen ? 'lab-tags' : 'lab')}
         initialQuestionId={labQuestionId}
+        initialView={initialLabOpen && !labQuestionId ? 'Practice' : undefined}
         onBack={() => {
           setLabOpen(false)
-          if (labQuestionId) onClearLabQuestion?.()
+          if (labQuestionId || initialLabOpen) onClearLabQuestion?.()
         }}
       />
     )

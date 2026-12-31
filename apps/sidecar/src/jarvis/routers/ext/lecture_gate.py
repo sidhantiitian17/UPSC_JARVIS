@@ -36,9 +36,15 @@ def build_router(state: AppState) -> APIRouter:
             )
             return body
 
+    def allowed(body: LectureMetadata) -> bool:
+        # YouTube handles ignore letter case: "@drishtiiasvideos" allowed by the owner is
+        # the "@DrishtiIASvideos" the watch page reports.
+        mine = {source.casefold() for source in sources()}
+        return bool({body.channel.casefold(), body.playlist.casefold()} & mine)
+
     @router.post("/check")
     def check(body: LectureMetadata) -> bool:
-        if not {body.channel, body.playlist}.intersection(sources()):
+        if not allowed(body):
             raise HTTPException(403, "Allow this source first")
         try:
             result = state.study_llm(
@@ -62,8 +68,6 @@ def build_router(state: AppState) -> APIRouter:
             )
         except AIUnavailable as exc:
             raise HTTPException(503, exc.message) from exc
-        return result.data == {"relevant": True} and bool(
-            {body.channel, body.playlist}.intersection(sources())
-        )
+        return result.data == {"relevant": True} and allowed(body)
 
     return router

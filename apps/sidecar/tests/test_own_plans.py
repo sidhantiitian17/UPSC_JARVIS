@@ -172,6 +172,155 @@ def test_sign_in_opens_the_companys_own_window(app, program, monkeypatch):
     assert "stdout" not in more and "stdin" not in more  # nothing of it is read here
 
 
+def test_sign_in_on_linux_or_macos_starts_detached_and_reads_nothing(app, program, monkeypatch):
+    app.connect(program)
+    opened = []
+    monkeypatch.setattr(plans, "WINDOWS", False)
+    monkeypatch.setattr(plans.subprocess, "Popen", lambda argv, **more: opened.append((argv, more)))
+    assert app.call("POST", f"/agent/plans/{program.plan}/sign-in") == {"opened": True}
+    argv, more = opened[0]
+    assert argv == [str(program.path), *plans.PLANS[program.plan].sign_in_args]
+    assert more["cwd"] == Path.home() and more["start_new_session"] is True
+    assert more["stdin"] == more["stdout"] == more["stderr"] == subprocess.DEVNULL
+    assert not [n for n in more["env"] if n.endswith(("_KEY", "_TOKEN"))]
+
+
+def test_sign_in_that_cannot_start_says_so_on_linux_or_macos(app, program, monkeypatch):
+    app.connect(program)
+    monkeypatch.setattr(plans, "WINDOWS", False)
+
+    def refuse(argv, **more):
+        raise OSError("synthetic")
+
+    monkeypatch.setattr(plans.subprocess, "Popen", refuse)
+    assert app.call("POST", f"/agent/plans/{program.plan}/sign-in") == {"opened": False}
+
+
+# --- What is left of the Google plan ----------------------------------------------------------------
+
+
+def fake_agy(tmp_path, payload, code=0):
+    """A fake Antigravity that only prints what the test gives it, and notes how it was called."""
+    home = tmp_path / "agy-home"
+    home.mkdir(exist_ok=True)
+    (home / "out.txt").write_text(payload if isinstance(payload, str) else json.dumps(payload), "utf-8")
+    script = home / "fake_agy.py"
+    script.write_text(
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "home = Path(__file__).parent\n"
+        "(home / 'called.txt').write_text(repr(sys.argv[1:]) + ' ' + os.getcwd(), 'utf-8')\n"
+        "sys.stdout.write((home / 'out.txt').read_text('utf-8'))\n"
+        f"sys.exit({code})\n",
+        "utf-8",
+    )
+    if plans.WINDOWS:
+        path = home / "agy.cmd"
+        path.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+    else:
+        path = home / "agy"
+        path.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+        path.chmod(0o755)
+    return path
+
+
+def google_saved(path):
+    from datetime import UTC, datetime
+
+    return plans.Saved(path=str(path), version="9.8.7", login="plan", checked_at=datetime.now(UTC))
+
+
+USAGE = {
+    "command": {
+        "name": "usage",
+        "data": {
+            "account": "owner@example.test",
+            "groups": [
+                {
+                    "name": "synthetic group",
+                    "buckets": [
+                        {
+                            "id": "gemini-pro",
+                            "remaining_fraction": 0.625,
+                            "reset_time": "2027-01-01T00:00:00Z",
+                            "account": "owner@example.test",
+                        },
+                        {"id": "gemini-flash", "remaining_fraction": 1, "reset_time": None},
+                        {"id": "too much", "remaining_fraction": 2, "reset_time": "2027-01-01T00:00:00Z"},
+                        {"id": "owner@example.test", "remaining_fraction": 0.5, "reset_time": "soon"},
+                        {"id": "gemini-pro", "remaining_fraction": 0.1, "reset_time": "2027-01-02T00:00:00Z"},
+                        {"id": "bool", "remaining_fraction": True, "reset_time": "2027-01-01T00:00:00Z"},
+                    ],
+                },
+                {
+                    "buckets": [
+                        {"id": "weekly", "remaining_fraction": 0, "reset_time": "2027-01-03T05:30:00+05:30"}
+                    ]
+                },
+                "not a group",
+            ],
+        },
+    }
+}
+
+
+def test_google_usage_keeps_only_bucket_percent_and_reset(tmp_path):
+    path = fake_agy(tmp_path, USAGE)
+    buckets = plans.usage(plans.PLANS["google"], path, google_saved(path))
+    assert [(b.id, b.remaining_percent, b.reset_time) for b in buckets] == [
+        ("gemini-pro", 62.5, "2027-01-01T00:00:00+00:00"),
+        ("gemini-flash", 100.0, None),
+        ("weekly", 0.0, "2027-01-03T05:30:00+05:30"),
+    ]
+    assert "owner@example.test" not in repr(buckets)
+    called = (tmp_path / "agy-home" / "called.txt").read_text("utf-8")
+    assert called.startswith("['usage', '--json'] ") and "jarvis-plan-" in called
+
+
+@pytest.mark.parametrize(
+    "payload,code",
+    [("private words, not json", 0), ({"command": {"data": {"groups": "no"}}}, 0), (USAGE, 1)],
+)
+def test_google_usage_that_cannot_be_read_is_never_shown_as_it_came(tmp_path, payload, code):
+    path = fake_agy(tmp_path, payload, code)
+    with pytest.raises(plans.PlanError) as caught:
+        plans.usage(plans.PLANS["google"], path, google_saved(path))
+    assert "private" not in str(caught.value) and "owner@example.test" not in str(caught.value)
+
+
+def test_google_usage_is_bounded_in_time_and_output(tmp_path, monkeypatch):
+    path = fake_agy(tmp_path, "x" * (plans.USAGE_MAX_OUTPUT + 1))
+    with pytest.raises(plans.PlanError):
+        plans.usage(plans.PLANS["google"], path, google_saved(path))
+    seen = {}
+
+    def bounded(argv, cwd, env, **more):
+        seen.update(argv=argv, **more)
+        return 0, json.dumps(USAGE)
+
+    monkeypatch.setattr(plans, "_text", bounded)
+    assert plans.usage(plans.PLANS["google"], path, google_saved(path))
+    assert seen["argv"] == [str(path), "usage", "--json"]
+    assert 0 < seen["timeout"] <= plans.CHECK_TIMEOUT and seen["max_output"] == plans.USAGE_MAX_OUTPUT
+
+
+def test_only_the_google_plan_reports_usage(app, tmp_path, monkeypatch):
+    path = fake_agy(tmp_path, USAGE)
+    with pytest.raises(plans.PlanError):
+        plans.usage(plans.PLANS["claude"], path, google_saved(path))
+    with app.state.lock:
+        plans.save(app.state.conn, "google", google_saved(path))
+    shown = app.call("POST", "/agent/plans/google/usage")
+    assert shown == {
+        "buckets": [
+            {"id": "gemini-pro", "remaining_percent": 62.5, "reset_time": "2027-01-01T00:00:00+00:00"},
+            {"id": "gemini-flash", "remaining_percent": 100.0, "reset_time": None},
+            {"id": "weekly", "remaining_percent": 0.0, "reset_time": "2027-01-03T05:30:00+05:30"},
+        ]
+    }
+    app.call("POST", "/agent/plans/claude/usage", status=409)
+
+
 def test_two_plans_at_once_and_one_can_be_removed(app, tmp_path):
     programs = [Program(tmp_path / "programs", name) for name in NAMES]
     for one in programs:

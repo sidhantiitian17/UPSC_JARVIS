@@ -111,3 +111,11 @@ it('matches library documents to chapters exactly and books only as books', () =
   expect(ncertIdentityOfDocument(book)).toEqual({ kind: 'book', ncertCode: 'kegy2' })
   expect(ncertIdentityOfDocument(other)).toBeNull()
 })
+
+it('labels Mains, Essay and Sociology ids readably instead of raw ids', () => {
+  expect(pyqLabel('MAINS-2016-GS1-Q06')).toBe('Mains 2016 GS-I Q6')
+  expect(pyqLabel('MAINS-2016-GS1-SEQ01.a')).toBe('Mains 2016 GS-I Q1.a')
+  expect(pyqLabel('MAINS-2020-SOCIOLOGY-II-SEQ03.b')).toBe('Mains 2020 Sociology-II Q3.b')
+  expect(pyqLabel('MAINS-2019-ESSAY-SEQ02')).toBe('Mains 2019 Essay Q2')
+  expect(pyqLabel('PRE-2024-GS1-001')).toBe('Prelims 2024 GS-I Q1')
+})

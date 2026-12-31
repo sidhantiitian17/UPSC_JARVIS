@@ -51,6 +51,12 @@ Feature: Three looks for the whole app
     And a file that could not be used is named
     And a picture put into the folder by hand shows when the window comes to the front again
 
+  Scenario: Pictures bundled in the owner's own package
+    Given a package the owner built for himself carries the emblem and the photos beside the app
+    And the app's own data folder holds none of them
+    Then the bundled pictures show, and a picture the owner picks later replaces the bundled one
+    And the picture files are never committed to the repository
+
   Scenario: Without the pictures
     Given the folder is missing, or a file is too large or not a picture
     Then every look is complete without them: its own light lies behind every screen, never one flat colour

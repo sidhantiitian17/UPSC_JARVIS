@@ -98,6 +98,11 @@ def main() -> None:
                 "faster_whisper",
                 "--collect-binaries",
                 "ctranslate2",
+                # Drop-in modules (routers/ext, privacy/ext, brain actions/moments) are found by
+                # pkgutil at runtime, so static analysis alone leaves them out of the bundle and
+                # their routes answer 404 "Not Found" in the packaged app.
+                "--collect-submodules",
+                "jarvis",
                 "--collect-data",
                 "jarvis",
                 *[

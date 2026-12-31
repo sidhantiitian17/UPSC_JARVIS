@@ -11809,6 +11809,148 @@
         "title": "DrillSyncIn",
         "type": "object"
       },
+      "DriveBook": {
+        "properties": {
+          "chapter_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Chapter Files",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "ncert_class": {
+            "title": "Ncert Class",
+            "type": "integer"
+          },
+          "ncert_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncert Code"
+          }
+        },
+        "required": [
+          "ncert_class",
+          "ncert_code",
+          "files",
+          "chapter_files"
+        ],
+        "title": "DriveBook",
+        "type": "object"
+      },
+      "DriveConnect": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "title": "DriveConnect",
+        "type": "object"
+      },
+      "DriveConnectOut": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "google_sign_in": {
+            "const": "not_used",
+            "default": "not_used",
+            "title": "Google Sign In",
+            "type": "string"
+          },
+          "ingest": {
+            "$ref": "#/components/schemas/IngestOut"
+          },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriveScan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "const": "local_synced_folder",
+            "default": "local_synced_folder",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "folder",
+          "scan",
+          "ingest"
+        ],
+        "title": "DriveConnectOut",
+        "type": "object"
+      },
+      "DriveScan": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/DriveBook"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "limited": {
+            "title": "Limited",
+            "type": "boolean"
+          },
+          "ncert_pdfs": {
+            "title": "Ncert Pdfs",
+            "type": "integer"
+          },
+          "other_pdfs": {
+            "title": "Other Pdfs",
+            "type": "integer"
+          },
+          "pdfs": {
+            "title": "Pdfs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pdfs",
+          "ncert_pdfs",
+          "other_pdfs",
+          "limited",
+          "books"
+        ],
+        "title": "DriveScan",
+        "type": "object"
+      },
       "DueDatesOut": {
         "properties": {
           "left": {
@@ -25639,6 +25781,55 @@
           "opened"
         ],
         "title": "OwnPlanSignInOut",
+        "type": "object"
+      },
+      "OwnPlanUsageBucketOut": {
+        "properties": {
+          "id": {
+            "description": "The program's own name for one limit of the plan",
+            "title": "Id",
+            "type": "string"
+          },
+          "remaining_percent": {
+            "description": "How much of that limit is left, in percent",
+            "title": "Remaining Percent",
+            "type": "number"
+          },
+          "reset_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that limit resets; null when not reported",
+            "title": "Reset Time"
+          }
+        },
+        "required": [
+          "id",
+          "remaining_percent",
+          "reset_time"
+        ],
+        "title": "OwnPlanUsageBucketOut",
+        "type": "object"
+      },
+      "OwnPlanUsageOut": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/OwnPlanUsageBucketOut"
+            },
+            "title": "Buckets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "buckets"
+        ],
+        "title": "OwnPlanUsageOut",
         "type": "object"
       },
       "OwnPlansOut": {
@@ -49362,6 +49553,56 @@
         ]
       }
     },
+    "/agent/plans/{account}/usage": {
+      "post": {
+        "description": "What is left of the plan. Starts the chosen program once, with fixed words; only each\nlimit's name, what is left of it and when it resets come back.",
+        "operationId": "own_plan_usage_agent_plans__account__usage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2",
+                "google"
+              ],
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlanUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Own Plan Usage",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/plans/{name}/second": {
       "post": {
         "description": "Makes an empty sign-in folder for a second account. The owner signs in there afterwards.",
@@ -58191,6 +58432,68 @@
           }
         },
         "summary": "Suggest Topics",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/drive-connect": {
+      "get": {
+        "description": "The connected local synced folder and its NCERT detection, by name only.",
+        "operationId": "drive_connect_status_library_drive_connect_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Drive Connect Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "description": "One pick connects a local synced Drive folder: it becomes the library\nfolder, import turns on and a check starts. No Google sign-in is used.",
+        "operationId": "drive_connect_folder_library_drive_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drive Connect Folder",
         "tags": [
           "library"
         ]

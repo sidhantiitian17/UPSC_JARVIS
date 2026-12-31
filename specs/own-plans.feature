@@ -21,6 +21,14 @@ Feature: The agent answers through the owner's own AI plan
     And this app never sees, asks for or keeps a password, code or token
     And the plans can belong to different email addresses, or to one
 
+  Scenario: Signing in on Linux or macOS
+    Given the owner is not on Windows
+    When the owner chooses to sign in
+    Then the company's own sign-in program is started detached, with nothing read from it here
+    And it opens the company's own sign-in in the browser itself
+    And the sign-in stays in the company's own keeping, never in this app
+    And only if it cannot be started is the owner told to type the command
+
   Scenario: A sign-in that is billed by use
     Given the program is signed in with an API key
     Then the plan is not used, and the owner is told why
@@ -128,3 +136,11 @@ Feature: The agent answers through the owner's own AI plan
   Scenario: A mod through the Google plan
     Then the program gets one tool that hands the finished mod to this app
     And everything else about a mod is as with any other plan
+
+  Scenario: What is left of the Google plan
+    Given the Google plan is connected
+    When the owner asks what is left of it
+    Then Antigravity is asked for its usage with fixed words, for a short time and a small answer
+    And only each limit's name, how much of it is left and when it resets are shown
+    And nothing else it prints, and no account detail, is kept or shown
+    And an answer that cannot be read is said in plain words, never shown as it came

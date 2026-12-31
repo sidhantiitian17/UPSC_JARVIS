@@ -15,6 +15,7 @@ it('not connected leaves prompt disabled and does not ask automatically', async 
   const user = userEvent.setup()
   render(<AgyBrainChat />)
   await user.click(screen.getByRole('button', { name: 'Open Antigravity study brain' }))
+  expect(screen.getByText('Powered by Antigravity')).toBeInTheDocument()
   expect(screen.getByText(/not connected/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Ask Antigravity' })).toBeDisabled()
   expect(ask).not.toHaveBeenCalled()
