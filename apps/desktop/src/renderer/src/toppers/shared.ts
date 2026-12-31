@@ -8,6 +8,7 @@ export type TopperDetail = Schemas['TopperDetail']
 export type TopperPage = Schemas['TopperPage']
 export type TopperCopy = Schemas['PublishedCopy']
 export type Matches = Schemas['QuestionMatches']
+export type CopyOpen = Schemas['CopyOpen']
 export type LinkAnswer = NonNullable<TopperCopy['checked']>
 
 export const base = '/topper-answers'

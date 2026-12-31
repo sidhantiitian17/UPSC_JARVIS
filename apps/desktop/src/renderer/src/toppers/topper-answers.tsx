@@ -149,7 +149,7 @@ function Library(): React.JSX.Element {
         </p>
         <p>
           The PDFs belong to the institutes and toppers who published them. This app holds links
-          only and never downloads them.
+          only: reading a copy here fetches it for that sitting and keeps nothing.
         </p>
         <Button
           variant="ghost"

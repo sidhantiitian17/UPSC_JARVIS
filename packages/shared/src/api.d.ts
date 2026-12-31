@@ -9815,6 +9815,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topper-answers/copies/{key}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Copy */
+        post: operations["open_copy_topper_answers_copies__key__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/copies/{key}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Copy
+         * @description Text of a copy for evaluating the owner's answer against it. Not stored.
+         */
+        post: operations["read_copy_topper_answers_copies__key__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topper-answers/questions/find": {
         parameters: {
             query?: never;
@@ -13006,6 +13043,17 @@ export interface components {
             /** Copies */
             copies: components["schemas"]["CopyOut"][];
         };
+        /**
+         * CopyOpen
+         * @description One copy fetched for reading in the app. Transient: the app stores nothing.
+         */
+        CopyOpen: {
+            /** Base64 */
+            base64: string;
+            copy: components["schemas"]["PublishedCopy"];
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** CopyOut */
         CopyOut: {
             /** Annotation */
@@ -13034,6 +13082,32 @@ export interface components {
             source_declaration: "own" | "authorized_private";
             /** Title */
             title: string;
+        };
+        /** CopyPageText */
+        CopyPageText: {
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CopyRead
+         * @description A copy's text for one evaluation, with its source. Transient: never stored.
+         */
+        CopyRead: {
+            /** Attribution */
+            attribution: string;
+            copy: components["schemas"]["PublishedCopy"];
+            /** Has Text */
+            has_text: boolean;
+            /** Note */
+            note: string;
+            /** Pages */
+            pages: components["schemas"]["CopyPageText"][];
+            /** Pages Total */
+            pages_total: number;
+            /** Truncated */
+            truncated: boolean;
         };
         /**
          * CorpusPerspective
@@ -20886,6 +20960,8 @@ export interface components {
             paper: string;
             /** Questions */
             questions: number;
+            /** Rank */
+            rank?: number | null;
             /**
              * Saved
              * @default false
@@ -20893,8 +20969,15 @@ export interface components {
             saved: boolean;
             /** Source */
             source: string;
+            /**
+             * Topper
+             * @default
+             */
+            topper: string;
             /** Url */
             url: string;
+            /** Year */
+            year?: number | null;
         };
         /** PyqCompareOut */
         PyqCompareOut: {
@@ -21299,6 +21382,21 @@ export interface components {
             status: "unbound" | "pending-check" | "owner-reviewed";
             /** Text */
             text?: string | null;
+        };
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Max Chars
+             * @default 60000
+             */
+            max_chars: number;
+            /**
+             * Page From
+             * @default 1
+             */
+            page_from: number;
+            /** Page To */
+            page_to?: number | null;
         };
         /** ReadResults */
         ReadResults: {
@@ -48426,6 +48524,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_copy_topper_answers_copies__key__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyOpen"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_copy_topper_answers_copies__key__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRead"];
                 };
             };
             /** @description Validation Error */

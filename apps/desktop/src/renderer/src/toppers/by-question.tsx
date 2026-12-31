@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
-import { atPage, base, field, link, reason, type Matches, type Status } from './shared'
+import {
+  atPage,
+  base,
+  field,
+  link,
+  reason,
+  type Matches,
+  type Status,
+  type TopperCopy
+} from './shared'
+import { CopyViewer } from './viewer'
 
 type Attempt = components['schemas']['MainsAttemptSummary']
 
@@ -20,6 +30,7 @@ export function ByQuestion({
   const [found, setFound] = useState<Matches['items']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [reading, setReading] = useState<{ copy: TopperCopy; page: number | null }>()
 
   useEffect(() => {
     let alive = true
@@ -133,9 +144,17 @@ export function ByQuestion({
               <ul className="mt-2 space-y-1">
                 {hit.answers.map(({ copy, page }, n) => (
                   <li key={`${copy.key}-${page}-${n}`}>
-                    <a className={link} href={atPage(copy, page)} target="_blank" rel="noreferrer">
+                    <Button
+                      variant="ghost"
+                      className="px-0 text-left font-medium underline decoration-line underline-offset-4 hover:decoration-current"
+                      aria-label={`Read in Jarvis: ${copy.label}${page ? `, page ${page}` : ''}`}
+                      onClick={() => setReading({ copy, page })}
+                    >
                       {copy.label}
                       {page ? `, page ${page}` : ''}
+                    </Button>{' '}
+                    <a className={link} href={atPage(copy, page)} target="_blank" rel="noreferrer">
+                      at the publisher
                     </a>
                     <span className="text-xs text-muted">
                       {' '}
@@ -153,6 +172,9 @@ export function ByQuestion({
             </article>
           ))}
         </>
+      )}
+      {reading && (
+        <CopyViewer copy={reading.copy} page={reading.page} onClose={() => setReading(undefined)} />
       )}
     </div>
   )

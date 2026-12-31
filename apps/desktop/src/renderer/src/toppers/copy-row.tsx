@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { base, date, link, reason, type LinkAnswer, type TopperCopy } from './shared'
+import { CopyViewer } from './viewer'
 
 const ANSWERS: Record<LinkAnswer, string> = {
   opens: 'Checked now: the link works.',
@@ -30,6 +31,7 @@ export function CopyRow({
   const [answer, setAnswer] = useState<LinkAnswer | null>(copy.checked ?? null)
   const [saved, setSaved] = useState(copy.saved)
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
   const dead = answer ? answer === 'not_served' : copy.link === 'not_served'
 
@@ -64,6 +66,13 @@ export function CopyRow({
         )
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Button
+          variant="primary"
+          aria-label={`Read in Jarvis: ${copy.label}`}
+          onClick={() => setReading(true)}
+        >
+          Read in Jarvis
+        </Button>
         <a className={link} href={copy.url} target="_blank" rel="noreferrer">
           {dead ? 'Try the link anyway' : `Open at ${copy.host || 'the publisher'}`}
         </a>
@@ -105,6 +114,7 @@ export function CopyRow({
         {children}
       </div>
       {error && <p role="alert">{error}</p>}
+      {reading && <CopyViewer copy={copy} onClose={() => setReading(false)} />}
       {below}
     </li>
   )
