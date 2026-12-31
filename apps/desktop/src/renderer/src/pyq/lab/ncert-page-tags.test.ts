@@ -111,3 +111,16 @@ it('matches library documents to chapters exactly and books only as books', () =
   expect(ncertIdentityOfDocument(book)).toEqual({ kind: 'book', ncertCode: 'kegy2' })
   expect(ncertIdentityOfDocument(other)).toBeNull()
 })
+
+it('treats a document without path or title as no NCERT match instead of crashing', () => {
+  const tag = ncertTagFor('PRE-2024-GS1-001')!
+  const bare = { id: 10 }
+  expect(matchNcertDocument(bare, tag)).toBeNull()
+  expect(ncertIdentityOfDocument(bare)).toBeNull()
+  expect(findNcertDocument([bare], tag)).toEqual({ kind: 'none' })
+  // A title alone can still identify the chapter.
+  expect(ncertIdentityOfDocument({ id: 11, title: 'kegy211' })).toEqual({
+    kind: 'chapter',
+    chapterFile: 'kegy211.pdf'
+  })
+})
