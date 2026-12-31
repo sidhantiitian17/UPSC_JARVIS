@@ -53,3 +53,9 @@ Feature: Lecture desk
     When the synthetic student saves a timestamped note
     Then the fixture uses an existing canonical vault inside that profile
     And one Markdown file contains the study text and a link to the expected lecture
+
+  Scenario: The owner can approve one video without Study AI
+    Given a locked lecture whose channel or playlist the owner has allowed
+    When the owner chooses "I approve this video"
+    Then that one video unlocks, including a motivation video the AI check would refuse
+    And the Shorts setting still holds, and the next video starts locked again

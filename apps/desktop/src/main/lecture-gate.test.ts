@@ -76,3 +76,15 @@ it('approves a relevant Short while Shorts are on', async () => {
   page.length = short
   expect(await gate.check(yes)).toBe('Approved')
 })
+
+it('unlocks on the owner approval alone, with no AI call', async () => {
+  expect(await gate.approve()).toBe('Approved by you')
+  expect(gate.locked).toBe(false)
+  expect(yes).not.toHaveBeenCalled()
+})
+
+it('owner approval still keeps a Short out while Shorts are off', async () => {
+  page.length = short
+  expect(await gate.approve()).toMatch(/may be a Short/)
+  expect(gate.locked).toBe(true)
+})

@@ -59,3 +59,22 @@ Feature: The YouTube home that JARVIS prepares
     Given YouTube or Study AI has not answered yet
     When the owner clears the YouTube feed
     Then nothing more is sent, the late answer is dropped and the feed stays empty
+
+  Scenario: The packaged app still has its feed and lecture routes
+    Given the sidecar is frozen for Windows
+    Then every drop-in module package is collected into the bundle
+    And the packaged import check fails the build if a drop-in package is empty
+    And a missing feed route is explained as a broken build, never shown as a raw "Not Found"
+
+  Scenario: A starter feed needs no API key
+    Given no YouTube search key, no allowed channel and no plan yet
+    When the owner picks a starter topic such as Polity or Motivation
+    Then the app searches YouTube's own results page in the player, with no key
+    And the results are labelled unchecked, because JARVIS has not verified them
+    And opening one still goes through the lecture gate
+
+  Scenario: Suggested channels are only allowed by the owner
+    Given the checked feed is empty
+    Then a few well-known UPSC channels are suggested by name and handle
+    And none is allowed until the owner chooses it, and the choice can be removed in the lecture desk
+    And a handle the owner allowed in another letter case still matches the channel on the page

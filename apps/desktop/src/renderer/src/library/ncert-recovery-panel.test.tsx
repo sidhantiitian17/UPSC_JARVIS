@@ -73,6 +73,10 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
   )
   await screen.findByRole('option', { name: 'Fictional PDF' })
   expect(api).not.toHaveBeenCalled()
+  expect(screen.getByText(/1042 tagged/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Open bundled NCERT page tags in PYQ Lab' }))
+  expect(window.location.hash).toContain('/pyq?lab=1')
+  window.location.hash = ''
   await user.selectOptions(screen.getByLabelText('Local PDF'), '5')
   await user.selectOptions(screen.getByLabelText('Local Prelims paper'), '0')
   await user.click(screen.getByRole('button', { name: 'Load question numbers' }))
@@ -80,6 +84,10 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
   await user.click(screen.getByRole('button', { name: 'Preview paragraph suggestions' }))
   const save = await screen.findByRole('button', { name: 'Save these suggestions' })
   expect(save).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Open suggested page 2 in Reader' }))
+  expect(gate.requestReader).toHaveBeenCalledWith({ documentId: 5, page: 2 })
+  expect(api).not.toHaveBeenCalledWith('POST', '/ncert-tags/install', expect.anything())
+  gate.requestReader.mockClear()
   view.rerender(
     <LocaleProvider locale="hi">
       <NcertRecoveryPanel />

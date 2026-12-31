@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { lstat, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, win32 } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import type { AntigravityStatusResult } from '@jarvis/shared'
 
 type StatusDeps = {
@@ -43,7 +43,12 @@ const STATUS_ENV = new Set([
   'TEMP',
   'TMP',
   'HOMEDRIVE',
-  'HOMEPATH'
+  'HOMEPATH',
+  // Linux only: lets the official CLI reach the Secret Service keyring
+  // (GNOME Keyring / KWallet) that holds its own sign-in credentials
+  // during the status check. Nothing else from the environment is passed.
+  'XDG_RUNTIME_DIR',
+  'DBUS_SESSION_BUS_ADDRESS'
 ])
 
 export function statusEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -54,21 +59,30 @@ export function statusEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   )
 }
 
-export async function inspectInstalledAgy(file: string): Promise<string | null> {
-  if (
-    process.platform !== 'win32' ||
-    !win32.isAbsolute(file) ||
-    !/^[A-Za-z]:[\\/]/.test(file) ||
-    win32.basename(file).toLowerCase() !== 'agy.exe'
-  )
+export async function inspectInstalledAgy(
+  file: string,
+  platform: NodeJS.Platform = process.platform
+): Promise<string | null> {
+  // Windows: absolute drive path to agy.exe. Linux (e.g. Ubuntu): absolute
+  // path whose basename is exactly agy. Other platforms are not supported.
+  const windows = platform === 'win32'
+  if (windows) {
+    if (
+      !win32.isAbsolute(file) ||
+      !/^[A-Za-z]:[\\/]/.test(file) ||
+      win32.basename(file).toLowerCase() !== 'agy.exe'
+    )
+      return null
+  } else if (platform === 'linux') {
+    if (!posix.isAbsolute(file) || posix.basename(file) !== 'agy') return null
+  } else {
     return null
+  }
   const stat = await lstat(file)
-  if (
-    !stat.isFile() ||
-    stat.isSymbolicLink() ||
-    (await realpath(file)).toLowerCase() !== win32.resolve(file).toLowerCase()
-  )
-    return null
+  if (!stat.isFile() || stat.isSymbolicLink()) return null
+  const real = await realpath(file)
+  const chosen = windows ? win32.resolve(file) : posix.resolve(file)
+  if (windows ? real.toLowerCase() !== chosen.toLowerCase() : real !== chosen) return null
   // Recheck after the native prompt. Not a cryptographic proof of authenticity.
   return JSON.stringify([stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs])
 }

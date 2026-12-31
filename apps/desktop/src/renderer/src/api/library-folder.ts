@@ -3,6 +3,7 @@ import { api, ApiError } from './client'
 
 type Schemas = components['schemas']
 export type FolderImport = Schemas['IngestOut']
+export type DriveConnect = Schemas['DriveConnectOut']
 export type BookTopic = Schemas['BookTopic']
 export type RemovalPreview = Schemas['RemovalPreview']
 export type RecentlyRemovedBook = Schemas['RecentlyRemoved']
@@ -15,6 +16,11 @@ export const setFolderImport = (enabled: boolean): Promise<FolderImport> =>
   api('PUT', '/library/ingest', { enabled })
 export const checkFolder = (retry_failed: boolean): Promise<FolderImport> =>
   api('POST', '/library/ingest/check', { retry_failed })
+
+/** Connect a local synced Drive folder (no Google sign-in in Jarvis). */
+export const getDriveConnect = (): Promise<DriveConnect> => api('GET', '/library/drive-connect')
+export const connectDriveFolder = (folder: string): Promise<DriveConnect> =>
+  api('POST', '/library/drive-connect', { folder })
 
 export const getMissingFiles = (): Promise<number[]> => api('GET', '/library/missing-files')
 export const relocateBook = (id: number, path: string): Promise<Schemas['BookFile']> =>

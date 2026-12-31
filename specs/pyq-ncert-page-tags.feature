@@ -49,3 +49,16 @@ Feature: NCERT page, paragraph and line tags in PYQ Lab
     When the owner presses "Open NCERT page"
     Then the screen says the chapter PDF is missing and names the file to import
     And the chapter-internal page is never opened as if it were a whole-book page
+
+  Scenario: The paragraph-suggestions pilot leads to the bundled tags and its preview is clickable
+    Given the owner is on the Study screen's NCERT paragraph-suggestions pilot
+    Then a button opens the bundled NCERT page tags in PYQ Lab question practice
+    And a suggested preview row offers a button that opens that suggested page in the reader
+    And opening a preview suggestion saves nothing and does not present it as verified
+
+  Scenario: A Mains PYQ linked from the reader is not a dead end in PYQ Lab
+    Given a Mains question with a tagged NCERT page reference
+    When the owner follows "Open in PYQ Lab" from the NCERT reader
+    Then PYQ Lab shows that question's NCERT reference instead of an empty Prelims list
+    And its "Open NCERT page" button jumps to the exact tagged page when the chapter PDF is present
+    And the screen says plainly that the Mains question text is not in the Prelims practice bank

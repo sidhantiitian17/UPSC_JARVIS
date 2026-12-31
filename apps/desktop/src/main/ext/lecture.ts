@@ -9,5 +9,6 @@ const start: MainExtension = ({ handle, api }) => {
   handle('capture', (window) => gates.get(window)?.capture() ?? '')
   handle('lecture', (window) => gates.get(window)?.snapshot() ?? null)
   handle('check', (window) => gates.get(window)?.check(api))
+  handle('approve', (window) => gates.get(window)?.approve())
 }
 export default start

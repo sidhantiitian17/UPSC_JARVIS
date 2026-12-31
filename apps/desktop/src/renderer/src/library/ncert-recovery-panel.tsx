@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { REVIEW_MAX_BYTES, REVIEW_PAGE_SIZE, type ReviewCandidate } from './ncert-review-queue'
 import { parseNcertReviewQueueFile } from './ncert-semantic-review-bundle'
 import {
@@ -18,6 +19,7 @@ import {
   type CheckedPassage,
   type NcertCheckedSpan
 } from '../reader/checked-source'
+import { ncertTagCounts } from '../pyq/lab/ncert-page-tags'
 
 const en = {
   title: 'NCERT • PYQ paragraph suggestions',
@@ -70,7 +72,11 @@ const en = {
   busy: 'Checking local material…',
   noRows: 'No current results. This does not establish that a topic is absent.',
   scope:
-    'Native text only, one selected edition, at most 100 local questions. Mains, scanned books, bulk acquisition and semantic accuracy are not included in this recovery pilot.'
+    'Native text only, one selected edition, at most 100 local questions. Mains, scanned books, bulk acquisition and semantic accuracy are not included in this recovery pilot.',
+  bundled:
+    'Bundled NCERT page tags (machine draft, not owner-verified): {tagged} tagged of {total} questions already live in PYQ Lab and in the NCERT reader page panel — no local PDF or paper selection is needed there. This pilot below only checks your own local files.',
+  bundledOpen: 'Open bundled NCERT page tags in PYQ Lab',
+  openSuggested: 'Open suggested page {page} in Reader'
 }
 const copy: ScreenCatalogue<keyof typeof en> = {
   en,
@@ -125,7 +131,11 @@ const copy: ScreenCatalogue<keyof typeof en> = {
     busy: 'स्थानीय सामग्री जाँची जा रही है…',
     noRows: 'मौजूदा नतीजे नहीं हैं। इसका अर्थ यह नहीं कि विषय मौजूद नहीं है।',
     scope:
-      'केवल मूल टेक्स्ट, एक चुना संस्करण, अधिकतम 100 स्थानीय सवाल। इस रिकवरी जाँच में Mains, स्कैन की गई किताबें, एक साथ डाउनलोड और अर्थ-आधारित सटीकता शामिल नहीं हैं।'
+      'केवल मूल टेक्स्ट, एक चुना संस्करण, अधिकतम 100 स्थानीय सवाल। इस रिकवरी जाँच में Mains, स्कैन की गई किताबें, एक साथ डाउनलोड और अर्थ-आधारित सटीकता शामिल नहीं हैं।',
+    bundled:
+      'बंडल NCERT पृष्ठ टैग (मशीन मसौदा, मालिक-सत्यापित नहीं): {total} सवालों में से {tagged} टैग किए गए PYQ Lab और NCERT Reader के पृष्ठ पैनल में पहले से हैं — वहाँ स्थानीय PDF या पेपर चुनना ज़रूरी नहीं। नीचे की यह जाँच केवल आपकी स्थानीय फ़ाइलों के लिए है।',
+    bundledOpen: 'PYQ Lab में बंडल NCERT पृष्ठ टैग खोलें',
+    openSuggested: 'सुझाया पृष्ठ {page} Reader में खोलें'
   }
 }
 
@@ -483,7 +493,7 @@ function ActivePanel(): React.JSX.Element {
     })
   }
 
-  function rows(items: Row[], allowOpen: boolean): React.JSX.Element {
+  function rows(items: Row[], savedRows: boolean, documentId?: number): React.JSX.Element {
     return items.length === 0 ? (
       <p>{t('noRows')}</p>
     ) : (
@@ -492,9 +502,20 @@ function ActivePanel(): React.JSX.Element {
           <li key={row.question_id} className="break-words border-b border-line py-1">
             {row.year ?? '?'} · {row.paper ?? '?'} · Q{row.number ?? '?'} · {t(row.status)}
             {row.page !== null && <> · {t('page', { page: row.page })}</>}
-            {allowOpen && row.status === 'suggested' && row.page !== null && (
+            {savedRows && row.status === 'suggested' && row.page !== null && (
               <Button className="ml-2" disabled={busy} onClick={() => open(row)}>
                 {t('open')}
+              </Button>
+            )}
+            {!savedRows && row.status === 'suggested' && row.page !== null && (
+              <Button
+                className="ml-2"
+                disabled={busy}
+                onClick={() =>
+                  requestReader({ documentId: documentId ?? doc, page: row.page as number })
+                }
+              >
+                {t('openSuggested', { page: row.page })}
               </Button>
             )}
           </li>
@@ -508,6 +529,15 @@ function ActivePanel(): React.JSX.Element {
       <h2 className="font-semibold text-xl">{t('title')}</h2>
       <p>{t('notice')}</p>
       <p className="text-muted">{t('scope')}</p>
+      <section className="space-y-2 rounded-lg border border-line p-3">
+        <p>
+          {t('bundled', {
+            tagged: ncertTagCounts().tagged,
+            total: ncertTagCounts().total
+          })}
+        </p>
+        <BundledTagsButton label={t('bundledOpen')} />
+      </section>
       <label className="block">
         {t('book')}
         <select
@@ -715,7 +745,7 @@ function ActivePanel(): React.JSX.Element {
       {preview && (
         <section className="space-y-2">
           <h3 className="font-medium">{t('results')}</h3>
-          {rows(preview.rows, false)}
+          {rows(preview.rows, false, preview.document_id)}
           <p className="text-xs break-all">SHA-256: {preview.book_sha256}</p>
           <label>
             <input
@@ -787,4 +817,25 @@ function ActivePanel(): React.JSX.Element {
       {error && <p role="alert">{t('error')}</p>}
     </Card>
   )
+}
+
+/** Bundled page tags live in PYQ Lab practice; deep-link straight there. */
+function BundledTagsButton({ label }: { label: string }): React.JSX.Element {
+  const inRouter = useInRouterContext()
+  return inRouter ? (
+    <RoutedBundledTagsButton label={label} />
+  ) : (
+    <Button
+      onClick={() => {
+        window.location.hash = '/pyq?lab=1'
+      }}
+    >
+      {label}
+    </Button>
+  )
+}
+
+function RoutedBundledTagsButton({ label }: { label: string }): React.JSX.Element {
+  const navigate = useNavigate()
+  return <Button onClick={() => navigate('/pyq?lab=1')}>{label}</Button>
 }

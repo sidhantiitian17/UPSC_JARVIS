@@ -73,3 +73,11 @@ def test_modules_register_in_name_order_and_appear_in_the_schema(package):
 def test_broken_module_stops_startup_and_is_named(package, source):
     with pytest.raises(ExtensionError, match=r"fake_router_ext\.broken"):
         package(broken=source)
+
+
+def test_discovery_counts_find_every_drop_in_package():
+    from jarvis.ext_modules import discovery_counts
+
+    counts = discovery_counts()
+    assert set(counts) == {"routers/ext", "privacy/ext", "brain/agent/actions", "brain/agent/moments"}
+    assert all(count > 0 for count in counts.values()), counts

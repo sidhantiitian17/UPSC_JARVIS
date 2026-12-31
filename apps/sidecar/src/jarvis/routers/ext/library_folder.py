@@ -11,7 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, FastAPI, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import ingest, ocr_book, recently_removed, removal, topics
+from jarvis.library import drive_connect, ingest, ocr_book, recently_removed, removal, topics
 from jarvis.library.service import LibraryError, get_document, read_pdf
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
@@ -29,6 +29,10 @@ class IngestSwitch(Body):
 
 class IngestCheck(Body):
     retry_failed: bool = False
+
+
+class DriveConnect(Body):
+    folder: str = Field(min_length=1, max_length=4096)
 
 
 class WatchedOcrSwitch(Body):
@@ -98,6 +102,32 @@ def build_router(state: AppState) -> APIRouter:
                 importer.retry_failed()
             importer.wake()
             return importer.status()
+
+    @router.get("/drive-connect", response_model=drive_connect.DriveConnectOut)
+    def drive_connect_status() -> drive_connect.DriveConnectOut:
+        """The connected local synced folder and its NCERT detection, by name only."""
+        with state.lock:
+            folder = drive_connect.current_folder(state.conn)
+            status = importer.status()
+        scan = drive_connect.scan_folder(folder) if folder and os.path.isdir(folder) else None
+        return drive_connect.DriveConnectOut(
+            connected=scan is not None, folder=folder, scan=scan, ingest=status
+        )
+
+    @router.post("/drive-connect", response_model=drive_connect.DriveConnectOut)
+    def drive_connect_folder(body: DriveConnect) -> drive_connect.DriveConnectOut:
+        """One pick connects a local synced Drive folder: it becomes the library
+        folder, import turns on and a check starts. No Google sign-in is used."""
+        try:
+            folder = drive_connect.checked_folder(body.folder)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        scan = drive_connect.scan_folder(folder)
+        with state.lock:
+            drive_connect.connect(state.conn, folder)
+            importer.wake()
+            status = importer.status()
+        return drive_connect.DriveConnectOut(connected=True, folder=folder, scan=scan, ingest=status)
 
     @router.get("/ingest/ocr", response_model=ocr_book.WatchedOcrChoice)
     def watched_ocr_status(response: Response) -> ocr_book.WatchedOcrChoice:

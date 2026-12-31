@@ -6,7 +6,8 @@ import { Button } from '../components/ui/button'
 const messages = {
   'signed-in':
     'The selected CLI reported signed in. Model and study tool connection are not enabled.',
-  'signed-out': 'The selected CLI reported signed out. Sign in through the official CLI.',
+  'signed-out':
+    'The selected CLI reported signed out. Sign in via the own-plans card or run agy login in your own terminal.',
   cancelled: 'Status check cancelled.',
   busy: 'A status check is already running.',
   unavailable: 'Status could not be checked. Verify your installed official CLI in your terminal.'
@@ -15,6 +16,7 @@ const messages = {
 export function AntigravityCard(): React.JSX.Element {
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<AntigravityStatusResult | null>(null)
+  const supported = window.jarvis.platform === 'win32' || window.jarvis.platform === 'linux'
   const check = async (): Promise<void> => {
     setChecking(true)
     setResult(null)
@@ -29,24 +31,34 @@ export function AntigravityCard(): React.JSX.Element {
   return (
     <Card className="flex flex-col gap-3">
       <h3 className="text-xl font-semibold">Google Antigravity CLI</h3>
+      <p className="text-xs text-muted">Powered by Antigravity</p>
       <p className="text-sm text-muted">
-        Optional official account sign-in. No API key or sign-in code enters JARVIS. This is a
-        status-only integration; ACP model and study-tool control remain pending.
+        Optional official account sign-in, offered here in the app. No API key or sign-in code
+        enters JARVIS: sign-in uses browser OAuth and the credentials stay in your operating
+        system keyring, never entered in JARVIS. This is a status-only integration; ACP model and
+        study-tool control remain pending.
       </p>
       <ol className="list-decimal pl-5 text-sm">
-        <li>Install from the official Google instructions yourself.</li>
         <li>
-          In your own terminal run <code>agy login</code> and complete the Google sign-in.
+          Install the official Antigravity CLI yourself, from the official Google instructions.
         </li>
         <li>
-          Check sign-in below on Windows, or run <code>agy login --status</code> in your terminal.
+          Sign in via the own-plans card in this app, or in your own terminal run{' '}
+          <code>agy login</code> and complete the Google sign-in in your browser.
+        </li>
+        <li>
+          Use the check-status button below — it works on Windows and on Ubuntu — choosing your
+          installed <code>agy.exe</code> on Windows or <code>agy</code> on Linux, or run{' '}
+          <code>agy login --status</code> in your terminal.
         </li>
       </ol>
       <p className="text-xs text-muted">
-        Select only your trusted installed agy.exe. No model prompt or study data is sent by this
-        status check.
+        Select only your trusted installed CLI executable. No model prompt or study data is sent by
+        this status check.
+        {!supported &&
+          ' The check-status button is available on Windows and Linux; on this system, use agy login --status in your terminal.'}
       </p>
-      <Button onClick={check} disabled={checking || window.jarvis.platform !== 'win32'}>
+      <Button onClick={check} disabled={checking || !supported}>
         Choose CLI and check sign-in
       </Button>
       {result && (

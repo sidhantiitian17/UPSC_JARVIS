@@ -66,6 +66,16 @@ class OwnPlanSignInOut(BaseModel):
     opened: bool = Field(description="false when the owner has to type the command")
 
 
+class OwnPlanUsageBucketOut(BaseModel):
+    id: str = Field(description="The program's own name for one limit of the plan")
+    remaining_percent: float = Field(description="How much of that limit is left, in percent")
+    reset_time: str | None = Field(description="When that limit resets; null when not reported")
+
+
+class OwnPlanUsageOut(BaseModel):
+    buckets: list[OwnPlanUsageBucketOut]
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/agent/plans", tags=["agent"])
     working = threading.Lock()
@@ -194,6 +204,27 @@ def build_router(state: AppState) -> APIRouter:
         except plans.PlanError as error:
             raise HTTPException(422, str(error)) from None
         return OwnPlanSignInOut(opened=plans.open_sign_in(plan, path, saved))
+
+    @router.post("/{account}/usage", response_model=OwnPlanUsageOut)
+    def own_plan_usage(account: AccountId) -> OwnPlanUsageOut:
+        """What is left of the plan. Starts the chosen program once, with fixed words; only each
+        limit's name, what is left of it and when it resets come back."""
+        may_start()
+        plan, saved = plan_of(account), chosen(account)
+        if not plan.usage_args:
+            raise HTTPException(409, f"{plan.program} does not report what is left of the plan.")
+        with alone():
+            try:
+                path = plans.checked_path(plan, saved.path)
+            except plans.PlanError as error:
+                raise HTTPException(422, str(error)) from None
+            buckets = plans.usage(plan, path, saved)
+        return OwnPlanUsageOut(
+            buckets=[
+                OwnPlanUsageBucketOut(id=b.id, remaining_percent=b.remaining_percent, reset_time=b.reset_time)
+                for b in buckets
+            ]
+        )
 
     @router.put("/{account}/model", response_model=OwnPlansOut)
     def choose_own_plan_model(account: AccountId, body: PlanModelIn) -> OwnPlansOut:

@@ -78,3 +78,13 @@ def test_lecture_privacy_and_restore(tmp_path):
     with closing(sqlite3.connect(restored)) as copy:
         assert copy.execute("select node, seconds from lecture_watch").fetchone() == ("test", 42)
         assert not copy.execute("select 1 from setting where key='lecture_sources'").fetchone()
+
+
+def test_gate_handle_case_does_not_matter(tmp_path, monkeypatch):
+    c = client(tmp_path)
+    monkeypatch.setattr(
+        c.app.state.jarvis, "study_llm", lambda *a, **k: SimpleNamespace(data={"relevant": True})
+    )
+    assert c.put("/lectures/sources", json=["@drishtiiasvideos"]).is_success
+    body = dict(channel="@DrishtiIASvideos", playlist="", title="Polity", description="Rights")
+    assert c.post("/lectures/check", json=body).json() is True

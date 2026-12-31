@@ -69,6 +69,20 @@ export function OwnPlansCard(): React.JSX.Element {
         : `Type “${plan.sign_in_command}” in a terminal, sign in there, then press Check again.`
     })
 
+  const showUsage = (plan: Plan): void =>
+    void work(async () => {
+      const { buckets } = await api<Schemas['OwnPlanUsageOut']>(
+        'POST',
+        `/agent/plans/${plan.id}/usage`
+      )
+      if (!buckets.length) return `${plan.program} reported no usage limits.`
+      const lines = buckets.map(
+        (bucket) =>
+          `${bucket.id}: ${bucket.remaining_percent}% left${bucket.reset_time ? `, resets ${new Date(bucket.reset_time).toLocaleString()}` : ''}`
+      )
+      return `What is left of your ${plan.title} plan — ${lines.join('; ')}.`
+    })
+
   const runCheck = (plan: Plan): void =>
     void work(async () => {
       try {
@@ -97,6 +111,7 @@ export function OwnPlansCard(): React.JSX.Element {
             busy={busy}
             change={change}
             signIn={() => signIn(plan)}
+            showUsage={() => showUsage(plan)}
             runCheck={() => runCheck(plan)}
           />
         ))}
@@ -209,12 +224,14 @@ function PlanRow({
   busy,
   change,
   signIn,
+  showUsage,
   runCheck
 }: {
   plan: Plan
   busy: boolean
   change: (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => void
   signIn: () => void
+  showUsage: () => void
   runCheck: () => void
 }): React.JSX.Element {
   const [path, setPath] = useState(plan.found ?? '')
@@ -237,6 +254,7 @@ function PlanRow({
             : 'Not connected'}
         </span>
       </div>
+      {plan.id === 'google' && <p className="text-xs text-muted">Powered by Antigravity</p>}
       {plan.path ? (
         <>
           <p className="break-all text-muted">{plan.path}</p>
@@ -282,6 +300,11 @@ function PlanRow({
             <Button disabled={busy} onClick={() => connect(plan.path ?? '')}>
               Check again
             </Button>
+            {plan.id === 'google' && plan.login === 'plan' && (
+              <Button disabled={busy} onClick={showUsage}>
+                What is left of my plan
+              </Button>
+            )}
             <Button disabled={busy} onClick={() => change('DELETE', plan.id)}>
               {second ? 'Sign out and remove' : 'Remove from this app'}
             </Button>

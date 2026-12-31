@@ -380,6 +380,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/plans/{account}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Own Plan Usage
+         * @description What is left of the plan. Starts the chosen program once, with fixed words; only each
+         *     limit's name, what is left of it and when it resets come back.
+         */
+        post: operations["own_plan_usage_agent_plans__account__usage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/plans/{name}/second": {
         parameters: {
             query?: never;
@@ -3282,6 +3303,31 @@ export interface paths {
         put?: never;
         /** Suggest Topics */
         post: operations["suggest_topics_library_documents__doc_id__topics_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/drive-connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drive Connect Status
+         * @description The connected local synced folder and its NCERT detection, by name only.
+         */
+        get: operations["drive_connect_status_library_drive_connect_get"];
+        put?: never;
+        /**
+         * Drive Connect Folder
+         * @description One pick connects a local synced Drive folder: it becomes the library
+         *     folder, import turns on and a check starts. No Google sign-in is used.
+         */
+        post: operations["drive_connect_folder_library_drive_connect_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14506,6 +14552,56 @@ export interface components {
              */
             continue_to_notes: boolean;
         };
+        /** DriveBook */
+        DriveBook: {
+            /** Chapter Files */
+            chapter_files: string[];
+            /** Files */
+            files: number;
+            /** Ncert Class */
+            ncert_class: number;
+            /** Ncert Code */
+            ncert_code: string | null;
+        };
+        /** DriveConnect */
+        DriveConnect: {
+            /** Folder */
+            folder: string;
+        };
+        /** DriveConnectOut */
+        DriveConnectOut: {
+            /** Connected */
+            connected: boolean;
+            /** Folder */
+            folder: string | null;
+            /**
+             * Google Sign In
+             * @default not_used
+             * @constant
+             */
+            google_sign_in: "not_used";
+            ingest: components["schemas"]["IngestOut"];
+            scan: components["schemas"]["DriveScan"] | null;
+            /**
+             * Source
+             * @default local_synced_folder
+             * @constant
+             */
+            source: "local_synced_folder";
+        };
+        /** DriveScan */
+        DriveScan: {
+            /** Books */
+            books: components["schemas"]["DriveBook"][];
+            /** Limited */
+            limited: boolean;
+            /** Ncert Pdfs */
+            ncert_pdfs: number;
+            /** Other Pdfs */
+            other_pdfs: number;
+            /** Pdfs */
+            pdfs: number;
+        };
         /** DueDatesOut */
         DueDatesOut: {
             /** Left */
@@ -19412,6 +19508,29 @@ export interface components {
              * @description false when the owner has to type the command
              */
             opened: boolean;
+        };
+        /** OwnPlanUsageBucketOut */
+        OwnPlanUsageBucketOut: {
+            /**
+             * Id
+             * @description The program's own name for one limit of the plan
+             */
+            id: string;
+            /**
+             * Remaining Percent
+             * @description How much of that limit is left, in percent
+             */
+            remaining_percent: number;
+            /**
+             * Reset Time
+             * @description When that limit resets; null when not reported
+             */
+            reset_time: string | null;
+        };
+        /** OwnPlanUsageOut */
+        OwnPlanUsageOut: {
+            /** Buckets */
+            buckets: components["schemas"]["OwnPlanUsageBucketOut"][];
         };
         /** OwnPlansOut */
         OwnPlansOut: {
@@ -28127,6 +28246,37 @@ export interface operations {
             };
         };
     };
+    own_plan_usage_agent_plans__account__usage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlanUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_second_account_agent_plans__name__second_post: {
         parameters: {
             query?: never;
@@ -34316,6 +34466,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookTopic"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drive_connect_status_library_drive_connect_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveConnectOut"];
+                };
+            };
+        };
+    };
+    drive_connect_folder_library_drive_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveConnect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveConnectOut"];
                 };
             };
             /** @description Validation Error */

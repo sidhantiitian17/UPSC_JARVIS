@@ -103,11 +103,27 @@ export function tagsForNcertBook(ncertCode: string): TaggedQuestion[] {
     )
 }
 
-/** "Prelims 2024 GS-I Q1" for PRE-2024-GS1-001; unknown id shapes stay verbatim. */
+/**
+ * "Prelims 2024 GS-I Q1" for PRE-2024-GS1-001 and "Mains 2016 GS-I Q6"
+ * for MAINS-2016-GS1-Q06 (SEQ and dot-suffix subparts included, e.g.
+ * MAINS-2020-SOCIOLOGY-II-SEQ03.b); unknown id shapes stay verbatim.
+ */
 export function pyqLabel(questionId: string): string {
-  const match = /^PRE-(\d{4})-(GS1|CSAT)-0*(\d+)$/.exec(questionId)
-  if (!match) return questionId
-  return `Prelims ${match[1]} ${match[2] === 'GS1' ? 'GS-I' : 'CSAT'} Q${match[3]}`
+  const prelims = /^PRE-(\d{4})-(GS1|CSAT)-0*(\d+)$/.exec(questionId)
+  if (prelims)
+    return `Prelims ${prelims[1]} ${prelims[2] === 'GS1' ? 'GS-I' : 'CSAT'} Q${prelims[3]}`
+  const mains =
+    /^MAINS-(\d{4})-(GS([1-4])|ESSAY|SOCIOLOGY-(I|II))-(?:SEQ|Q|CASE)0*(\d+)(?:-DUP\d+)?(\.[a-z]|[a-z])?$/.exec(
+      questionId
+    )
+  if (!mains) return questionId
+  const paper = mains[3]
+    ? `GS-${['I', 'II', 'III', 'IV'][Number(mains[3]) - 1]}`
+    : mains[2] === 'ESSAY'
+      ? 'Essay'
+      : `Sociology-${mains[4]}`
+  const suffix = mains[6] ? (mains[6].startsWith('.') ? mains[6] : `.${mains[6]}`) : ''
+  return `Mains ${mains[1]} ${paper} Q${mains[5]}${suffix}`
 }
 
 // Title/path are optional here on purpose: a document record missing either

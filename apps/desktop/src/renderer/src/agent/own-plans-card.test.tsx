@@ -40,6 +40,13 @@ let next: Plan[]
 let opened: boolean
 const api = vi.fn(async (request: Request): Promise<{ status: number; body: unknown }> => {
   if (request.path.endsWith('/sign-in')) return { status: 200, body: { opened } }
+  if (request.path.endsWith('/usage'))
+    return {
+      status: 200,
+      body: {
+        buckets: [{ id: 'gemini-5h', remaining_percent: 92, reset_time: '2026-12-31T00:00:00Z' }]
+      }
+    }
   if (request.method !== 'GET') plans = next
   return { status: 200, body: { available: true, plans } }
 })
@@ -114,9 +121,16 @@ it('offers the plans as an AI only where this computer has them switched on', ()
   expect(
     names([
       { id: 'claude', label: 'Claude, my plan' },
-      { id: 'claude-2', label: 'Claude, my plan “Work”' }
+      { id: 'claude-2', label: 'Claude, my plan “Work”' },
+      { id: 'google', label: 'Google, my plan' }
     ])
-  ).toEqual(expect.arrayContaining(['Claude, my plan', 'Claude, my plan “Work”']))
+  ).toEqual(
+    expect.arrayContaining([
+      'Claude, my plan',
+      'Claude, my plan “Work”',
+      'Google, my plan — Powered by Antigravity'
+    ])
+  )
 })
 
 it('adds a second account under the owner’s name and says it is not a way round limits', async () => {
@@ -147,6 +161,7 @@ it('asks for the lock test of a program that is an agent, and leaves it off unti
   next = [google({ checked: true })]
   render(<OwnPlansCard />)
   const here = await screen.findByRole('listitem', { name: 'Google' })
+  expect(within(here).getByText('Powered by Antigravity')).toBeInTheDocument()
   expect(within(here).queryByLabelText('Model')).toBeNull()
   expect(within(here).queryByRole('checkbox')).toBeNull()
   expect(api).toHaveBeenCalledTimes(1)
@@ -181,4 +196,14 @@ it('shows why a lock test failed and that the plan is off again', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('own file or command tools')
   expect(within(here).getByRole('button', { name: 'Run the lock test' })).toBeEnabled()
   expect(within(here).queryByRole('checkbox')).toBeNull()
+})
+
+it('shows what is left of the Google plan, only when asked', async () => {
+  plans = [on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true })]
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google' })
+  expect(api).toHaveBeenCalledTimes(1)
+  await userEvent.click(within(here).getByRole('button', { name: 'What is left of my plan' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('gemini-5h: 92% left')
+  expect(last()).toMatchObject({ method: 'POST', path: '/agent/plans/google/usage' })
 })
