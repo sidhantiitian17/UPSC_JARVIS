@@ -50,20 +50,9 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
           />
           Let an online AI read passages, questions and headlines the agent finds
         </label>
-        <label className="text-sm">
-          Most AI requests in a day
-          <input
-            type="number"
-            required
-            min={1}
-            max={200}
-            className={field}
-            value={form.daily_cap || ''}
-            onChange={(e) => set({ daily_cap: Number(e.target.value) })}
-          />
-        </label>
         <p className="text-sm text-muted">
-          Used today: {state.calls_today} of {state.preferences.daily_cap}
+          AI requests today: {state.calls_today}. This app sets no daily limit — your usage is
+          yours, on your own account; only your provider’s own limit can stop a request.
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input

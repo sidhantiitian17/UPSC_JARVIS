@@ -114,23 +114,17 @@ it('saves another model and removes the plan', async () => {
   expect(last()).toMatchObject({ method: 'DELETE', path: '/agent/plans/claude' })
 })
 
-it('offers the plans as an AI only where this computer has them switched on', () => {
+it('offers Antigravity by name in the engine dropdown', () => {
   const names = (own_plans: AgentState['own_plans']): string[] =>
     enginesFor({ own_plans } as AgentState).map(([, label]) => label)
   expect(names([]).join()).not.toContain('my plan')
-  expect(
-    names([
-      { id: 'claude', label: 'Claude, my plan' },
-      { id: 'claude-2', label: 'Claude, my plan “Work”' },
-      { id: 'google', label: 'Google, my plan' }
-    ])
-  ).toEqual(
-    expect.arrayContaining([
-      'Claude, my plan',
-      'Claude, my plan “Work”',
-      'Google, my plan — Powered by Antigravity'
-    ])
-  )
+  const offered = names([
+    { id: 'claude', label: 'Claude, my plan' },
+    { id: 'claude-2', label: 'Claude, my plan “Work”' },
+    { id: 'google', label: 'Google, my plan' }
+  ])
+  expect(offered[0]).toBe('Antigravity — Powered by Antigravity') // the brain, first
+  expect(offered).toEqual(expect.arrayContaining(['Claude, my plan', 'Claude, my plan “Work”']))
 })
 
 it('adds a second account under the owner’s name and says it is not a way round limits', async () => {
@@ -160,7 +154,7 @@ it('asks for the lock test of a program that is an agent, and leaves it off unti
   plans = [google({ problem: 'Run the lock test for Antigravity in Settings first.' })]
   next = [google({ checked: true })]
   render(<OwnPlansCard />)
-  const here = await screen.findByRole('listitem', { name: 'Google' })
+  const here = await screen.findByRole('listitem', { name: 'Google Antigravity' })
   expect(within(here).getByText('Powered by Antigravity')).toBeInTheDocument()
   expect(within(here).queryByLabelText('Model')).toBeNull()
   expect(within(here).queryByRole('checkbox')).toBeNull()
@@ -191,7 +185,7 @@ it('shows why a lock test failed and that the plan is off again', async () => {
     return { status: 422, body: { detail: 'Antigravity used its own file or command tools.' } }
   })
   render(<OwnPlansCard />)
-  const here = await screen.findByRole('listitem', { name: 'Google' })
+  const here = await screen.findByRole('listitem', { name: 'Google Antigravity' })
   await userEvent.click(within(here).getByRole('button', { name: 'Run the lock test again' }))
   expect(await screen.findByRole('status')).toHaveTextContent('own file or command tools')
   expect(within(here).getByRole('button', { name: 'Run the lock test' })).toBeEnabled()
@@ -201,9 +195,69 @@ it('shows why a lock test failed and that the plan is off again', async () => {
 it('shows what is left of the Google plan, only when asked', async () => {
   plans = [on({ id: 'google', title: 'Google', program: 'Antigravity', agent: true })]
   render(<OwnPlansCard />)
-  const here = await screen.findByRole('listitem', { name: 'Google' })
+  const here = await screen.findByRole('listitem', { name: 'Google Antigravity' })
   expect(api).toHaveBeenCalledTimes(1)
   await userEvent.click(within(here).getByRole('button', { name: 'What is left of my plan' }))
   expect(await screen.findByRole('status')).toHaveTextContent('gemini-5h: 92% left')
   expect(last()).toMatchObject({ method: 'POST', path: '/agent/plans/google/usage' })
+})
+
+it('connects Antigravity in one click without asking for a file', async () => {
+  const google = (more: Partial<Plan> = {}): Plan =>
+    plan({
+      id: 'google',
+      title: 'Google',
+      program: 'Antigravity',
+      agent: true,
+      install_page: 'https://antigravity.google/',
+      sign_in_command: 'agy login',
+      sign_out_command: 'agy logout',
+      ...more
+    })
+  plans = [google({ found: 'C:\\Users\\me\\AppData\\Local\\agy\\bin\\agy.exe' })]
+  next = [
+    google({
+      path: 'C:\\Users\\me\\AppData\\Local\\agy\\bin\\agy.exe',
+      version: '1.6.4',
+      login: 'out',
+      problem: 'Sign in to Antigravity first.'
+    })
+  ]
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google Antigravity' })
+  expect(within(here).getByText('Powered by Antigravity')).toBeInTheDocument()
+  // Consent, before connecting: study material goes to Google through Antigravity.
+  expect(within(here).getByText(/study material.*goes to Google through/)).toBeInTheDocument()
+  expect(within(here).queryByLabelText('Program')).toBeNull() // no file asked for
+  await userEvent.click(within(here).getByRole('button', { name: 'Connect Antigravity' }))
+  expect(last()).toMatchObject({
+    method: 'POST',
+    path: '/agent/plans/google/connect',
+    body: { path: null } // the app finds agy itself
+  })
+  expect(
+    await within(here).findByRole('button', { name: 'Sign in to Antigravity' })
+  ).toBeInTheDocument()
+})
+
+it('offers choosing the agy file only as a fallback when it is not found', async () => {
+  plans = [
+    plan({
+      id: 'google',
+      title: 'Google',
+      program: 'Antigravity',
+      agent: true,
+      install_page: 'https://antigravity.google/'
+    })
+  ]
+  render(<OwnPlansCard />)
+  const here = await screen.findByRole('listitem', { name: 'Google Antigravity' })
+  expect(within(here).getByRole('link', { name: /install Antigravity/ })).toHaveAttribute(
+    'href',
+    'https://antigravity.google/'
+  )
+  expect(within(here).queryByLabelText('Program')).toBeNull()
+  await userEvent.click(within(here).getByRole('button', { name: 'Choose the agy file yourself' }))
+  expect(within(here).getByLabelText('Program')).toBeInTheDocument()
+  expect(within(here).getByRole('button', { name: 'Choose file…' })).toBeInTheDocument()
 })

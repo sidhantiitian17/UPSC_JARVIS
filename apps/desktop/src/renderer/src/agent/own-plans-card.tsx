@@ -96,12 +96,11 @@ export function OwnPlansCard(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-4">
-      <h3 className="text-xl font-semibold">My AI plans</h3>
+      <h3 className="text-xl font-semibold">AI accounts and chats</h3>
       <p className="max-w-prose text-sm text-muted">
-        Use the Claude, ChatGPT or Google plan you already have. You sign in inside each company’s
-        own program, so your password never comes here, and each can use a different email address.
-        After this, choose the plan under Agent settings, in a chat, or under App upgrades to build
-        mods with it.
+        Google Antigravity is this app’s AI brain — Powered by Antigravity. Connect it with one
+        click and sign in with your own Google account; your password never comes here. This app
+        sets no daily AI limit: usage is yours, on your account.
       </p>
       <ul className="flex flex-col gap-3">
         {plans?.map((plan) => (
@@ -236,10 +235,16 @@ function PlanRow({
 }): React.JSX.Element {
   const [path, setPath] = useState(plan.found ?? '')
   const [model, setModel] = useState(plan.model ?? '')
+  const [choosing, setChoosing] = useState(false)
   const second = plan.name !== null
-  const label = second ? `${plan.title}, ${plan.name}` : plan.title
+  const google = plan.id === 'google'
+  const label = second ? `${plan.title}, ${plan.name}` : google ? 'Google Antigravity' : plan.title
   const connect = (where: string): void =>
-    change('POST', `${plan.id}/connect`, { path: where.trim() })
+    change('POST', `${plan.id}/connect`, { path: where.trim() || null })
+  const chooseFile = async (): Promise<void> => {
+    const picked = await window.jarvis.pickAgy?.().catch(() => null)
+    if (picked) connect(picked)
+  }
 
   return (
     <li
@@ -294,7 +299,7 @@ function PlanRow({
           <div className="flex flex-wrap gap-2">
             {plan.login !== 'plan' && (
               <Button disabled={busy} onClick={signIn}>
-                Sign in to {plan.title}
+                Sign in to {google ? 'Antigravity' : plan.title}
               </Button>
             )}
             <Button disabled={busy} onClick={() => connect(plan.path ?? '')}>
@@ -322,6 +327,70 @@ function PlanRow({
           )}
           {plan.can_add_second && <AddSecond plan={plan} busy={busy} change={change} />}
         </>
+      ) : google ? (
+        <div className="flex flex-col gap-3">
+          <p>
+            {plan.found
+              ? `Antigravity was found on this computer (${plan.found}). One click connects it and checks whether you are signed in.`
+              : 'One click looks for the official Antigravity CLI (agy) on this computer and connects it. If it is not found, install it from Google and press Connect again.'}
+          </p>
+          <p className="text-muted">
+            When Antigravity is switched on as the app’s AI brain, your study material — the
+            questions, answers and passages an AI feature works on — goes to Google through
+            Antigravity on your own Google account. Nothing is sent to another AI instead, and
+            switching it off here stops that.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button className="self-start" disabled={busy} onClick={() => connect('')}>
+              Connect Antigravity
+            </Button>
+            {!plan.found && (
+              <a
+                className="self-center underline"
+                href={plan.install_page}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                How to install Antigravity
+              </a>
+            )}
+          </div>
+          {!choosing ? (
+            <Button className="self-start" disabled={busy} onClick={() => setChoosing(true)}>
+              Choose the agy file yourself
+            </Button>
+          ) : (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                connect(path)
+              }}
+            >
+              <p className="text-muted">
+                Only needed if Connect does not find it. Choose the official agy program you
+                installed.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy} onClick={() => void chooseFile()}>
+                  Choose file…
+                </Button>
+              </div>
+              <label className="flex flex-col gap-1">
+                Program
+                <input
+                  className={field}
+                  value={path}
+                  maxLength={1000}
+                  onChange={(event) => setPath(event.target.value)}
+                />
+              </label>
+              <Button type="submit" className="self-start" disabled={busy || !path.trim()}>
+                Connect with this file
+              </Button>
+            </form>
+          )}
+        </div>
       ) : (
         <form
           className="flex flex-col gap-3"

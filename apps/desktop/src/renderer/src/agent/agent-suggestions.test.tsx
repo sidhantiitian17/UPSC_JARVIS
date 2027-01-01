@@ -18,7 +18,6 @@ const base = (): AgentState => ({
     share_text: false,
     proactive: true,
     autonomy: 'suggest',
-    daily_cap: 30,
     plan_time: '07:00',
     evening_time: '20:30',
     daily_hours: 4,

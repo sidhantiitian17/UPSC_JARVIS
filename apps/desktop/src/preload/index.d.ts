@@ -40,6 +40,7 @@ declare global {
       refreshLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
       stopLocalDocumentInbox: () => Promise<void>
       pickPdf: () => Promise<string | null>
+      pickAgy: () => Promise<string | null>
       pickMainsOcrPdf: () => Promise<MainsOcrPdfResult>
       idleSeconds: () => Promise<number>
       pathForFile: (file: File) => string

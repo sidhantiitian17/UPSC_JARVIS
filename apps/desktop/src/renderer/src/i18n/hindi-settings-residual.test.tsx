@@ -32,7 +32,6 @@ it('translates platform chrome and report feedback, without changing rows, links
       { day: '2026-12-26', provider: 'ollama', task: 'raw_task', calls: 3, tokens: 9, hits: 1 }
     ],
     reports: [],
-    limits: {},
     versions: { Ollama: '0.1.2' },
     today: { ollama: 3 }
   })
@@ -43,10 +42,10 @@ it('translates platform chrome and report feedback, without changing rows, links
     </>
   )
   await act(async () => {})
-  expect(screen.getByText('3 / unlimited calls')).toBeInTheDocument()
+  expect(screen.getByText('3 calls today')).toBeInTheDocument()
   select('hi')
   expect(screen.getByRole('heading', { name: 'प्लेटफ़ॉर्म की स्थिति' })).toBeVisible()
-  expect(screen.getByText('3 / असीमित कॉल')).toBeVisible()
+  expect(screen.getByText('आज 3 कॉल')).toBeVisible()
   expect(screen.getByText('raw_task')).toBeVisible()
   expect(screen.getByText('0.1.2')).toBeVisible()
   expect(screen.getByRole('link', { name: 'Ollama का नया संस्करण' })).toHaveAttribute(

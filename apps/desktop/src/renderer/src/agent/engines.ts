@@ -20,14 +20,22 @@ export const ENGINE_WORDS: Partial<Record<AgentPreferences['engine'], AgentChatK
   gemini: 'engineGemini'
 }
 
-/** The owner's own subscriptions, one entry for each account; none unless this computer has them on. */
+/** The owner's own subscriptions, one entry for each account. Antigravity is always offered. */
 export const ownPlans = (state: AgentState | null): Engine[] =>
-  state?.own_plans.map(({ id, label }) => [
+  state?.own_plans.map(({ id, label }): Engine => [
     id,
-    id === 'google' ? `${label} — Powered by Antigravity` : label
+    id === 'google' ? 'Antigravity — Powered by Antigravity' : label
   ]) ?? []
 
-export const enginesFor = (state: AgentState): Engine[] => [...ENGINES, ...ownPlans(state)]
+/** Antigravity, the AI brain, first; the other options stay below for whoever has no Google plan. */
+export const enginesFor = (state: AgentState): Engine[] => {
+  const plans = ownPlans(state)
+  return [
+    ...plans.filter(([id]) => id === 'google'),
+    ...ENGINES,
+    ...plans.filter(([id]) => id !== 'google')
+  ]
+}
 
 /** The section of Settings that the Agent screen links to. */
 export const AI_AND_CHATS = 'ai-chats-heading'
