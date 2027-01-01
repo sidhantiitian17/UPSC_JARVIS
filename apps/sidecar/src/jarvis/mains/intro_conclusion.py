@@ -327,6 +327,7 @@ def request_feedback(state: AppState, drill_id: int) -> DrillOut:
             json_schema=schema,
             prompt_version=f"{PROMPT_VERSION}-{version}",
             timeout=TIMEOUT,
+            brain_task="mains_method",
             context_pack=False,  # rating needs the passages only, so nothing about the owner is sent
         )
         model = f"{reply.provider}: {reply.model}"

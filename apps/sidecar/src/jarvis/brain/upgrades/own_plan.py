@@ -82,15 +82,15 @@ def describe(requirement: str, mod_id: str | None, route: engine.Route) -> str:
     files = ", and that mod's files" if mod_id else ""
     model = f" (model {route.model})" if route.model else ""
     use = (
-        f"It takes up to {ROUNDS} requests, which count towards your plan's limits and not this app's daily "
-        f"limit. {plan.program} has no tools here: it returns text, and this app writes and checks the "
-        "files. "
+        f"It takes up to {ROUNDS} requests, which count towards your plan's limits; this app sets no "
+        f"daily limit of its own. {plan.program} has no tools here: it returns text, and this app "
+        "writes and checks the files. "
     )
     data = "No study data is sent."
     if plan.agent:
         use = (
-            "It counts towards your plan's limits and not this app's daily limit. It hands the mod to this "
-            "app, which writes and checks the files. "
+            "It counts towards your plan's limits; this app sets no daily limit of its own. It hands "
+            "the mod to this app, which writes and checks the files. "
         )
         data = "This app itself sends no study data."
     return (

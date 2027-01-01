@@ -41,7 +41,6 @@ from jarvis.brain.upgrades.opencode import end_tree
 from jarvis.llm.types import Message, ProviderError, ProviderResult
 
 TOOL, CHECK_TOOL = "app_action", "app_ready"
-MAX_CALLS = 12
 TIMEOUT = 240.0
 MAX_REFUSAL = 800  # characters
 MAX_BODY = 2 * 1024 * 1024

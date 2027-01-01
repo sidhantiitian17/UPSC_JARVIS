@@ -417,13 +417,6 @@
             "title": "Autonomy",
             "type": "string"
           },
-          "daily_cap": {
-            "default": 30,
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Daily Cap",
-            "type": "integer"
-          },
           "daily_hours": {
             "default": 4,
             "maximum": 16.0,
@@ -549,7 +542,7 @@
             "type": "array"
           },
           "own_plans": {
-            "description": "The owner's own AI plans; empty unless this computer has them switched on",
+            "description": "The owner's own AI plans; Antigravity always, the rest when switched on",
             "items": {
               "$ref": "#/components/schemas/OwnPlanChoice"
             },
@@ -25922,7 +25915,7 @@
       "OwnPlansOut": {
         "properties": {
           "available": {
-            "description": "false unless this computer's data folder switches it on",
+            "description": "true when at least Antigravity is offered",
             "title": "Available",
             "type": "boolean"
           },
@@ -27883,16 +27876,19 @@
         "additionalProperties": false,
         "properties": {
           "path": {
-            "description": "The program the owner chose",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Path",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The program the owner chose; null or empty finds it on this computer",
+            "title": "Path"
           }
         },
-        "required": [
-          "path"
-        ],
         "title": "PlanConnectIn",
         "type": "object"
       },
@@ -28030,13 +28026,6 @@
       },
       "PlatformStatus": {
         "properties": {
-          "limits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Limits",
-            "type": "object"
-          },
           "reports": {
             "items": {
               "$ref": "#/components/schemas/PendingReport"
@@ -28068,7 +28057,6 @@
         },
         "required": [
           "usage",
-          "limits",
           "today",
           "reports",
           "versions"
@@ -28913,13 +28901,6 @@
             ],
             "title": "Autonomy",
             "type": "string"
-          },
-          "daily_cap": {
-            "default": 30,
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Daily Cap",
-            "type": "integer"
           },
           "daily_hours": {
             "default": 4,
@@ -39433,29 +39414,6 @@
             ],
             "title": "Accept Notice"
           },
-          "daily_limits": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "maximum": 100000.0,
-                      "minimum": 0.0,
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Daily Limits"
-          },
           "image_providers": {
             "anyOf": [
               {
@@ -39515,13 +39473,6 @@
             "title": "Consent Needed",
             "type": "boolean"
           },
-          "daily_limits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Daily Limits",
-            "type": "object"
-          },
           "image_providers": {
             "items": {
               "type": "string"
@@ -39573,7 +39524,6 @@
           "status",
           "notice",
           "providers",
-          "daily_limits",
           "image_providers",
           "calls_today",
           "waiting"
@@ -49475,7 +49425,7 @@
     },
     "/agent/plans/{account}/connect": {
       "post": {
-        "description": "Also checks again. Starts the chosen program twice: for its version and its sign-in state.",
+        "description": "Also checks again. Starts the program twice: for its version and its sign-in state.\n\nWith no path given the program is found on this computer (PATH, then the usual\ninstall folders), so connecting Antigravity is one click; choosing the file\nyourself is only the fallback when it is not found.",
         "operationId": "connect_own_plan_agent_plans__account__connect_post",
         "parameters": [
           {

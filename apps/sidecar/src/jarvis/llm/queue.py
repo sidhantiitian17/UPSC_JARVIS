@@ -105,7 +105,7 @@ def replay(
                 prompt_version=body.get("prompt_version", "v1"),
             )
         except AIUnavailable as error:
-            tried = [a for a in error.attempts if not a.endswith(":daily_limit")]
+            tried = list(error.attempts)
             if not tried:  # nothing was sent, so this does not use up a try
                 out.message = error.message
                 break

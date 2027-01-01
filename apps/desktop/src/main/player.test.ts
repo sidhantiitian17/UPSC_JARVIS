@@ -1,4 +1,6 @@
 import {
+  redirectPage,
+  searchPage,
   searchUrl,
   watchId,
   watchUrl,
@@ -95,4 +97,41 @@ it('reads the length of the chosen video only, and says nothing when unsure', ()
     )
   ).toBeNull()
   expect(read('')).toBeNull()
+})
+
+it('accepts the same video on YouTube redirect hosts, and its rewritten search page', () => {
+  expect(watchId('youtube', 'https://m.youtube.com/watch?v=abcdefghijk&t=5')).toBe('abcdefghijk')
+  expect(watchId('youtube', 'https://youtube.com/watch?v=abcdefghijk')).toBe('abcdefghijk')
+  expect(watchId('youtube', 'https://example.com/watch?v=abcdefghijk')).toBe('')
+  expect(redirectPage('youtube', 'https://consent.youtube.com/m?continue=x')).toBe(true)
+  expect(redirectPage('youtube', 'https://example.com/')).toBe(false)
+  expect(
+    searchPage(
+      'youtube',
+      'https://www.youtube.com/results?sp=EgIQAQ%3D%3D&search_query=polity+upsc',
+      'polity upsc'
+    )
+  ).toBe(true)
+  expect(
+    searchPage('youtube', 'https://www.youtube.com/results?search_query=other', 'polity')
+  ).toBe(false)
+})
+
+it('reads channel and duration off a results page for the feed grid', () => {
+  document.body.innerHTML =
+    '<ytd-video-renderer><a id="video-title" href="/watch?v=abcdefghijk" title="Polity UPSC lecture"></a>' +
+    '<div id="channel-name"><a href="/@study">Study Channel</a></div>' +
+    '<ytd-thumbnail-overlay-time-status-renderer>42:10</ytd-thumbnail-overlay-time-status-renderer></ytd-video-renderer>'
+  expect(
+    new Function('document', 'location', 'return ' + resultScript(false))(document, {
+      origin: 'https://www.youtube.com'
+    })
+  ).toEqual([
+    {
+      videoId: 'abcdefghijk',
+      title: 'Polity UPSC lecture',
+      channel: 'Study Channel',
+      duration: '42:10'
+    }
+  ])
 })

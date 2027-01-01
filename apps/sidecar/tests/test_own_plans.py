@@ -86,11 +86,20 @@ def program(request, tmp_path):
 # --- Switched off unless this computer opts in ----------------------------------------------------
 
 
-def test_without_the_switch_file_nothing_is_listed_or_started(tmp_path):
+def test_without_the_switch_file_only_antigravity_is_listed(tmp_path):
+    # Fresh install: Google Antigravity (each owner signs in with their own account, whole
+    # agent tasks through the official CLI) is always offered; Claude/ChatGPT stay gated.
     app, claude = PlanApp(tmp_path, on=False), Program(tmp_path, "claude")
-    assert app.call("GET", "/agent/plans") == {"available": False, "plans": []}
+    listed = app.call("GET", "/agent/plans")
+    assert listed["available"] is True
+    assert [p["id"] for p in listed["plans"]] == ["google"]
+    assert listed["plans"][0]["program"] == "Antigravity"
     app.connect(claude, 404)
     app.call("POST", "/agent/plans/claude/sign-in", status=404)
+    assert [p["id"] for p in app.view()["own_plans"]] == ["google"]
+    app.prefer(engine="google")
+    view = app.view()
+    assert not view["ai_ready"] and "Connect your Google plan" in view["ai_problem"]
     app.prefer(engine="claude")
     view = app.view()
     assert not view["ai_ready"] and "not switched on" in view["ai_problem"] and view["consent"] is None

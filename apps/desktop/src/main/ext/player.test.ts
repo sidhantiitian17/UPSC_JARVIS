@@ -14,6 +14,7 @@ class Page extends EventEmitter {
   insertCSS = vi.fn(async () => '')
   async loadURL(url: string): Promise<void> {
     this.loads.push(url)
+    if (about.load) return about.load(url, this)
     this.url = url
     this.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false, url })
   }
@@ -37,8 +38,12 @@ class Page extends EventEmitter {
   }
 }
 const pages: Page[] = []
-const views: { visible: boolean }[] = []
-const about = { value: null as unknown, results: [] as unknown }
+const views: { visible: boolean; setBounds: ReturnType<typeof vi.fn> }[] = []
+const about = {
+  value: null as unknown,
+  results: [] as unknown,
+  load: null as null | ((url: string, page: Page) => Promise<void>)
+}
 const setting = { shorts: false }
 
 vi.mock('electron', () => ({
@@ -80,6 +85,8 @@ let toggle: (on: boolean) => unknown
 beforeEach(() => {
   pages.length = views.length = 0
   about.value = lecture
+  about.load = null
+  about.results = []
   setting.shorts = false
   window = Object.assign(new EventEmitter(), {
     webContents: new EventEmitter(),
@@ -264,4 +271,71 @@ it('drops search results read before Shorts were turned off', async () => {
   about.results = [{ videoId: ID, title: 'A lecture' }]
   finish([{ videoId: '12345678901', title: 'A Short' }])
   expect(await searching).toEqual([{ videoId: ID, title: 'A lecture', source: 'youtube' }])
+})
+
+it('plays at once when the owner clicked the video, still holding the Shorts setting', async () => {
+  await display('youtube', pane)
+  expect(await player.open('youtube', ID, true)).toMatchObject({ videoId: ID, locked: false })
+  expect(views[0].visible).toBe(true)
+  expect(pages[0].muted).toBe(false)
+  expect(pages[0].ran.join()).toContain('v.play()')
+  about.value = short
+  expect(await player.open('youtube', ID, true)).toBeNull()
+})
+
+it('lets YouTube redirect the watch address instead of aborting the load', async () => {
+  await player.open('youtube', ID, true)
+  const [page] = pages
+  for (const url of [
+    'https://m.youtube.com/watch?v=' + ID,
+    'https://consent.youtube.com/m?continue=' +
+      encodeURIComponent('https://www.youtube.com/watch?v=' + ID)
+  ]) {
+    const event = { url, isMainFrame: true, preventDefault: vi.fn() }
+    page.emit('will-redirect', event)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  }
+  const outside = {
+    url: 'https://example.com/watch?v=' + ID,
+    isMainFrame: true,
+    preventDefault: vi.fn()
+  }
+  page.emit('will-redirect', outside)
+  expect(outside.preventDefault).toHaveBeenCalled()
+})
+
+it('retries a load YouTube aborted, and never throws the raw ERR_FAILED', async () => {
+  let tries = 0
+  about.load = async (url, page) => {
+    if (++tries === 1) throw Error("ERR_FAILED (-2) loading '" + url + "'")
+    page.url = 'https://m.youtube.com/watch?v=' + ID // redirected host, same video
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false, url: page.url })
+  }
+  expect(await player.open('youtube', ID, true)).toMatchObject({ videoId: ID, locked: false })
+  expect(tries).toBe(2)
+})
+
+it('returns a plain null when YouTube will not load the video at all', async () => {
+  about.load = async (url) => {
+    throw Error("ERR_FAILED (-2) loading '" + url + "'")
+  }
+  await expect(player.open('youtube', ID, true)).resolves.toBeNull()
+  expect(pages[0].closed).toBe(true)
+  expect(await player.nowPlaying()).toBeNull()
+})
+
+it('returns a plain null when the redirect lands on a different video', async () => {
+  about.load = async (_url, page) => {
+    page.url = 'https://www.youtube.com/watch?v=12345678901'
+  }
+  await expect(player.open('youtube', ID, true)).resolves.toBeNull()
+  expect(pages[0].closed).toBe(true)
+})
+
+it('searches in an attached, sized page so real results lay out', async () => {
+  about.results = [{ videoId: ID, title: 'A lecture', channel: 'Study', duration: '42:10' }]
+  expect(await player.search('youtube', 'polity')).toEqual([
+    { videoId: ID, title: 'A lecture', channel: 'Study', duration: '42:10', source: 'youtube' }
+  ])
+  expect(views[0].setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 1280, height: 800 })
 })

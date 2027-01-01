@@ -646,13 +646,18 @@ def test_a_message_holding_a_saved_key_is_never_sent(app):
 # --- Limits, pause and stop ---------------------------------------------------------------------------
 
 
-def test_daily_cap_falls_back_to_local_rules(app):
-    app.online(daily_cap=1)
+def test_no_daily_cap_stops_ai_calls(app):
+    # The old app-side cap was 30 a day; usage is the owner's, so 35 calls all go through.
+    app.online()
+    app.script.replies = [say("hi")] * 35
+    for _ in range(35):
+        assert app.chat("hello")["source"] == "ai"
+    assert len(app.script.calls) == 35 and app.view()["calls_today"] == 35
+    assert "daily_cap" not in app.view()["preferences"]
+    # A profile saved by an older version still opens: its daily_cap is ignored, not a crash.
+    app.prefer(daily_cap=1)
     app.script.replies = [say("hi")]
     assert app.chat("hello")["source"] == "ai"
-    turn = app.chat("plan 4 hours")
-    assert turn["source"] == "local" and "limit" in turn["notice"] and turn["steps"][0]["status"] == "done"
-    assert len(app.script.calls) == 1 and app.view()["calls_today"] == 1
 
 
 def test_provider_failure_falls_back(app):
@@ -1143,15 +1148,15 @@ def test_source_provider_dispatch_checks_fresh_scope(app, monkeypatch, at_bounda
     assert not result["effects"] and "PRIVATE canary" not in json.dumps(result)
 
 
-def test_agent_provider_retry_cannot_spend_beyond_agent_cap(app, monkeypatch):
+def test_agent_provider_retry_is_not_capped_by_the_app(app, monkeypatch):
     from jarvis.llm import client as llm_client
 
-    app.online(daily_cap=1)
+    app.online()
     monkeypatch.setattr(llm_client, "sleep", lambda *_: None)
-    app.script.replies = [ProviderError("unavailable", status=503), say("unexpected retry")]
+    app.script.replies = [ProviderError("unavailable", status=503), say("retry answers")]
     result = app.chat("status")
-    assert len(app.script.calls) == app.view()["calls_today"] == 1
-    assert result["source"] == "local" and "limit" in result["notice"]
+    assert len(app.script.calls) == app.view()["calls_today"] == 2
+    assert result["source"] == "ai" and result["reply"] == "retry answers"
 
 
 def test_agent_ask_uses_only_local_source_extraction(app, monkeypatch):
@@ -1223,7 +1228,7 @@ def test_proactive_brief_privacy_generation_is_checked_at_dispatch(app, monkeypa
 def test_agent_can_retry_with_fresh_scope_and_counts_both_calls(app, monkeypatch):
     from jarvis.llm import client as llm_client
 
-    app.online(daily_cap=2)
+    app.online()
     monkeypatch.setattr(llm_client, "sleep", lambda *_: None)
     app.script.replies = [ProviderError("unavailable", status=503), say("OK")]
     result = app.chat("hello")
@@ -1258,7 +1263,7 @@ def test_retry_admission_charges_its_actual_next_day(app, monkeypatch):
 
     current = [at("23:59")]
     monkeypatch.setattr(service, "_now", lambda: current[0])
-    app.online(daily_cap=1)
+    app.online()
     monkeypatch.setattr(
         llm_client, "sleep", lambda *_: current.__setitem__(0, current[0] + timedelta(minutes=2))
     )

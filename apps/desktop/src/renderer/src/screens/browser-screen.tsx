@@ -2,7 +2,14 @@ import { useBrowserCopy } from '../i18n/screens/browser-lecture'
 import { cn } from '../lib/utils'
 import { ShortsToggle } from '../shorts-toggle'
 import { YouTubeHome } from '../lecture/youtube-home'
-import type { FocusBrowserApi, PlayerSource, PlayerResult } from '@jarvis/shared'
+import type {
+  FocusBrowserApi,
+  FocusDownload,
+  FocusTab,
+  FocusTabsState,
+  PlayerSource,
+  PlayerResult
+} from '@jarvis/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
@@ -31,6 +38,13 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   const corner = over(right - 24, bottom - 8)?.closest('.fixed, .shell-timer-row')
   if (corner) bottom = Math.min(bottom, Math.floor(corner.getBoundingClientRect().top))
   return { x, y, width: right - x, height: bottom - y }
+}
+
+function fileSize(bytes: number): string {
+  if (!bytes) return ''
+  if (bytes < 1024) return ` · ${bytes} B`
+  if (bytes < 1024 * 1024) return ` · ${(bytes / 1024).toFixed(1)} KB`
+  return ` · ${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function clock(ms: number): string {
@@ -67,6 +81,11 @@ function StudyWeb(): React.JSX.Element {
   const request = useRef(0)
   const [url, setUrl] = useState('')
   const [state, setState] = useState<StudyState>('idle')
+  const [tabs, setTabs] = useState<FocusTab[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [downloads, setDownloads] = useState<FocusDownload[]>([])
+  const [notice, setNotice] = useState<'blocked' | 'shorts' | null>(null)
+  const editing = useRef(false)
   const [pauseAds, setPauseAds] = useState(false)
   const [time, setTime] = useState<{ remaining: number; cooldown: number }>()
   const syncBreak = useCallback(
@@ -88,8 +107,28 @@ function StudyWeb(): React.JSX.Element {
       clearInterval(interval)
     }
   }, [syncBreak])
-  const active = state === 'opened' || state === 'loading'
+  const activeTab = tabs.find((tab) => tab.id === activeId)
+  const active = activeTab ? !!activeTab.url : state === 'opened' || state === 'loading'
   const full = useFullPage(active, api?.onEscape, api?.onFullscreenToggle)
+  const applyTabs = useCallback((next?: Partial<FocusTabsState>): void => {
+    if (!next?.tabs) return
+    setTabs(next.tabs)
+    setActiveId(next.activeId ?? null)
+    const current = next.tabs.find((tab) => tab.id === next.activeId)
+    // The address box follows the active tab, unless the owner is typing in it.
+    if (current && !editing.current) setUrl(current.url)
+    if (current) setState(current.url ? 'opened' : 'idle')
+    else if (next.tabs.length === 0) setState((prev) => (prev === 'shorts' ? prev : 'idle'))
+  }, [])
+  useEffect(() => api?.onTabs?.(applyTabs), [api, applyTabs])
+  useEffect(() => api?.onDownloads?.(setDownloads), [api])
+  useEffect(() => api?.onNotice?.(setNotice), [api])
+  useEffect(() => {
+    void api
+      ?.downloads?.()
+      .then(setDownloads)
+      .catch(() => {})
+  }, [api])
   useEffect(
     () =>
       api?.onShorts(() => {
@@ -140,13 +179,65 @@ function StudyWeb(): React.JSX.Element {
     if (!api || !pane.current) return
     const address = (target ?? url).trim()
     if (target) setUrl(target)
+    editing.current = false
+    setNotice(null)
     const id = ++request.current
     setState('loading')
     try {
       const result = await api.open(address, measure(pane.current), pauseAds)
-      if (id === request.current) setState(result.kind)
+      if (id === request.current) {
+        applyTabs(result)
+        setState(result.kind)
+      }
     } catch {
       if (id === request.current) setState('unavailable')
+    }
+  }
+
+  async function addTab(): Promise<void> {
+    if (!api || !pane.current) return
+    editing.current = false
+    setNotice(null)
+    try {
+      applyTabs(await api.newTab(measure(pane.current)))
+      setUrl('')
+    } catch {
+      setState('unavailable')
+    }
+  }
+
+  async function switchTab(id: string): Promise<void> {
+    if (!api || !pane.current) return
+    editing.current = false
+    setNotice(null)
+    try {
+      applyTabs(await api.activateTab(id, measure(pane.current)))
+    } catch {
+      setState('unavailable')
+    }
+  }
+
+  async function closeOneTab(id: string): Promise<void> {
+    if (!api) return
+    editing.current = false
+    try {
+      applyTabs(await api.closeTab(id, pane.current ? measure(pane.current) : undefined))
+    } catch {
+      setState('unavailable')
+    }
+  }
+
+  async function openOneDownload(item: FocusDownload): Promise<void> {
+    if (!api || !pane.current) return
+    editing.current = false
+    setNotice(null)
+    try {
+      const result = await api.openDownload(item.id, measure(pane.current))
+      applyTabs(result)
+      setState(result.kind === 'opened' && item.isPdf ? 'opened' : state)
+      if (result.kind !== 'opened') setState('unavailable')
+    } catch {
+      setState('unavailable')
     }
   }
 
@@ -154,6 +245,39 @@ function StudyWeb(): React.JSX.Element {
     <section className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3 [&>*:not(:nth-last-child(-n+2))]:col-span-full">
       <h1 className="text-2xl font-semibold">{t('focusHeading')}</h1>
       <FocusBookmarks currentUrl={url} onOpen={(target) => void open(target)} />
+      <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t('tabs')}>
+        {tabs.map((tab) => (
+          <span
+            key={tab.id}
+            className={cn(
+              'inline-flex max-w-56 items-center gap-1 rounded-lg border px-1',
+              tab.id === activeId ? 'border-line bg-surface-2' : 'border-transparent'
+            )}
+          >
+            <Button
+              role="tab"
+              aria-selected={tab.id === activeId}
+              variant={tab.id === activeId ? 'secondary' : 'ghost'}
+              className="min-w-0 truncate"
+              title={tab.url || tab.title}
+              onClick={() => void switchTab(tab.id)}
+            >
+              {tab.kind === 'pdf' ? 'PDF · ' : ''}
+              {tab.title}
+              {tab.loading ? ' …' : ''}
+            </Button>
+            <Button
+              aria-label={t('closeTab', { title: tab.title })}
+              onClick={() => void closeOneTab(tab.id)}
+            >
+              ×
+            </Button>
+          </span>
+        ))}
+        <Button disabled={!api} onClick={() => void addTab()}>
+          + {t('newTab')}
+        </Button>
+      </div>
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(event) => {
@@ -167,7 +291,10 @@ function StudyWeb(): React.JSX.Element {
           spellCheck={false}
           className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm"
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            editing.current = true
+            setUrl(event.target.value)
+          }}
         />
         <Button
           type="submit"
@@ -179,6 +306,10 @@ function StudyWeb(): React.JSX.Element {
         <Button
           disabled={!active}
           onClick={() => {
+            if (activeTab) {
+              void closeOneTab(activeTab.id)
+              return
+            }
             request.current++
             void api?.close().then(
               () => setState('idle'),
@@ -190,7 +321,7 @@ function StudyWeb(): React.JSX.Element {
         </Button>
         {active && <FullScreenButton full={full} />}
       </form>
-      <FullPageBar label={url} full={full}>
+      <FullPageBar label={activeTab?.title || url} full={full}>
         {time && time.remaining > 0 && (
           <Button variant="danger" onClick={() => void syncBreak('end')}>
             {t('endBreak', { time: clock(time.remaining) })}
@@ -220,8 +351,62 @@ function StudyWeb(): React.JSX.Element {
         </span>
       </div>
       <p role="status" className="text-sm text-muted">
-        {api ? t(state) : t('focusUnavailable')}
+        {api ? t(notice ?? state) : t('focusUnavailable')}
       </p>
+      <section aria-label={t('downloads')} className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-medium">{t('downloads')}</h2>
+          {downloads.some((item) => item.state !== 'progressing') && (
+            <Button
+              onClick={() =>
+                void api
+                  ?.clearDownloads()
+                  .then(setDownloads)
+                  .catch(() => {})
+              }
+            >
+              {t('clearDownloads')}
+            </Button>
+          )}
+        </div>
+        {downloads.length === 0 ? (
+          <p className="text-sm text-muted">{t('noDownloads')}</p>
+        ) : (
+          <ul className="grid max-h-40 gap-1 overflow-auto">
+            {downloads.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2 py-1"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{item.name}</span>
+                  <span className="block break-all text-xs text-muted">
+                    {t(
+                      item.state === 'progressing'
+                        ? 'dlProgressing'
+                        : item.state === 'completed'
+                          ? 'dlCompleted'
+                          : item.state === 'cancelled'
+                            ? 'dlCancelled'
+                            : 'dlInterrupted'
+                    )}
+                    {fileSize(item.received || item.total)} · {item.path}
+                  </span>
+                </span>
+                <Button
+                  disabled={item.state !== 'completed'}
+                  onClick={() => void openOneDownload(item)}
+                >
+                  {t('openDownload')}
+                </Button>
+                <Button onClick={() => void api?.revealDownload(item.id).catch(() => {})}>
+                  {t('showInFolder')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div
         ref={pane}
         data-testid="page-pane"
@@ -295,7 +480,8 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
     setResults([])
     try {
       if (item) {
-        const state = await api.open(source, item.videoId)
+        // The owner clicked this result: their approval, so it plays at once.
+        const state = await api.open(source, item.videoId, lecture)
         setOpened(!!state)
         setMessage(
           !state

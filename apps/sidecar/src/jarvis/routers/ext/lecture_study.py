@@ -52,6 +52,7 @@ def build_router(state: AppState) -> APIRouter:
                 ],
                 context_pack=False,
                 prompt_version="lecture-qa-v1",
+                brain_task="lecture_task",
             ).text
         except AIUnavailable as exc:
             raise HTTPException(503, exc.message) from exc

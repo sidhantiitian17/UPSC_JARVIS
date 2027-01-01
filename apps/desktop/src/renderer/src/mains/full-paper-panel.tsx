@@ -7,9 +7,11 @@ import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
+import { ExamPaper, PaperMainsQuestion } from '../components/exam-paper'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { formatClock } from '../timer/timer-machine'
+import { printedWords } from './bank-meta'
 import {
   clearPaperEditor,
   keepPaperEditor,
@@ -567,7 +569,29 @@ export function FullPaperPanel(): React.JSX.Element {
                 })}
                 {slot.skipped ? m('paperRevisit') : ''}
               </p>
-              <p className="whitespace-pre-wrap break-words font-medium">{slot.prompt}</p>
+              <ExamPaper
+                ariaLabel={m('paperSheetAria')}
+                title={m('paperSheetTitle')}
+                subtitle={m('paperSheetSubtitle')}
+                note={m('paperSheetNote')}
+                meta={[
+                  { label: m('paperTimeAllowed'), value: m('paperTimeValue') },
+                  { label: m('paperMaxMarks'), value: String(paper.total_marks) }
+                ]}
+                instructionsHeading={m('paperInstructionsHeading')}
+                instructions={[
+                  m('paperInstructionCount'),
+                  m('paperInstructionWords'),
+                  m('paperInstructionMarks')
+                ]}
+              >
+                <PaperMainsQuestion
+                  number={slotIndex + 1}
+                  prompt={slot.prompt}
+                  marks={slot.marks}
+                  answerInWords={m('paperAnswerInWords', { words: printedWords(slot.marks) })}
+                />
+              </ExamPaper>
               <p className="text-xs text-muted [overflow-wrap:anywhere]">
                 {m(slot.provenance === 'manual-authored' ? 'paperAuthored' : 'paperSupplied')}
                 {slot.attribution ? ` · ${slot.attribution}` : ''}

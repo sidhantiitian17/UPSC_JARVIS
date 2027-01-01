@@ -244,8 +244,6 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(403, "Explicit per-turn owner consent required.", headers=HEADERS)
         if reason := state.ai_policy.blocked():
             raise HTTPException(503, REASONS[reason], headers=HEADERS)
-        if not state.ai_policy.within_limit("owner-local"):
-            raise HTTPException(503, REASONS["daily_limit"], headers=HEADERS)
         if not active.acquire(blocking=False):
             raise HTTPException(503, "An interview turn is already in flight.", headers=HEADERS)
         try:

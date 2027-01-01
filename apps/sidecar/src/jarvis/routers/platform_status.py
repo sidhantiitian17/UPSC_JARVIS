@@ -36,7 +36,6 @@ class UsageRow(BaseModel):
 
 class PlatformStatus(BaseModel):
     usage: list[UsageRow]
-    limits: dict[str, int]
     today: dict[str, int]
     reports: list[PendingReport]
     versions: dict[str, str]
@@ -103,7 +102,6 @@ def build_router(state: AppState) -> APIRouter:
             )
             return PlatformStatus(
                 usage=[UsageRow(**row) for row in usage],
-                limits=policy.load(conn).daily_limits,
                 today=policy.calls_today(conn),
                 reports=[
                     PendingReport(**r) for r in conn.execute("select * from platform_report order by id")

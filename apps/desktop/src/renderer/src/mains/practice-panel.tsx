@@ -9,7 +9,8 @@ import { DirectiveCoach } from './directive-coach'
 import { LocalFeedbackPanel } from './local-feedback-panel'
 import { OutlinePanel } from './outline-panel'
 import { DailyAnswer } from './daily-answer'
-import { ORIGIN_NAMES, PAPER_NAMES } from './bank-meta'
+import { ExamPaper, PaperMainsQuestion } from '../components/exam-paper'
+import { ORIGIN_NAMES, PAPER_NAMES, printedWords } from './bank-meta'
 import { QuestionBank } from './question-bank'
 import { ReferenceComparison } from './reference-comparison'
 import { TopperDiff } from './topper-diff'
@@ -229,7 +230,34 @@ export function PracticePanel(): React.JSX.Element {
             <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
               {current.source === 'question-bank' ? 'Saved bank question' : 'Manual prompt'}
             </p>
-            <p className="mt-1 whitespace-pre-wrap break-words font-medium">{current.prompt}</p>
+            <div className="mt-2">
+              <ExamPaper
+                ariaLabel="Question paper"
+                title="Civil Services (Main) Examination — practice question"
+                subtitle={
+                  current.bank_details?.paper
+                    ? `General Studies — ${PAPER_NAMES[current.bank_details.paper]}`
+                    : 'General Studies'
+                }
+                note={
+                  current.source === 'question-bank'
+                    ? 'Saved bank question, printed as a paper question — not a complete official paper.'
+                    : 'Your own prompt, printed as a paper question — not an official UPSC question.'
+                }
+                meta={[{ label: 'Maximum Marks', value: String(current.marks) }]}
+              >
+                <PaperMainsQuestion
+                  number={1}
+                  prompt={current.prompt}
+                  marks={current.marks}
+                  answerInWords={`(Answer in ${
+                    current.bank_details?.word_limit ??
+                    current.target_words ??
+                    printedWords(current.marks)
+                  } words)`}
+                />
+              </ExamPaper>
+            </div>
             <DirectiveCoach key={`directive-${current.id}`} prompt={current.prompt} />
             {current.outline_source && (
               <p className="mt-1 text-sm text-muted">

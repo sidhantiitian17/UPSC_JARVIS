@@ -114,6 +114,25 @@ def test_a_lock_that_cannot_tell_says_no_and_never_fails(tmp_path, raw):
 # --- Connecting and the lock test ----------------------------------------------------------------
 
 
+def test_connect_finds_agy_itself_and_becomes_the_default(app, agy, monkeypatch):
+    # One click: no path given, agy is found on PATH (fake program, fake sign-in).
+    monkeypatch.setenv("PATH", str(agy.path.parent))
+    listed = app.call("POST", f"{PATH}/connect", {})
+    google = next(p for p in listed["plans"] if p["id"] == "google")
+    assert google["path"] == str(agy.path) and google["login"] == "plan"
+    view = app.view()
+    assert view["preferences"]["engine"] == "google"  # default after connect
+    assert view["own_plans"][0]["id"] == "google"
+    assert not view["ai_ready"] and "lock test" in view["ai_problem"]  # consent gate stays
+
+
+def test_connect_says_plainly_when_agy_is_not_found(app):
+    body = app.call("POST", f"{PATH}/connect", {}, status=422)
+    assert "was not found on this computer" in body["detail"]
+    assert "choose the agy file yourself" in body["detail"]
+    assert app.plan("google")["path"] is None
+
+
 def test_no_message_goes_out_before_the_safety_check(app, agy):
     app.connect(agy)
     app.prefer(engine="google")
@@ -488,10 +507,11 @@ def test_the_tool_door_needs_its_key_and_closes_with_the_message(app, ready):
         assert antigravity.urlopen_local(door.url, b"[", right)[0] == 400
 
 
-def test_a_message_has_a_limit_of_steps(app, ready):
-    ready.set(*[step("app.status")] * (antigravity.MAX_CALLS + 3), {"say": "done"})
+def test_a_message_has_no_app_limit_of_steps(app, ready):
+    # The old cap was 12 steps in one message; Stop and the timeout bound a loop now.
+    ready.set(*[step("app.status")] * 15, {"say": "done"})
     turn = app.chat("again and again")
-    assert len(turn["steps"]) == antigravity.MAX_CALLS and turn["reply"] == "done"
+    assert len(turn["steps"]) == 15 and turn["reply"] == "done"
 
 
 def test_text_from_outside_makes_later_steps_wait(app, ready):

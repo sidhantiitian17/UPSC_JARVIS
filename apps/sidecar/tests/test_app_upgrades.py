@@ -161,7 +161,7 @@ def test_a_start_needs_a_chosen_model_its_key_and_ai_switched_on(app):
 
 def test_start_is_bound_to_the_shown_plan(ready):
     plan = ready.ask()["jobs"][0]["plan"]
-    for part in ("Show due cards in a band", "OpenCode", "router.example.test", "m1", "daily limits"):
+    for part in ("Show due cards in a band", "OpenCode", "router.example.test", "m1", "no daily limit"):
         assert part in plan["text"]
     path = f"/upgrades/{ready.job()['id']}/start"
     for body in ({"digest": plan["digest"]}, {"digest": plan["digest"], "confirmed": "true"}):

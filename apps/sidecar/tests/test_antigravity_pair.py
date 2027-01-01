@@ -133,21 +133,19 @@ def test_expiry_and_legacy_handshake(tmp_path, monkeypatch):
     assert rpc(c, token, "tools/list").status_code == 401
 
 
-def test_non_loopback_and_call_budget(tmp_path, monkeypatch):
+def test_non_loopback_and_no_call_budget(tmp_path, monkeypatch):
     app = create_app(APP_TOKEN, data_dir=tmp_path)
     remote = TestClient(app, base_url="http://127.0.0.1:8765", client=("192.0.2.1", 50001))
     assert remote.post("/antigravity/pair", headers=OWNER, json={"approved": True}).status_code == 403
     c = TestClient(app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 50001))
-    monkeypatch.setattr("jarvis.routers.antigravity_pair.MAX_CALLS", 1)
     token = c.post("/antigravity/pair", headers=OWNER, json={"approved": True}).json()["capability"]
     assert rpc(c, token, "tools/list", **{"X-Forwarded-For": "127.0.0.1"}).status_code == 403
-    assert rpc(c, token, "tools/list").status_code == 200
-    assert rpc(c, token, "tools/list").status_code == 401
+    for _ in range(35):  # past the old 30-call budget; only the pairing expiry bounds it
+        assert rpc(c, token, "tools/list").status_code == 200
 
 
-def test_malformed_spends_budget_and_no_effect(tmp_path, monkeypatch):
+def test_malformed_has_no_effect(tmp_path, monkeypatch):
     c = client(tmp_path)
-    monkeypatch.setattr("jarvis.routers.antigravity_pair.MAX_CALLS", 4)
     token = c.post("/antigravity/pair", headers=OWNER, json={"approved": True}).json()["capability"]
     h = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Content-Type": "application/json"}
     for raw in (
@@ -157,7 +155,7 @@ def test_malformed_spends_budget_and_no_effect(tmp_path, monkeypatch):
         b'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"x":1e999}}',
     ):
         assert c.post("/antigravity/mcp", headers=h, content=raw).status_code == 400
-    assert rpc(c, token, "tools/list").status_code == 401
+    assert rpc(c, token, "tools/list").status_code == 200
     assert c.get("/antigravity/status", headers=OWNER).json()["proposal"] is None
 
 
@@ -455,7 +453,7 @@ def test_agent_mod_proposal_is_typed_and_owner_only(tmp_path):
     assert conn.total_changes == before + 1
 
 
-def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monkeypatch):
+def test_agent_mod_proposal_revoked_rotated_or_expired(tmp_path, monkeypatch):
     from datetime import UTC, datetime, timedelta
 
     c = client(tmp_path)
@@ -468,14 +466,14 @@ def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monke
 
     # The paired proposal intentionally has only one second of lease remaining.
     # Freeze both brokers' monotonic clocks and the proposal wall clock together:
-    # scheduling delay must not turn revoke/rotate/exhaust into accidental expiry.
+    # scheduling delay must not turn revoke/rotate into accidental expiry.
     monkeypatch.setattr("jarvis.routers.antigravity_pair.monotonic", lambda: tick[0])
     monkeypatch.setattr("jarvis.brain.ui_mods.monotonic", lambda: tick[0])
     monkeypatch.setattr("jarvis.brain.ui_mods._now", wall)
     pair = {"approved": True, "allow_mods_proposals": True}
     call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
     before = conn.total_changes
-    for violation in ("revoke", "rotate", "expire", "exhaust"):
+    for violation in ("revoke", "rotate", "expire"):
         scoped = c.post("/antigravity/pair", headers=OWNER, json=pair).json()["capability"]
         tick[0] += 599
         assert rpc(c, scoped, "tools/call", call).json()["result"]["structuredContent"] == {
@@ -492,12 +490,8 @@ def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monke
             assert c.post("/antigravity/revoke", headers=OWNER).status_code == 204
         elif violation == "rotate":
             assert c.post("/antigravity/pair", headers=OWNER, json=pair).status_code == 200
-        elif violation == "expire":
+        else:  # expire: only the pairing's time limit bounds it, no app call budget
             tick[0] += 1
-        else:
-            for _ in range(29):
-                assert rpc(c, scoped, "tools/list").status_code == 200
-            assert c.get("/antigravity/status", headers=OWNER).json()["active"] is False
         assert (
             c.post(
                 "/mods/confirm",
@@ -558,18 +552,18 @@ def test_mod_confirmation_rechecks_authority_after_consuming_preview(tmp_path):
     assert state.conn.total_changes == before + 1
 
 
-def test_last_pair_call_cannot_create_confirmable_mod(tmp_path):
+def test_many_pair_calls_can_still_create_a_mod_proposal(tmp_path):
     c = client(tmp_path)
     grant = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
     token = grant.json()["capability"]
-    for _ in range(29):
+    for _ in range(35):  # past the old 30-call budget
         assert rpc(c, token, "tools/list").status_code == 200
-    before = c.app.state.jarvis.conn.total_changes
     call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
-    assert rpc(c, token, "tools/call", call).json()["error"]["code"] == -32602
-    assert c.get("/antigravity/status", headers=OWNER).json()["active"] is False
-    assert c.get("/mods", headers=OWNER).json()["pending"] is None
-    assert c.app.state.jarvis.conn.total_changes == before
+    assert rpc(c, token, "tools/call", call).json()["result"]["structuredContent"] == {
+        "kind": "pending-owner-review"
+    }
+    assert c.get("/antigravity/status", headers=OWNER).json()["active"] is True
+    assert c.get("/mods", headers=OWNER).json()["pending"] is not None
 
 
 def test_agent_theme_rejects_semantically_unreadable_palette_without_write(tmp_path):

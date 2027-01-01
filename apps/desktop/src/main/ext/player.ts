@@ -11,7 +11,15 @@ import type { MainExtension } from '../extensions'
 import { bounds, focusCSS, isolatedSession, onFocusKeys, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
-import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
+import {
+  commands,
+  redirectPage,
+  resultScript,
+  searchPage,
+  searchUrl,
+  watchId,
+  watchUrl
+} from '../media-page'
 import { mayPlay, shortsTurnedOff } from '../shorts-check'
 
 type WindowPlayer = Omit<DesktopPlayerApi, 'shorts' | 'onEscape' | 'onFullscreenToggle'> & {
@@ -38,7 +46,7 @@ function create(
 ): WindowPlayer {
   let current: Track | undefined
   let pane: Pane | undefined
-  let searching: WebContentsView | undefined
+  const searching = new Set<WebContentsView>()
 
   function destroy(view: WebContentsView): void {
     if (!window.isDestroyed()) window.contentView.removeChildView(view)
@@ -53,8 +61,8 @@ function create(
   }
   function cleanup(): void {
     stop()
-    if (searching) destroy(searching)
-    searching = undefined
+    for (const view of searching) destroy(view)
+    searching.clear()
     pane = undefined
   }
   window.once('closed', cleanup)
@@ -76,7 +84,11 @@ function create(
   }
 
   /** `home` is where the page goes back to when it moves on by itself; without it the player closes. */
-  function guest(valid: (url: string) => boolean, home?: string): WebContentsView {
+  function guest(
+    valid: (url: string) => boolean,
+    home?: string,
+    redirect: (url: string) => boolean = valid
+  ): WebContentsView {
     let returns = 0
     const view = new WebContentsView({
       webPreferences: { ...browserPreferences, session: session(), disableDialogs: true }
@@ -87,8 +99,11 @@ function create(
     page.on('will-navigate', (e) => {
       if (!valid(e.url)) e.preventDefault()
     })
+    // A blocked server redirect aborts the whole load (ERR_FAILED), so YouTube's
+    // own redirect chain is let through and the page that arrives is judged
+    // afterwards. A click inside the page is still held to `valid` above.
     page.on('will-redirect', (e) => {
-      if (e.isMainFrame && !valid(e.url)) e.preventDefault()
+      if (e.isMainFrame && !redirect(e.url)) e.preventDefault()
     })
     page.on('did-navigate-in-page', (_, url, main) => {
       if (!main || valid(url) || view !== current?.view) return
@@ -134,26 +149,57 @@ function create(
 
   /** The owner's Shorts setting holds for every way a video is opened. Unsure counts as a Short. */
   function shortsAllow({ view, id }: Track): Promise<boolean> {
-    return mayPlay(view.webContents, id, shortsEnabled, () => current?.view === view)
+    // A page that cannot be read counts as unsure, and unsure counts as a Short.
+    return mayPlay(view.webContents, id, shortsEnabled, () => current?.view === view).catch(() =>
+      shortsEnabled()
+    )
+  }
+
+  /**
+   * Load `url`, judging the page that arrives rather than the load promise.
+   * YouTube redirects its watch and search addresses, and Electron rejects
+   * the load (ERR_FAILED / ERR_ABORTED) for a redirect it was told to block
+   * or one that superseded the first navigation, even when the right page
+   * is already there. So: if the arrived page is the wanted one, go on;
+   * otherwise try once more, and report failure as a plain false.
+   */
+  async function load(
+    view: WebContentsView,
+    url: string,
+    wanted: (address: string) => boolean,
+    alive: () => boolean
+  ): Promise<boolean> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await view.webContents.loadURL(url)
+      } catch {
+        // Judged by the arrived page below, never rethrown raw.
+      }
+      if (!alive()) return false
+      if (wanted(view.webContents.getURL())) return true
+    }
+    return alive() && wanted(view.webContents.getURL())
   }
 
   return {
     async search(source, query) {
       const url = searchUrl(source, query)
-      if (searching) destroy(searching)
-      const view = guest((address) => address === url)
-      searching = view
+      const wanted = (address: string): boolean => searchPage(source, address, query)
+      const view = guest(wanted, undefined, (address) => redirectPage(source, address))
+      searching.add(view)
       view.webContents.setAudioMuted(true)
+      // Attached and sized, only hidden: a detached 0x0 page never lays out
+      // YouTube's results, so the feed read back empty on a real page.
+      view.setBounds({ x: 0, y: 0, width: 1280, height: 800 })
+      window.contentView.addChildView(view)
       const timeout = setTimeout(() => {
-        if (searching === view) destroy(view)
-      }, 15000)
+        if (searching.delete(view)) destroy(view)
+      }, 20000)
       try {
-        await view.webContents.loadURL(url)
-        for (let attempt = 0; attempt < 20; attempt++) {
-          if (
-            view !== searching ||
-            new URL(view.webContents.getURL()).origin !== new URL(url).origin
-          )
+        if (!(await load(view, url, wanted, () => searching.has(view))))
+          throw Error('Search unavailable')
+        for (let attempt = 0; attempt < 25; attempt++) {
+          if (!searching.has(view) || !wanted(view.webContents.getURL()))
             throw Error('Search unavailable')
           const shorts = source === 'youtube' && shortsEnabled()
           const results = await read<Omit<PlayerResult, 'source'>[]>(view, resultScript(shorts))
@@ -164,20 +210,25 @@ function create(
         return []
       } finally {
         clearTimeout(timeout)
-        if (searching === view) {
-          searching = undefined
-          destroy(view)
-        }
+        if (searching.delete(view)) destroy(view)
       }
     },
-    async open(source, id) {
+    async open(source, id, ownerClicked) {
       const url = watchUrl(source, id)
       stop()
       // Music may go on to the next song. YouTube stays on the video that was chosen and checked.
       const view =
         source === 'music'
-          ? guest((address) => !!watchId(source, address))
-          : guest((address) => watchId(source, address) === id, url)
+          ? guest(
+              (address) => !!watchId(source, address),
+              undefined,
+              (address) => redirectPage(source, address)
+            )
+          : guest(
+              (address) => watchId(source, address) === id,
+              url,
+              (address) => redirectPage(source, address)
+            )
       const gate = source === 'youtube' ? new LectureGate(view, shortsEnabled) : undefined
       const track: Track = { id, source, view, gate, checked: source === 'music' }
       current = track
@@ -186,20 +237,38 @@ function create(
       })
       window.contentView.addChildView(view)
       show()
-      try {
-        await view.webContents.loadURL(url)
-        if (!track.checked && !(await shortsAllow(track))) {
-          if (current === track) stop()
-          return null
-        }
-        if (current !== track) return null
-        track.checked = true
-        show()
-        return await control()
-      } catch (error) {
-        if (current?.view === view) stop()
-        throw error
+      const arrived = await load(
+        view,
+        url,
+        (address) => watchId(source, address) === id,
+        () => current === track
+      )
+      if (current !== track) return null
+      if (!arrived) {
+        // YouTube would not load this video (or sent us somewhere else).
+        // A plain null, so the page can say so; never a raw ERR_FAILED.
+        stop()
+        return null
       }
+      if (!track.checked && !(await shortsAllow(track))) {
+        if (current === track) stop()
+        return null
+      }
+      if (current !== track) return null
+      track.checked = true
+      // The owner clicked this video in the feed: that click is their
+      // approval, so it plays now instead of waiting locked and blank.
+      if (ownerClicked) gate?.unlock()
+      show()
+      // The video is open even if reading its state back stumbles. A click
+      // also starts it: the gate may have paused it while it loaded locked.
+      return control(ownerClicked && gate ? 'play' : undefined).catch(() => ({
+        playing: false,
+        title: '',
+        locked: gate?.locked ?? false,
+        videoId: id,
+        source
+      }))
     },
     play: () => control('play'),
     pause: () => control('pause'),
@@ -249,7 +318,9 @@ const start: MainExtension = ({ handle, send }) => {
     return on
   })
   handle('search', (w, s, q) => get(w).search(s as PlayerSource, q as string))
-  handle('open', (w, s, id) => get(w).open(s as PlayerSource, id as string))
+  handle('open', (w, s, id, clicked) =>
+    get(w).open(s as PlayerSource, id as string, clicked === true)
+  )
   handle('display', (w, s, r) => get(w).display(s as PlayerSource, r as Rectangle | null))
   handle('now-playing', (w) => get(w).nowPlaying())
   for (const verb of ['play', 'pause', 'next', 'stop'] as const) handle(verb, (w) => get(w)[verb]())

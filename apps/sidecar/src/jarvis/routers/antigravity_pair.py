@@ -24,7 +24,6 @@ from jarvis.brain.ui_mods import AgentPatch
 from jarvis.state import AppState
 
 TTL = 600
-MAX_CALLS = 30
 MAX_BODY = 8192
 READ_SECONDS = 5
 MAX_INFLIGHT = 2
@@ -155,7 +154,6 @@ def build_router(state: AppState, require_owner) -> APIRouter:
         if (
             active is None
             or monotonic() >= active.expires_at
-            or (admit and active.calls >= MAX_CALLS)
             or not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", header)
             or not hmac.compare_digest(_digest(header[7:]), active.digest)
         ):
@@ -195,7 +193,7 @@ def build_router(state: AppState, require_owner) -> APIRouter:
     def status(request: Request) -> Status:
         _local_address(request)
         with state.lock:
-            valid = active is not None and monotonic() < active.expires_at and active.calls < MAX_CALLS
+            valid = active is not None and monotonic() < active.expires_at
             return Status(active=valid, proposal=active.proposal if valid and active else None)
 
     @router.post("/mcp", include_in_schema=False)
@@ -367,7 +365,6 @@ def build_router(state: AppState, require_owner) -> APIRouter:
                                     active is grant
                                     and grant.allow_mods_proposals
                                     and monotonic() < grant.expires_at
-                                    and grant.calls < MAX_CALLS
                                 ),
                             ),
                         )

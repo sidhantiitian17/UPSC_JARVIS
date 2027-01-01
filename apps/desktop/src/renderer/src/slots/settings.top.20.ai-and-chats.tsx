@@ -33,7 +33,7 @@ export default function AiAndChats(): React.JSX.Element {
           {error}
         </p>
       )}
-      {state && state.own_plans.length > 0 && <OwnPlansCard />}
+      {state && <OwnPlansCard />}
       {state && <AgentSettings key={state.revision} state={state} />}
       <SavedChatsCard />
     </section>

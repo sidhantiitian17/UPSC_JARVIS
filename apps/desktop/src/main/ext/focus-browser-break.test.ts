@@ -92,15 +92,16 @@ it('rejects unsafe pages, spends one break, closes it on expiry and keeps the co
   const breakTime = handlers.get('break-time')!
   const rect = { x: 0, y: 0, width: 800, height: 500 }
 
-  expect(await open(window, '', rect)).toEqual({ kind: 'blocked' })
-  expect(await open(window, 'http://example.com', rect)).toEqual({ kind: 'blocked' })
-  expect(await open(window, 'https://www.youtube.com/shorts/abcdefghijk', rect)).toEqual({
+  expect(await open(window, '', rect)).toMatchObject({ kind: 'blocked', tabs: [] })
+  expect(await open(window, 'http://example.com', rect)).toMatchObject({ kind: 'blocked' })
+  expect(await open(window, 'https://www.youtube.com/shorts/abcdefghijk', rect)).toMatchObject({
     kind: 'shorts'
   })
   expect(state.views).toHaveLength(0)
 
-  expect(await open(window, 'https://example.com/' + 'a'.repeat(5000), rect)).toEqual({
-    kind: 'opened'
+  expect(await open(window, 'https://example.com/' + 'a'.repeat(5000), rect)).toMatchObject({
+    kind: 'opened',
+    tabs: [{ kind: 'web' }]
   })
   expect(state.views).toHaveLength(1)
 
@@ -109,7 +110,7 @@ it('rejects unsafe pages, spends one break, closes it on expiry and keeps the co
   // A second start cannot reserve another break.
   expect(breakTime(window, 'start')).toEqual({ remaining: 300_000, cooldown: 1_800_000 })
 
-  expect(await open(window, 'https://www.youtube.com/shorts/abcdefghijk', rect)).toEqual({
+  expect(await open(window, 'https://www.youtube.com/shorts/abcdefghijk', rect)).toMatchObject({
     kind: 'opened'
   })
   expect(state.views).toHaveLength(2)

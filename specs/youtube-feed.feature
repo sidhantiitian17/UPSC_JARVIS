@@ -78,3 +78,28 @@ Feature: The YouTube home that JARVIS prepares
     Then a few well-known UPSC channels are suggested by name and handle
     And none is allowed until the owner chooses it, and the choice can be removed in the lecture desk
     And a handle the owner allowed in another letter case still matches the channel on the page
+
+  Scenario: The feed is filled on open, with no key and no click first
+    Given a fresh profile with no YouTube search key, no allowed channel and no plan
+    When YouTube is opened
+    Then a YouTube-style grid of study and motivation videos is already there
+    And no "feed unavailable" or "add a key first" message blocks it
+    And the checked feed stays an optional extra, never a condition for opening YouTube
+
+  Scenario: Distracting and irrelevant videos stay out of the starter feed
+    Given YouTube search answers mix lectures with pranks, vlogs, comedy, gaming and songs
+    When the starter feed is built without a brain relevance check
+    Then only titles that plainly name a study subject, UPSC preparation or motivation are kept
+    And Shorts-length videos stay out while the owner's Shorts setting is off
+
+  Scenario: A feed video plays on click
+    Given a video in the feed and the owner's Shorts setting is off
+    When the owner clicks it
+    Then it opens visible and playing in the app, with no extra approval step
+    And a Short, or a video whose length cannot be read, still does not open
+
+  Scenario: A YouTube redirect does not break opening a video
+    Given YouTube redirects the watch or search address on its way in
+    When the owner clicks a video or the feed searches
+    Then the video still opens, or the app says plainly that it did not
+    And no raw ERR_FAILED error is ever shown or thrown to the page

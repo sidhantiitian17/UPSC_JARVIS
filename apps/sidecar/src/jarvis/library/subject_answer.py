@@ -143,6 +143,7 @@ def answer(state: AppState, finder: TopicFinder, ask: Ask, others: list[int]) ->
             [Message("system", SYSTEM), Message("user", json.dumps(data, ensure_ascii=False))],
             json_schema=check.SCHEMA,
             prompt_version=PROMPT_VERSION,
+            brain_task="subject_answer",
             context_pack=False,  # the passages decide the answer, so the study profile stays here
         )
     except AIUnavailable as error:

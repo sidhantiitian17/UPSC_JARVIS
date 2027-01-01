@@ -27,7 +27,6 @@ beforeEach(() => {
       provider_notice: 'Free services may keep requests.'
     },
     providers: ['gemini', 'omniroute'],
-    daily_limits: {},
     image_providers: [],
     calls_today: { gemini: 3 },
     waiting: 0
@@ -76,15 +75,16 @@ it('turns on online AI only after the notice is accepted', async () => {
   await waitFor(() => expect(screen.queryByText(/what can leave/i)).not.toBeInTheDocument())
 })
 
-it('saves the offline switch and a daily limit', async () => {
+it('saves the offline switch and offers no daily limit, only photo reading', async () => {
   const user = userEvent.setup()
   render(<StudyAiCard onSaved={vi.fn()} />)
   await user.click(await screen.findByRole('checkbox', { name: 'Offline switch' }))
-  await user.click(screen.getByText('Daily limits and photo reading'))
+  await user.click(screen.getByText('Photo reading'))
   expect(screen.getByText(/3 calls today/)).toBeInTheDocument()
-  await user.type(screen.getByLabelText('Gemini daily limit'), '20')
-  await user.click(screen.getByRole('button', { name: 'Save Gemini daily limit' }))
-  expect(puts('/study-ai')).toEqual([{ offline: true }, { daily_limits: { gemini: 20 } }])
+  expect(screen.getByText(/sets no daily AI limit/)).toBeInTheDocument()
+  expect(screen.queryByLabelText(/daily limit/i)).toBeNull()
+  await user.click(screen.getByLabelText('OmniRoute reads photos'))
+  expect(puts('/study-ai')).toEqual([{ offline: true }, { image_providers: ['omniroute'] }])
 })
 
 it('saves a FreeLLMAPI router and its key in one step', async () => {

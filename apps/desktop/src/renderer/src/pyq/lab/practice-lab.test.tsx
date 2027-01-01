@@ -462,3 +462,62 @@ it('shows a Mains tag card instead of an empty list when linked from the reader'
   await userEvent.click(screen.getByRole('button', { name: 'Open NCERT page 21 in the reader' }))
   await waitFor(() => expect(opened).toEqual([{ documentId: 11, page: 21 }]))
 })
+
+it('prints a practice set as a real paper sheet without posing as the booklet', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'place 1')
+  const sheet = await screen.findByRole('region', { name: 'Question paper' })
+  expect(
+    within(sheet).getByRole('heading', {
+      name: 'Civil Services (Preliminary) Examination, 2024'
+    })
+  ).toBeVisible()
+  expect(within(sheet).getByText('General Studies Paper-I')).toBeVisible()
+  expect(
+    within(sheet).getByText(/Practice set from the 2024 paper — 1 question in this set/)
+  ).toBeVisible()
+  expect(within(sheet).getByText(/not the complete official booklet/)).toBeVisible()
+  expect(within(sheet).getByText('Maximum Marks: 2')).toBeVisible()
+  expect(within(sheet).getByText('Each question carries 2 marks.')).toBeVisible()
+  expect(within(sheet).getByText(/penalty \(negative marking\) of 0\.67 marks/)).toBeVisible()
+  expect(within(sheet).getByText('1.')).toBeVisible()
+  expect(within(sheet).getByRole('button', { name: '(a) One only' })).toBeVisible()
+  expect(within(sheet).getByRole('button', { name: '(d) None' })).toBeVisible()
+  expect(within(sheet).getByText('— End of this practice set —')).toBeVisible()
+  // The NCERT proof stays on the sheet as a separate annotation.
+  expect(within(sheet).getByText('NCERT source')).toBeVisible()
+})
+
+it('labels a mixed-year set as practice and prints no marks the data does not carry', async () => {
+  override = (r) =>
+    r.path.startsWith('/pyq/questions')
+      ? {
+          status: 200,
+          body: [
+            question(1, { marks: null, negative_marks: null }),
+            question(2, {
+              id: 'PRE-2023-GS1-002',
+              year: 2023,
+              marks: null,
+              negative_marks: null,
+              answer_source: 'official-key',
+              status: 'parsed'
+            })
+          ]
+        }
+      : undefined
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'rivers meet')
+  const sheet = await screen.findByRole('region', { name: 'Question paper' })
+  expect(within(sheet).getByRole('heading', { name: /PYQ practice paper/ })).toBeVisible()
+  expect(within(sheet).getByText(/Mixed previous-year questions \(2023–2024\)/)).toBeVisible()
+  expect(within(sheet).getByText(/not an official UPSC paper/)).toBeVisible()
+  expect(within(sheet).queryByText(/Maximum Marks/)).toBeNull()
+  expect(within(sheet).queryByText(/Each question carries/)).toBeNull()
+  expect(within(sheet).queryByText(/negative marking/)).toBeNull()
+  // Paper numbering is sequential; original provenance stays visible.
+  expect(within(sheet).getByText('GS 2024 Q1')).toBeVisible()
+  expect(within(sheet).getByText('GS 2023 Q2')).toBeVisible()
+})

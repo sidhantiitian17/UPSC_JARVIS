@@ -423,7 +423,7 @@ class UpgradeService:
                 then = "The mod then waits in Mods. It runs only after you install and allow it."
             text = (
                 f"Start OpenCode on this PC to {does}: “{requirement}”. It sends {sent} to {where}, in many "
-                f"requests that this app's daily limits do not count. No study data is sent. {then}"
+                f"requests; this app sets no daily limit of its own. No study data is sent. {then}"
             )
             if local_mod and problem is None:
                 if isinstance(route, NativeRoute):

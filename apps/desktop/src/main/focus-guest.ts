@@ -108,22 +108,41 @@ export function focusCSS(): string {
   )
 }
 
+export type GuestSessionOptions = {
+  /** Handle a download instead of refusing it. Only the Focus Browser passes this. */
+  onDownload?: (
+    event: Electron.Event,
+    item: Electron.DownloadItem,
+    contents: Electron.WebContents
+  ) => void
+  /** Let the in-app PDF viewer read a downloaded file, and nothing else local. */
+  allowFile?: (url: string) => boolean
+}
+
 export function isolatedSession(
   paused: Set<number>,
   free: (id?: number) => boolean,
-  partition = 'focus-browser'
+  partition = 'focus-browser',
+  options: GuestSessionOptions = {}
 ): Electron.Session {
   const guest = session.fromPartition(partition)
   guest.setPermissionCheckHandler(() => false)
   guest.setPermissionRequestHandler((_contents, _permission, reply) => reply(false))
   guest.setDevicePermissionHandler(() => false)
   guest.setDisplayMediaRequestHandler((_request, reply) => reply(null), { useSystemPicker: false })
-  guest.on('will-download', (event) => event.preventDefault())
+  guest.on('will-download', (event, item, contents) => {
+    if (options.onDownload) options.onDownload(event, item, contents)
+    else event.preventDefault()
+  })
   const isAd = adFilter()
+  const reachable = (url: string): boolean =>
+    url.startsWith('blob:')
+      ? allowed(url.slice('blob:'.length))
+      : allowed(url) || (options.allowFile?.(url) ?? false)
   guest.webRequest.onBeforeRequest((request, reply) =>
     reply({
       cancel:
-        !allowed(request.url) ||
+        !reachable(request.url) ||
         (!free(request.webContentsId) && shorts(request.url) && !shortsEnabled()) ||
         (!paused.has(request.webContentsId ?? -1) && isAd(request))
     })

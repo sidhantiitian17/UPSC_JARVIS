@@ -2,8 +2,34 @@ Feature: Read one study page inside Focus Browser
   Scenario: Open a study page
     When I explicitly open an HTTPS URL
     Then the page fits the reading pane in an isolated in-memory session
-    And it has no app bridge, Node, popup, download or permission access
+    And it has no app bridge, Node, popup window or permission access
     And closing or leaving destroys the view
+
+  Scenario: Work with tabs
+    Given a study page is open
+    When I open a new tab, switch between tabs and close a tab
+    Then each tab keeps its own page and only the active tab is shown
+    And closing the active tab shows a neighbouring tab
+    And bookmarks still open in one click
+
+  Scenario: Links that leave the page open a new tab
+    Given a study page is open
+    When a link opens a new window or leads to another site
+    Then it opens in a proper new tab and the current page stays as it was
+    And links within the same site keep browsing in the same tab
+
+  Scenario: Downloads are saved separately and listed
+    Given a study page is open
+    When I download a file from it
+    Then the file is saved in the app's own downloads folder, never over an existing file
+    And the Downloads list shows its name, where it went and its state
+    And I can open it or show it in its folder from the list
+
+  Scenario: PDFs open in the in-app viewer
+    Given a study page links to a PDF
+    When I open or download that PDF
+    Then it is saved with my downloads and shown in the Downloads list
+    And it opens in the PDF viewer inside the app, not a blank page or an outside app
 
   Scenario: Reject unsafe input
     When I submit a local or non-HTTPS address

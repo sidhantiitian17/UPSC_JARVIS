@@ -157,6 +157,7 @@ def check(state: AppState, method_id: int, kind: AnswerKind, answer_id: int) -> 
                 [Message("system", _SYSTEM), Message("user", material)],
                 json_schema=_schema(len(steps)),
                 prompt_version=PROMPT_VERSION,
+                brain_task="mains_method",
                 context_pack=False,
             )
         except AIUnavailable as error:

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 import sys
 import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from jarvis.brain import brain_provider
 from jarvis.brain.action_broker import IntentionActionBroker
 from jarvis.brain.context_pack import build_context_pack
 from jarvis.brain.ui_mods import ModBroker
@@ -205,6 +207,18 @@ class AppState:
         with self.lock:
             self._apply(*self._saved_ai_setup())
 
+    def brain(self) -> brain_provider.BrainProvider:
+        """The central brain for tasks with no study_llm shape (topper_eval, background jobs)."""
+        with self.lock:
+            saved = brain_provider.selected_saved(self.conn)
+            secrets = tuple(self.secrets.values())
+        return brain_provider.BrainProvider(saved, secrets=secrets)
+
+    @property
+    def brain_selected(self) -> bool:
+        with self.lock:
+            return brain_provider.selected_saved(self.conn) is not None
+
     def study_llm(
         self,
         task: str,
@@ -216,9 +230,16 @@ class AppState:
         timeout: float = 60.0,
         context_pack: bool = True,
         cache_enabled: bool = True,
+        brain_task: str | None = None,
+        use_fallback: bool = False,
     ) -> LLMResult:
         """The one call for study features: applies the owner's mode and adds the student profile.
 
+        When Antigravity is switched on as the brain, the feature's named brain task runs
+        instead of the provider ladder (specs/antigravity-brain.feature): no silent fallback,
+        so a brain failure raises `AIUnavailable` asking whether to use another AI. The ladder
+        runs only when the brain is off, when `use_fallback` says the owner explicitly chose
+        another AI, or for image messages (transcribe_image, the named exception).
         Raises `AIUnavailable` whenever there is no answer; show its `message` and the result that needs
         no AI. With `queue_on_failure`, its `queue_id` (if any) later gives the reply through
         `llm.queue.result`. Do not hold `state.lock` around this: a model may take a minute.
@@ -236,6 +257,48 @@ class AppState:
             if context_pack:
                 messages = _with_profile(messages, build_context_pack(self.conn))
             client, online = self.llm, self.ai_policy.online()
+            saved = brain_provider.selected_saved(self.conn)
+            secrets = tuple(self.secrets.values())
+            offline = self.ai_policy.offline()
+        name = brain_task or brain_provider.LEGACY_TO_BRAIN.get(task)
+        template = brain_provider.TASKS.get(name) if name else None
+        has_images = any(m.images for m in messages)
+        if saved is not None and template is not None and template.route == "headless" \
+                and not use_fallback and not has_images:
+            if offline:
+                raise AIUnavailable(task, "offline")
+            material = json.dumps(
+                [{"role": m.role, "content": m.content} for m in messages], ensure_ascii=False
+            )
+            provider = brain_provider.BrainProvider(
+                saved, secrets=secrets, timeout=max(timeout, brain_provider.TIMEOUT)
+            )
+            try:
+                got = provider.run(name, {"material": material}, output_schema=json_schema)
+            except ValueError:
+                # Material past one task's size cap: a clear ask, never a crash or silent ladder.
+                unavailable = AIUnavailable(task, "brain_unavailable")
+                unavailable.message = (
+                    "This is too large for one Antigravity task. Nothing was sent to another "
+                    "AI. Use another AI instead, or split it and try again?"
+                )
+                raise unavailable from None
+            except brain_provider.BrainUnavailable as error:
+                self.record_call("antigravity", "agy", task, error.kind, (None, None))
+                reason = {
+                    "quota": "brain_quota",
+                    "signed_out": "brain_not_ready",
+                    "not_ready": "brain_not_ready",
+                    "not_connected": "brain_not_ready",
+                    "bad_response": "brain_bad_response",
+                }.get(error.kind, "brain_unavailable")
+                unavailable = AIUnavailable(task, reason)
+                unavailable.message = str(error)  # asks: another AI, or wait?
+                raise unavailable from None
+            self.record_call("antigravity", "agy", task, "ok", (None, got.tokens_total))
+            if json_schema is None and isinstance(got.data, dict) and set(got.data) == {"text"}:
+                return LLMResult(got.data["text"], None, "antigravity", brain_provider.LABEL, False)
+            return LLMResult(got.text, got.data, "antigravity", brain_provider.LABEL, False)
         result = client.complete(
             task,
             messages,

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from jarvis.brain.agent import antigravity, chats, plans
+from jarvis.brain.agent import antigravity, chats, plans, store
 from jarvis.brain.agent.plans import ACCOUNTS, PLANS, AccountId, Login, PlanName, Saved, is_second, plan_of
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
@@ -20,7 +20,11 @@ class In(BaseModel):
 
 
 class PlanConnectIn(In):
-    path: str = Field(min_length=1, max_length=1000, description="The program the owner chose")
+    path: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="The program the owner chose; null or empty finds it on this computer",
+    )
 
 
 class PlanModelIn(In):
@@ -58,7 +62,7 @@ class OwnPlanOut(BaseModel):
 
 
 class OwnPlansOut(BaseModel):
-    available: bool = Field(description="false unless this computer's data folder switches it on")
+    available: bool = Field(description="true when at least Antigravity is offered")
     plans: list[OwnPlanOut]
 
 
@@ -81,24 +85,26 @@ def build_router(state: AppState) -> APIRouter:
     working = threading.Lock()
 
     def listed() -> OwnPlansOut:
-        if not plans.switched_on(state.data_dir):
-            return OwnPlansOut(available=False, plans=[])
         with state.lock:
             saved = plans.load(state.conn)
-        return OwnPlansOut(
-            available=True, plans=[_out(a, saved) for a in ACCOUNTS if a in saved or not is_second(a)]
-        )
+        offered = [
+            a
+            for a in ACCOUNTS
+            if plans.available(a, state.data_dir) and (a in saved or not is_second(a))
+        ]
+        offered.sort(key=lambda a: a != "google")  # Antigravity, the brain, first
+        return OwnPlansOut(available=bool(offered), plans=[_out(a, saved) for a in offered])
 
-    def allowed() -> None:
-        if not plans.switched_on(state.data_dir):
+    def allowed(account: AccountId) -> None:
+        if not plans.available(account, state.data_dir):
             raise HTTPException(404, "Using your own AI plan is not switched on for this computer.")
 
     def blocked() -> str | None:
         reason = state.ai_policy.blocked() or state.ai_policy.network_blocked()
         return REASONS[reason] if reason else None
 
-    def may_start() -> None:
-        allowed()
+    def may_start(account: AccountId) -> None:
+        allowed(account)
         if reason := blocked():
             raise HTTPException(409, reason)
 
@@ -129,26 +135,46 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/{account}/connect", response_model=OwnPlansOut)
     def connect_own_plan(account: AccountId, body: PlanConnectIn) -> OwnPlansOut:
-        """Also checks again. Starts the chosen program twice: for its version and its sign-in state."""
-        may_start()
+        """Also checks again. Starts the program twice: for its version and its sign-in state.
+
+        With no path given the program is found on this computer (PATH, then the usual
+        install folders), so connecting Antigravity is one click; choosing the file
+        yourself is only the fallback when it is not found.
+        """
+        may_start(account)
         plan = plan_of(account)
         with alone():
             old = saved_for(account)
             if old is None and is_second(account):
                 raise HTTPException(409, "Add the second account first.")
-            fresh = plans.check(plan, plans.checked_path(plan, body.path), old)
+            chosen = (body.path or "").strip()
+            if chosen:
+                path = plans.checked_path(plan, chosen)
+            elif (found := plans.find(plan)) is not None:
+                path = plans.checked_path(plan, str(found))
+            else:
+                raise plans.PlanError(
+                    f"{plan.program} was not found on this computer. Install the official "
+                    f"{plan.program} CLI, then press Connect again — or choose the "
+                    f"{plan.names[0]} file yourself below."
+                )
+            fresh = plans.check(plan, path, old)
             with state.lock:
                 # While the program was answering, the owner may have chosen another model or switched the
                 # plan off, or a message may have shown that its lock does not hold.
                 now = plans.load(state.conn).get(account)
                 kept = now.model_dump(include={"model", "checked", "on"}) if now else {}
                 plans.save(state.conn, account, fresh.model_copy(update=kept))
+                if account == "google" and fresh.login == "plan" and (old is None or old.login != "plan"):
+                    # Antigravity is the app's AI brain: once connected and signed in it
+                    # becomes the default engine (the lock test and its switch still gate use).
+                    store.set_engine(state.conn, "google")
         return listed()
 
     @router.post("/{name}/second", response_model=OwnPlansOut)
     def add_second_account(name: PlanName, body: SecondAccountIn) -> OwnPlansOut:
         """Makes an empty sign-in folder for a second account. The owner signs in there afterwards."""
-        allowed()
+        allowed(name)
         account: AccountId = f"{name}-2"
         with alone():
             if PLANS[name].home_env is None:
@@ -165,7 +191,7 @@ def build_router(state: AppState) -> APIRouter:
     def check_own_plan(account: AccountId) -> OwnPlansOut:
         """The owner's tap: one request of the plan, with no study data, that must find its tools blocked.
         It shows that the lock works for what was tried, and leaves the plan off."""
-        may_start()
+        may_start(account)
         if not plan_of(account).agent:
             raise HTTPException(409, "This plan needs no lock test.")
         with alone():
@@ -185,7 +211,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.put("/{account}/on", response_model=OwnPlansOut)
     def switch_own_plan(account: AccountId, body: PlanOnIn) -> OwnPlansOut:
         """The owner's own switch, beside the text about what this app cannot see."""
-        allowed()
+        allowed(account)
         if not plan_of(account).agent:
             raise HTTPException(409, "This plan needs no switch.")
         with state.lock:
@@ -193,11 +219,13 @@ def build_router(state: AppState) -> APIRouter:
             if body.on and not plans.passed_check(saved):
                 raise HTTPException(409, f"Run the lock test for {plan_of(account).program} first.")
             plans.save(state.conn, account, saved.model_copy(update={"on": body.on}))
+            if body.on and account == "google":
+                store.set_engine(state.conn, "google")
         return listed()
 
     @router.post("/{account}/sign-in", response_model=OwnPlanSignInOut)
     def open_own_plan_sign_in(account: AccountId) -> OwnPlanSignInOut:
-        may_start()
+        may_start(account)
         plan, saved = plan_of(account), chosen(account)
         try:
             path = plans.checked_path(plan, saved.path)
@@ -209,7 +237,7 @@ def build_router(state: AppState) -> APIRouter:
     def own_plan_usage(account: AccountId) -> OwnPlanUsageOut:
         """What is left of the plan. Starts the chosen program once, with fixed words; only each
         limit's name, what is left of it and when it resets come back."""
-        may_start()
+        may_start(account)
         plan, saved = plan_of(account), chosen(account)
         if not plan.usage_args:
             raise HTTPException(409, f"{plan.program} does not report what is left of the plan.")
@@ -228,7 +256,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.put("/{account}/model", response_model=OwnPlansOut)
     def choose_own_plan_model(account: AccountId, body: PlanModelIn) -> OwnPlansOut:
-        allowed()
+        allowed(account)
         with state.lock:
             plans.save(state.conn, account, chosen(account).model_copy(update={"model": body.model}))
         return listed()
@@ -237,7 +265,7 @@ def build_router(state: AppState) -> APIRouter:
     def disconnect_own_plan(account: AccountId) -> OwnPlansOut:
         """Forgets the program. The first account's sign-in stays until the owner signs out there; a
         second account is signed out and its folder is deleted."""
-        allowed()
+        allowed(account)
         with alone():
             old = saved_for(account)
             if old is not None and is_second(account):
