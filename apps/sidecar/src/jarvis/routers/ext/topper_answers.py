@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from jarvis.brain import brain_provider
 from jarvis.library.extract import ExtractError, extract_pages
 from jarvis.library.service import LibraryError
 from jarvis.llm.policy import REASONS
@@ -147,6 +148,20 @@ class ReadIn(BaseModel):
 class CopyPageText(BaseModel):
     page: int
     text: str
+
+
+class TopperEvalIn(BaseModel):
+    """The owner's answer plus the topper text already read for it (link-only:
+    the caller passes text it read in the app; nothing is downloaded here)."""
+
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=4000)
+    user_answer: str = Field(min_length=1, max_length=30000)
+    topper_answers: list[brain_provider.TopperAnswerIn] = Field(min_length=1, max_length=5)
+
+
+class TopperEvalOut(brain_provider.TopperEvalOut):
+    label: str = brain_provider.LABEL
 
 
 class CopyRead(BaseModel):
@@ -410,6 +425,24 @@ def build_router(state: AppState) -> APIRouter:
     def cancel_update() -> UpdateState:
         store.cancel()
         return store.update
+
+    @router.post("/evaluate")
+    def evaluate(body: TopperEvalIn) -> TopperEvalOut:
+        """Evaluate the owner's answer against toppers' (plan feature 7).
+
+        One whole topper_eval task for the Antigravity brain; with the brain
+        off, Study AI off or offline it stops with a clear message and never
+        quietly uses another AI.
+        """
+        if reason := state.ai_policy.blocked() or (
+            "offline" if state.ai_policy.offline() else None
+        ):
+            raise HTTPException(503, REASONS[reason])
+        try:
+            result = state.brain().run("topper_eval", body.model_dump())
+        except brain_provider.BrainUnavailable as error:
+            raise HTTPException(503, str(error)) from error
+        return TopperEvalOut(**result.data, label=result.label)
 
     assert (DATA / "snapshot.zip").is_file()  # a build without its data must fail at once
     router.store = store  # type: ignore[attr-defined]  # for tests

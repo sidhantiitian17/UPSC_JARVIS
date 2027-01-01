@@ -388,7 +388,7 @@ def test_an_ordinary_setting_does_not_cut_the_chat(app):
     chat = new(app)
     app.script.replies = [say("one"), say("two")]
     send(app, chat, "first")
-    app.prefer(daily_cap=50)
+    app.prefer(plan_time="08:00")
     send(app, chat, "second")
     assert app.script.calls[-1][1:] == ["first", "one", "second"]
 

@@ -1,17 +1,13 @@
-"""The study AI switch, its consent notice, daily limits and the queue of failed requests."""
+"""The study AI switch, its consent notice and the queue of failed requests."""
 
 from __future__ import annotations
 
-from typing import Annotated
-
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jarvis.llm import policy, queue
 from jarvis.llm.client import AIUnavailable
 from jarvis.state import AppState
-
-Limit = Annotated[StrictInt, Field(ge=0, le=policy.MAX_DAILY_LIMIT)]
 
 
 class ConsentNotice(BaseModel):
@@ -30,7 +26,6 @@ class StudyAiOut(BaseModel):
     status: str
     notice: ConsentNotice
     providers: list[str]
-    daily_limits: dict[str, int]
     image_providers: list[str]
     calls_today: dict[str, int]
     waiting: int
@@ -42,7 +37,6 @@ class StudyAiIn(BaseModel):
     offline: StrictBool | None = None
     # The digest of the notice the owner just accepted; needed only to pick "online".
     accept_notice: str | None = Field(default=None, max_length=64)
-    daily_limits: dict[str, Limit | None] | None = None  # null removes one limit
     image_providers: list[str] | None = Field(default=None, max_length=20)
 
 
@@ -88,7 +82,6 @@ def build_router(state: AppState) -> APIRouter:
                 provider_notice=policy.PROVIDER_NOTICE,
             ),
             providers=names(),
-            daily_limits=data.daily_limits,
             image_providers=data.image_providers,
             calls_today=policy.calls_today(state.conn),
             waiting=state.conn.execute("select count(*) from llm_queue where status='pending'").fetchone()[0],
@@ -114,14 +107,6 @@ def build_router(state: AppState) -> APIRouter:
                 data.mode = body.mode
             if body.offline is not None:
                 data.offline = body.offline
-            if body.daily_limits is not None:
-                for name, limit in body.daily_limits.items():
-                    if limit is None:
-                        data.daily_limits.pop(name, None)
-                    elif name in known:
-                        data.daily_limits[name] = limit
-                    else:
-                        raise HTTPException(422, "Unknown AI provider")
             if body.image_providers is not None:
                 if not set(body.image_providers) <= known:
                     raise HTTPException(422, "Unknown AI provider")

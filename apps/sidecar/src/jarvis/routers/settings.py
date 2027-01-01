@@ -318,7 +318,7 @@ def build_router(state: AppState) -> APIRouter:
                 timeout=10,
             )
         except AllProvidersFailed as e:
-            stopped = isinstance(e, AIUnavailable) and e.reason in {"off", "offline", "daily_limit"}
+            stopped = isinstance(e, AIUnavailable) and e.reason in {"off", "offline"}
             return AiTestOut(
                 ok=False,
                 error=e.message

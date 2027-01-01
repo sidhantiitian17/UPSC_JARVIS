@@ -17,7 +17,7 @@ from jarvis.llm.speech import SpeechRoute, speak, validate_speech_route
 from jarvis.llm.types import ProviderError
 from jarvis.state import AppState
 
-PROVIDER = "study_speech_router"  # its name in the usage ledger and for a daily limit
+PROVIDER = "study_speech_router"  # its name in the usage ledger
 _SETTING = "study_speech_route"
 _REVISION = "study_speech_revision"
 
@@ -151,8 +151,6 @@ def build_router(state: AppState) -> APIRouter:
         # A speech router may forward requests even on loopback, so offline stops it too.
         if reason := state.ai_policy.blocked() or state.ai_policy.network_blocked():
             raise HTTPException(503, REASONS[reason])
-        if not state.ai_policy.within_limit(PROVIDER):
-            raise HTTPException(503, REASONS["daily_limit"])
         with state.lock:
             setup = _snapshot(state)
             if not setup or body.revision != setup.revision:
