@@ -27,6 +27,40 @@ const ci = readFileSync(join(dir, 'ci.yml'), 'utf8')
 for (const smoke of ['navigation-smoke', 'external-mock-import-smoke', 'mods-smoke']) {
   if (!ci.includes(`e2e/${smoke}.mjs`)) failures.push(`ci.yml: ${smoke} is not run`)
 }
+// Windows SignPath signing (specs/ci.feature): manual dispatch only, fail-closed
+// without the SignPath secret/variables, unsigned artifact goes to SignPath and
+// the signed artifact is kept as a workflow artifact. Never a GitHub release,
+// and the generic packaging hold stays in place.
+if (!files.includes('windows-signpath.yml')) {
+  failures.push('windows-signpath.yml: signing workflow is missing')
+} else {
+  const sign = readFileSync(join(dir, 'windows-signpath.yml'), 'utf8')
+  if (!/^on:\s*\n\s+workflow_dispatch:\s*$/m.test(sign))
+    failures.push('windows-signpath.yml: must trigger only on workflow_dispatch')
+  if (/^\s+(push|pull_request|schedule):/m.test(sign))
+    failures.push('windows-signpath.yml: push/pull_request/schedule triggers are not allowed')
+  for (const needle of [
+    'secrets.SIGNPATH_API_TOKEN',
+    'vars.SIGNPATH_ORGANIZATION_ID',
+    'vars.SIGNPATH_PROJECT_SLUG',
+    'vars.SIGNPATH_SIGNING_POLICY_SLUG',
+    'signpath/github-action-submit-signing-request@',
+    'electron-builder.signpath.yml',
+    '--publish never',
+    'environment: windows-signing'
+  ]) {
+    if (!sign.includes(needle)) failures.push(`windows-signpath.yml: missing ${needle}`)
+  }
+  if (/gh release|action-gh-release|create-release|softprops/.test(sign))
+    failures.push('windows-signpath.yml: publishing a GitHub release is not allowed')
+}
+const builder = readFileSync(
+  join(import.meta.dirname, '..', 'apps', 'desktop', 'electron-builder.yml'),
+  'utf8'
+)
+if (!/^publish: null$/m.test(builder) || !builder.includes('build/refuse-unverified-package.cjs'))
+  failures.push('electron-builder.yml: publish must stay null behind the packaging hold')
+
 const verify = readFileSync(join(import.meta.dirname, '..', 'scripts', 'verify.mjs'), 'utf8')
 if (!verify.includes('.node-test.mjs'))
   failures.push('scripts/verify.mjs: node:test files (*.node-test.mjs) are not run')

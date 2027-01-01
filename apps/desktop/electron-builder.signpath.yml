@@ -1,0 +1,8 @@
+# SignPath signing build only (.github/workflows/windows-signpath.yml).
+# Inherits the full packaging definition from electron-builder.yml and swaps
+# the unconditional packaging hold for the workflow-gated check in
+# build/signpath-packaging-gate.cjs. The default config is unchanged: generic
+# builds still refuse, and nothing is ever published from here.
+extends: electron-builder.yml
+beforePack: build/signpath-packaging-gate.cjs
+publish: null

@@ -90,3 +90,8 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 
 - Staging runs the frozen executable with `--check-packaged-imports` before manifest generation. Linux freeze failed without the extras and imported both classes with them. No login, transcription or installer acceptance implied.
 - WU-P10-569 ready-for-review: Only WinError 1314 skips symlink fixtures. Other filesystem failures propagate in both cache and packaging checks.
+
+### WU-P10-010 — Windows SignPath signing pipeline (ready-for-review)
+
+- Manual-dispatch-only `windows-signpath.yml`: fail-closed preflight (default branch plus SignPath secret/variables) before checkout, frozen sidecar stage, unsigned NSIS build via `electron-builder.signpath.yml` behind the workflow-gated `signpath-packaging-gate.cjs`, unsigned artifact submitted to SignPath, signed result Authenticode-verified and kept as a workflow artifact. No release step; generic `build:win` and the default builder hold/`publish: null` are unchanged and guarded by `tools/check-workflows.mjs`.
+- Not run end-to-end: needs the owner's SignPath project/policy/artifact configuration and the `windows-signing` GitHub environment (reviewers, default-branch restriction, `SIGNPATH_API_TOKEN` secret, slug variables) per `docs/windows-signpath-signing.md`. Inner-binary signing coverage must be verified on the first signed artifact. No installer signed, no release published.
