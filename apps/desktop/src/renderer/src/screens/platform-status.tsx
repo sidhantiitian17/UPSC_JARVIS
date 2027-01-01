@@ -93,7 +93,6 @@ export function PlatformStatus(): React.JSX.Element {
     }
   }
   const providers = new Set([
-    ...Object.keys(data?.limits ?? {}),
     ...Object.keys(data?.today ?? {}),
     ...(data?.usage.filter((row) => row.calls > 0).map((row) => row.provider) ?? [])
   ])
@@ -113,10 +112,7 @@ export function PlatformStatus(): React.JSX.Element {
               <div className="flex justify-between border-b border-line py-1" key={name}>
                 <span>{name}</span>
                 <span className="tabular-nums">
-                  {copy('platformCalls', {
-                    used: data.today[name] ?? 0,
-                    limit: data.limits[name] ?? copy('platformUnlimited')
-                  })}
+                  {copy('platformCalls', { used: data.today[name] ?? 0 })}
                 </span>
               </div>
             ))}

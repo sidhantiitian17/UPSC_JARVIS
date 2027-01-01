@@ -150,7 +150,7 @@ function RouterSetup({
   )
 }
 
-function Limits({
+function PhotoReading({
   data,
   save,
   busy
@@ -159,42 +159,20 @@ function Limits({
   save: (body: Schemas['StudyAiIn']) => Promise<void>
   busy: boolean
 }): React.JSX.Element {
-  const [draft, setDraft] = useState<Record<string, string>>({})
-  const commit = (name: string): Promise<void> => {
-    const text = draft[name]?.trim() ?? ''
-    return save({ daily_limits: { [name]: text === '' ? null : Number(text) } })
-  }
   return (
     <details className="border-t border-line pt-3">
-      <summary className="cursor-pointer font-semibold">Daily limits and photo reading</summary>
+      <summary className="cursor-pointer font-semibold">Photo reading</summary>
       <p className="my-2 text-sm text-muted">
-        Leave a limit empty for no limit. Tick photos only if that provider’s model can read images.
+        This app sets no daily AI limit. Tick photos only if that provider’s model can read images.
+        Calls today are shown for information only.
       </p>
-      <ul aria-label="AI provider limits" className="flex flex-col gap-3">
+      <ul aria-label="AI providers" className="flex flex-col gap-3">
         {data.providers.map((name) => (
           <li key={name} className="flex flex-wrap items-center gap-3 text-sm">
             <span className="min-w-40">
               {nameOf(name)}{' '}
               <span className="text-muted">({data.calls_today[name] ?? 0} calls today)</span>
             </span>
-            <input
-              type="number"
-              min={0}
-              max={100000}
-              step={1}
-              aria-label={`${nameOf(name)} daily limit`}
-              className="min-h-10 w-28 rounded-lg border border-line bg-app-bg px-3"
-              placeholder="No limit"
-              value={draft[name] ?? String(data.daily_limits[name] ?? '')}
-              onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
-            />
-            <Button
-              disabled={busy || draft[name] === undefined}
-              aria-label={`Save ${nameOf(name)} daily limit`}
-              onClick={() => commit(name)}
-            >
-              Save
-            </Button>
             {name !== 'gemini' && name !== 'study_speech_router' && (
               <label className="flex items-center gap-2">
                 <input
@@ -398,7 +376,7 @@ export function StudyAiCard({
               onSaved()
             }}
           />
-          <Limits data={data} save={save} busy={busy} />
+          <PhotoReading data={data} save={save} busy={busy} />
           <section aria-label="Waiting AI requests" className="border-t border-line pt-3">
             <h4 className="font-semibold">Waiting requests</h4>
             {waiting.length === 0 ? (

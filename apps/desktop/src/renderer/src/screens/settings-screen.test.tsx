@@ -113,7 +113,6 @@ function setup(
             provider_notice: ''
           },
           providers: [],
-          daily_limits: {},
           image_providers: [],
           calls_today: {},
           waiting: 0

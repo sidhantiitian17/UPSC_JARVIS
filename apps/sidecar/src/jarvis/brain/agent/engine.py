@@ -38,7 +38,7 @@ TEXT_DATA = (
 )
 
 Failure = Literal[
-    "unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe", "updated"
+    "unavailable", "invalid", "secret", "stopped", "limit", "signed_out", "unsafe", "updated"
 ]
 # What an own plan reports, where the owner can do something about it.
 PLAN_FAILURES: dict[str, Failure] = {
@@ -141,7 +141,7 @@ def find_route(state: AppState, engine: EngineName) -> Route | str:
         spec = ProviderSpec(kind="recurring_free", base_url=setup.base_url, api_key_secret=setup.secret_name)
         return Route(engine, "agent-router", spec, setup.model)
     if engine in plans.ACCOUNTS:
-        if not plans.switched_on(state.data_dir):
+        if not plans.available(engine, state.data_dir):
             return "Using your own AI plan is not switched on for this computer."
         saved = plans.load(state.conn).get(engine)
         if reason := plans.why_not(engine, saved):
@@ -280,12 +280,9 @@ def ask(
             # Charge the actual dispatch day, not the request's original day.
             # The same timestamp binds the proactive once-per-day claim.
             dispatched_at = dispatch_clock()
-            if store.runtime(state.conn, dispatched_at).calls >= latest.daily_cap:
-                raise AskFailed("cap")
             if extra_admission is not None and not extra_admission(dispatched_at):
                 raise AskFailed("stopped")
-            if not store.take_call(state.conn, dispatched_at):
-                raise AskFailed("cap")
+            store.take_call(state.conn, dispatched_at)  # counted for information; never a cap
 
     client = LLMClient(state.conn, routing, providers, record_lock=state.lock, policy=state.ai_policy)
     try:

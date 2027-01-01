@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from jarvis.db.migrate import transaction
 
@@ -42,12 +42,20 @@ class Preferences(BaseModel):
     share_text: bool = False
     proactive: bool = False
     autonomy: Literal["suggest", "act"] = "suggest"
-    daily_cap: int = Field(default=30, ge=1, le=200)
     plan_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     evening_time: str = Field(default="20:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     daily_hours: int = Field(default=4, ge=1, le=16)
     daily_wakes: int = Field(default=3, ge=1, le=10)
     language: Language = "hinglish"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy_daily_cap(cls, value):
+        # Profiles saved before the app-side daily cap was removed still carry it;
+        # it must open cleanly and never limit anything again.
+        if isinstance(value, dict) and "daily_cap" in value:
+            return {k: v for k, v in value.items() if k != "daily_cap"}
+        return value
 
 
 class Config(Preferences):
@@ -151,23 +159,31 @@ def runtime(conn: sqlite3.Connection, now: datetime) -> Runtime:
         try:
             saved = Runtime.model_validate_json(raw)
         except (ValidationError, ValueError, TypeError):
-            # Unreadable counters count as used up for today, not as a fresh allowance.
-            return Runtime(day=day, calls=10_000)
-        # A clock moved backwards does not hand out a second allowance.
+            # Unreadable counters are only information now; start today's count again.
+            return Runtime(day=day)
+        # A clock moved backwards does not rewrite today's count.
         if saved.day >= day:
             return saved
     return Runtime(day=day)
 
 
 def take_call(conn: sqlite3.Connection, now: datetime) -> bool:
-    """Count a model call before it is made, so a crash still uses it."""
+    """Count a model call before it is made, for information only.
+
+    The app puts no daily cap on AI calls: usage is the owner's, on the owner's
+    account, and any limit is the provider's own. This never refuses.
+    """
     with transaction(conn):
         used = runtime(conn, now)
-        if used.calls >= load(conn).daily_cap:
-            _put(conn, RUNTIME_KEY, used.model_dump_json())  # replaces unreadable counters for today
-            return False
         _put(conn, RUNTIME_KEY, used.model_copy(update={"calls": used.calls + 1}).model_dump_json())
         return True
+
+
+def set_engine(conn: sqlite3.Connection, engine: EngineName) -> Config:
+    """Make `engine` the default AI for chat (e.g. Antigravity after it connects)."""
+    with transaction(conn):
+        config = load(conn)
+        return config if config.engine == engine else _save(conn, config, engine=engine)
 
 
 def kind_of(reason: str) -> str:

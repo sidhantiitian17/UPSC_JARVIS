@@ -11,8 +11,10 @@ Google's Antigravity is not used this way. Its terms (section 6) forbid using it
 for an external agent loop", and this is one. It runs as an agent of its own in antigravity.py; here is
 only what every plan shares: finding the program, its sign-in state and what is saved about it.
 
-Only a data folder that holds a file named `own-plans.txt` can use this: it is for the owner's own
-computer until each company's terms for other users are settled (docs/own-plans.md).
+Claude and ChatGPT need a data folder that holds a file named `own-plans.txt`: they are for the
+owner's own computer until each company's terms for other users are settled (docs/own-plans.md).
+Google Antigravity is always offered: each owner signs in with their own account and it runs as
+an agent of its own through the official CLI, which its terms permit.
 
 A company may have a second account. The company's program keeps that sign-in in a folder of its own,
 outside this app's data, through the setting the company gives for it (CLAUDE_CONFIG_DIR, CODEX_HOME).
@@ -301,6 +303,11 @@ def switched_on(data_dir: Path | None) -> bool:
     return data_dir is not None and (data_dir / SWITCH_FILE).is_file()
 
 
+def available(account: AccountId, data_dir: Path | None) -> bool:
+    """Antigravity is offered on every install; the other plans need the switch file."""
+    return account == "google" or switched_on(data_dir)
+
+
 def load(conn: sqlite3.Connection) -> dict[AccountId, Saved]:
     row = conn.execute("select value_json from setting where key=?", (SETTING,)).fetchone()
     try:
@@ -336,10 +343,14 @@ def title(account: AccountId, saved: Saved | None) -> str:
     return f"{plan.title}, my plan" + (f" “{saved.name}”" if saved and saved.name else "")
 
 
-def choices(conn: sqlite3.Connection) -> list[tuple[AccountId, str]]:
-    """Every company, and the second accounts the owner added."""
+def choices(
+    conn: sqlite3.Connection, data_dir: Path | None = None
+) -> list[tuple[AccountId, str]]:
+    """Every offered company, and the second accounts the owner added."""
     every = load(conn)
-    return [(a, title(a, every.get(a))) for a in ACCOUNTS if a in every or not is_second(a)]
+    offered = [a for a in ACCOUNTS if available(a, data_dir) and (a in every or not is_second(a))]
+    offered.sort(key=lambda a: a != "google")  # Antigravity, the brain, first
+    return [(a, title(a, every.get(a))) for a in offered]
 
 
 def fingerprint(path: str, version: str | None) -> str | None:
@@ -407,11 +418,11 @@ def _on_network(text: str) -> bool:
 def find(plan: Plan) -> Path | None:
     """PATH first, then the usual install folders; an app started from the desktop may lack them."""
     home = Path.home()
-    extra = [home / ".local" / "bin", home / ".bun" / "bin"]
+    extra = [home / ".local" / "bin", home / ".agy" / "bin", home / ".bun" / "bin"]
     if appdata := os.environ.get("APPDATA"):
         extra.append(Path(appdata) / "npm")
     if local := os.environ.get("LOCALAPPDATA"):
-        extra.append(Path(local) / "agy" / "bin")
+        extra += [Path(local) / "agy" / "bin", Path(local) / "Programs" / "agy" / "bin"]
     if not WINDOWS:
         extra += [Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
     listed = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p).is_absolute()]
