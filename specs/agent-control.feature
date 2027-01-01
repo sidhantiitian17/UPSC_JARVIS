@@ -63,10 +63,10 @@ Feature: An agent that operates the app from inside
     And a message or context that contains a saved key is never sent
     And book passages are left out unless the owner also allows them
 
-  Scenario: Limits, pause and stop
-    Given a daily cap on model calls
-    When the cap is reached
-    Then local rules answer instead and the owner is told
+  Scenario: No app-side AI limit, pause and stop
+    Given the owner makes more AI requests in a day than any old daily cap allowed
+    Then the app does not stop them; calls today are counted for information only
+    And a profile saved with an old daily cap or provider daily limit still opens
     When the owner presses Stop agent while a model is replying
     Then the reply is discarded, waiting cards are dropped and no action runs until it is started again
     And Pause silences proactive wakes only
@@ -156,7 +156,7 @@ Feature: An agent that operates the app from inside
     Given a model turn with source passages and an approved sharing scope
     When sharing consent or the privacy generation changes before an initial or retry dispatch
     Then that dispatch is refused and no further source payload is transmitted
-    And every admitted attempt consumes one unit of the agent's daily cap
+    And every admitted attempt is counted in calls today, which never caps anything
     And a stale malformed proposal writes no refusal log
 
   Scenario: Agent book lookup does not delegate to a different model

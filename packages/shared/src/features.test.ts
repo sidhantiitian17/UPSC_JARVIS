@@ -46,6 +46,16 @@ it('isolates external pages and exposes named controls only', () => {
     | 'onEscape'
     | 'onFullscreenToggle'
     | 'breakTime'
+    | 'onNotice'
+    | 'onTabs'
+    | 'onDownloads'
+    | 'newTab'
+    | 'activateTab'
+    | 'closeTab'
+    | 'downloads'
+    | 'openDownload'
+    | 'revealDownload'
+    | 'clearDownloads'
   >()
 })
 

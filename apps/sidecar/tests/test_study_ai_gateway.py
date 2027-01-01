@@ -1,4 +1,4 @@
-"""The study AI switch: mode, consent, offline, limits, queue, images and the owner's free router."""
+"""The study AI switch: mode, consent, offline, queue, images and the owner's free router."""
 
 import json
 import threading
@@ -157,15 +157,19 @@ def test_study_llm_refuses_to_run_under_the_app_lock_or_with_a_saved_key(state, 
     assert e.value.reason == "contains_secret" and net.calls == []
 
 
-def test_daily_limit_skips_the_provider(state, net):
+def test_a_saved_daily_limit_from_an_older_profile_is_ignored(state, net):
     keys(state, "gemini_key", "omniroute_key")
-    go_online(state, daily_limits={"omniroute": 2})
-    got = [state.study_llm("ask", ASK, cache_enabled=False).provider for _ in range(3)]
-    assert got == ["omniroute", "omniroute", "gemini"]
-    policy.save(
-        state.conn, policy.load(state.conn).model_copy(update={"daily_limits": {"omniroute": 0, "gemini": 0}})
+    go_online(state)
+    # An older version saved provider daily limits in this row; they limit nothing now.
+    row = json.loads(
+        state.conn.execute("select value_json from setting where key=?", (policy.SETTING,)).fetchone()[0]
     )
-    assert refused(state, cache_enabled=False).reason == "daily_limit"
+    row["daily_limits"] = {"omniroute": 0, "gemini": 0}
+    state.conn.execute(
+        "update setting set value_json=? where key=?", (json.dumps(row), policy.SETTING)
+    )
+    got = [state.study_llm("ask", ASK, cache_enabled=False).provider for _ in range(3)]
+    assert got == ["omniroute", "omniroute", "omniroute"]
 
 
 def test_nothing_is_retried_after_the_owner_switches_ai_off(state, net, monkeypatch):
@@ -381,8 +385,8 @@ def test_api_validation_queue_and_telegram_names(tmp_path):
         {"mode": "always"},
     ):
         assert client.put("/study-ai", headers=H, json=body).status_code == 422
-    got = client.put("/study-ai", headers=H, json={"offline": True, "daily_limits": {"gemini": 5}}).json()
-    assert got["offline"] and got["daily_limits"] == {"gemini": 5}
+    got = client.put("/study-ai", headers=H, json={"offline": True}).json()
+    assert got["offline"] and "daily_limits" not in got
     assert client.post("/study-ai/queue/replay", headers=H).status_code == 409
     assert client.get("/study-ai/queue", headers=H).json() == []
     assert client.delete("/study-ai/queue", headers=H).json() == {"removed": 0}
@@ -454,9 +458,9 @@ def test_ordinary_provider_checks_policy_again_before_every_dispatch(
     assert policy.calls_today(state.conn) == {"gemini": 1}
 
 
-def test_one_actual_invalid_response_exhausts_daily_budget_before_repair(state, net):
+def test_an_invalid_response_is_repaired_without_an_app_daily_budget(state, net):
     keys(state, "gemini_key")
-    go_online(state, daily_limits={"gemini": 1})
-    assert refused(state, json_schema={"type": "object"}, cache_enabled=False).reason == "daily_limit"
-    assert net.names == ["gemini"]
-    assert policy.calls_today(state.conn) == {"gemini": 1}
+    go_online(state)
+    assert refused(state, json_schema={"type": "object"}, cache_enabled=False).reason == "failed"
+    assert net.names == ["gemini", "gemini"]  # the repair call was not capped by the app
+    assert policy.calls_today(state.conn) == {"gemini": 2}

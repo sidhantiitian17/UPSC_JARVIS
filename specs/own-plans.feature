@@ -3,9 +3,22 @@ Feature: The agent answers through the owner's own AI plan
   command line app, installed and signed in by the owner, answers for that plan. This is for the
   owner's own computer until each company's terms for other users are settled.
 
-  Scenario: Switched off unless this computer opts in
+  Scenario: Antigravity always offered, other plans switched off unless this computer opts in
     Given the data folder has no file named own-plans.txt
-    Then no plan is listed, none can be chosen or started, and nothing is looked for on this computer
+    Then Google Antigravity is listed in Settings, AI accounts and chats, with its connect and
+      sign-in card, and as "Antigravity — Powered by Antigravity" in the agent chat dropdown
+    And choosing it before connecting says to connect the Google plan in Settings first
+    And no Claude or ChatGPT plan is listed, chosen or started, and nothing of theirs is looked for
+
+  Scenario: Connecting Antigravity in one click
+    Given the owner has installed the official Antigravity CLI
+    When the owner presses Connect Antigravity in Settings, AI accounts and chats
+    Then the app finds agy itself (PATH, then the usual install folders) without asking for a file
+    And choosing the agy file yourself is only a fallback when it is not found
+    And when it is not found the card says so and links to the official install page
+    And after connecting signed in, Antigravity is the default engine, labelled
+      "Antigravity — Powered by Antigravity", first in the dropdown
+    And the lock test and its switch still gate actually using it
 
   Scenario: Connecting a plan
     Given the owner has installed the company's app
@@ -50,6 +63,8 @@ Feature: The agent answers through the owner's own AI plan
   Scenario: Offline, stop and limits
     Then nothing is started while the offline switch is on or study AI is off
     And stopping the agent ends a program that is still answering
+    And the app sets no daily cap, provider daily limit or per-message step cap;
+      timeout, Stop, offline, consent and secret checks stay
     And a used-up plan, or a sign-in that ended, is said in plain words and never retried by itself
     And another AI is never used in its place without the owner's choice
 

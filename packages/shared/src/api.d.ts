@@ -317,7 +317,11 @@ export interface paths {
         put?: never;
         /**
          * Connect Own Plan
-         * @description Also checks again. Starts the chosen program twice: for its version and its sign-in state.
+         * @description Also checks again. Starts the program twice: for its version and its sign-in state.
+         *
+         *     With no path given the program is found on this computer (PATH, then the usual
+         *     install folders), so connecting Antigravity is one click; choosing the file
+         *     yourself is only the fallback when it is not found.
          */
         post: operations["connect_own_plan_agent_plans__account__connect_post"];
         delete?: never;
@@ -10424,11 +10428,6 @@ export interface components {
              */
             autonomy: "suggest" | "act";
             /**
-             * Daily Cap
-             * @default 30
-             */
-            daily_cap: number;
-            /**
              * Daily Hours
              * @default 4
              */
@@ -10491,7 +10490,7 @@ export interface components {
             log: components["schemas"]["AgentLogOut"][];
             /**
              * Own Plans
-             * @description The owner's own AI plans; empty unless this computer has them switched on
+             * @description The owner's own AI plans; Antigravity always, the rest when switched on
              */
             own_plans: components["schemas"]["OwnPlanChoice"][];
             /** Paused Until */
@@ -19610,7 +19609,7 @@ export interface components {
         OwnPlansOut: {
             /**
              * Available
-             * @description false unless this computer's data folder switches it on
+             * @description true when at least Antigravity is offered
              */
             available: boolean;
             /** Plans */
@@ -20340,9 +20339,9 @@ export interface components {
         PlanConnectIn: {
             /**
              * Path
-             * @description The program the owner chose
+             * @description The program the owner chose; null or empty finds it on this computer
              */
-            path: string;
+            path?: string | null;
         };
         /** PlanIn */
         PlanIn: {
@@ -20392,10 +20391,6 @@ export interface components {
         };
         /** PlatformStatus */
         PlatformStatus: {
-            /** Limits */
-            limits: {
-                [key: string]: number;
-            };
             /** Reports */
             reports: components["schemas"]["PendingReport"][];
             /** Today */
@@ -20672,11 +20667,6 @@ export interface components {
              * @enum {string}
              */
             autonomy: "suggest" | "act";
-            /**
-             * Daily Cap
-             * @default 30
-             */
-            daily_cap: number;
             /**
              * Daily Hours
              * @default 4
@@ -24355,10 +24345,6 @@ export interface components {
         StudyAiIn: {
             /** Accept Notice */
             accept_notice?: string | null;
-            /** Daily Limits */
-            daily_limits?: {
-                [key: string]: number | null;
-            } | null;
             /** Image Providers */
             image_providers?: string[] | null;
             /** Mode */
@@ -24374,10 +24360,6 @@ export interface components {
             };
             /** Consent Needed */
             consent_needed: boolean;
-            /** Daily Limits */
-            daily_limits: {
-                [key: string]: number;
-            };
             /** Image Providers */
             image_providers: string[];
             /**

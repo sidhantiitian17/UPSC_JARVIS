@@ -4,7 +4,7 @@ The agent can answer through a Claude, ChatGPT or Google plan the owner already 
 
 ## Switching it on
 
-Nothing of this shows until the data folder holds a file named `own-plans.txt` (it may be empty). The first version is for the owner's own computer only. Before it is offered to other people:
+Google Antigravity always shows, first, as the app's AI brain ("Antigravity — Powered by Antigravity" in the agent dropdown): each owner signs in with their own account and it runs as an agent of its own through the official CLI (below). Connect is one click — the app finds `agy` itself (PATH, then the usual install folders) and choosing the file is only a fallback when it is not found; after connecting signed in it becomes the default engine, with the lock test and its switch still gating use. Claude and ChatGPT show only when the data folder holds a file named `own-plans.txt` (it may be empty); that part is for the owner's own computer only. Before those are offered to other people:
 
 | Plan | Program | What still has to be settled for other people |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Section 6 of [Google's Antigravity terms](https://antigravity.google/terms/) (re
 What happens with a message:
 
 1. The app starts `agy acp` in an empty temporary folder, with settings of its own for this run (`--gemini-dir`). The owner's Antigravity settings are not read or changed. On Windows Google keeps the sign-in in the Credential Manager, so it should still count here.
-2. The app opens an MCP server on 127.0.0.1 with a random port and key. It has one tool, `app_action`, and closes with the message. Each call goes through `AgentService.step` with the usual taps, log and undo, 12 at most.
+2. The app opens an MCP server on 127.0.0.1 with a random port and key. It has one tool, `app_action`, and closes with the message. Each call goes through `AgentService.step` with the usual taps, log and undo. The app sets no daily cap, provider daily limit or per-message step cap (usage is the owner's, on their account); timeout, Stop, offline, consent and secret checks stay, as does the mod-bridge safety limit.
 3. The text it writes after its last step is the answer. The folder, with whatever Antigravity noted there, is deleted.
 
 ### The lock
@@ -96,6 +96,22 @@ The owner can add one more account for Claude and for ChatGPT and give it a name
 - A used-up limit never moves anything to the other account. The owner changes the account, and the card says a second one is not a way round limits.
 - The other account needs its own consent and gets earlier messages only when the owner says so.
 - "Sign out and remove" runs the company's sign-out for that account and deletes its folder. The first account is not touched.
+
+## Antigravity as the central brain (Phase 2 + 3)
+
+`brain/brain_provider.py` is the one door (`specs/antigravity-brain.feature`): a registry of the
+24 AI features as named task templates. Study features reach it through `state.study_llm` when the
+Google plan is switched on — that switch is the consent for study material to go to Google through
+Antigravity, so the connect card must say so — with sign-in (`agy login --status`) and usage
+(`agy usage --json`) checked first, fixed argv and no shell, an empty folder and sanitized
+environment, schema-validated replies, and the label Powered by Antigravity. There is no silent
+fallback: quota, sign-out or a bad answer stops with a clear message asking whether to use another
+AI or wait; the old ladder runs only on an explicit owner choice (`use_fallback`). Agent chat and
+mod building keep their ACP route; background jobs keep their named templates, through this door.
+Two named exceptions stay off the brain: `transcribe_image` (no documented headless image input,
+and a file path would need the locked file tools — old vision ladder until a real agy verifies an
+image task) and features whose screen promises an explicitly chosen local model (source preview,
+local Mains feedback, flashcard selection, chunk tagging). Tested against a fake agy only.
 
 ## Still to check on the owner's PC
 

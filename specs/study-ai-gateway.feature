@@ -68,10 +68,11 @@ Feature: One switchable study AI gateway
     And the owner can discard one queued request or all of them
     And nothing queued is sent while the mode is not online
 
-  Scenario: Daily call limit
-    Given the owner set a daily limit of 2 calls for Gemini
-    When two calls were made today
-    Then the gateway skips Gemini until tomorrow and uses the next provider
+  Scenario: No app-side daily call limit
+    Given an older profile saved a daily limit of 2 calls for Gemini
+    When more than two calls are made today
+    Then the gateway keeps using Gemini; only the provider's own limit can stop a call
+    And Settings offers no daily-limit setting, only calls today for information
 
   Scenario: Every kind of call is in the usage ledger
     When the coach, an interview turn or speech is used
