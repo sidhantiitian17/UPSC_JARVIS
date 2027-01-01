@@ -375,6 +375,7 @@ def _relevant(state: AppState, item: Kept, about: str) -> bool:
         [Message("system", SYSTEM), Message("user", json.dumps(data, ensure_ascii=False))],
         json_schema=SCHEMA,
         prompt_version="lecture-feed-v1",
+        brain_task="lecture_task",
         context_pack=False,
     )
     return isinstance(result.data, dict) and result.data.get("relevant") is True

@@ -143,7 +143,7 @@ class AgentStateOut(BaseModel):
     pending: list[PendingOut]
     log: list[AgentLogOut] = Field(description="Newest first")
     own_plans: list[OwnPlanChoice] = Field(
-        description="The owner's own AI plans; empty unless this computer has them switched on"
+        description="The owner's own AI plans; Antigravity always, the rest when switched on"
     )
 
 
@@ -187,16 +187,17 @@ def build_router(state: AppState) -> APIRouter:
                 ai_problem=found.reason,
                 destination=route.destination if route else None,
                 consent=offer,
-                calls_today=min(store.runtime(state.conn, now).calls, config.daily_cap),
+                calls_today=store.runtime(state.conn, now).calls,
                 silenced=[SilencedOut(kind=k, until=u) for k, u in agent.silenced().items()],
                 pending=agent.pending(),
                 log=[
                     AgentLogOut(**e.model_dump(exclude={"undo"}), undoable=e.undo is not None)
                     for e in reversed(store.log(state.conn)[-60:])
                 ],
-                own_plans=[OwnPlanChoice(id=a, label=label) for a, label in plans.choices(state.conn)]
-                if plans.switched_on(state.data_dir)
-                else [],
+                own_plans=[
+                    OwnPlanChoice(id=a, label=label)
+                    for a, label in plans.choices(state.conn, state.data_dir)
+                ],
             )
 
     @router.get("/state", response_model=AgentStateOut)

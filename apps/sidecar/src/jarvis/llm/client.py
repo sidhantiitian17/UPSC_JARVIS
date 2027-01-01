@@ -227,9 +227,6 @@ class LLMClient:
                 if not self._policy.allows(task, spec):
                     remote = True
                     continue
-                if not self._policy.within_limit(step.provider):
-                    attempts.append(f"{step.provider}:daily_limit")
-                    continue
             outcome = self._try(
                 provider, spec, step.model, task, messages, json_schema, timeout,
                 repair_schema, before_dispatch,
@@ -269,13 +266,12 @@ class LLMClient:
         if self._policy is None:
             raise AllProvidersFailed(task, attempts)
         if attempts:
-            limited = all(a.endswith(":daily_limit") for a in attempts)
             if remote and self._policy.offline():
                 reason = "offline"
             elif any(a.endswith((":consent_required", ":local_only")) for a in attempts):
                 reason = self._policy.why_not_online()
             else:
-                reason = "daily_limit" if limited else "failed"
+                reason = "failed"
         else:
             reason = self._policy.why_not_online() if remote else "no_vision" if blind else "no_provider"
         raise AIUnavailable(task, reason, attempts, queue_id)
@@ -305,8 +301,6 @@ class LLMClient:
                     self._policy.offline() and provider.kind != "local"
                 ):
                     raise _DispatchBlocked(self._policy.why_not_online())
-                if not self._policy.within_limit(provider.name):
-                    raise _DispatchBlocked("daily_limit")
             if before_dispatch is not None:
                 before_dispatch()
             return provider.complete(request, model=model, json_schema=schema, timeout=timeout_left)

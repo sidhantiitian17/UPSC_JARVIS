@@ -169,7 +169,7 @@ def build_router(state: AppState) -> APIRouter:
                 policy=state.ai_policy,
             )
         except AIUnavailable as error:
-            if error.reason in {"off", "offline", "daily_limit"}:
+            if error.reason in {"off", "offline"}:
                 raise HTTPException(503, error.message) from None
             raise HTTPException(502, "Coach router unavailable; check setup or quota") from None
         except (AllProvidersFailed, ValueError, PermissionError):

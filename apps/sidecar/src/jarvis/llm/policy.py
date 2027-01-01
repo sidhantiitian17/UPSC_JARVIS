@@ -1,4 +1,4 @@
-"""The owner's study AI switch: mode, offline switch, online consent, limits and image-capable providers.
+"""The owner's study AI switch: mode, offline switch, online consent and image-capable providers.
 
 Everything here is a read or write of one `setting` row. The gateway asks it before every provider call,
 so changing a switch also stops a request that is part-way down its fallback ladder.
@@ -25,12 +25,11 @@ from jarvis.llm.config import ProviderSpec, RoutingConfig
 
 SETTING = "study_ai_policy_v1"
 CONSENT_VERSION = 1
-MAX_DAILY_LIMIT = 100_000
 Mode = Literal["off", "local", "online"]
 
 # These carry their own approval (per call, per mod run, or the agent's own consent) or send only a
-# synthetic ping, so the study mode's local/online choice does not apply. Off, offline (unless truly
-# local) and daily limits still stop them.
+# synthetic ping, so the study mode's local/online choice does not apply. Off and offline (unless
+# truly local) still stop them. The app sets no daily AI limit; usage is the owner's.
 PER_CALL_APPROVAL = frozenset({"ping", "study_coach_reply", "agent_control", "app_upgrade"})
 
 LEAVES_THIS_PC = (
@@ -59,9 +58,16 @@ REASONS = {
     "Settings.",
     "local_only": "Study AI may only use a model on this computer, and none is ready for this.",
     "no_vision": "No available AI model is marked as able to read images.",
-    "daily_limit": "The daily call limit you set has been reached.",
     "contains_secret": "The request contains one of your saved keys, so it was not sent.",
     "failed": "Every available AI provider failed. Try again later.",
+    "brain_quota": "Your Google plan's limit is used up for now. Nothing was sent to another "
+    "AI. Use another AI instead, or wait and try again?",
+    "brain_not_ready": "Antigravity is not ready. Connect and sign in to it in Settings. "
+    "Nothing was sent to another AI. Use another AI instead, or wait and try again?",
+    "brain_bad_response": "Antigravity's answer could not be used. Nothing was sent to another "
+    "AI. Use another AI instead, or wait and try again?",
+    "brain_unavailable": "Antigravity could not do this task. Nothing was sent to another AI. "
+    "Use another AI instead, or wait and try again?",
 }
 
 
@@ -70,7 +76,7 @@ class PolicyData(BaseModel):
     mode: Mode = "local"
     offline: bool = False
     consent: str | None = None
-    daily_limits: dict[str, int] = Field(default_factory=dict)
+    # A daily_limits value saved by an older version is ignored (extra="ignore"): no app limit.
     image_providers: list[str] = Field(default_factory=list)
 
 
@@ -197,11 +203,6 @@ class GatewayPolicy:
             # A forwarding router on loopback is not local; only a literal-local model may answer.
             return spec.allows_local_only
         return spec.allows_local_only or task in PER_CALL_APPROVAL or self.online()
-
-    def within_limit(self, provider: str) -> bool:
-        with self._lock:
-            limit = load(self._conn).daily_limits.get(provider)
-            return limit is None or calls_today(self._conn).get(provider, 0) < limit
 
     def reads_images(self, provider: str) -> bool:
         return provider in self.data().image_providers

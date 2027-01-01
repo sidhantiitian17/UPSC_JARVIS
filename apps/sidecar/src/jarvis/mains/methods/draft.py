@@ -130,7 +130,8 @@ def from_ai(state: AppState, raw: str) -> MethodDraft:
         ]
         try:
             reply = state.study_llm(
-                TASK, messages, json_schema=SCHEMA, prompt_version=PROMPT_VERSION, context_pack=False
+                TASK, messages, json_schema=SCHEMA, prompt_version=PROMPT_VERSION, context_pack=False,
+                brain_task="mains_method",
             )
         except AIUnavailable as error:
             failures += 1

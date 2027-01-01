@@ -24,7 +24,7 @@ from jarvis.llm.providers import OpenAICompatProvider
 from jarvis.llm.secrets import SecretStore
 from jarvis.llm.types import Message
 
-ROUTER = "study_coach_router"  # also its name in the usage ledger and for a daily limit
+ROUTER = "study_coach_router"  # also its name in the usage ledger
 ROUTE_SETTING = "study_coach_route"
 REVISION_SETTING = "study_coach_revision"
 _SECRET = "study_coach_router_key"
