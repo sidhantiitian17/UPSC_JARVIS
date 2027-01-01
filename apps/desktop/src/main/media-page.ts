@@ -21,17 +21,61 @@ export function watchUrl(source: PlayerSource, id: string): string {
   return origin(source) + '/watch?v=' + id
 }
 
+const YOUTUBE_HOSTS = new Set([
+  'www.youtube.com',
+  'youtube.com',
+  'm.youtube.com',
+  'www.youtube-nocookie.com',
+  'youtube-nocookie.com'
+])
+
 export function watchId(source: PlayerSource, value: string): string {
   if (!URL.canParse(value)) return ''
   const url = new URL(value)
   const id = url.searchParams.get('v') ?? ''
-  return url.origin === origin(source) &&
+  // YouTube redirects the watch address between its own hosts (www, m, bare).
+  // That is still the same chosen video; music stays on its own host only.
+  const host = source === 'music' ? url.origin === origin(source) : YOUTUBE_HOSTS.has(url.hostname)
+  return host &&
+    url.protocol === 'https:' &&
+    !url.port &&
     !url.username &&
     !url.password &&
     url.pathname === '/watch' &&
     /^[-_a-zA-Z0-9]{11}$/.test(id)
     ? id
     : ''
+}
+
+/**
+ * Where a server redirect may land while a chosen video or search loads.
+ * Blocking one of these aborts the whole load (Electron reports ERR_FAILED),
+ * so redirects inside YouTube's own hosts are let through and the page that
+ * actually arrives is judged afterwards: a different video never plays.
+ */
+export function redirectPage(source: PlayerSource, value: string): boolean {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return false
+  if (source === 'music') return url.origin === origin(source)
+  return YOUTUBE_HOSTS.has(url.hostname) || url.hostname === 'consent.youtube.com'
+}
+
+/** The results page for this search, however YouTube rewrites its address on the way in. */
+export function searchPage(source: PlayerSource, value: string, query: string): boolean {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  const host = source === 'music' ? url.origin === origin(source) : YOUTUBE_HOSTS.has(url.hostname)
+  const asked = url.searchParams.get(source === 'music' ? 'q' : 'search_query')
+  return (
+    host &&
+    url.protocol === 'https:' &&
+    !url.port &&
+    !url.username &&
+    !url.password &&
+    url.pathname === (source === 'music' ? '/search' : '/results') &&
+    asked === query.trim()
+  )
 }
 
 export const stopAutoplay = `window.addEventListener('ended', e => {
@@ -76,7 +120,10 @@ export function resultScript(shorts: boolean): string {
    const short=${shorts} && url.pathname.startsWith('/shorts/')
    const videoId=short?url.pathname.split('/')[2]:url.searchParams.get('v')
    const title=(a.getAttribute('title')||a.getAttribute('aria-label')||a.textContent||'').trim().slice(0,200)
-   if(url.origin===location.origin && (short||url.pathname==='/watch') && videoId && /^[-_a-zA-Z0-9]{11}$/.test(videoId) && title && !found.has(videoId))found.set(videoId,{videoId,title})
+   const box=a.closest('ytd-video-renderer, ytmusic-responsive-list-item-renderer, ytmusic-card-shelf-renderer')
+   const channel=(box?.querySelector('#channel-name a, ytd-channel-name a, .ytd-channel-name a, [class*="channel"] a')?.textContent||'').trim().slice(0,120)
+   const duration=(box?.querySelector('ytd-thumbnail-overlay-time-status-renderer, .ytp-time-duration, [class*="time-status"]')?.textContent||'').trim().match(/\\d{1,2}:\\d{2}(?::\\d{2})?/)?.[0]||''
+   if((url.origin===location.origin||['www.youtube.com','youtube.com','m.youtube.com'].includes(url.hostname)) && (short||url.pathname==='/watch') && videoId && /^[-_a-zA-Z0-9]{11}$/.test(videoId) && title && !found.has(videoId))found.set(videoId,{videoId,title,...(channel?{channel}:{}),...(duration?{duration}:{})})
    if(found.size===12)break
  }
  return [...found.values()]

@@ -1042,6 +1042,22 @@ app.whenReady().then(() => {
       mainsOcrPickerBusy = false
     }
   })
+  ipcMain.handle('dialog:pickAgy', async (event) => {
+    assertTrusted(event.senderFrame?.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const opts = {
+      title:
+        process.platform === 'win32'
+          ? 'Choose your installed official Antigravity CLI (agy.exe)'
+          : 'Choose your installed official Antigravity CLI (agy)',
+      properties: ['openFile'] as 'openFile'[],
+      ...(process.platform === 'win32'
+        ? { filters: [{ name: 'CLI executable', extensions: ['exe'] }] }
+        : {})
+    }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return res.canceled ? null : (res.filePaths[0] ?? null)
+  })
   ipcMain.handle('dialog:pickPdf', async (event) => {
     assertTrusted(event.senderFrame?.url)
     const win = BrowserWindow.fromWebContents(event.sender)

@@ -76,6 +76,18 @@ export class LectureGate {
   capture(): Promise<string> {
     return captureReply(this.view.webContents)
   }
+  /**
+   * The owner clicked this video in the app's own feed or search. That click is
+   * their approval, the same approval the lecture desk button gives, so the
+   * video plays at once. The caller has already held the Shorts setting, and
+   * the approval still dies with the video like any other.
+   */
+  unlock(): void {
+    if (!this.id || this.view.webContents.isDestroyed()) return
+    this.unlocked = true
+    this.guard()
+    this.sync()
+  }
   private guard(): void {
     if (!this.id) return
     void this.read(

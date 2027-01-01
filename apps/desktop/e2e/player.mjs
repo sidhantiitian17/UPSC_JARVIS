@@ -119,6 +119,13 @@ try {
     ),
     true
   )
+  // A click in the app's own feed is the owner's approval: it plays at once.
+  assert.equal(
+    await win.evaluate(
+      async () => (await window.jarvis.ext.player.open('youtube', 'abcdefghijk', true)).locked
+    ),
+    false
+  )
   assert.equal(
     await win.evaluate(async () => (await window.jarvis.ext.player.play()).playing),
     false

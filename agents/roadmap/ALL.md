@@ -51,9 +51,13 @@ Phase gating: do not start Phase 3 until Phase 2 gates A1 (≥40/50 good MCQs) a
 | WU-P00-004 | Mains/Essay/Sociology parser | 53695a6 | 24 cumulative; status blocked (real PDFs) |
 | WU-P00-005 | Validator + coverage report | d1d313c | 27 cumulative; ready-for-review |
 | WU-P00-006 | Official-only keys + syllabus ingest | e583c78 | 30 cumulative; status blocked (real files) |
+| WU-P00-brain | Antigravity central BrainProvider + study routing (Phase 2+3) | see git log | fake-agy tests; ready-for-review |
+| WU-P00-brain-all | Integration of the five brain lanes + connect-card consent wording, batched lecture_task relevance for the no-key feed, topper_eval caller | see git log | fake-agy/fake-data tests; ready-for-review |
 | WU-P00-007 | Review sample + verify + pipeline + CLI | 657c936 | 35 cumulative, ruff clean; ready-for-review |
 | WU-P00-001 (follow-up) | Real-site fixes: www host, /archives page, single-cell rows, GS titles without 'Paper' | see git log | 41 cumulative, ruff clean; real fetch of 99 PDFs; ready-for-review |
 | WU-P00-002 (follow-up) | Column-aware extraction for two-column booklets; real-run coverage report | see git log | 43 cumulative, ruff clean; 2023 Prelims GS-I now 10/~100 questions (rest flagged); ready-for-review |
+
+| WU-P00-youtube-asitis | YouTube as-it-is: no-key study/motivation grid on open, click plays, redirect-safe open (no raw ERR_FAILED), Shorts setting held | see git log | fake-data desktop tests; live YouTube + packaged screen unverified; ready-for-review |
 
 ## Operating Rules
 - Work in Work Units only. One WU = one commit.
