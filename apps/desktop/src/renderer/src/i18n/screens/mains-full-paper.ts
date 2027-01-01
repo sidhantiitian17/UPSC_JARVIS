@@ -68,7 +68,22 @@ const en = {
   paperNavRevisit: ', revisit',
   paperNavSaved: ', draft saved',
   paperAuthored: 'manual-authored',
-  paperSupplied: 'manual-supplied'
+  paperSupplied: 'manual-supplied',
+  paperSheetTitle: 'Civil Services (Main) Examination — practice paper',
+  paperSheetSubtitle: 'General Studies',
+  paperSheetNote:
+    'Your own practice paper assembled from your question bank — not an official UPSC paper.',
+  paperTimeAllowed: 'Time Allowed',
+  paperTimeValue: 'Three Hours',
+  paperMaxMarks: 'Maximum Marks',
+  paperInstructionsHeading: 'Instructions',
+  paperInstructionCount:
+    'There are TWENTY questions in this paper, printed in the order you selected them.',
+  paperInstructionWords:
+    'Word limit in questions, wherever specified, should be adhered to: 150 words for a 10-mark question, 250 words for a 15-mark question.',
+  paperInstructionMarks: 'Marks allotted to each question are indicated against it.',
+  paperAnswerInWords: '(Answer in {words} words)',
+  paperSheetAria: 'Question paper'
 } as const
 
 export type MainsFullPaperMessageKey = keyof typeof en
@@ -142,7 +157,21 @@ const hi: Record<MainsFullPaperMessageKey, string> = {
   paperNavRevisit: ', दोबारा देखें',
   paperNavSaved: ', ड्राफ्ट सहेजा गया',
   paperAuthored: 'स्वयं लिखा',
-  paperSupplied: 'स्वयं दिया गया'
+  paperSupplied: 'स्वयं दिया गया',
+  paperSheetTitle: 'सिविल सेवा (मुख्य) परीक्षा — अभ्यास प्रश्नपत्र',
+  paperSheetSubtitle: 'सामान्य अध्ययन',
+  paperSheetNote:
+    'आपके प्रश्न बैंक से बना आपका अपना अभ्यास प्रश्नपत्र — यह आधिकारिक UPSC प्रश्नपत्र नहीं है।',
+  paperTimeAllowed: 'समय',
+  paperTimeValue: 'तीन घंटे',
+  paperMaxMarks: 'अधिकतम अंक',
+  paperInstructionsHeading: 'निर्देश',
+  paperInstructionCount: 'इस प्रश्नपत्र में बीस प्रश्न हैं, आपके चुने हुए क्रम में छपे हैं।',
+  paperInstructionWords:
+    'प्रश्नों में जहाँ शब्द-सीमा दी गई है, उसका पालन करें: 10 अंक के प्रश्न के लिए 150 शब्द, 15 अंक के प्रश्न के लिए 250 शब्द।',
+  paperInstructionMarks: 'प्रत्येक प्रश्न के लिए निर्धारित अंक उसके सामने दिए गए हैं।',
+  paperAnswerInWords: '(उत्तर {words} शब्दों में दें)',
+  paperSheetAria: 'प्रश्नपत्र'
 }
 
 export const MAINS_FULL_PAPER_MESSAGES: ScreenCatalogue<MainsFullPaperMessageKey> = { en, hi }

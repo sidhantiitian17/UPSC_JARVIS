@@ -345,3 +345,21 @@ it('keeps the exact active clock and unsaved answer across EN-HI-EN and saves on
     vi.useRealTimers()
   }
 })
+
+it('prints the open question on a Mains paper sheet with word limit and margin marks', async () => {
+  setup(paper)
+  fireEvent.click(screen.getByRole('button', { name: 'Open full-paper practice' }))
+  const sheet = await screen.findByRole('region', { name: 'Question paper' })
+  expect(sheet).toHaveTextContent('Civil Services (Main) Examination — practice paper')
+  expect(sheet).toHaveTextContent('General Studies')
+  expect(sheet).toHaveTextContent('not an official UPSC paper')
+  expect(sheet).toHaveTextContent('Time Allowed: Three Hours')
+  expect(sheet).toHaveTextContent('Maximum Marks: 250')
+  expect(sheet).toHaveTextContent('There are TWENTY questions in this paper')
+  expect(sheet).toHaveTextContent('Q.1')
+  expect(sheet).toHaveTextContent('Synthetic prompt 1')
+  expect(sheet).toHaveTextContent('(Answer in 150 words)')
+  fireEvent.click(screen.getByRole('button', { name: /Question 11,/ }))
+  expect(sheet).toHaveTextContent('Q.11')
+  expect(sheet).toHaveTextContent('(Answer in 250 words)')
+})

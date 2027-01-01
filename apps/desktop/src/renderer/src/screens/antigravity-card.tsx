@@ -5,9 +5,9 @@ import { Button } from '../components/ui/button'
 
 const messages = {
   'signed-in':
-    'The selected CLI reported signed in. Model and study tool connection are not enabled.',
+    'The selected CLI reported signed in. Connect it in AI accounts and chats above, then choose Antigravity in the agent chat.',
   'signed-out':
-    'The selected CLI reported signed out. Sign in via the own-plans card or run agy login in your own terminal.',
+    'The selected CLI reported signed out. Sign in via the AI accounts card or run agy login in your own terminal.',
   cancelled: 'Status check cancelled.',
   busy: 'A status check is already running.',
   unavailable: 'Status could not be checked. Verify your installed official CLI in your terminal.'
@@ -34,16 +34,18 @@ export function AntigravityCard(): React.JSX.Element {
       <p className="text-xs text-muted">Powered by Antigravity</p>
       <p className="text-sm text-muted">
         Optional official account sign-in, offered here in the app. No API key or sign-in code
-        enters JARVIS: sign-in uses browser OAuth and the credentials stay in your operating
-        system keyring, never entered in JARVIS. This is a status-only integration; ACP model and
-        study-tool control remain pending.
+        enters JARVIS: sign-in uses browser OAuth and the credentials stay in your operating system
+        keyring, never entered in JARVIS. To use it, connect Antigravity in AI accounts and chats
+        above, run its lock test, switch it on, then choose Antigravity — Powered by Antigravity in
+        the agent chat; AI features then run through the agy CLI on your account, and the study
+        material they work on goes to Google through Antigravity.
       </p>
       <ol className="list-decimal pl-5 text-sm">
         <li>
           Install the official Antigravity CLI yourself, from the official Google instructions.
         </li>
         <li>
-          Sign in via the own-plans card in this app, or in your own terminal run{' '}
+          Sign in via the AI accounts card in this app, or in your own terminal run{' '}
           <code>agy login</code> and complete the Google sign-in in your browser.
         </li>
         <li>

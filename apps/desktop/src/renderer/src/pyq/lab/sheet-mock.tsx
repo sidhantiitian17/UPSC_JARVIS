@@ -145,7 +145,7 @@ export function SheetMock({
           role="region"
           aria-label={tr('Answer sheet', 'उत्तर शीट')}
           tabIndex={0}
-          className="max-h-[70vh] self-start overflow-auto lg:sticky lg:top-2 rounded-lg border border-line p-2"
+          className="max-h-[70vh] self-start overflow-auto rounded-[2px] border border-[#d8d2c0] bg-[#fffdf4] p-3 text-[#191919] shadow-[0_2px_14px_rgb(0_0_0/0.35)] lg:sticky lg:top-2 [&_.text-muted]:text-[#5c574a]"
         >
           {study ? (
             <SheetReview
@@ -162,19 +162,23 @@ export function SheetMock({
                 aria-label={tr(`Question ${i + 1}`, `प्रश्न ${i + 1}`)}
                 className="flex items-center gap-1 py-0.5 text-sm"
               >
-                <span className="w-8 text-muted">{i + 1}</span>
+                <span className="w-8 font-semibold tabular-nums">{i + 1}</span>
                 {CHOICES.map((choice) => (
-                  <Button
+                  <button
                     key={choice}
+                    type="button"
                     disabled={end === null}
-                    variant={picks[id] === choice ? 'primary' : 'secondary'}
                     aria-pressed={picks[id] === choice}
                     aria-label={`${i + 1} ${choice.toUpperCase()}`}
-                    className="min-h-8 px-3"
+                    className={`h-9 w-9 shrink-0 rounded-full border text-sm font-semibold disabled:opacity-50 ${
+                      picks[id] === choice
+                        ? 'border-[#191919] bg-[#191919] text-[#fffdf4]'
+                        : 'border-[#8a8474] bg-transparent text-[#191919] hover:bg-[#efe9d6]'
+                    }`}
                     onClick={() => choose(id, choice)}
                   >
                     {choice.toUpperCase()}
-                  </Button>
+                  </button>
                 ))}
               </div>
             ))

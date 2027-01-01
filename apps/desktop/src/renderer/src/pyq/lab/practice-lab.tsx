@@ -7,6 +7,7 @@ import {
   type PyqQuestion,
   type SyllabusNode
 } from '../../api/client'
+import { ExamPaper } from '../../components/exam-paper'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { useGate } from '../../gate/gate-host'
@@ -359,6 +360,117 @@ export function PracticeLab({
     })
   }
 
+  // Real-paper sheet (specs/exam-paper-look.feature): the heading is derived
+  // from the loaded set, so a filtered, random, shuffled or mixed-year set
+  // says it is a practice set and never poses as the official booklet.
+  // Marks and penalty print only when the question data carries them.
+  const fmtMarks = (n: number): string => String(Math.round(n * 100) / 100)
+  const years = Array.from(new Set(results.map((q) => q.year))).sort((a, b) => a - b)
+  const singleYear = years.length === 1 ? years[0] : null
+  const completePaper =
+    singleYear !== null &&
+    !test &&
+    !random &&
+    results.length === (paper === 'GS' ? 100 : 80) &&
+    results.every((q, i) => q.number === i + 1)
+  const allMarks = results.length > 0 && results.every((q) => q.marks !== null)
+  const uniformMarks =
+    allMarks && results.every((q) => q.marks === results[0].marks) ? results[0].marks : null
+  const uniformNegative =
+    results.length > 0 &&
+    results.every(
+      (q) => q.negative_marks !== null && q.negative_marks === results[0].negative_marks
+    )
+      ? results[0].negative_marks
+      : null
+  const paperSheet = {
+    title:
+      singleYear !== null
+        ? tr(
+            `Civil Services (Preliminary) Examination, ${singleYear}`,
+            `सिविल सेवा (प्रारंभिक) परीक्षा, ${singleYear}`
+          )
+        : tr(
+            'Civil Services (Preliminary) Examination — PYQ practice paper',
+            'सिविल सेवा (प्रारंभिक) परीक्षा — PYQ अभ्यास प्रश्नपत्र'
+          ),
+    subtitle:
+      paper === 'GS'
+        ? tr('General Studies Paper-I', 'सामान्य अध्ययन प्रश्नपत्र-I')
+        : tr('General Studies Paper-II (CSAT)', 'सामान्य अध्ययन प्रश्नपत्र-II (CSAT)'),
+    note: completePaper
+      ? tr(
+          'Questions as imported in the app. The original booklet is the authoritative paper.',
+          'प्रश्न ऐप में आयात किए गए रूप में हैं। मूल पुस्तिका ही आधिकारिक प्रश्नपत्र है।'
+        )
+      : singleYear !== null
+        ? tr(
+            `Practice set from the ${singleYear} paper — ${results.length} question${results.length === 1 ? '' : 's'} in this set, not the complete official booklet.`,
+            `${singleYear} के प्रश्नपत्र से अभ्यास सेट — इस सेट में ${results.length} प्रश्न हैं, यह पूरी आधिकारिक पुस्तिका नहीं है।`
+          )
+        : tr(
+            `Mixed previous-year questions (${years[0]}–${years[years.length - 1]}) assembled for practice — not an official UPSC paper.`,
+            `मिश्रित पिछले वर्षों के प्रश्न (${years[0]}–${years[years.length - 1]}) अभ्यास के लिए जोड़े गए हैं — यह आधिकारिक UPSC प्रश्नपत्र नहीं है।`
+          ),
+    meta: [
+      ...(test
+        ? [
+            {
+              label: tr('Time Allowed', 'समय'),
+              value: tr(`${minutes} minutes`, `${minutes} मिनट`)
+            }
+          ]
+        : []),
+      ...(allMarks
+        ? [
+            {
+              label: tr('Maximum Marks', 'अधिकतम अंक'),
+              value: fmtMarks(results.reduce((sum, q) => sum + (q.marks ?? 0), 0))
+            }
+          ]
+        : [])
+    ],
+    instructions: [
+      tr(
+        `There ${results.length === 1 ? 'is' : 'are'} ${results.length} question${results.length === 1 ? '' : 's'} in this ${completePaper ? 'paper' : 'practice set'}.`,
+        `इस ${completePaper ? 'प्रश्नपत्र' : 'अभ्यास सेट'} में ${results.length} प्रश्न हैं।`
+      ),
+      ...(uniformMarks !== null
+        ? [
+            tr(
+              `Each question carries ${fmtMarks(uniformMarks)} marks.`,
+              `प्रत्येक प्रश्न ${fmtMarks(uniformMarks)} अंक का है।`
+            )
+          ]
+        : allMarks
+          ? [
+              tr(
+                'Marks for each question are indicated against it.',
+                'प्रत्येक प्रश्न के अंक उसके सामने दिए गए हैं।'
+              )
+            ]
+          : []),
+      tr(
+        'Four alternatives are given for the answer to every question. Choose the one you consider correct.',
+        'प्रत्येक प्रश्न के उत्तर के लिए चार विकल्प दिए गए हैं। जो सही लगे, उसे चुनें।'
+      ),
+      ...(uniformNegative !== null && uniformNegative > 0
+        ? [
+            tr(
+              `There is a penalty (negative marking) of ${fmtMarks(uniformNegative)} marks for a wrong answer in this set.`,
+              `इस सेट में गलत उत्तर पर ${fmtMarks(uniformNegative)} अंक की ऋणात्मक अंकन कटौती है।`
+            )
+          ]
+        : [])
+    ],
+    footer:
+      limit >= results.length
+        ? completePaper
+          ? tr('— End of paper —', '— प्रश्नपत्र समाप्त —')
+          : tr('— End of this practice set —', '— अभ्यास सेट समाप्त —')
+        : undefined
+  }
+
   return (
     <section aria-label={text('heading')} className="flex max-w-5xl min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-center gap-2">
@@ -620,37 +732,56 @@ export function PracticeLab({
                   )}
                 </p>
               )}
-              {results.slice(0, limit).map((q) => (
-                <QuestionCard
-                  key={q.id}
-                  q={q}
-                  pick={picks[q.id]}
-                  running={running}
-                  reviewing={test?.reviewing ?? false}
-                  hindi={hindi}
-                  saved={journal.saved.includes(q.id)}
-                  note={journal.notes[q.id] ?? ''}
-                  onAnswer={(choice) => answer(q, choice)}
-                  onRetry={() => update((j) => ({ answers: without(j.answers, q.id) }))}
-                  onSave={() =>
-                    update((j) => ({
-                      saved: j.saved.includes(q.id)
-                        ? j.saved.filter((id) => id !== q.id)
-                        : [...j.saved, q.id]
-                    }))
-                  }
-                  onNote={(text) =>
-                    update((j) => {
-                      const notes = { ...j.notes }
-                      if (text.trim()) notes[q.id] = text
-                      else delete notes[q.id]
-                      return { notes }
-                    })
-                  }
-                  onOpenNcert={openNcert}
-                  onOpenNcertBook={openNcertBook}
-                />
-              ))}
+              {results.length > 0 && (
+                <ExamPaper
+                  ariaLabel={tr('Question paper', 'प्रश्नपत्र')}
+                  title={paperSheet.title}
+                  subtitle={paperSheet.subtitle}
+                  note={paperSheet.note}
+                  meta={paperSheet.meta}
+                  instructionsHeading={tr('Instructions', 'निर्देश')}
+                  instructions={paperSheet.instructions}
+                  footer={paperSheet.footer}
+                >
+                  {results.slice(0, limit).map((q, i) => (
+                    <QuestionCard
+                      key={q.id}
+                      q={q}
+                      position={i + 1}
+                      marksLabel={
+                        allMarks && uniformMarks === null && q.marks !== null
+                          ? fmtMarks(q.marks)
+                          : undefined
+                      }
+                      pick={picks[q.id]}
+                      running={running}
+                      reviewing={test?.reviewing ?? false}
+                      hindi={hindi}
+                      saved={journal.saved.includes(q.id)}
+                      note={journal.notes[q.id] ?? ''}
+                      onAnswer={(choice) => answer(q, choice)}
+                      onRetry={() => update((j) => ({ answers: without(j.answers, q.id) }))}
+                      onSave={() =>
+                        update((j) => ({
+                          saved: j.saved.includes(q.id)
+                            ? j.saved.filter((id) => id !== q.id)
+                            : [...j.saved, q.id]
+                        }))
+                      }
+                      onNote={(text) =>
+                        update((j) => {
+                          const notes = { ...j.notes }
+                          if (text.trim()) notes[q.id] = text
+                          else delete notes[q.id]
+                          return { notes }
+                        })
+                      }
+                      onOpenNcert={openNcert}
+                      onOpenNcertBook={openNcertBook}
+                    />
+                  ))}
+                </ExamPaper>
+              )}
               {limit < results.length && (
                 <Button onClick={() => setLimit(limit + PAGE)}>
                   {tr('Show more', 'और दिखाएँ')}
@@ -789,8 +920,20 @@ function SubjectProgress({
   )
 }
 
+/** Paper option row for a Prelims question: (a) text, picked = shaded + bold. */
+function paperOptionClass(state: 'idle' | 'picked' | 'correct' | 'wrong'): string {
+  const base =
+    'flex min-h-10 w-full items-start gap-2 rounded-[2px] px-2 py-1.5 text-left text-[1.0625rem] leading-relaxed whitespace-pre-line break-words disabled:opacity-100'
+  if (state === 'correct') return `${base} bg-[#e2f0e4] font-semibold text-[#14532d]`
+  if (state === 'wrong') return `${base} bg-[#fbe7e4] font-semibold text-[#7f1d1d]`
+  if (state === 'picked') return `${base} bg-[#efe9d6] font-semibold`
+  return `${base} hover:bg-[#f5f0df]`
+}
+
 function QuestionCard({
   q,
+  position,
+  marksLabel,
   pick,
   running,
   reviewing,
@@ -805,6 +948,10 @@ function QuestionCard({
   onOpenNcertBook
 }: {
   q: LabQuestion
+  /** Number in this paper set; the original year/Q number stays as provenance. */
+  position: number
+  /** Printed at the right margin only when marks vary across the set. */
+  marksLabel?: string
   pick?: Choice
   running: boolean
   reviewing: boolean
@@ -827,51 +974,68 @@ function QuestionCard({
   return (
     <article
       aria-label={name}
-      className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4"
+      className="flex min-w-0 flex-col gap-2 border-b border-[#d8d2c0] py-4 last:border-b-0"
     >
-      <div className="flex items-start gap-2">
-        <p className="mr-auto text-sm text-muted">
-          <b className="text-fg">{name}</b>
+      <div className="flex items-start gap-2 font-sans">
+        <p className="mr-auto text-xs text-[#5c574a]">
+          <b className="text-[#33302a]">{name}</b>
           {' · '}
           {q.inferred && `${tr('Suggested topic', 'सुझाया विषय')}: `}
           {q.paths.map((path) => path.join(' › ')).join(' · ')}
           {q.recovered && ` · ${tr('OCR draft, check the source', 'ओसीआर मसौदा, स्रोत देखें')}`}
         </p>
-        <Button
+        <button
+          type="button"
           aria-label={`${tr('Bookmark', 'सहेजें')} ${name}`}
           aria-pressed={saved}
+          className="min-h-8 shrink-0 px-1 text-lg leading-none text-[#5c574a] hover:text-[#191919]"
           onClick={onSave}
         >
           {saved ? '★' : '☆'}
-        </Button>
+        </button>
       </div>
       {q.usable ? (
         <>
-          <p className="whitespace-pre-line break-words font-medium">{q.stem}</p>
-          <div className="grid gap-2">
+          <div className="flex min-w-0 items-start gap-2 text-[1.0625rem] leading-relaxed">
+            <span className="shrink-0 font-bold">{position}.</span>
+            <p className="min-w-0 flex-1 whitespace-pre-line break-words">{q.stem}</p>
+            {marksLabel && (
+              <span
+                aria-label={`${marksLabel} ${tr('marks', 'अंक')}`}
+                className="shrink-0 pl-2 font-bold tabular-nums"
+              >
+                {marksLabel}
+              </span>
+            )}
+          </div>
+          <div className="grid pl-6">
             {q.options.map((option, i) => {
               const choice = CHOICES[i]
+              const state =
+                reveal && key === choice
+                  ? 'correct'
+                  : reveal && pick === choice && key
+                    ? 'wrong'
+                    : pick === choice
+                      ? 'picked'
+                      : 'idle'
               return (
-                <Button
+                <button
                   key={choice}
+                  type="button"
                   aria-pressed={pick === choice}
                   disabled={reveal}
-                  className={`justify-start whitespace-pre-line py-2 text-left font-normal disabled:opacity-100 ${
-                    reveal && key === choice
-                      ? 'border-success'
-                      : pick === choice
-                        ? 'border-accent'
-                        : ''
-                  }`}
+                  className={paperOptionClass(state)}
                   onClick={() => onAnswer(choice)}
                 >
-                  <b>{choice.toUpperCase()}</b> {option}
-                </Button>
+                  <span className="shrink-0">({choice})</span>{' '}
+                  <span className="min-w-0">{option}</span>
+                </button>
               )
             })}
           </div>
           {reveal && (
-            <p className="text-sm">
+            <p className="pl-6 font-sans text-sm font-semibold text-[#33302a]">
               {pick === undefined && `${tr('Skipped', 'छोड़ा गया')}. `}
               {!key
                 ? tr(
@@ -884,20 +1048,21 @@ function QuestionCard({
             </p>
           )}
           {reveal && !reviewing && (
-            <div>
+            <div className="pl-6 font-sans">
               <Button onClick={onRetry}>{tr('Try again', 'फिर हल करें')}</Button>
             </div>
           )}
         </>
       ) : (
-        <p className="whitespace-pre-wrap break-words text-sm">
+        <p className="whitespace-pre-wrap break-words pl-6 text-[1.0625rem] leading-relaxed">
+          <span className="-ml-6 font-bold">{position}. </span>
           {q.raw_text || q.stem || tr('No readable text.', 'पढ़ने योग्य पाठ नहीं।')}
           <br />
           <b>{tr('Needs review before practice.', 'अभ्यास से पहले समीक्षा ज़रूरी है।')}</b>
         </p>
       )}
       {!running && tag && (
-        <div className="flex flex-col gap-1 rounded-lg border border-line p-3 text-sm">
+        <div className="ml-6 flex flex-col gap-1 rounded border border-dashed border-[#b8b09a] bg-[#f7f3e6] p-3 font-sans text-sm text-[#33302a]">
           <p>
             <b>{tr('NCERT source', 'NCERT स्रोत')}</b>
             {' · '}
@@ -909,7 +1074,7 @@ function QuestionCard({
           </p>
           <p>{ncertReference(tag, hindi)}</p>
           {tag.anchor_short && (
-            <p lang="en" className="text-muted">
+            <p lang="en" className="text-[#5c574a]">
               “{tag.anchor_short}”
             </p>
           )}
@@ -937,20 +1102,20 @@ function QuestionCard({
             </div>
           )}
           {jump && (
-            <p role="status" className="text-muted">
+            <p role="status" className="text-[#5c574a]">
               {jump.text}
             </p>
           )}
         </div>
       )}
       {!running && (
-        <details className="text-sm">
+        <details className="ml-6 font-sans text-sm text-[#33302a]">
           <summary className="cursor-pointer">
             {tr('My notes and source', 'मेरे नोट्स और स्रोत')}
           </summary>
           <textarea
             aria-label={`${tr('Notes for', 'नोट्स')} ${name}`}
-            className="mt-2 w-full rounded-lg border border-line bg-app-bg p-2"
+            className="mt-2 w-full rounded border border-[#b8b09a] bg-white p-2 text-[#191919]"
             rows={3}
             maxLength={4000}
             defaultValue={note}
@@ -958,7 +1123,7 @@ function QuestionCard({
               if (e.target.value !== note) onNote(e.target.value)
             }}
           />
-          <p className="break-all text-muted">
+          <p className="break-all text-[#5c574a]">
             {tr('Page', 'पृष्ठ')} {q.page ?? '?'} ·{' '}
             {q.source_url ?? tr('unknown source', 'स्रोत अज्ञात')}
           </p>

@@ -24,7 +24,7 @@ it('enables the status check on Linux and explains sign-in outside JARVIS', asyn
 
   expect(screen.getByText('Powered by Antigravity')).toBeInTheDocument()
   expect(screen.getByText(/install the official.*cli/i)).toBeInTheDocument()
-  expect(screen.getByText(/own-plans card/i)).toBeInTheDocument()
+  expect(screen.getByText(/AI accounts card/i)).toBeInTheDocument()
   expect(screen.getByText('agy login')).toBeInTheDocument()
   expect(screen.getByText(/browser oauth/i)).toBeInTheDocument()
   expect(screen.getByText(/operating system keyring/i)).toBeInTheDocument()

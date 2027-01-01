@@ -250,6 +250,12 @@ describe('timed Mains practice', () => {
     await owner.click(screen.getByRole('button', { name: 'Start practice' }))
     expect(await screen.findByRole('timer', { name: 'Time remaining' })).toBeInTheDocument()
     expect(screen.getByText('Manual prompt')).toBeInTheDocument()
+    const sheet = screen.getByRole('region', { name: 'Question paper' })
+    expect(sheet).toHaveTextContent('Civil Services (Main) Examination — practice question')
+    expect(sheet).toHaveTextContent('not an official UPSC question')
+    expect(sheet).toHaveTextContent('Q.1')
+    expect(sheet).toHaveTextContent('(Answer in 150 words)')
+    expect(sheet).toHaveTextContent('Maximum Marks: 10')
     // The saved methods load by themselves after the page; count only once that read is done.
     await waitFor(() =>
       expect(api.mock.calls.some(([request]) => request.path === '/mains/methods')).toBe(true)
