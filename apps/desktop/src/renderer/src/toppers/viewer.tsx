@@ -32,6 +32,7 @@ export function CopyViewer({
   const [page, setPage] = useState(Math.max(1, firstPage ?? 1))
   const [zoom, setZoom] = useState(1)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -52,7 +53,7 @@ export function CopyViewer({
       alive = false
       handle?.destroy()
     }
-  }, [copy.key])
+  }, [copy.key, attempt])
 
   useEffect(() => {
     let alive = true
@@ -103,15 +104,25 @@ export function CopyViewer({
             <a className={link} href={copy.url} target="_blank" rel="noreferrer">
               Open at {copy.host || 'the publisher'}
             </a>
-            <Button variant="primary" onClick={onClose} aria-label="Close reader">
+            <Button autoFocus variant="primary" onClick={onClose} aria-label="Close reader">
               Close
             </Button>
           </div>
         </header>
         {error ? (
-          <p role="alert" className="py-6 text-sm">
-            {error}
-          </p>
+          <div className="flex flex-wrap items-center gap-3 py-6">
+            <p role="alert" className="text-sm">
+              {error}
+            </p>
+            <Button
+              onClick={() => {
+                setError('')
+                setAttempt((n) => n + 1)
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         ) : pdf ? (
           <>
             <div className="flex flex-wrap items-center gap-2 py-2">

@@ -19,7 +19,8 @@ it('opens only release pages and reports by identity', async () => {
       <ReportWrong kind="card" target="7" />
     </>
   )
-  expect(await screen.findByText(/5 calls/)).toBeTruthy()
+  // The app sets no daily AI limit; usage is shown for information only.
+  expect(await screen.findByText(/no daily AI limit/)).toBeTruthy()
   const links = screen.getAllByRole('link')
   expect(links).toHaveLength(4)
   for (const link of links)

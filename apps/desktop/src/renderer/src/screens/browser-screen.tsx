@@ -1,7 +1,7 @@
 import { useBrowserCopy } from '../i18n/screens/browser-lecture'
 import { cn } from '../lib/utils'
 import { ShortsToggle } from '../shorts-toggle'
-import { YouTubeHome } from '../lecture/youtube-home'
+import { VideoCard, YouTubeHome } from '../lecture/youtube-home'
 import type {
   FocusBrowserApi,
   FocusDownload,
@@ -78,6 +78,17 @@ function StudyWeb(): React.JSX.Element {
   const t = useBrowserCopy()
   const api = window.jarvis?.ext?.['focus-browser']
   const pane = useRef<HTMLDivElement>(null)
+  // The controls above the pane can push the page below the fold; opening a
+  // page brings the pane to the owner instead of leaving them to scroll.
+  const revealPane = useCallback(async (): Promise<void> => {
+    pane.current?.scrollIntoView?.({ block: 'start' })
+    // Scrolling under the shell band can leave the pane covered for a frame;
+    // measuring then gives a zero rect and the page refuses to open. Wait for
+    // the scroll to settle and measure again before giving up.
+    for (let i = 0; i < 10 && pane.current && measure(pane.current).width === 0; i++) {
+      await new Promise((done) => setTimeout(done, 50))
+    }
+  }, [])
   const request = useRef(0)
   const [url, setUrl] = useState('')
   const [state, setState] = useState<StudyState>('idle')
@@ -116,7 +127,7 @@ function StudyWeb(): React.JSX.Element {
     setActiveId(next.activeId ?? null)
     const current = next.tabs.find((tab) => tab.id === next.activeId)
     // The address box follows the active tab, unless the owner is typing in it.
-    if (current && !editing.current) setUrl(current.url)
+    if (!editing.current) setUrl(current?.url ?? '')
     if (current) setState(current.url ? 'opened' : 'idle')
     else if (next.tabs.length === 0) setState((prev) => (prev === 'shorts' ? prev : 'idle'))
   }, [])
@@ -183,6 +194,7 @@ function StudyWeb(): React.JSX.Element {
     setNotice(null)
     const id = ++request.current
     setState('loading')
+    await revealPane()
     try {
       const result = await api.open(address, measure(pane.current), pauseAds)
       if (id === request.current) {
@@ -210,6 +222,7 @@ function StudyWeb(): React.JSX.Element {
     if (!api || !pane.current) return
     editing.current = false
     setNotice(null)
+    await revealPane()
     try {
       applyTabs(await api.activateTab(id, measure(pane.current)))
     } catch {
@@ -231,11 +244,14 @@ function StudyWeb(): React.JSX.Element {
     if (!api || !pane.current) return
     editing.current = false
     setNotice(null)
+    if (item.isPdf) await revealPane()
     try {
       const result = await api.openDownload(item.id, measure(pane.current))
       applyTabs(result)
-      setState(result.kind === 'opened' && item.isPdf ? 'opened' : state)
+      // A PDF opens in its viewer tab; anything else opened in its own app,
+      // so the browser state only follows the PDF.
       if (result.kind !== 'opened') setState('unavailable')
+      else if (item.isPdf) setState('opened')
     } catch {
       setState('unavailable')
     }
@@ -250,28 +266,35 @@ function StudyWeb(): React.JSX.Element {
           <span
             key={tab.id}
             className={cn(
-              'inline-flex max-w-56 items-center gap-1 rounded-lg border px-1',
-              tab.id === activeId ? 'border-line bg-surface-2' : 'border-transparent'
+              'inline-flex max-w-56 items-center rounded-t-lg border border-b-0 pl-1',
+              tab.id === activeId
+                ? 'border-line bg-surface-2'
+                : 'border-transparent bg-surface/60 hover:bg-surface-2/60'
             )}
           >
-            <Button
+            <button
+              type="button"
               role="tab"
               aria-selected={tab.id === activeId}
-              variant={tab.id === activeId ? 'secondary' : 'ghost'}
-              className="min-w-0 truncate"
+              className={cn(
+                'min-h-10 min-w-0 truncate px-2 text-sm',
+                tab.id === activeId ? 'font-semibold' : 'text-muted'
+              )}
               title={tab.url || tab.title}
               onClick={() => void switchTab(tab.id)}
             >
               {tab.kind === 'pdf' ? 'PDF · ' : ''}
               {tab.title}
               {tab.loading ? ' …' : ''}
-            </Button>
-            <Button
+            </button>
+            <button
+              type="button"
               aria-label={t('closeTab', { title: tab.title })}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
               onClick={() => void closeOneTab(tab.id)}
             >
               ×
-            </Button>
+            </button>
           </span>
         ))}
         <Button disabled={!api} onClick={() => void addTab()}>
@@ -372,7 +395,7 @@ function StudyWeb(): React.JSX.Element {
         {downloads.length === 0 ? (
           <p className="text-sm text-muted">{t('noDownloads')}</p>
         ) : (
-          <ul className="grid max-h-40 gap-1 overflow-auto">
+          <ul className="grid max-h-32 gap-1 overflow-auto">
             {downloads.map((item) => (
               <li
                 key={item.id}
@@ -414,7 +437,7 @@ function StudyWeb(): React.JSX.Element {
           full.active
             ? FULL_PANE
             : cn(
-                'grid h-[calc(100vh-280px-var(--band,0px))] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2',
+                'grid h-[calc(100vh-280px-var(--band,0px))] min-h-48 scroll-mt-24 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2',
                 active && 'look-quiet'
               )
         }
@@ -483,6 +506,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
         // The owner clicked this result: their approval, so it plays at once.
         const state = await api.open(source, item.videoId, lecture)
         setOpened(!!state)
+        if (state) pane.current?.scrollIntoView?.({ block: 'start' })
         setMessage(
           !state
             ? lecture
@@ -537,19 +561,29 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
         {opened && <FullScreenButton full={full} />}
       </form>
       {message && <p role="status">{t(message)}</p>}
-      {lecture && <YouTubeHome key={shortsChanges} />}
       {results.length > 0 && (
-        <div className="grid max-h-44 gap-1 overflow-auto">
+        <ul
+          aria-label={t('playerSearch')}
+          className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4"
+        >
           {results.map((item) => (
-            <Button
-              key={item.videoId}
-              className="justify-start text-left"
-              onClick={() => void run(item)}
-            >
-              {item.title}
-            </Button>
+            <li key={item.videoId}>
+              <VideoCard
+                videoId={item.videoId}
+                title={item.title}
+                channel={item.channel}
+                duration={item.duration}
+                onOpen={() => void run(item)}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
+      )}
+      {lecture && (
+        <YouTubeHome
+          key={shortsChanges}
+          onOpened={() => pane.current?.scrollIntoView?.({ block: 'start' })}
+        />
       )}
       <div className={lecture ? 'grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3' : ''}>
         <div
@@ -558,7 +592,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
           className={
             full.active
               ? FULL_PANE
-              : 'look-quiet grid h-[calc(100vh-320px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
+              : 'look-quiet grid h-[calc(100vh-320px)] min-h-48 scroll-mt-24 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
           }
         >
           {full.active ? t('fullLoading') : lecture ? t('chooseLecture') : t('chooseSong')}

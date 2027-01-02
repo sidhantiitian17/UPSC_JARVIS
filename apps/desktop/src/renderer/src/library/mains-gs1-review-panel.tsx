@@ -116,14 +116,14 @@ function LocalPanel(): React.JSX.Element {
         labels are imported metadata claims, not local source proof, owner review or answer
         verification. No question or paragraph text is opened, and no tag is saved.
       </p>
-      <label className="block text-sm">
+      <label className="flex flex-col items-start gap-2 text-sm">
         Choose private Mains review JSON
         <input
           ref={input}
           aria-label="Choose private Mains review JSON"
           type="file"
           accept=".json,application/json"
-          className="block max-w-full mt-1"
+          className="max-w-full text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-line file:bg-control file:px-4 file:font-semibold file:text-fg"
           onChange={(e) => open(e.currentTarget.files?.[0])}
         />
       </label>

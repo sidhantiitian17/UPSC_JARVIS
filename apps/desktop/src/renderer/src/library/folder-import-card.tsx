@@ -88,19 +88,28 @@ export function FolderImportCard({
 
   // Page-wise PYQ counts per detected book code. The tag bundle is large, so
   // it loads only when a connected folder actually has detected NCERT books.
-  const driveCodes = (drive?.scan?.books ?? [])
-    .map((book) => book.ncert_code)
-    .filter((code): code is string => code !== null)
+  // Keyed by detected code, but counted by chapter file too: the scan
+  // derives a plain code (lehs1) while tag bundles may carry an edition
+  // code (lehs1dd), and the reader panel counts by chapter file.
+  const driveBooks = (drive?.scan?.books ?? [])
+    .filter((book) => book.ncert_code !== null)
+    .map((book) => `${book.ncert_code}:${book.chapter_files.join('+')}`)
     .join(',')
   useEffect(() => {
-    if (!driveCodes) return
+    if (!driveBooks) return
     let alive = true
     import('../pyq/lab/ncert-page-tags')
-      .then(({ tagsForNcertBook }) => {
+      .then(({ tagsForNcertBook, tagsForNcertChapter }) => {
         if (!alive) return
         setPyqCounts(
           Object.fromEntries(
-            driveCodes.split(',').map((code) => [code, tagsForNcertBook(code).length])
+            driveBooks.split(',').map((entry) => {
+              const [code, files] = entry.split(':')
+              const ids = new Set(tagsForNcertBook(code).map(({ questionId }) => questionId))
+              for (const file of files ? files.split('+') : [])
+                for (const { questionId } of tagsForNcertChapter(file)) ids.add(questionId)
+              return [code, ids.size]
+            })
           )
         )
       })
@@ -108,7 +117,7 @@ export function FolderImportCard({
     return () => {
       alive = false
     }
-  }, [driveCodes])
+  }, [driveBooks])
 
   if (!data) return null
 

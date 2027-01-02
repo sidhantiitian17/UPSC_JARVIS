@@ -278,6 +278,11 @@ export function SyllabusScreen(): React.JSX.Element {
         )}
       </header>
 
+      {heatmap && tree && tree.length > 0 && !mappedNode && !reviewId && (
+        <CheckedSyllabusHeatmap tree={tree} revision={coverageRevision} />
+      )}
+
+
       {tree && tree.length > 0 && (
         <div hidden={Boolean(mappedNode || reviewId)}>
           <SyllabusCover revision={coverageRevision} onReviewed={refresh} />
@@ -325,10 +330,6 @@ export function SyllabusScreen(): React.JSX.Element {
           onClose={() => setReviewId(null)}
         />
       )}
-      {heatmap && tree && tree.length > 0 && !mappedNode && !reviewId && (
-        <CheckedSyllabusHeatmap tree={tree} revision={coverageRevision} />
-      )}
-
       {tree && tree.length > 0 && (
         <Card hidden={Boolean(mappedNode || reviewId)}>
           <ul role="tree" aria-label={tx('heading')}>

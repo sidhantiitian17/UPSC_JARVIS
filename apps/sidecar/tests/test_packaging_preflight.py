@@ -294,7 +294,16 @@ def test_release_gate_uses_exact_desktop_identity_and_blocks_unproved_artifacts(
     assert "publish" not in config or config["publish"] is None
     assert config["beforePack"] == "build/refuse-unverified-package.cjs"
     resources = config["extraResources"]
-    assert [entry["to"] for entry in resources] == ["jarvis-sidecar", "config", "notices", "build-info.json"]
+    assert [entry["to"] for entry in resources] == [
+        "jarvis-sidecar",
+        "config",
+        "notices",
+        "build-info.json",
+        "look",
+    ]
+    look = resources[-1]
+    assert look["from"] == "build/look-stage"
+    assert look["filter"] == ["**/*", "!.gitkeep"]
     script = (root / "build/installer.nsh").read_text()
     assert r"\UPSC-JARVIS.exe" in script
     assert r"\desktop.exe" not in script

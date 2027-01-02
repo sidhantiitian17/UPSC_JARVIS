@@ -46,3 +46,16 @@ it('reads durations and mixes topics without repeats', () => {
   )
   expect(mixStarter([a, b]).map((item) => item.videoId)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb'])
 })
+
+it('drops repeats and malformed video ids', () => {
+  const kept = keepStarter(
+    [
+      result('lecture0001', 'UPSC lecture one'),
+      result('lecture0001', 'UPSC lecture one again'),
+      result('bad id!', 'UPSC lecture two')
+    ],
+    'Polity',
+    false
+  )
+  expect(kept.map((item) => item.title)).toEqual(['UPSC lecture one'])
+})

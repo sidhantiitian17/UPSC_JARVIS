@@ -91,11 +91,24 @@ function tinyPdf(lines, secondPage = []) {
 const sidecars = () => {
   try {
     // '[j]arvis' keeps pgrep from matching its own shell command line.
-    return execSync("pgrep -f '[j]arvis --port' || true")
-      .toString()
-      .trim()
-      .split('\n')
-      .filter(Boolean)
+    const sidecarProject = path.resolve(root, '..', 'sidecar')
+    return (
+      execSync("pgrep -f '[j]arvis --port' || true")
+        .toString()
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        // Only this checkout's sidecar counts: other checkouts/apps on the same
+        // machine run their own `jarvis --port` processes. Where /proc is absent
+        // (macOS) the cmdline cannot be read, so keep the pid as before.
+        .filter((pid) => {
+          try {
+            return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(sidecarProject)
+          } catch {
+            return !existsSync('/proc')
+          }
+        })
+    )
   } catch {
     return []
   }
@@ -189,7 +202,9 @@ try {
   await win.getByRole('heading', { name: 'Syllabus', exact: true, level: 1 }).waitFor()
   check('navigation works', (await win.textContent('h1')) === 'Syllabus')
   const treeOk = await win
-    .waitForSelector('[role="tree"] >> text=GS Paper I', { timeout: 20000 })
+    // The renderer retries sidecar-not-ready for 30s at startup (api/client.ts
+    // startupRetry), so wait past that window before calling the tree broken.
+    .waitForSelector('[role="tree"] >> text=GS Paper I', { timeout: 40000 })
     .then(() => true)
     .catch(() => false)
   check('syllabus tree loads from the real sidecar', treeOk)
@@ -1193,7 +1208,8 @@ try {
   check(
     'Mains screen shows the saved fictional prompt',
     await win
-      .getByText('Describe one fictional policy trade-off.', { exact: true })
+      // Real-paper rendering prints "(Answer in 150 words)" after the prompt in the same element.
+      .getByText(/^Describe one fictional policy trade-off\. \(Answer in 150 words\)$/)
       .first()
       .waitFor({ state: 'visible', timeout: 10000 })
       .then(() => true)

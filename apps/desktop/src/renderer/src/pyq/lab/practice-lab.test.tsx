@@ -521,3 +521,19 @@ it('labels a mixed-year set as practice and prints no marks the data does not ca
   expect(within(sheet).getByText('GS 2024 Q1')).toBeVisible()
   expect(within(sheet).getByText('GS 2023 Q2')).toBeVisible()
 })
+
+it('offers the dataset import in place when the practice bank is empty', async () => {
+  let imported = false
+  override = (req) => {
+    if (req.path === '/pyq/import') {
+      imported = true
+      return { status: 200, body: { imported: 2 } }
+    }
+    if (!imported && req.path === '/pyq/papers') return { status: 200, body: [] }
+    return undefined
+  }
+  render(<PracticeLab onBack={() => undefined} initialView="Practice" />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Import PYQ dataset' }))
+  expect(await screen.findByText(/NCERT-tagged only/)).toBeInTheDocument()
+  expect(calls.some((req) => req.path === '/pyq/import')).toBe(true)
+})

@@ -32,6 +32,7 @@ export function OwnPlansCard(): React.JSX.Element {
   const load = useCallback(async (): Promise<void> => {
     try {
       setPlans((await api<Plans>('GET', '/agent/plans')).plans)
+      setSaid(null)
     } catch (e) {
       setSaid(problem(e))
     }
@@ -96,12 +97,22 @@ export function OwnPlansCard(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-4">
-      <h3 className="text-xl font-semibold">AI accounts and chats</h3>
+      <h3 className="text-xl font-semibold">Connect your AI account</h3>
       <p className="max-w-prose text-sm text-muted">
         Google Antigravity is this app’s AI brain — Powered by Antigravity. Connect it with one
         click and sign in with your own Google account; your password never comes here. This app
         sets no daily AI limit: usage is yours, on your account.
       </p>
+      {plans === null && !said && (
+        <p role="status" className="text-sm text-muted">
+          Loading AI accounts…
+        </p>
+      )}
+      {plans === null && said && (
+        <Button className="self-start" disabled={busy} onClick={() => void load()}>
+          Try again
+        </Button>
+      )}
       <ul className="flex flex-col gap-3">
         {plans?.map((plan) => (
           <PlanRow

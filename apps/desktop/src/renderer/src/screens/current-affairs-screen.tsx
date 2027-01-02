@@ -147,19 +147,19 @@ export function CurrentAffairsScreen(): React.JSX.Element {
   return (
     <section className="flex flex-col gap-6" aria-labelledby="current-affairs-title">
       <header>
-        <h1 id="current-affairs-title" className="text-2xl font-semibold tracking-tight">
+        <h1 id="current-affairs-title" className="text-3xl font-semibold tracking-tight">
           {t('title')}
         </h1>
         <p className="mt-1 text-sm text-muted">
           {t('intro')} {live ? t('liveIntro') : t('offlineIntro')}
         </p>
       </header>
+      <DailyDigest day={day} revision={briefRevision} onLinksChanged={linksChanged} />
       <LiveSources
         sources={sources}
         onRegistry={(registry) => setSources(registry.sources)}
         onChecked={refresh}
       />
-      <DailyDigest day={day} revision={briefRevision} onLinksChanged={linksChanged} />
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
       <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">

@@ -58,9 +58,12 @@ export function keepStarter(
   shortsOn: boolean
 ): StarterItem[] {
   const kept: StarterItem[] = []
+  const seen = new Set<string>()
   for (const item of results) {
     const title = item.title.trim()
+    if (!/^[A-Za-z0-9_-]{11}$/.test(item.videoId) || seen.has(item.videoId)) continue
     if (!title || JUNK.test(title) || !STUDY.test(title)) continue
+    seen.add(item.videoId)
     const seconds = durationSeconds(item.duration)
     if (!shortsOn && seconds !== null && seconds <= 180) continue
     kept.push({

@@ -541,7 +541,7 @@ function ActivePanel(): React.JSX.Element {
       <label className="block">
         {t('book')}
         <select
-          className="block w-full"
+          className="mt-1 block min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-fg"
           disabled={busy}
           value={doc}
           onChange={(e) => {
@@ -561,7 +561,7 @@ function ActivePanel(): React.JSX.Element {
       <label className="block">
         {t('paper')}
         <select
-          className="block w-full"
+          className="mt-1 block min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-fg"
           disabled={busy}
           value={paperIndex}
           onChange={(e) => {
@@ -621,9 +621,10 @@ function ActivePanel(): React.JSX.Element {
       </Button>
       <section className="space-y-2">
         <p>{t('queueNotice')}</p>
-        <label className="block">
+        <label className="flex flex-col items-start gap-2">
           {t('queueFile')}
           <input
+            className="max-w-full text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-line file:bg-control file:px-4 file:font-semibold file:text-fg"
             type="file"
             accept=".json,application/json"
             disabled={busy}
@@ -724,7 +725,7 @@ function ActivePanel(): React.JSX.Element {
         <label className="block">
           {t('receipt')}
           <textarea
-            className="block w-full"
+            className="mt-1 block min-h-24 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-fg"
             maxLength={10000}
             value={receipt}
             disabled={busy}

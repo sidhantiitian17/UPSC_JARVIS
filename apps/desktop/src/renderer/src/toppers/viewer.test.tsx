@@ -96,4 +96,14 @@ describe('Reading a topper copy inside the app', () => {
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('retries the fetch in place after a publisher refusal', async () => {
+    vi.mocked(api)
+      .mockRejectedValueOnce(new ApiError(502, { detail: 'The publisher did not answer.' }))
+      .mockResolvedValue({ copy, base64: btoa('%PDF-fake'), size_bytes: 9 } as never)
+    const user = userEvent.setup()
+    render(<CopyViewer copy={copy} onClose={() => undefined} />)
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Page 1 of 5')).toBeInTheDocument()
+  })
 })

@@ -249,3 +249,12 @@ it('opens a typed PDF address through downloads into the viewer', async () => {
   expect(state.tabs).toHaveLength(1)
   expect(result.tabs).toHaveLength(1)
 })
+
+it('does not blame a good address when the pane cannot be placed', async () => {
+  const offPane = { x: 0, y: 700, width: 800, height: 500 }
+  expect(await call('open', 'https://upsc.gov.in', offPane)).toMatchObject({
+    kind: 'unavailable',
+    tabs: []
+  })
+  expect(await call('open', 'http://upsc.gov.in', rect)).toMatchObject({ kind: 'blocked' })
+})

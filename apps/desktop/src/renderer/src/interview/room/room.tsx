@@ -175,7 +175,7 @@ export function InterviewRoom({
       </div>
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-linear-to-t from-black/85 to-transparent px-6 pt-14 pb-5">
         {captions && shown.question && (
-          <p className="max-w-3xl text-center font-serif text-2xl leading-snug text-balance wrap-anywhere">
+          <p className="max-w-3xl rounded-2xl bg-black/70 px-5 py-3 text-center font-serif text-2xl leading-snug text-balance wrap-anywhere">
             {shown.question}
           </p>
         )}

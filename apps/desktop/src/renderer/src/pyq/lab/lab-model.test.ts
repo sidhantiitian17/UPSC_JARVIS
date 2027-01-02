@@ -8,7 +8,8 @@ import {
   sample,
   keyFor,
   paperKind,
-  mockResult
+  mockResult,
+  cleanPaperText
 } from './lab-model'
 
 it('keeps filters on the same accepted path', () => {
@@ -93,4 +94,23 @@ it('marks a full mock with negative marking and the CSAT qualifying line', () =>
   })
   expect(mockResult({ ...attempt, keys: {} })).toMatchObject({ marks: null, max: null })
   expect(mockResult({ ...attempt, mock: undefined })).toBeNull()
+})
+
+it('prints imported OCR text as readable paper text without inventing wording', () => {
+  const stem =
+    'Which of the following statements is/are\ncorrect?\n1. <A Bill pending in the Lok Sabha\nlapses on its prorogation.\n2. A Bill pending in the Rajya Sabha shall\nnot lapse.'
+  expect(cleanPaperText(stem)).toBe(
+    'Which of the following statements is/are correct?\n1. A Bill pending in the Lok Sabha lapses on its prorogation.\n2. A Bill pending in the Rajya Sabha shall not lapse.'
+  )
+  expect(cleanPaperText('The term ‘Intended Nationally Deter-\nmined Contributions’ is seen')).toBe(
+    'The term ‘Intended Nationally Determined Contributions’ is seen'
+  )
+  expect(cleanPaperText('Both 1 and 2 .')).toBe('Both 1 and 2.')
+  expect(cleanPaperText('capital contributed by the member . countries in the establishment')).toBe(
+    'capital contributed by the member countries in the establishment'
+  )
+  // Paragraph breaks and real punctuation survive.
+  expect(cleanPaperText('First para.\n\nSecond para, e.g. this one.')).toBe(
+    'First para.\n\nSecond para, e.g. this one.'
+  )
 })

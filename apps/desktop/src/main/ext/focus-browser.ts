@@ -313,6 +313,7 @@ const start: MainExtension = ({ handle, send }) => {
 
   async function loadTab(window: BrowserWindow, tab: Tab, url: string): Promise<boolean> {
     tab.url = url
+    tab.loading = true
     if (tab.kind === 'web') tab.title = new URL(url).hostname.replace(/^www\./, '')
     const view = tab.view ?? createView(window, tab)
     attach(window)
@@ -542,7 +543,10 @@ const start: MainExtension = ({ handle, send }) => {
 
   handle('open', async (window, url, input, pauseAds, options) => {
     const rect = bounds(window, input)
-    if (!rect || !allowed(url)) return { kind: 'blocked', ...snapshot(window) }
+    if (!allowed(url)) return { kind: 'blocked', ...snapshot(window) }
+    // A pane the renderer could not place is not a bad address: say the page
+    // could not open, never blame a good HTTPS URL for it.
+    if (!rect) return { kind: 'unavailable', ...snapshot(window) }
     expire()
     if (owner !== window && shorts(url) && !shortsEnabled())
       return { kind: 'shorts', ...snapshot(window) }

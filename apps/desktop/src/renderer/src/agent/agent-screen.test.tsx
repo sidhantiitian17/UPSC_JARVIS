@@ -501,6 +501,48 @@ it('a late answer does not land in another chat', async () => {
   expect(screen.getByText('Two levels')).toBeInTheDocument()
 })
 
+it('Enter while busy queues the message in view and sends it when the reply lands', async () => {
+  let release: (value: unknown) => void = () => undefined
+  let calls = 0
+  replies['POST /agent/chat'] = () => {
+    calls++
+    return calls === 1
+      ? new Promise((resolve) => (release = resolve))
+      : turnOf({ reply: 'second answer' })
+  }
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'first{Enter}')
+  await waitFor(() => expect(sent('/agent/chat')).toHaveLength(1))
+  // Busy now: Enter must not silently drop this.
+  await userEvent.type(box, 'second question{Enter}')
+  expect(await screen.findByText(/Queued/)).toBeInTheDocument()
+  expect(screen.getByText('second question')).toBeInTheDocument()
+  expect(box).toHaveValue('')
+  expect(sent('/agent/chat')).toHaveLength(1)
+  await act(async () => release(turnOf({ reply: 'first answer' })))
+  expect(await screen.findByText('second answer')).toBeInTheDocument()
+  expect(sent('/agent/chat')[1].body).toMatchObject({ message: 'second question' })
+  expect(screen.queryByText(/Queued/)).toBeNull()
+})
+
+it('a queued message can be taken back and never sends', async () => {
+  let release: (value: unknown) => void = () => undefined
+  replies['POST /agent/chat'] = () => new Promise((resolve) => (release = resolve))
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'first{Enter}')
+  await waitFor(() => expect(sent('/agent/chat')).toHaveLength(1))
+  await userEvent.type(box, 'never mind{Enter}')
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Take back queued message: never mind' })
+  )
+  expect(screen.queryByText(/Queued/)).toBeNull()
+  await act(async () => release(turnOf({ reply: 'first answer' })))
+  expect(await screen.findByText('first answer')).toBeInTheDocument()
+  expect(sent('/agent/chat')).toHaveLength(1)
+})
+
 it('sends attached files with the message, and gives them back when it fails', async () => {
   replies[`POST /agent/chats/${CHAT}/files`] = () => file('f', 'notes.txt')
   show()

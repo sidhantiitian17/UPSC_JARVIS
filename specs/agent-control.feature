@@ -107,6 +107,9 @@ Feature: An agent that operates the app from inside
     When the owner presses Stop and Start while a reply is on its way
     Then the next message is answered and the old reply can neither act nor show an error
     And a message that could not be sent is back in the message box with the reason in view
+    When the owner presses Enter while a reply is still on its way
+    Then the message is queued in view, never silently dropped, and sends by itself once the reply lands
+    And a queued message can be taken back before it sends, and never lands in a different chat
 
   Scenario: Suggestions and plans follow what the owner has done
     Given a suggestion says that today has no plan

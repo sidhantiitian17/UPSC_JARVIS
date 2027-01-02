@@ -261,3 +261,13 @@ it('offers choosing the agy file only as a fallback when it is not found', async
   expect(within(here).getByLabelText('Program')).toBeInTheDocument()
   expect(within(here).getByRole('button', { name: 'Choose file…' })).toBeInTheDocument()
 })
+
+it('says it is loading, and offers a retry instead of an empty card when loading fails', async () => {
+  plans = [plan({ id: 'google', title: 'Google', program: 'Antigravity', agent: true })]
+  api.mockImplementationOnce(async () => ({ status: 500, body: { detail: 'sidecar hiccup' } }))
+  render(<OwnPlansCard />)
+  expect(await screen.findByText('sidecar hiccup')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('listitem', { name: 'Google Antigravity' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Connect Antigravity' })).toBeInTheDocument()
+})

@@ -3,6 +3,7 @@ import {
   getPyqPapers,
   getPyqQuestions,
   getSyllabusTree,
+  importPyq,
   listDocuments,
   type PyqQuestion,
   type SyllabusNode
@@ -16,6 +17,7 @@ import { usePyqLabText } from '../../i18n/screens/pyq-lab'
 import { Clock } from './clock'
 import {
   CHOICES,
+  cleanPaperText,
   infer,
   keyFor,
   matches,
@@ -102,7 +104,11 @@ async function loadBank(): Promise<LabQuestion[]> {
       inferred: accepted.length === 0,
       usable:
         draft !== null ||
-        (q.status !== 'failed' && q.options.length === 4 && q.stem.trim().length > 0),
+        (q.status !== 'failed' &&
+          q.options.length === 4 &&
+          q.options.every((option) => option.trim().length > 0) &&
+          new Set(q.options.map((option) => option.trim().toLowerCase())).size === 4 &&
+          q.stem.trim().length > 0),
       paths,
       search: [
         q.id,
@@ -158,6 +164,8 @@ export function PracticeLab({
   const [minutes, setMinutes] = useState('30')
   const [limit, setLimit] = useState(PAGE)
   const [ncertOnly, setNcertOnly] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importFailed, setImportFailed] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -535,10 +543,39 @@ export function PracticeLab({
             <>
               <p>
                 {tr(
-                  'No Prelims questions yet. Import the dataset in PYQ Lab first.',
-                  'अभी प्रीलिम्स के प्रश्न नहीं हैं। पहले पीवाईक्यू लैब में डेटासेट आयात करें।'
+                  'No Prelims questions yet. Import the PYQ dataset to start practising.',
+                  'अभी प्रीलिम्स के प्रश्न नहीं हैं। अभ्यास शुरू करने के लिए PYQ डेटासेट आयात करें।'
                 )}
               </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="primary"
+                  disabled={importing}
+                  onClick={() => {
+                    setImporting(true)
+                    setImportFailed(false)
+                    importPyq()
+                      .then(() => {
+                        setBank(null)
+                        setBankTry((n) => n + 1)
+                      })
+                      .catch(() => setImportFailed(true))
+                      .finally(() => setImporting(false))
+                  }}
+                >
+                  {importing
+                    ? tr('Importing…', 'आयात हो रहा है…')
+                    : tr('Import PYQ dataset', 'PYQ डेटासेट आयात करें')}
+                </Button>
+                {importFailed && (
+                  <p role="alert" className="text-sm text-danger">
+                    {tr(
+                      'The dataset could not be imported. Try again.',
+                      'डेटासेट आयात नहीं हुआ। फिर कोशिश करें।'
+                    )}
+                  </p>
+                )}
+              </div>
               {deepMissing && initialQuestionId && (
                 <DeepLinkTagCard
                   questionId={initialQuestionId}
@@ -998,7 +1035,9 @@ function QuestionCard({
         <>
           <div className="flex min-w-0 items-start gap-2 text-[1.0625rem] leading-relaxed">
             <span className="shrink-0 font-bold">{position}.</span>
-            <p className="min-w-0 flex-1 whitespace-pre-line break-words">{q.stem}</p>
+            <p className="min-w-0 flex-1 whitespace-pre-line break-words">
+              {cleanPaperText(q.stem)}
+            </p>
             {marksLabel && (
               <span
                 aria-label={`${marksLabel} ${tr('marks', 'अंक')}`}
@@ -1029,7 +1068,9 @@ function QuestionCard({
                   onClick={() => onAnswer(choice)}
                 >
                   <span className="shrink-0">({choice})</span>{' '}
-                  <span className="min-w-0">{option}</span>
+                  <span className="min-w-0">
+                    {cleanPaperText(option).replace(/^\([a-d]\)\s*/, '')}
+                  </span>
                 </button>
               )
             })}

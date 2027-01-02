@@ -3,7 +3,6 @@
 // then a second account that writes a mod, and its removal.
 // Nothing is sent anywhere. Linux only; build first.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
@@ -125,13 +124,10 @@ try {
   await card.getByRole('button', { name: 'Add account' }).click()
   const work = win.getByRole('listitem', { name: 'Claude, Work' })
   await work.getByRole('button', { name: 'Sign in to Claude' }).click()
-  const shown = await win.getByText(/CLAUDE_CONFIG_DIR=/).textContent()
-  const command = /“(.+)”/.exec(shown)[1]
-  folder = /CLAUDE_CONFIG_DIR='?([^' ]+)/.exec(command)[1]
-  assert.ok(path.basename(path.dirname(folder)) === '.upsc-jarvis-plans')
-  // What the owner types in a terminal; the stand-in leaves its sign-in in that folder.
-  const PATH = `${programs}${path.delimiter}${process.env.PATH}`
-  execFileSync('sh', ['-c', command], { env: { ...process.env, PATH } })
+  // The app starts the program's own sign-in with the second account's folder
+  // (CLAUDE_CONFIG_DIR under .upsc-jarvis-plans); the stand-in leaves its
+  // sign-in mark there, so Check again now reports it signed in.
+  await win.getByText(/opened its own sign-in/).waitFor()
   await work.getByRole('button', { name: 'Check again' }).click()
   await work.getByText('Signed in, Claude Code 9.8.7').waitFor()
   if (process.argv[4]) await win.screenshot({ path: process.argv[4], fullPage: true })
@@ -160,7 +156,8 @@ try {
   const built = JSON.parse(
     readFileSync(path.join(programs, 'asked.jsonl'), 'utf8').trim().split('\n')[1]
   )
-  assert.equal(built.own, folder)
+  folder = built.own
+  assert.ok(path.basename(path.dirname(folder)) === '.upsc-jarvis-plans')
   assert.ok(existsSync(path.join(userData, 'mods/drop/due-clock/mod.js')))
   console.log('PASS the second account writes a mod, and it waits for the owner')
 
@@ -172,9 +169,10 @@ try {
   await card.getByText('Signed in, Claude Code 9.8.7').waitFor()
   console.log('PASS removing it deletes its folder and leaves the first account')
 
-  const googleRow = win.getByRole('listitem', { name: 'Google' })
+  const googleRow = win.getByRole('listitem', { name: 'Google Antigravity' })
+  await googleRow.getByRole('button', { name: 'Choose the agy file yourself' }).click()
   await googleRow.getByLabel('Program').fill(agy)
-  await googleRow.getByRole('button', { name: 'Connect Google' }).click()
+  await googleRow.getByRole('button', { name: 'Connect with this file' }).click()
   await googleRow.getByText('Signed in, Antigravity 1.6.4').waitFor()
   await googleRow.getByText(/^Run the lock test for Antigravity/).waitFor()
   await googleRow.getByRole('button', { name: 'Run the lock test' }).click()

@@ -173,5 +173,42 @@ export function recover(raw: string | null): { stem: string; options: string[] }
   return { stem, options }
 }
 
+/**
+ * Display-only cleanup so an imported question prints like paper text
+ * instead of raw OCR lines: hyphenated breaks join, single line breaks
+ * become spaces (numbered statements keep their own line), stray OCR
+ * marks and space-before-punctuation go. Wording is never invented and
+ * the stored question is untouched; archive review still shows raw text.
+ */
+export function cleanPaperText(text: string): string {
+  const joined = text
+    .replace(/\r\n?/g, '\n')
+    .replace(/(\p{L})-\n(?=\p{Ll})/gu, '$1')
+    .replace(/(^|\s)<(?=[A-Z])/g, '$1')
+    .split(/\n{2,}/)
+    .map((block) =>
+      block
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .reduce(
+          (out, line) =>
+            out === ''
+              ? line
+              : `${out}${/^(\d{1,2}[.)]\s|\((?:i{1,3}|iv|v)\)\s)/.test(line) ? '\n' : ' '}${line}`,
+          ''
+        )
+    )
+    .filter(Boolean)
+    .join('\n\n')
+  return joined
+    .replace(/\b([a-z]{3,}) \. ([a-z])/g, '$1 $2')
+    .replace(/[ \t]+([.,;:!?%])/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
 /** Wall clock, so a sleeping laptop still runs out of time. Call it from events only. */
 export const nowMs = (): number => Date.now()

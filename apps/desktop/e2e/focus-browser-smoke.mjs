@@ -67,18 +67,29 @@ try {
       )
     })
     assert.equal(isolated, true)
-    await win.evaluate(() =>
-      window.jarvis.ext['focus-browser'].resize({ x: 150, y: 220, width: 350, height: 200 })
-    )
-    assert.equal(
-      await app.evaluate(
+    // The renderer keeps the guest fitted to its pane, so a layout shift from
+    // the new tab bar can overwrite one manual resize; retry until it lands.
+    let guestWidth = 0
+    for (let i = 0; i < 30 && guestWidth !== 350; i++) {
+      await win.evaluate(() =>
+        window.jarvis.ext['focus-browser'].resize({ x: 150, y: 220, width: 350, height: 200 })
+      )
+      await win.waitForTimeout(100)
+      guestWidth = await app.evaluate(
         ({ BrowserWindow }) =>
           BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().width
-      ),
-      350
-    )
+      )
+    }
+    assert.equal(guestWidth, 350)
     if (leave) await nav.getByRole('link', { name: 'Today', exact: true }).click()
-    else await win.getByRole('button', { name: 'Close page' }).click()
+    else {
+      // The window.open() above was denied as a pop-up window and became a
+      // second tab instead, so Close page first closes that tab, then the page.
+      assert.equal(await win.getByRole('tab').count(), 2)
+      await win.getByRole('button', { name: 'Close page' }).click()
+      await win.waitForFunction(() => document.querySelectorAll('[role="tab"]').length === 1)
+      await win.getByRole('button', { name: 'Close page' }).click()
+    }
     await win.getByText('Page opened').waitFor({ state: 'hidden' })
     assert.equal(await count(), initial)
   }

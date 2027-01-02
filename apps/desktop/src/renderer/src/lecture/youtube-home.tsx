@@ -8,13 +8,71 @@ import { HOME_TOPICS, STARTERS, keepStarter, mixStarter, type StarterItem } from
 type Feed = components['schemas']['Feed']
 type Card = StarterItem & { why?: string }
 
-export function YouTubeHome(): React.JSX.Element {
+export function YouTubeHome({ onOpened }: { onOpened?: () => void }): React.JSX.Element {
   const t = useBrowserCopy()
   const player = window.jarvis?.ext?.player
   return (
     <section aria-label={t('jarvisFeed')} className="grid gap-3">
-      {player && <PreparedFeed player={player} />}
+      {player && <PreparedFeed player={player} onOpened={onOpened} />}
     </section>
+  )
+}
+
+/**
+ * One video in the grid, YouTube-style: thumbnail, duration badge, title,
+ * channel. A thumbnail that cannot load (offline, removed video) falls back
+ * to the channel initial instead of a broken-image icon in a blank box.
+ */
+export function VideoCard({
+  videoId,
+  title,
+  channel,
+  duration,
+  meta,
+  onOpen
+}: {
+  videoId: string
+  title: string
+  channel?: string
+  duration?: string
+  meta?: string
+  onOpen: () => void
+}): React.JSX.Element {
+  const [thumbOk, setThumbOk] = useState(true)
+  return (
+    <button
+      type="button"
+      className="group grid w-full gap-2 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+      onClick={onOpen}
+    >
+      <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface-2 ring-line transition group-hover:ring-2">
+        {thumbOk ? (
+          <img
+            src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+            onError={() => setThumbOk(false)}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="grid h-full w-full place-items-center bg-gradient-to-br from-surface-2 to-surface text-4xl font-bold text-muted"
+          >
+            {(channel || title).trim().charAt(0).toUpperCase() || '▶'}
+          </span>
+        )}
+        {duration && (
+          <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-xs text-white">
+            {duration}
+          </span>
+        )}
+      </span>
+      <span className="line-clamp-2 text-sm font-medium">{title}</span>
+      {(channel || meta) && (
+        <span className="text-xs text-muted">{[channel, meta].filter(Boolean).join(' · ')}</span>
+      )}
+    </button>
   )
 }
 
@@ -48,7 +106,13 @@ const SUGGESTED: [string, string][] = [
  * Clicking a video is the owner's approval, so it plays at once; the
  * Shorts setting still holds in the player.
  */
-function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Element {
+function PreparedFeed({
+  player,
+  onOpened
+}: {
+  player: DesktopPlayerApi
+  onOpened?: () => void
+}): React.JSX.Element {
   const [feed, setFeed] = useState<Feed | null>(null)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -59,6 +123,9 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
   const [topic, setTopic] = useState('For you')
   const [sources, setSources] = useState<string[] | null>(null)
   const alive = useRef(true)
+  // Only the latest feed request may fill the grid: a slow topic search must
+  // not overwrite the topic the owner picked after it.
+  const feedSeq = useRef(0)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -112,6 +179,7 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
 
   const loadHome = useCallback(
     async (reset = true): Promise<void> => {
+      const seq = ++feedSeq.current
       // On first mount the initial state already says loading / For you.
       if (reset) {
         setLoadingFeed(true)
@@ -129,15 +197,21 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
             }
           })
         )
-        if (!alive.current) return
+        if (!alive.current || seq !== feedSeq.current) return
         const raw = mixStarter(groups)
         const mixed = await brainCheck(raw)
-        if (!alive.current) return
+        if (!alive.current || seq !== feedSeq.current) return
         setCards(mixed)
         if (!raw.length)
           setFeedNote('YouTube did not answer just now. Check the connection and try again.')
+        else if (!mixed.length)
+          setFeedNote((note) =>
+            [note, 'No clear study or motivation video came back. Try another topic.']
+              .filter(Boolean)
+              .join(' ')
+          )
       } finally {
-        if (alive.current) setLoadingFeed(false)
+        if (alive.current && seq === feedSeq.current) setLoadingFeed(false)
       }
     },
     [player, brainCheck]
@@ -166,6 +240,7 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
   }, [loadHome, player, prepare, work])
 
   async function pickTopic(name: string, query: string): Promise<void> {
+    const seq = ++feedSeq.current
     setLoadingFeed(true)
     setFeedNote('')
     setTopic(name)
@@ -173,17 +248,17 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
       const shortsOn = await player.shorts()
       const found = keepStarter(await player.search('youtube', query), name, shortsOn)
       const kept = await brainCheck(found.slice(0, 18))
-      if (!alive.current) return
+      if (!alive.current || seq !== feedSeq.current) return
       setCards(kept)
       if (!kept.length)
         setFeedNote(`No clear study or motivation video came back for ${name}. Try another topic.`)
     } catch {
-      if (alive.current) {
+      if (alive.current && seq === feedSeq.current) {
         setCards([])
         setFeedNote('YouTube search did not answer. Check the connection and try again.')
       }
     } finally {
-      if (alive.current) setLoadingFeed(false)
+      if (alive.current && seq === feedSeq.current) setLoadingFeed(false)
     }
   }
 
@@ -191,6 +266,7 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
     setStatus('Opening…')
     try {
       const state = await player.open('youtube', videoId, true)
+      if (state) onOpened?.()
       setStatus(
         !state
           ? 'This video did not open. It may be a Short, which your setting keeps out, or YouTube did not load it. Try another.'
@@ -213,7 +289,9 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
     }
   }
 
-  const checked: Card[] = (feed?.items ?? []).map((item) => ({
+  const checked: Card[] = [
+    ...new Map((feed?.items ?? []).map((item) => [item.video_id, item])).values()
+  ].map((item) => ({
     videoId: item.video_id,
     title: item.title,
     channel: item.channel,
@@ -297,30 +375,14 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4">
           {grid.map((item) => (
             <li key={item.videoId}>
-              <button
-                type="button"
-                className="grid w-full gap-2 text-left"
-                onClick={() => void open(item.videoId)}
-              >
-                <span className="relative block overflow-hidden rounded-xl bg-surface-2">
-                  <img
-                    src={`https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`}
-                    alt=""
-                    loading="lazy"
-                    className="aspect-video w-full object-cover"
-                  />
-                  {item.duration && (
-                    <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-xs text-white">
-                      {item.duration}
-                    </span>
-                  )}
-                </span>
-                <span className="line-clamp-2 text-sm font-medium">{item.title}</span>
-                <span className="text-xs text-muted">
-                  {[item.channel, item.topic].filter(Boolean).join(' · ')}
-                  {item.why ? ` · ${item.why}` : ''}
-                </span>
-              </button>
+              <VideoCard
+                videoId={item.videoId}
+                title={item.title}
+                channel={item.channel}
+                duration={item.duration}
+                meta={[item.topic, item.why].filter(Boolean).join(' · ')}
+                onOpen={() => void open(item.videoId)}
+              />
             </li>
           ))}
         </ul>

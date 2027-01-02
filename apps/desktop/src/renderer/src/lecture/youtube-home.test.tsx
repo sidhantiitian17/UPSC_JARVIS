@@ -60,7 +60,11 @@ it('fills the grid on open with no key, keeping junk and Shorts-length videos ou
     'GET /lectures/sources': []
   })
   render(<YouTubeHome />)
-  const card = await screen.findByRole('button', { name: /Polity basics for UPSC/ })
+  const card = await screen.findByRole(
+    'button',
+    { name: /Polity basics for UPSC/ },
+    { timeout: 5000 }
+  )
   expect(screen.queryByText(/Add your YouTube search key/)).toBeNull()
   expect(screen.queryByText(/comedy roast/)).toBeNull()
   expect(screen.queryByText(/Polity revision/)).toBeNull()
@@ -195,6 +199,8 @@ it('lets the Antigravity brain drop a video the title check kept', async () => {
   render(<YouTubeHome />)
   // Brain said none teach: the kept card goes, and the label says who checked.
   expect(await screen.findByText(/Relevance checked by Antigravity/)).toBeVisible()
+  // An emptied grid says so; it never sits blank with no explanation.
+  expect(screen.getByText(/No clear study or motivation video came back/)).toBeVisible()
   expect(screen.queryByRole('button', { name: /Polity basics for UPSC/ })).toBeNull()
   expect(api).toHaveBeenCalledWith(
     'POST',
@@ -203,4 +209,15 @@ it('lets the Antigravity brain drop a video the title check kept', async () => {
       items: expect.arrayContaining([expect.objectContaining({ video_id: 'starter0001' })])
     })
   )
+})
+
+it('falls back to the channel initial when a thumbnail cannot load', async () => {
+  serve({ 'GET /lecture-feed': empty, 'GET /lectures/sources': [] })
+  const { container } = render(<YouTubeHome />)
+  await screen.findByRole('button', { name: /Polity basics/ }, { timeout: 5000 })
+  const img = container.querySelector('img')
+  expect(img).not.toBeNull()
+  fireEvent.error(img!)
+  expect(container.querySelector('img')).toBeNull()
+  expect(screen.getByText('S')).toBeVisible()
 })

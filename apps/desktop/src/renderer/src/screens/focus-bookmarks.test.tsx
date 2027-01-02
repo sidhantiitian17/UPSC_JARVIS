@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { FocusBookmarks, PRESET_BOOKMARKS, isBookmarkable } from './focus-bookmarks'
+import { FocusBookmarks } from './focus-bookmarks'
+import { PRESET_BOOKMARKS, isBookmarkable } from './focus-bookmarks-data'
 import { LocaleProvider } from '../i18n/locale-context'
 
 afterEach(() => localStorage.clear())

@@ -316,7 +316,12 @@ it('loads dedicated checked coverage only when the heatmap opens', async () => {
   await screen.findByText('GS Paper II')
   expect(call.mock.calls.some(([req]) => req.path === '/coverage/heatmap')).toBe(false)
   await user.click(screen.getByRole('button', { name: 'Heatmap' }))
-  await screen.findByText('Checked coverage is unavailable.')
+  const heatmapNote = await screen.findByText('Checked coverage is unavailable.')
+  // The heatmap opens directly under the header, above the coverage card.
+  expect(
+    heatmapNote.compareDocumentPosition(screen.getByRole('tree')) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
   expect(call.mock.calls.some(([req]) => req.path === '/coverage/heatmap')).toBe(true)
 })
 

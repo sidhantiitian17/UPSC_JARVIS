@@ -80,7 +80,7 @@ try {
   await again.getByRole('button', { name: 'Save a copy of notes.txt' }).waitFor()
   if (process.argv[2]) await again.screenshot({ path: process.argv[2] })
   await again.getByRole('link', { name: 'AI and chat settings' }).click()
-  await again.getByRole('heading', { name: 'AI accounts and chats' }).waitFor()
+  await again.getByRole('heading', { name: 'AI accounts and chats', level: 2 }).waitFor()
   if (process.argv[3]) await again.screenshot({ path: process.argv[3] })
   console.log('PASS chat and file are kept across a restart, settings have their own section')
 } finally {

@@ -131,7 +131,7 @@ describe('Library source budget', () => {
       return read(request)
     })
     // The folder card mounts only after documents load and polls independently of locale.
-    // Settle all seven real initial reads before recording the exact request baseline.
+    // Settle all eight real initial reads before recording the exact request baseline.
     // Keep the poll clock controlled, not the production component or its API.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     let unmount: (() => void) | undefined
@@ -145,6 +145,7 @@ describe('Library source budget', () => {
         '/subject-books',
         '/subject-books/lines',
         '/library/ingest',
+        '/library/drive-connect',
         '/library/recently-removed'
       ].map((path) => [{ method: 'GET', path, body: undefined }])
       expect(api.mock.calls).toEqual(initialRequests.slice(0, 3))

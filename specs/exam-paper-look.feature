@@ -60,3 +60,19 @@ Feature: PYQ Lab and Mains Lab questions look like a real UPSC paper
       and marks, and its source (manual prompt or saved bank question,
       with year/paper/question details when the bank carries them) stays
       visible outside the printed question
+
+  Scenario: Imported question text prints readable, not as raw OCR lines
+    Given an imported Prelims question whose stored text carries OCR line
+      breaks, a hyphenated word split across lines, or stray marks
+    When the question prints on the paper sheet
+    Then the stem and options read as continuous paper text with numbered
+      statements still on their own lines, without changing the stored
+      question or inventing wording
+    And a question with a blank or duplicated option is not offered for
+      practice, only for archive review
+
+  Scenario: An empty practice bank offers the import where the owner stands
+    Given no Prelims questions have been imported yet
+    When Question practice opens
+    Then it says so and offers importing the PYQ dataset in place, instead
+      of sending the owner back to hunt for the import button

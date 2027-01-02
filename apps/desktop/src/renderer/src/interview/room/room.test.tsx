@@ -166,6 +166,7 @@ it('never sends two questions to the service at once', async () => {
 
 it('can hide the words, says that the microphone is not used, and leaves', async () => {
   const { leave } = await open([asks({})])
+  expect(screen.getByText(/Why is the Gram Sabha weak/).className).toContain('bg-black/70')
   fireEvent.click(screen.getByRole('button', { name: 'Hide captions' }))
   expect(screen.queryByText(/Why is the Gram Sabha weak/)).toBeNull()
   expect(screen.getByText(/does not use your microphone/i)).toBeInTheDocument()

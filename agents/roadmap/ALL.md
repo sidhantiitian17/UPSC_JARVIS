@@ -59,6 +59,8 @@ Phase gating: do not start Phase 3 until Phase 2 gates A1 (≥40/50 good MCQs) a
 
 | WU-P00-youtube-asitis | YouTube as-it-is: no-key study/motivation grid on open, click plays, redirect-safe open (no raw ERR_FAILED), Shorts setting held | see git log | fake-data desktop tests; live YouTube + packaged screen unverified; ready-for-review |
 
+| WU-P00-bughunt-lane1 | General screens UI bug-hunt: button label wrap, interview caption over nameplates, syllabus heatmap below the fold, CA digest before live sources, Study file-picker spacing | see git log | fresh-profile screen test + targeted vitest; ready-for-review |
+
 ## Operating Rules
 - Work in Work Units only. One WU = one commit.
 - Failed work becomes another execution round in `contracts/PHASE_{n}_CONTRACT.md`; do not create Phase Fix ledgers for new work.

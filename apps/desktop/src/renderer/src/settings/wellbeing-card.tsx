@@ -12,6 +12,7 @@ import {
   normalizeWellbeingSettings,
   type WellbeingSettings
 } from '@jarvis/shared'
+import type {} from '@jarvis/shared/src/ipc-ext/wellbeing'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 

@@ -23,7 +23,10 @@ export async function pyqLabSmoke(win, check) {
   const cards = win.locator('section[aria-label="PYQ practice lab"] article')
   await cards.first().waitFor()
   const drawn = await cards.count()
-  await cards.first().getByRole('button', { name: /^A / }).click()
+  await cards
+    .first()
+    .getByRole('button', { name: /^\(a\) / })
+    .click()
   const hidden = (await win.getByText(/No verified key|Your verified answer/).count()) === 0
   await button('Submit').click()
   await win.getByText(/1 skipped/).waitFor()

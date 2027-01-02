@@ -347,10 +347,16 @@ function ModelPicker(): React.JSX.Element | null {
   )
 }
 
+type Queued = { id: number; message: string; carry?: boolean; chatId: string | null }
+
 function Composer(): React.JSX.Element {
   const { state, chat, busy, send, attach, detach, control } = useAgent()
   const say = useChatText()
   const [draft, setDraft] = useState('')
+  /** Messages typed while a reply is on its way: shown, removable, sent in order after it. */
+  const [queued, setQueued] = useState<Queued[]>([])
+  const nextQueued = useRef(1)
+  const draining = useRef(false)
   /** The chat and AI the owner said yes for; any other pair starts at no. */
   const [carryFor, setCarryFor] = useState<string | null>(null)
   const [adding, setAdding] = useState(0)
@@ -368,12 +374,42 @@ function Composer(): React.JSX.Element {
 
   const submit = async (): Promise<void> => {
     const message = draft.trim()
-    if (!message || cannotSend) return
+    if (!message || stopped) return
+    // Busy is not a reason to drop the owner's words: queue them in view instead.
+    if (busy || adding > 0) {
+      setQueued((old) => [
+        ...old,
+        {
+          id: nextQueued.current++,
+          message,
+          carry: change ? carry : undefined,
+          chatId: chat?.id ?? null
+        }
+      ])
+      setDraft('')
+      return
+    }
     setDraft('')
     const ok = await send(message, change ? carry : undefined, 'composer')
     if (ok) setCarryFor(null)
     else setDraft((now) => now || message)
   }
+
+  // Send queued messages one at a time, in order, only into the chat they were typed in.
+  useEffect(() => {
+    const first = queued[0]
+    if (!first || busy || stopped || adding > 0 || draining.current) return
+    if (first.chatId !== null && first.chatId !== chat?.id) return
+    draining.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the queue drains when busy ends
+    setQueued((old) => old.slice(1))
+    void send(first.message, first.carry, 'composer').then((ok) => {
+      draining.current = false
+      if (ok) setCarryFor(null)
+      // A failed queued message goes back to the box, with the error already in view.
+      else setDraft((now) => now || first.message)
+    })
+  }, [queued, busy, stopped, adding, chat?.id, send])
   const add = async (chosen: Iterable<File>): Promise<void> => {
     for (const file of chosen) {
       setAdding((n) => n + 1)
@@ -440,9 +476,31 @@ function Composer(): React.JSX.Element {
           )}
         </ul>
       )}
+      {queued.length > 0 && (
+        <ul aria-label={say('queued')} className="flex flex-col gap-1">
+          {queued.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center gap-2 rounded-lg border border-dashed border-line px-3 py-1 text-sm text-muted"
+            >
+              <span className="shrink-0 text-xs font-semibold">{say('queued')}</span>
+              <span className="min-w-0 flex-1 truncate">{item.message}</span>
+              <button
+                type="button"
+                aria-label={say('takeBackQueued', { message: item.message })}
+                title={say('takeBackQueued', { message: item.message })}
+                onClick={() => setQueued((old) => old.filter((q) => q.id !== item.id))}
+                className="flex min-h-8 min-w-8 shrink-0 items-center justify-center"
+              >
+                <X aria-hidden size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <textarea
         aria-label={say('message')}
-        placeholder={say('placeholder')}
+        placeholder={say(busy ? 'placeholderBusy' : 'placeholder')}
         rows={1}
         value={draft}
         maxLength={4000}
@@ -499,15 +557,28 @@ function Composer(): React.JSX.Element {
             {say('start')}
           </button>
         ) : busy ? (
-          <button
-            type="button"
-            aria-label={say('stop')}
-            title={say('stop')}
-            className="chat-send"
-            onClick={() => void control('PUT', '/agent/running', { running: false })}
-          >
-            <Square aria-hidden size={13} fill="currentColor" />
-          </button>
+          <>
+            {draft.trim() && (
+              <button
+                type="submit"
+                aria-label={say('queue')}
+                title={say('queue')}
+                className="chat-send"
+              >
+                <ArrowUp aria-hidden size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={say('stop')}
+              title={say('stop')}
+              className="chat-send"
+              style={draft.trim() ? { marginLeft: 0 } : undefined}
+              onClick={() => void control('PUT', '/agent/running', { running: false })}
+            >
+              <Square aria-hidden size={13} fill="currentColor" />
+            </button>
+          </>
         ) : (
           <button
             type="submit"
